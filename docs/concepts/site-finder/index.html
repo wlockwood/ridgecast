@@ -1,0 +1,649 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Finding sites | RidgeCast</title><link rel="canonical" href="https://wlockwood.github.io/ridgecast/docs/concepts/site-finder/"/><link rel="sitemap" href="/ridgecast/sitemap-index.xml"/><link rel="shortcut icon" href="/ridgecast/favicon.ico" type="image/x-icon"/><meta name="generator" content="Astro v7.4.12"/><meta name="generator" content="Starlight v0.43.1"/><meta property="og:title" content="Finding sites"/><meta property="og:type" content="article"/><meta property="og:url" content="https://wlockwood.github.io/ridgecast/docs/concepts/site-finder/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><meta property="og:site_name" content="RidgeCast"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/ridgecast/_astro/print.C9eyqPGL.css" media="print"><style>:root{--rc-link-light:#005fa3;--rc-link-light-hover:#00477a;--rc-link-dark:#52bcff;--rc-link-dark-hover:#85d1ff;--rc-surface-light:#f6f8fa;--rc-surface-dark:#161a20;--rc-border-light:#d0d7de;--rc-border-dark:#2d333b;--rc-focus-color:var(--rc-link-dark);--sl-color-accent-low:#0b2b45;--sl-color-accent:#0098ff;--sl-color-accent-high:#66c4ff}:root[data-theme=light]{--rc-focus-color:var(--rc-link-light);--sl-color-accent-low:#e3f2fd;--sl-color-accent:#005fa3;--sl-color-accent-high:#003e6b;--sl-color-text-accent:var(--rc-link-light)}:root[data-theme=dark]{--sl-color-text-accent:var(--rc-link-dark)}:focus-visible{outline:2px solid var(--rc-focus-color);outline-offset:2px}.sl-markdown-content table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}.sl-markdown-content img{border-radius:.375rem;max-width:100%;height:auto}.rc-screenshot-link{text-decoration:none;display:block}.rc-screenshot-hint{color:var(--sl-color-gray-3);margin-top:.35rem;font-size:.8125rem;display:block}.rc-snapshot-bar{border:1px solid var(--sl-color-gray-5);background:var(--sl-color-bg-nav);border-radius:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1.25rem;margin-top:1.5rem;padding:.75rem 1rem;font-size:.875rem;display:flex}.rc-header-nav{align-items:center;gap:1rem;font-size:.9rem;font-weight:500;display:none}@media (width>=50rem){.rc-header-nav{display:flex}}.rc-header-nav a{color:var(--sl-color-text);border-radius:.25rem;padding:.25rem .4rem;text-decoration:none}.rc-header-nav a:hover,.rc-header-nav a[data-active],.rc-header-nav a[aria-current=page]{color:var(--sl-color-text-accent);text-underline-offset:.25rem;text-decoration:underline}
+</style><link rel="stylesheet" href="/ridgecast/_astro/index.agQ3Rch2.css"><script type="module" src="/ridgecast/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-pajnjz4f><div class="title-wrapper sl-flex" data-astro-cid-pajnjz4f><a href="/ridgecast/" class="site-title sl-flex" data-astro-cid-6rvad3va><img class="light:sl-hidden print:hidden" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-dark.BRnfdVUH.svg" width="128" height="128" data-astro-cid-6rvad3va><img class="dark:sl-hidden print:block" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-light.Bq1uDxhv.svg" width="128" height="128" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>RidgeCast</span></a><nav class="rc-header-nav" aria-label="Primary site navigation" data-astro-cid-pajnjz4f><a href="/ridgecast/" data-astro-cid-pajnjz4f>Home</a><a href="/ridgecast/download/" data-astro-cid-pajnjz4f>Install</a><a href="/ridgecast/examples/" data-astro-cid-pajnjz4f>Examples</a><a href="/ridgecast/docs/" data-active data-astro-cid-pajnjz4f>Docs</a></nav></div><div class="sl-flex print:hidden" data-astro-cid-pajnjz4f><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/ridgecast/_astro/Search.astro_astro_type_script_index_0_lang.BsEu1Ztu.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-pajnjz4f><div class="sl-flex social-icons" data-astro-cid-pajnjz4f><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="0a29d6i" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Site</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/download/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install &amp; Downloads</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/examples/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Examples</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Documentation index</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Start here</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/install-and-run/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install and run RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/visual-tour/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Visual tour</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/tutorials/plan-your-first-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Plan your first network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Basic and Advanced modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-companion-guides/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use the in-app companion guides</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Complete a task</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Build and edit networks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-and-configure-a-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create and configure a network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/navigate-and-edit-on-the-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Navigate and edit on the map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/configure-network-nodes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Configure network nodes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-radio-mobile-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import a Radio Mobile network</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Check links and coverage</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/evaluate-a-radio-link/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Evaluate a radio link</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/generate-and-export-coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Generate and export a coverage map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-coverage-reports/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create a node coverage report</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Find sites and test the network</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/find-and-validate-a-site/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Find and validate a candidate site</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/plan-a-repeater-chain/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propose a repeater chain</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-network-resilience/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Analyze network resilience</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-packet-delivery/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Estimate packet delivery</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Manage data and files</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Work offline and manage cached data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/register-local-raster-sources/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Register local terrain, surveys and land cover</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-fcc-amateur-data/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use FCC amateur-license data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-overlays-and-export-gis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import vector overlays and export GIS data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/share-an-interactive-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Share an interactive map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Publish a WorldPop mirror</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Configure and troubleshoot</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/troubleshoot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Troubleshoot RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/benchmark-this-computer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Benchmark this computer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/drive-ridgecast-from-an-ai-assistant/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Drive RidgeCast from an AI assistant</span></a></li></ul></details></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="8"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/glossary/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Glossary</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/model-limitations/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Model limitations</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/data-and-caching/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data, caches, mirrors &amp; offline</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/data-sources-and-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data sources and caches</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Controls and shortcuts</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/display-units/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Display units</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/nodes-and-systems/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Nodes and systems</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/map-views/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Map views</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/link-view-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Link View Settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/connectivity-priorities/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Connectivity priorities</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-result-cache/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Partial link result cache</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/shortnames/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Shortnames</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/propagation-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/scientific-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Optional scientific CPU models</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/interference-scenarios/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Co-channel interference scenarios</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/coverage-modes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network-analysis commands</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/files-and-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Files and interchange formats</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/import-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import formats and limits</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/lidar-source-catalog/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Editable LiDAR source catalog</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/terrain-subtile-access/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Terrain blocks, circles &amp; profiles</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/water-mask-provenance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Water sources and mask provenance</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/performance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Performance &amp; measured differences</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed CPU &amp; GPU benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-qualification/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed-device qualification</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/site-finder-fast-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Fast Site Finder benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mcp-server/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MCP server</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Understand the models</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="9"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Concepts overview</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/propagation-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Choosing a propagation model</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/clutter-and-lidar/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Clutter, LiDAR, and canopy density</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-budget-and-noise/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>From transmit power to fade margin</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage maps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/site-finder/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Finding sites</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network analysis</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Project &amp; Developer</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="10"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-5-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.5.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-4-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.4.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/security/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Security policy</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/third-party-notices/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Third-party notices</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/propagation-model-decisions/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation model decisions (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/app-concurrency/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Application concurrency (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/contributing/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contributing (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/threat-model/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Threat model (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/review-protocol/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Collaborative review protocol (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/screenshots-checklist/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Screenshot checklist (Dev)</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#1-the-opposite-question" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>1. The opposite question</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#2-how-one-cell-gets-a-score" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>2. How one cell gets a score</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#water-bodies-and-coastline-attenuation" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Water bodies and coastline attenuation</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#sample-spacing-matters-more-than-it-looks" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Sample spacing matters more than it looks</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-noise-floor-site-finder-assumes" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The noise floor Site Finder assumes</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#3-where-in-the-cell-the-antenna-stands" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>3. Where in the cell the antenna stands</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#4-filtering-out-what-you-already-have" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>4. Filtering out what you already have</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#5-refining-without-paying-for-it-everywhere" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>5. Refining without paying for it everywhere</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#6-cluster-suppression-and-jealousy" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>6. Cluster suppression, and “jealousy”</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#7-cpu-or-gpu" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>7. CPU or GPU</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#8-making-a-scan-finish" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>8. Making a scan finish</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#9-reading-and-sharing-the-results" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>9. Reading and sharing the results</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#10-what-a-site-score-is-not" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>10. What a site score is not</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#scoring-details-for-maintainers" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Scoring details for maintainers</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#where-else-to-look" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Where else to look</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/ridgecast/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#1-the-opposite-question" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>1. The opposite question</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#2-how-one-cell-gets-a-score" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>2. How one cell gets a score</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#water-bodies-and-coastline-attenuation" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Water bodies and coastline attenuation</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#sample-spacing-matters-more-than-it-looks" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Sample spacing matters more than it looks</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-noise-floor-site-finder-assumes" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The noise floor Site Finder assumes</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#3-where-in-the-cell-the-antenna-stands" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>3. Where in the cell the antenna stands</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#4-filtering-out-what-you-already-have" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>4. Filtering out what you already have</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#5-refining-without-paying-for-it-everywhere" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>5. Refining without paying for it everywhere</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#6-cluster-suppression-and-jealousy" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>6. Cluster suppression, and “jealousy”</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#7-cpu-or-gpu" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>7. CPU or GPU</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#8-making-a-scan-finish" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>8. Making a scan finish</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#9-reading-and-sharing-the-results" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>9. Reading and sharing the results</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#10-what-a-site-score-is-not" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>10. What a site score is not</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#scoring-details-for-maintainers" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Scoring details for maintainers</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#where-else-to-look" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Where else to look</span></a></li></ul></nav></starlight-toc><script type="module" src="/ridgecast/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Finding sites</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><span id="finding-sites-how-site-finder-scores-ground"></span></p>
+<p><em>An explanation of the question Site Finder answers, how a location gets a
+number, what the sampling and suppression controls actually do, and where the
+score should not be trusted. Written for someone who has never seen the code and
+does not need to.</em></p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="1-the-opposite-question">1. The opposite question</h2><a class="sl-anchor-link" href="#1-the-opposite-question"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “1. The opposite question”</span></a></div>
+<p>Coverage takes a site you have already chosen and asks <em>what can it reach</em>. Site
+Finder inverts that: it takes an area and asks <strong>which location in it would make
+the best site</strong>.</p>
+<p>That inversion is expensive. Coverage evaluates one node against many points.
+Site Finder evaluates <em>many candidate nodes</em> against many points each - every
+hexagonal cell in the visible map becomes a hypothetical transmitter, and each
+one gets a full radial scan of its own.</p>
+<p><strong>Scan tile radius</strong> is the nominal distance from a candidate
+hexagon’s center to one of its corners. It describes the size of the candidate
+cell, not the spacing of receiver samples along each radio ray. Adjacent cell
+centers are farther apart than this radius.</p>
+<p>Use it when you know roughly where you need coverage but not where to put the
+radio: which knoll, which ridge, which of the four water towers.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="2-how-one-cell-gets-a-score">2. How one cell gets a score</h2><a class="sl-anchor-link" href="#2-how-one-cell-gets-a-score"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “2. How one cell gets a score”</span></a></div>
+<p>The transmitter and reference receiver are independent, fully resolved scan
+inputs. The legacy preset preserves historical results; saved systems can
+replace either endpoint. Geographic antenna bearings stay fixed during the
+sweep, and vertical response uses each modeled ray’s geometric elevation.
+Height, EIRP, receive gain/loss, operating threshold, noise figure, bandwidth,
+and propagation settings are captured at scan start and reused by refinements.
+New settings use <strong>Basic - Single-Story</strong> as the transmitter and the built-in
+<strong>Pocket Node</strong> as the receiver (<strong>Basic TX / Pocket RX</strong>) at
+62.5 kHz; legacy saved inputs retain their original values. Unsupported inputs
+disable Fast with an explanation. <strong>Full quality (CPU)</strong> retains the selected
+propagation model, including full ITM, for every candidate. <strong>Fast (CPU + GPUs)</strong>
+uses a matching approximation across CPU workers and available GPUs; CPU fallback
+within Fast retains that approximation. Fast does not implement full ITM and may
+rank sites differently. Saved scans and refinements retain their original mode.
+Missing terrain or required land-cover
+samples contribute to an explicit unavailable count, not successful coverage.</p>
+<p>For every candidate cell, Site Finder:</p>
+<ol>
+<li>Places a hypothetical transmitter somewhere in that cell (§3 decides where).</li>
+<li>Casts <strong>360 rays</strong> outward, one per degree, out to the configured range.</li>
+<li>Generates a terrain profile along each ray - <strong>64 points</strong>, so 63 evaluated
+sample points per ray, evenly spaced from the site out to the range limit.
+Each of those sample points is treated as a hypothetical <strong>receiver</strong>.</li>
+<li>Computes path loss to each sample point, adds any clutter penalty, and turns
+the result into an SNR against the assumed noise floor. That floor is uniform
+for the candidate’s sweep: the selected receiver threshold (−100 dBm in the
+legacy preset), optionally raised by the
+candidate site’s environmental noise (§2 below).</li>
+<li>Grades every sample point against the fade-margin bands and accumulates.</li>
+</ol>
+<blockquote>
+<p><strong>SNR and fade margin are the same number.</strong> RidgeCast uses both names - “SNR”
+for what it is, “fade margin” for what it is for - and the bands in <strong>Settings
+→ Fade Margin Settings</strong> are thresholds on it, in dB. See <strong><a href="/ridgecast/docs/concepts/link-budget-and-noise/">From transmit
+power to fade margin</a></strong> for where the number comes
+from.</p>
+</blockquote>
+<p>The accumulation is deliberately simple:</p>
+<table>
+<thead>
+<tr>
+<th>Sample point grades as</th>
+<th>Contributes (Land)</th>
+<th>Contributes (Water, default 10%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Good</strong> (default ≥ 20 dB)</td>
+<td><strong>+1.0</strong></td>
+<td><strong>+0.1</strong></td>
+</tr>
+<tr>
+<td><strong>Fair</strong> (default ≥ 10 dB)</td>
+<td><strong>+0.5</strong></td>
+<td><strong>+0.05</strong></td>
+</tr>
+<tr>
+<td><strong>Marginal</strong> (default ≥ 0 dB)</td>
+<td><strong>+0.1</strong></td>
+<td><strong>+0.01</strong></td>
+</tr>
+<tr>
+<td><strong>None</strong></td>
+<td><strong>−0.1</strong></td>
+<td><strong>−0.1</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The bands are the ones in <strong>Settings → Fade Margin Settings</strong>, shared with links
+and coverage.</p>
+<ul>
+<li><strong>Water coverage is discounted by default.</strong> To keep large bodies of water
+(oceans, lakes) from artificially dominating terrestrial candidate rankings,
+water cells contribute a fraction (default 10% / 0.1×) of normal points. This
+weight is adjustable via the <strong>Water coverage value</strong> slider in the Site Finder
+window. Water is detected via NLCD <code dir="auto">Open Water</code> (class 11), with a sea-level
+elevation fallback (≤ 0 m) when land cover is unavailable.
+This NLCD source covers the contiguous United States; registered WorldCover
+crops can supply classifications elsewhere. Without available land cover,
+the elevation fallback can misclassify dry land below sea level and miss lakes
+above sea level. Regional polygon outlines used for display and placement
+eligibility do not replace this RF scoring classification; review water-heavy
+rankings accordingly.</li>
+<li><strong>Population objective.</strong> When <strong>Population</strong> is selected in Site Finder, scores use sampled
+WorldPop population values. These are ranking values, not counts of distinct
+people served. Site Finder reports raster availability and offers
+<strong>Load / Retry Population Data</strong> by country code. Missing data is not evidence
+of zero population; see the <a href="/ridgecast/docs/how-to/find-and-validate-a-site/#population-objective">loading workflow</a>.
+<strong>View → Node Colors → Site Score (Population Weighted)</strong> separately colors existing nodes.</li>
+</ul>
+<p>Fully water placement is excluded by default for new scans, independently of
+water coverage value. The scan freezes available detailed regional water
+geometry. Only a whole candidate footprint confirmed as water is excluded;
+valid polygons showing land keep it eligible. Unknown regional coverage can
+fall back to known all-water cached land cover. Mixed or incomplete footprints
+remain eligible, and generalized Natural Earth display outlines never establish
+placement eligibility. Missing water does not delay a scan; new geometry is used
+by a new scan rather than changing retained results.</p>
+<p>Population scoring records area-weighted density sums: <code dir="auto">P = Good + 0.5×Fair + 0.1×Marginal</code>, then <code dir="auto">Raw = P + 0.001×G</code>, where G is the geographic weighted score.
+Unavailable population uses the geographic fallback. Score hovers show recorded
+weighted contributions and diversity math; legacy results identify unavailable
+breakdowns.</p>
+<p>The candidate list and hover details show <strong>Adjusted score</strong> (used for ranking
+after cluster suppression) alongside <strong>Raw score</strong> (before suppression). This
+lets you distinguish a weaker signal prediction from a candidate that has been
+down-ranked because a better site is nearby. Suppression leaves signal-band
+counts unchanged.</p>
+<p>Three consequences fall straight out of this arithmetic and are worth carrying
+around:</p>
+<ul>
+<li><strong>The score is bounded.</strong> 360 rays × 63 points = 22,680 sample points, so the
+maximum possible score is 22,680 (everything Good) and the minimum is −2,268
+(everything None). These bounds apply only with the <strong>Geographic coverage</strong> objective.
+Population-graded scores use sampled people-per-pixel values and cannot be
+compared numerically with ungraded scores; neither is a count of distinct
+people served.</li>
+<li><strong>Unreachable ground is penalised, not ignored.</strong> A site with a good view in
+one direction and a mountain in the other is charged for the mountain. This is
+intentional: it prefers sites with all-round reach over sites with one
+spectacular corridor.</li>
+<li><strong>A “fair” point is worth half a “good” point, and ten “marginal” points are
+worth one “good” one.</strong> The weights are a stated editorial choice about what
+makes a site valuable, not a physical quantity.</li>
+</ul>
+<p>The result is also reported as four raw counts - Good / Fair / Marginal / None
+sample points - alongside the composite. Those counts are what to read when you
+want to know <em>why</em> one site beat another.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="water-bodies-and-coastline-attenuation">Water bodies and coastline attenuation</h3><a class="sl-anchor-link" href="#water-bodies-and-coastline-attenuation"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Water bodies and coastline attenuation”</span></a></div>
+<p>Sites overlooking large bodies of water (oceans, large lakes) can score deceptively
+high due to unobstructed line of sight, even when no users exist out on open water.
+Site Finder addresses this in two ways:</p>
+<ul>
+<li><strong>Water coverage value floor</strong> (default 10%): Covered water samples receive a fractional
+weight instead of the full 1.0 land weight. At 0%, water contributes no positive score;
+at 100%, water is treated identically to land.</li>
+<li><strong>Shoreline weighting</strong> (default enabled, 3.0 km falloff): Rather than a
+flat discount across all water, nearshore waters (harbors, bays, coastal waterways)
+retain near-full value, while open ocean coverage decays exponentially toward the
+floor:
+$$\text{weight}(d) = w_{\text{floor}} + (1 - w_{\text{floor}}) \cdot e^{-d / d_0}$$
+where $d$ is the distance to the nearest shoreline along the line-of-sight ray transect
+and $d_0$ is the configurable falloff distance.</li>
+</ul>
+<p>Water is detected using NLCD Open Water land-cover data (class 11), falling back to
+sea-level elevation (≤ 0 m) when land-cover tiles are not loaded.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="sample-spacing-matters-more-than-it-looks">Sample spacing matters more than it looks</h3><a class="sl-anchor-link" href="#sample-spacing-matters-more-than-it-looks"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Sample spacing matters more than it looks”</span></a></div>
+<p>Each ray uses a fixed 64-point profile stretched across the whole range,
+regardless of what that range is. At 5 km the sample points are 79 m apart; at
+20 km they are 317 m apart. The scan does not become finer when you scan closer,
+and it does not become coarser in a way that is flagged when you scan further.</p>
+<p>Likewise, rays are always 360 at 1° spacing. At 20 km, adjacent rays are 350 m
+apart at the outer edge. Site Finder samples a <em>sparse star</em>, not an area. It is
+a comparative instrument for ranking cells against each other, and it should not
+be read as a coverage map. That is what coverage is for.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-noise-floor-site-finder-assumes">The noise floor Site Finder assumes</h3><a class="sl-anchor-link" href="#the-noise-floor-site-finder-assumes"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The noise floor Site Finder assumes”</span></a></div>
+<p>Site Finder has its own transmitter and reference receiver configuration,
+independent of coverage’s Test Node. With the legacy preset, it uses a
+<strong>−100 dBm baseline scoring floor</strong>. Changing the reference receiver threshold
+changes that baseline. Evaluating the noise at thousands of radial sample points
+individually would be prohibitively expensive.</p>
+<p>However, candidate site locations themselves often differ wildly in ambient RF noise:
+a rooftop in a noisy downtown commercial district faces a much higher noise floor
+than an equivalent tower on a quiet forested ridgeline.</p>
+<p>To account for this, Site Finder provides the <strong>Environmental noise</strong> toggle under <strong>Advanced scan options</strong>:</p>
+<ul>
+<li><strong>Off (default)</strong>: every candidate is scored against the selected receiver
+threshold, −100 dBm in the legacy preset.</li>
+<li><strong>On</strong>: each candidate cell is sampled once - land cover (NLCD) over the
+configured local circle and context ring, population density (WorldPop) over the
+local circle - and the site’s external man-made noise power ($F_{am}$) is computed
+from ITU-R P.372 / Hagn/NTIA. The <strong>penalty</strong> that noise imposes on a real
+receiver, using the selected bandwidth and noise figure, is then added to that
+baseline. Candidates in noisy or densely
+populated areas end up with a higher floor, so signals must be stronger to reach
+the Good/Fair/Marginal thresholds, and quiet terrain is favoured.</li>
+</ul>
+<p>Both the sweep and per-node scores in the map’s Site Score tooltips use the
+same noise sampler. Their scores can differ because node-specific radio settings and
+sampling geometry differ from the candidate scan. The settings
+under <strong>Ambient Noise</strong> in the network configuration - sampling radii, land-cover
+weights, the population blend and reference density - apply here too.</p>
+<p>The optional <a href="/ridgecast/docs/reference/scientific-models/">P.372 atmospheric component</a>
+changes this sampling policy: noise is evaluated at each actual receiving point
+on CPU, using the frozen receiver inputs and compatible measured-floor override.
+Unavailable requested components produce unknown samples instead of successful
+coverage; the verified atmospheric range is 20–30 MHz. Leaving it disabled retains
+the candidate-origin proxy and historical defaults.</p>
+<p><strong>Three mechanisms, not one.</strong> Unintentional noise (ignition, power lines,
+switching supplies) fades to near-nothing by 900 MHz. On a shared band -
+902–928 MHz, 863–870 MHz, 433 MHz - two others take over: the in-band traffic of
+every other radio around, and desensitization of a poorly filtered receiver by
+the high-power licensed services next door. Both track development density the
+same way land cover does, so one sampling pass drives all three.</p>
+<p><strong>The spread stays useful across bands.</strong> Between a dense-urban and a forested
+candidate, the reference receiver’s floor moves about 10.6 dB at 146 MHz and about
+9.0 dB at 915 MHz - different mechanisms doing the work, comparable result.
+Expect it to reorder a shortlist, not merely break ties. Turning it on makes a
+scan slower and may download land-cover and population tiles.</p>
+<p><strong>Ranking is sounder than the absolute number.</strong> The in-band traffic figure is a
+seed calibrated to put dense urban near -111 dBm, not a measurement. Candidates
+are compared on equal terms, but do not read a candidate’s floor as what a
+receiver there would actually measure without checking it against one.</p>
+<p>See <strong><a href="/ridgecast/docs/concepts/link-budget-and-noise/">From transmit power to fade margin</a></strong> for how the
+environmental noise model works in detail, and why the reference receiver’s noise
+figure is what decides whether any of this is visible.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="3-where-in-the-cell-the-antenna-stands">3. Where in the cell the antenna stands</h2><a class="sl-anchor-link" href="#3-where-in-the-cell-the-antenna-stands"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “3. Where in the cell the antenna stands”</span></a></div>
+<p>A hexagonal cell 100 m across is not a point, and the highest ground in it can be
+several meters above the lowest. <strong>Site sampling strategy</strong> decides which point
+inside the cell the hypothetical antenna stands on:</p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Sampled base for the antenna height</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Height at Hex Center</strong> (default)</td>
+<td>a single elevation sample at the cell center</td>
+</tr>
+<tr>
+<td><strong>Average Height in Hex</strong></td>
+<td>the cell’s mean ground height, antenna at the center</td>
+</tr>
+<tr>
+<td><strong>Highest Point in Hex</strong></td>
+<td>the highest ground point found in the cell</td>
+</tr>
+<tr>
+<td><strong>Highest Point on Land Cover</strong></td>
+<td>the top of the tallest ground-plus-clutter in the cell</td>
+</tr>
+</tbody>
+</table>
+<p>The last two model <em>“put the tower on the best spot in this cell”</em> rather than on
+an arbitrary point in it, which is usually the honest question - you are not
+going to build on the exact centroid.</p>
+<p>The non-center strategies sample a 5×5 grid across the cell, keeping only the
+points that actually fall inside the hexagon, and pick from those. So they cost
+extra elevation lookups per cell, and they are less exact than the phrase
+“highest point” suggests: the true summit can sit between grid samples.</p>
+<p>The scan adds its selected transmitter height <code dir="auto">h</code> above the sampled base.
+The legacy preset uses <code dir="auto">h = 10 m</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Antenna elevation used by the scan</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Height at Hex Center</td>
+<td>Center ground elevation + h</td>
+</tr>
+<tr>
+<td>Average Height in Hex</td>
+<td>Mean sampled ground elevation + h</td>
+</tr>
+<tr>
+<td>Highest Point in Hex</td>
+<td>Highest sampled ground elevation + h</td>
+</tr>
+<tr>
+<td>Highest Point on Land Cover</td>
+<td>Highest sampled ground-plus-clutter elevation + h</td>
+</tr>
+</tbody>
+</table>
+<p>For example, with a 10 m transmitter height, 100 m ground plus 20 m canopy puts
+the land-cover strategy’s antenna at 130 m above sea level, not at the 120 m
+canopy top. It answers
+“how good could this cell be with a mast above that surface”; use it only when
+that mounting height is plausible.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="4-filtering-out-what-you-already-have">4. Filtering out what you already have</h2><a class="sl-anchor-link" href="#4-filtering-out-what-you-already-have"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “4. Filtering out what you already have”</span></a></div>
+<p><strong>Existing-coverage filtering</strong> takes the coverage your network already provides
+and <strong>skips every sample point already served</strong> at or above a cutoff SNR. Skipped
+points contribute nothing at all - not the positive of being covered, not the
+negative of being missed.</p>
+<p>The scan therefore ranks candidate sites by <strong>what they would add</strong>, not by their
+raw reach. A site in the middle of your existing footprint scores near zero
+however commanding its view is, which is exactly the ranking you want when
+choosing where to expand.</p>
+<p>Turn it on with <strong>Skip Existing Coverage</strong> in the Site Finder window. The
+<strong>Already Served At</strong> choice sets the cutoff to one of your network’s coverage
+color thresholds:</p>
+<ul>
+<li><strong>Marginal or better</strong> skips any usable coverage, so only true gaps score.</li>
+<li><strong>Fair or better</strong> (the default) still rewards sites that would strengthen
+weak Marginal fringes.</li>
+<li><strong>Good only</strong> also rewards sites that would strengthen Fair areas.</li>
+</ul>
+<p>Because the cutoff follows the network’s thresholds, “served” means the same
+thing it means on the coverage map.</p>
+<p>The comparison is made against the coverage currently on the map, binned to the
+coverage resolution, keeping the strongest SNR in each cell. It covers whichever
+nodes that coverage run included, so calculate coverage for the whole network
+first if you want to rank against all of it. With no coverage calculated,
+nothing is skipped. A scan started while coverage is still calculating skips
+only the part that has finished. The setting applies to the next scan; it does
+not rescore existing results. The FCC license overlay’s <strong>Site Finder score</strong>
+coloring honors it too. Scores shown for your existing nodes ignore it, because each
+node’s own coverage would otherwise hide it.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="5-refining-without-paying-for-it-everywhere">5. Refining without paying for it everywhere</h2><a class="sl-anchor-link" href="#5-refining-without-paying-for-it-everywhere"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “5. Refining without paying for it everywhere”</span></a></div>
+<p>Fine resolution over a whole map is quadratically expensive: halving the cell
+size quadruples the cell count. <strong>Recursive refinement</strong> avoids paying it
+everywhere.</p>
+<p>After a pass, the <strong>top ten cells by post-suppression score</strong> are subdivided and
+rescanned at <strong>half</strong> the resolution. Ten, not a percentile and not a threshold -
+and <em>post</em>-suppression deliberately, so the seeds are ten distinct local peaks
+rather than ten near-identical neighbours from the same plateau (§6).</p>
+<p>The subdivision is a seven-cell cluster: one child centered on the parent plus its
+six immediate neighbours. Together they cover the parent hexagon and extend
+slightly beyond its boundary.
+Adjacent parents overlap at their shared boundary children, which are
+deduplicated by grid coordinate. So each recursion level adds at most 70 cells,
+usually fewer - a bounded, cheap step regardless of how large the original scan
+was.</p>
+<p>A coarse pass therefore finds the <em>region</em> and a fine pass finds the <em>knoll</em>
+inside it, without a fine pass over the valley floor. Recursion is capped at 5
+levels, and the child resolution derives from the finished scan rather than from
+the resolution slider, which recursion never modifies.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="6-cluster-suppression-and-jealousy">6. Cluster suppression, and “jealousy”</h2><a class="sl-anchor-link" href="#6-cluster-suppression-and-jealousy"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “6. Cluster suppression, and “jealousy””</span></a></div>
+<p>One good ridge does not produce one good cell. It produces a blob of dozens of
+high-scoring cells that all see the same thing, and a top-ten list made of ten
+points along one ridge tells you nothing you did not already know.</p>
+<p><strong>Cluster suppression</strong> fixes that. Every site keeps its raw score unless a
+higher-scoring site sits within the <strong>cluster radius</strong> - counted in hex steps at
+that scan’s own resolution, default 3. (Because recursion halves the resolution,
+“3 cells” is a different physical distance at each tier, which is why tiers are
+suppressed independently: hex adjacency only means something within one
+resolution.)</p>
+<p>The whole rule, for one cell with raw score <code dir="auto">s</code>:</p>
+<div class="expressive-code"><link rel="stylesheet" href="/ridgecast/_astro/ec.w36nc.css"><script type="module" src="/ridgecast/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">for each better-scoring neighbour at distance d within the radius n:</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">    </span></span><span style="--0:#d6deeb;--1:#403f53">t        = 1 − d / (n + 1)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">    </span></span><span style="--0:#d6deeb;--1:#403f53">falloff  = t² · (3 − 2t)                    # smoothstep: 1 nearby → 0 at the edge</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">    </span></span><span style="--0:#d6deeb;--1:#403f53">gap      = (s_neighbour − s) / s_neighbour  # 0 for a tie, → 1 for a much better site</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">    </span></span><span style="--0:#d6deeb;--1:#403f53">contrast = gap + jealousy · (1 − gap)       # jealousy blends gap-proportional → 1</span></div></div><div class="ec-line"><div class="code">
+</div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">suppression = the largest falloff · contrast over all such neighbours</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">final score = s · (1 − suppression)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="for each better-scoring neighbour at distance d within the radius n:    t        = 1 − d / (n + 1)    falloff  = t² · (3 − 2t)                    # smoothstep: 1 nearby → 0 at the edge    gap      = (s_neighbour − s) / s_neighbour  # 0 for a tie, → 1 for a much better site    contrast = gap + jealousy · (1 − gap)       # jealousy blends gap-proportional → 1suppression = the largest falloff · contrast over all such neighboursfinal score = s · (1 − suppression)"><div></div></button></div></figure></div>
+<p>Three things fall out of that, and they are what you actually need:</p>
+<p><strong>Distance</strong> eases the effect smoothly, from full strength at an adjacent cell to
+zero just past the radius. The smoothness matters - a hard cutoff would draw
+visible rings. Only the <em>strongest single</em> suppressor applies, which keeps the
+result continuous where two peaks’ neighbourhoods meet.</p>
+<p><strong>Jealousy</strong> (0 to 1, default 0.75) sets <em>what it takes</em> to suppress a neighbour,
+interpolating linearly between the two ends:</p>
+<ul>
+<li><strong>At 0</strong>, <code dir="auto">contrast = gap</code>: suppression is proportional to the relative score
+gap. Real scans often score neighbouring cells within a fraction of a percent
+of each other, so this end barely changes the picture at all.</li>
+<li><strong>At 1</strong>, <code dir="auto">contrast = 1</code> regardless of gap: winner-take-all. <em>Any</em> better site
+within the radius suppresses this one by the full distance falloff, however
+small the gap. Only each neighbourhood’s single best cell keeps its score, so
+true peaks pop out of an otherwise uniform “goodish” plateau.</li>
+<li><strong>At 0.75</strong>, the default, a cell with a negligible gap is still suppressed to
+about three-quarters of the winner-take-all amount - closer to the aggressive
+end than the number suggests.</li>
+</ul>
+<p><strong>Exact ties survive together</strong> at any jealousy: neither is strictly better than
+the other, so neither suppresses. Cells scoring zero or less are left alone.</p>
+<p>Suppression is applied to a <strong>stored raw score</strong>, and recomputed from it. Moving
+the radius or jealousy sliders automatically re-clusters the existing results
+in a background worker without rescanning. Both the heatmap and Top 10 rankings
+update from the latest slider values; changes during a scan or export wait until
+it finishes. <strong>Restore scan values</strong> restores the completed scan’s captured
+values. Recursion tiers are suppressed independently of one another, because hex
+adjacency only means something within a single resolution.</p>
+<blockquote>
+<p><strong>What jealousy is not.</strong> It does not change which sites are good. It changes
+how aggressively near-equals are hidden so the good ones are visible. If you
+raise it and a site disappears, that site had a better neighbour.</p>
+</blockquote>
+<div class="sl-heading-wrapper level-h2"><h2 id="7-cpu-or-gpu">7. CPU or GPU</h2><a class="sl-anchor-link" href="#7-cpu-or-gpu"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “7. CPU or GPU”</span></a></div>
+<p>Site Finder offers two explicit quality modes:</p>
+<p>RidgeCast has an application-wide <strong>propagation model</strong> setting - <strong>ITM</strong>
+(Longley–Rice, the default) or <strong>terrain diffraction (P.1812-inspired)</strong>. That is
+the physics used to turn terrain into a path-loss number. Separately, Site Finder
+offers <strong>Full quality (CPU)</strong> and <strong>Fast (CPU + GPUs)</strong>.</p>
+<ul>
+<li><strong>Full quality</strong> evaluates every candidate with the selected CPU model and
+its captured settings. Selecting Fast never changes this full scan’s accuracy.</li>
+<li><strong>Fast</strong> uses free-space loss, three-edge knife-edge diffraction and a two-ray
+floor. CPU workers and available GPUs share this approximation and dynamically
+claim batches. It can run without a GPU; device failure uses the same fast CPU
+calculation. Fast requires compatible legacy Longley–Rice settings and
+supported radio/noise inputs. Other settings retain Full quality.</li>
+</ul>
+<p>Details of all three models are in <strong><a href="/ridgecast/docs/concepts/propagation-models/">Choosing a propagation
+model</a></strong>.</p>
+<p>Use Fast to explore an area, then validate promising candidates with Full quality
+and ordinary CPU Coverage and links. Fast is an approximation, and it can miss
+sites that full ITM would rank highly. An exhaustive Full quality scan remains
+available when that matters.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="8-making-a-scan-finish">8. Making a scan finish</h2><a class="sl-anchor-link" href="#8-making-a-scan-finish"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “8. Making a scan finish”</span></a></div>
+<p>Cost is driven almost entirely by <strong>how many cells there are</strong>, which grows
+linearly with the area scanned and quadratically as the resolution becomes finer -
+halving the cell size quadruples the count.</p>
+<p>Range behaves differently, and counter-intuitively. Because each ray always uses
+the same 64-point profile however far it reaches (§2), <strong>doubling the range does
+not double the work per cell</strong>. What it does do is spread the same 22,680 samples
+over four times the ground, and require terrain data over four times the area -
+so a longer range costs mostly in <em>downloads</em> on a cold cache, and in accuracy,
+rather than in computation.</p>
+<p>Site Finder ships three intent presets:</p>
+<table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Resolution</th>
+<th>Recursion</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Fast</strong></td>
+<td>200 m</td>
+<td>0</td>
+<td>A first look at a wide area</td>
+</tr>
+<tr>
+<td><strong>Balanced</strong></td>
+<td>100 m</td>
+<td>1</td>
+<td>With land-cover clutter</td>
+</tr>
+<tr>
+<td><strong>Detailed</strong></td>
+<td>30 m</td>
+<td>2</td>
+<td>With land-cover clutter</td>
+</tr>
+</tbody>
+</table>
+<p>The window also shows candidate-count, terrain-readiness and a compatible
+Full quality CPU runtime estimate. Fast is identified as not calibrated.
+The <a href="/ridgecast/docs/how-to/benchmark-this-computer/">application-wide benchmark</a> measures
+real CPU Coverage and CPU/GPU Site Finder work, sharing persistent calibration
+between both tools. Downloads are separate from measured computation time.</p>
+<p>Stopping an in-progress scan <strong>keeps everything computed so far</strong>: partial results
+are clustered and retained rather than discarded, so a scan that is taking too
+long can be stopped and read rather than abandoned.</p>
+<p>Scans run outside the UI thread and publish immutable result views assembled on
+workers. The desktop consumes the latest bounded preview instead of accumulating
+stale updates, keeping progress and map interaction independent of the full
+retained result set. Matching scans reuse decoded source caches; acquisition and
+missing inputs still add work.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="9-reading-and-sharing-the-results">9. Reading and sharing the results</h2><a class="sl-anchor-link" href="#9-reading-and-sharing-the-results"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “9. Reading and sharing the results”</span></a></div>
+<ul>
+<li><strong>Live vector overlays</strong> draw the scored cells on the map as they arrive.</li>
+<li><strong>Top-site ranking</strong> with click-to-center.</li>
+<li><strong>Fortuity</strong> is a “punches above its height” figure: the site’s score divided
+by the square of the cell’s average ground elevation in meters, where that
+average is the mean of the cell’s center and its six corners, floored at 1 m so
+a sea-level cell cannot divide by zero. Dividing by height <em>squared</em> penalises
+tall ground hard, which is the point - it surfaces modest hills that a raw
+ranking, which naturally favours mountains, would bury. It is shown on hover
+alongside the raw score and the average elevation it was computed from.</li>
+<li><strong>Population grading</strong> (optional) uses area-weighted density sums under Good
+samples fully, Fair at half and Marginal at a tenth, plus 0.001 times the
+geographic score as a tie-breaker. Unserved samples contribute through that
+geographic tie-breaker. These are comparative ranking values, not distinct
+people served; sampled ray sectors overlap.</li>
+<li><strong>JSON import/export</strong> retains original radio, model, sampling, and suppression
+assumptions. <strong>CSV and GeoJSON</strong> export ranked full, top-ten, or selected
+candidates, including raw scores, per-cell resolutions, and recorded origins.
+Refinement requires the original source inputs, coverage filter and frozen
+water geometry. JSON records water identity without embedding polygons; an
+unavailable original snapshot requires a new scan before refinement.
+Old imported files retain explicit unknown assumptions and origins. <strong>PNG
+rendering</strong> provides a visual summary for review and sharing.</li>
+</ul>
+<div class="sl-heading-wrapper level-h2"><h2 id="10-what-a-site-score-is-not">10. What a site score is not</h2><a class="sl-anchor-link" href="#10-what-a-site-score-is-not"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “10. What a site score is not”</span></a></div>
+<ul>
+<li><strong>It is not a coverage map.</strong> It is a sparse star of 360 rays sampled at 63
+points each. Use it to rank cells; use coverage to see what one of them
+actually reaches.</li>
+<li><strong>It is comparative, not absolute.</strong> A score of 8,000 means something relative
+to the other cells in the same scan and very little on its own.</li>
+<li><strong>It ignores ambient noise unless you ask it not to</strong> (§2). With <strong>Environmental
+noise</strong> (under <strong>Advanced scan options</strong>) off, urban and rural candidates of identical geometry score
+identically; with it on, the candidate-local penalty can materially reorder
+shared-band UHF results. Unintentional man-made noise alone is smaller there;
+shared-band traffic and receiver desense add separate terms (§2).</li>
+<li><strong>It does not know whether you can build there.</strong> Land ownership, access,
+power, backhaul, zoning, and whether the “highest point in hex” is somebody’s
+roof are all outside the model. Site Finder produces a shortlist for a human to
+investigate.</li>
+<li><strong>It does not predict links.</strong> A high-scoring cell has not been evaluated
+against your existing nodes. To answer that, model it as a node and calculate
+links - and see <strong><a href="/ridgecast/docs/concepts/network-analysis/">Network analysis</a></strong> for ranking
+candidates once you have.</li>
+<li><strong>The weights are an editorial choice</strong> (§2), as is fortuity’s division by the
+square of elevation. They are defensible, not derived.</li>
+</ul>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="scoring-details-for-maintainers">Scoring details for maintainers</h2><a class="sl-anchor-link" href="#scoring-details-for-maintainers"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Scoring details for maintainers”</span></a></div>
+<p>These are the exact rules behind the numbers above. Source:
+<code dir="auto">src/engine/site_finder.rs</code> and <code dir="auto">src/engine/site_assumptions.rs</code>.</p>
+<p><strong>Grade weights.</strong> Each of the 22,680 sample points is graded once against the
+captured Good / Fair / Marginal SNR thresholds and adds <code dir="auto">+1</code>, <code dir="auto">+0.5</code>, <code dir="auto">+0.1</code>
+(each times the sample’s water weight) or, for None, a flat <code dir="auto">−0.1</code>. The None
+penalty is <em>not</em> scaled by the water weight, so open water that cannot be
+reached still costs a full <code dir="auto">0.1</code>. <code dir="auto">SITE_SCORE_MAX</code> is 22,680 and
+<code dir="auto">SITE_SCORE_MIN</code> is −2,268.</p>
+<p><strong>Population blend and tie-break.</strong> With the <strong>Population</strong> objective selected and a
+population raster loaded, each graded sample also records its location and its
+annular area (radius × radial step × one degree). The three grade groups are
+summed with area weighting, and the stored score is</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">score = (Good + 0.5·Fair + 0.1·Marginal)  +  0.001 × geographic score</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="score = (Good + 0.5·Fair + 0.1·Marginal)  +  0.001 × geographic score"><div></div></button></div></figure></div>
+<p>where the three populations are the area-weighted sums per grade. The geographic
+score is therefore only a tie-breaker: it moves a population-graded score by
+at most about 22 points, and it matters only between candidates whose weighted
+population is otherwise nearly equal. If no population raster is loaded the
+geographic score is used unchanged.</p>
+<p><strong>Global hex grid.</strong> Candidate cells are cells of one pointy-top axial <code dir="auto">(q, r)</code>
+lattice anchored at latitude 0, longitude 0, with cell radius equal to the scan
+resolution. The projection is a plain affine map with fixed scales
+(111,320 m per degree of latitude; 111,320 × cos 45° m per degree of
+longitude), <em>not</em> <code dir="auto">cos(latitude)</code>. A latitude-dependent scale would shear the
+lattice by many cells a few hundred kilometres from the origin and make cells
+jitter. The consequence is that a cell’s east–west ground width is
+<code dir="auto">cos(latitude) / cos(45°)</code> of its nominal width: roughly nominal in the
+mid-latitudes, 1.41× at the equator and 0.71× at 60°. Cell outlines must come
+from the lattice (<code dir="auto">hex_cell_polygon</code>), not from a hexagon sized in meters.
+Every scan, refinement, coverage filter, and cluster-suppression lookup uses
+the same lattice, so they agree on which cell a point belongs to.
+<code dir="auto">scan_points_for_bounds</code> returns the cell centers inside a bounding box in
+ascending <code dir="auto">q</code>, then <code dir="auto">r</code>, order.</p>
+<p><strong>Refinement children.</strong> A refined cell is replaced by seven children at half
+the parent’s radius (<code dir="auto">SUBDIVISION_RESOLUTION_RATIO = 0.5</code>): one on the parent’s
+center and its six neighbours on the child lattice. Neighbouring parents share
+boundary children, which are de-duplicated by child-lattice coordinate.</p>
+<p><strong>Diversity (cluster-suppression) rules.</strong> Suppression is recomputed from the
+stored <code dir="auto">base_score</code>. Per resolution tier it builds a dense grid over the tier’s
+bounding box (or a hash map when the box would exceed 8,000,000 cells), then
+walks rings outward from each cell. For ring distance <code dir="auto">d</code> the falloff is the
+smoothstep of <code dir="auto">t = 1 − d/(radius+1)</code>; the walk stops as soon as the next ring’s
+falloff cannot beat the suppression already found. Cells with a score of zero
+or less, and a radius of 0, are left unchanged. The strongest single suppressor
+is kept and recorded (neighbour hex, distance, falloff, contrast) so score
+hovers can show the arithmetic.</p>
+<p><strong>Ranking list.</strong> The Top 10 list keeps the ten highest finite
+<em>post-suppression</em> scores (the helper caps any request at 100). Candidates with
+equal scores keep their input order, so the earlier result stays ahead.</p>
+<p><strong>The Fast model identity.</strong> A scan’s frozen assumptions store its model as a
+string: <code dir="auto">cpu</code> (Full quality) or <code dir="auto">fast_cpu_gpu_v1</code> (Fast). Older saved scans that
+say <code dir="auto">gpu</code> load as Fast. Any other value is rejected on load. The <code dir="auto">_v1</code> suffix is
+part of the saved format: changing the Fast arithmetic requires a new identity,
+so a retained scan is never silently re-interpreted. Fast evaluates all 360
+rays with the free-space, three-edge Deygout and two-ray model described in
+<a href="/ridgecast/docs/concepts/propagation-models/#5-the-fast-approximation">Choosing a propagation model</a>.
+CPU workers and each GPU claim unique candidate ranges from a shared counter,
+so a slow device only delays its own batch. A batch whose device fails is retried
+once with the identical CPU approximation, and results from a superseded scan
+generation are discarded. Where an SNR lands within 0.02 dB of a grade threshold,
+the canonical f32 CPU loss is used instead of the GPU value, so device rounding
+cannot change a grade.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="where-else-to-look">Where else to look</h2><a class="sl-anchor-link" href="#where-else-to-look"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Where else to look”</span></a></div>
+<ul>
+<li><strong><a href="/ridgecast/docs/concepts/coverage/">Coverage maps</a></strong> - confirming a shortlisted site properly.</li>
+<li><strong><a href="/ridgecast/docs/concepts/link-budget-and-noise/">From transmit power to fade margin</a></strong> - the bands
+Site Finder grades against, and the environmental noise model it can include.</li>
+<li><strong><a href="/ridgecast/docs/concepts/propagation-models/">Choosing a propagation model</a></strong> - including the GPU
+approximation the fast path uses.</li>
+<li><strong><a href="/ridgecast/docs/concepts/clutter-and-lidar/">Clutter, LiDAR, and canopy density</a></strong> - what the
+land-cover clutter option is charging for.</li>
+<li><strong><a href="/ridgecast/docs/concepts/network-analysis/">Network analysis</a></strong> - ranking candidate sites that are
+already modeled as nodes.</li>
+</ul>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/concepts/site-finder.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/ridgecast/docs/concepts/coverage/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Coverage maps</span></span></a><a href="/ridgecast/docs/concepts/network-analysis/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Network analysis</span></span></a></div></footer><div class="rc-snapshot-bar" data-testid="snapshot-bar"><span><strong>Development snapshot (0.5.0-dev)</strong>· revision <code>2b83064b</code> · <a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/concepts/site-finder.md">Canonical source on GitHub</a></span><span><a href="/ridgecast/">Home</a> · <a href="/ridgecast/download/">Install</a> · <a href="/ridgecast/examples/">Examples</a> · <a href="/ridgecast/docs/glossary/">Glossary</a> · <a href="/ridgecast/docs/reference/model-limitations/">Model limits</a></span></div></div></div></main></div></div></div></div></body></html>

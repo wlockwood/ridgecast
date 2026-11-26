@@ -1,0 +1,620 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Performance, optimizations and measured differences | RidgeCast</title><link rel="canonical" href="https://wlockwood.github.io/ridgecast/docs/reference/performance/"/><link rel="sitemap" href="/ridgecast/sitemap-index.xml"/><link rel="shortcut icon" href="/ridgecast/favicon.ico" type="image/x-icon"/><meta name="generator" content="Astro v7.4.12"/><meta name="generator" content="Starlight v0.43.1"/><meta property="og:title" content="Performance, optimizations and measured differences"/><meta property="og:type" content="article"/><meta property="og:url" content="https://wlockwood.github.io/ridgecast/docs/reference/performance/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><meta property="og:site_name" content="RidgeCast"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/ridgecast/_astro/print.C9eyqPGL.css" media="print"><style>:root{--rc-link-light:#005fa3;--rc-link-light-hover:#00477a;--rc-link-dark:#52bcff;--rc-link-dark-hover:#85d1ff;--rc-surface-light:#f6f8fa;--rc-surface-dark:#161a20;--rc-border-light:#d0d7de;--rc-border-dark:#2d333b;--rc-focus-color:var(--rc-link-dark);--sl-color-accent-low:#0b2b45;--sl-color-accent:#0098ff;--sl-color-accent-high:#66c4ff}:root[data-theme=light]{--rc-focus-color:var(--rc-link-light);--sl-color-accent-low:#e3f2fd;--sl-color-accent:#005fa3;--sl-color-accent-high:#003e6b;--sl-color-text-accent:var(--rc-link-light)}:root[data-theme=dark]{--sl-color-text-accent:var(--rc-link-dark)}:focus-visible{outline:2px solid var(--rc-focus-color);outline-offset:2px}.sl-markdown-content table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}.sl-markdown-content img{border-radius:.375rem;max-width:100%;height:auto}.rc-screenshot-link{text-decoration:none;display:block}.rc-screenshot-hint{color:var(--sl-color-gray-3);margin-top:.35rem;font-size:.8125rem;display:block}.rc-snapshot-bar{border:1px solid var(--sl-color-gray-5);background:var(--sl-color-bg-nav);border-radius:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1.25rem;margin-top:1.5rem;padding:.75rem 1rem;font-size:.875rem;display:flex}.rc-header-nav{align-items:center;gap:1rem;font-size:.9rem;font-weight:500;display:none}@media (width>=50rem){.rc-header-nav{display:flex}}.rc-header-nav a{color:var(--sl-color-text);border-radius:.25rem;padding:.25rem .4rem;text-decoration:none}.rc-header-nav a:hover,.rc-header-nav a[data-active],.rc-header-nav a[aria-current=page]{color:var(--sl-color-text-accent);text-underline-offset:.25rem;text-decoration:underline}
+</style><link rel="stylesheet" href="/ridgecast/_astro/index.agQ3Rch2.css"><script type="module" src="/ridgecast/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-pajnjz4f><div class="title-wrapper sl-flex" data-astro-cid-pajnjz4f><a href="/ridgecast/" class="site-title sl-flex" data-astro-cid-6rvad3va><img class="light:sl-hidden print:hidden" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-dark.BRnfdVUH.svg" width="128" height="128" data-astro-cid-6rvad3va><img class="dark:sl-hidden print:block" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-light.Bq1uDxhv.svg" width="128" height="128" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>RidgeCast</span></a><nav class="rc-header-nav" aria-label="Primary site navigation" data-astro-cid-pajnjz4f><a href="/ridgecast/" data-astro-cid-pajnjz4f>Home</a><a href="/ridgecast/download/" data-astro-cid-pajnjz4f>Install</a><a href="/ridgecast/examples/" data-astro-cid-pajnjz4f>Examples</a><a href="/ridgecast/docs/" data-active data-astro-cid-pajnjz4f>Docs</a></nav></div><div class="sl-flex print:hidden" data-astro-cid-pajnjz4f><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/ridgecast/_astro/Search.astro_astro_type_script_index_0_lang.BsEu1Ztu.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-pajnjz4f><div class="sl-flex social-icons" data-astro-cid-pajnjz4f><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="0a29d6i" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Site</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/download/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install &amp; Downloads</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/examples/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Examples</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Documentation index</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Start here</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/install-and-run/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install and run RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/visual-tour/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Visual tour</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/tutorials/plan-your-first-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Plan your first network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Basic and Advanced modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-companion-guides/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use the in-app companion guides</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Complete a task</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Build and edit networks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-and-configure-a-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create and configure a network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/navigate-and-edit-on-the-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Navigate and edit on the map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/configure-network-nodes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Configure network nodes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-radio-mobile-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import a Radio Mobile network</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Check links and coverage</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/evaluate-a-radio-link/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Evaluate a radio link</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/generate-and-export-coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Generate and export a coverage map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-coverage-reports/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create a node coverage report</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Find sites and test the network</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/find-and-validate-a-site/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Find and validate a candidate site</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/plan-a-repeater-chain/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propose a repeater chain</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-network-resilience/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Analyze network resilience</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-packet-delivery/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Estimate packet delivery</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Manage data and files</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Work offline and manage cached data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/register-local-raster-sources/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Register local terrain, surveys and land cover</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-fcc-amateur-data/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use FCC amateur-license data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-overlays-and-export-gis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import vector overlays and export GIS data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/share-an-interactive-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Share an interactive map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Publish a WorldPop mirror</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Configure and troubleshoot</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/troubleshoot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Troubleshoot RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/benchmark-this-computer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Benchmark this computer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/drive-ridgecast-from-an-ai-assistant/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Drive RidgeCast from an AI assistant</span></a></li></ul></details></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="8"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/glossary/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Glossary</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/model-limitations/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Model limitations</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/data-and-caching/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data, caches, mirrors &amp; offline</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/data-sources-and-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data sources and caches</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Controls and shortcuts</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/display-units/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Display units</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/nodes-and-systems/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Nodes and systems</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/map-views/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Map views</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/link-view-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Link View Settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/connectivity-priorities/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Connectivity priorities</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-result-cache/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Partial link result cache</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/shortnames/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Shortnames</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/propagation-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/scientific-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Optional scientific CPU models</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/interference-scenarios/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Co-channel interference scenarios</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/coverage-modes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network-analysis commands</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/files-and-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Files and interchange formats</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/import-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import formats and limits</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/lidar-source-catalog/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Editable LiDAR source catalog</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/terrain-subtile-access/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Terrain blocks, circles &amp; profiles</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/water-mask-provenance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Water sources and mask provenance</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/performance/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Performance &amp; measured differences</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed CPU &amp; GPU benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-qualification/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed-device qualification</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/site-finder-fast-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Fast Site Finder benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mcp-server/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MCP server</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Understand the models</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="9"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Concepts overview</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/propagation-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Choosing a propagation model</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/clutter-and-lidar/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Clutter, LiDAR, and canopy density</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-budget-and-noise/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>From transmit power to fade margin</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage maps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/site-finder/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Finding sites</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network analysis</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Project &amp; Developer</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="10"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-5-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.5.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-4-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.4.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/security/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Security policy</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/third-party-notices/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Third-party notices</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/propagation-model-decisions/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation model decisions (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/app-concurrency/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Application concurrency (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/contributing/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contributing (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/threat-model/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Threat model (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/review-protocol/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Collaborative review protocol (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/screenshots-checklist/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Screenshot checklist (Dev)</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#link-and-coverage-calculations" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Link and coverage calculations</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#map-layer-loading-after-panning-and-zooming" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Map-layer loading after panning and zooming</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#measured-differences" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Measured differences</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#fast-site-finder-compute" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Fast Site Finder compute</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#complete-lidar-compilation-experiment" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Complete LiDAR compilation experiment</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#why-low-utilization-can-accompany-a-long-wait" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Why low utilization can accompany a long wait</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#can-nvme-still-be-the-limiter" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Can NVMe still be the limiter?</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#optimizations-in-the-application" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Optimizations in the application</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#reuse-results-before-starting-expensive-preparation" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Reuse results before starting expensive preparation</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#share-decoded-rasters-and-freeze-each-calculations-inputs" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Share decoded rasters and freeze each calculation’s inputs</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#stream-and-overlap-lidar-builds-within-a-memory-budget" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Stream and overlap LiDAR builds within a memory budget</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#accelerate-lidar-finishing-without-discarding-evidence" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Accelerate LiDAR finishing without discarding evidence</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#keep-full-quality-and-fast-site-finder-separate" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Keep Full quality and Fast Site Finder separate</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#keep-progress-and-interactive-ranking-off-the-critical-ui-path" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Keep progress and interactive ranking off the critical UI path</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#calibrate-complete-workloads-and-explain-benchmark-blockers" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Calibrate complete workloads and explain benchmark blockers</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#calibration-file-and-selection-rules-for-maintainers" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Calibration file and selection rules (for maintainers)</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#performance-calibrationjson" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>performance-calibration.json</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#lidar-probes-and-cpugpu-selection" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>LiDAR probes and CPU/GPU selection</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#mixed-device-diagnostics" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Mixed-device diagnostics</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#further-work" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Further work</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/ridgecast/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#link-and-coverage-calculations" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Link and coverage calculations</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#map-layer-loading-after-panning-and-zooming" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Map-layer loading after panning and zooming</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#measured-differences" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Measured differences</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#fast-site-finder-compute" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Fast Site Finder compute</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#complete-lidar-compilation-experiment" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Complete LiDAR compilation experiment</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#why-low-utilization-can-accompany-a-long-wait" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Why low utilization can accompany a long wait</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#can-nvme-still-be-the-limiter" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Can NVMe still be the limiter?</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#optimizations-in-the-application" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Optimizations in the application</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#reuse-results-before-starting-expensive-preparation" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Reuse results before starting expensive preparation</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#share-decoded-rasters-and-freeze-each-calculations-inputs" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Share decoded rasters and freeze each calculation’s inputs</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#stream-and-overlap-lidar-builds-within-a-memory-budget" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Stream and overlap LiDAR builds within a memory budget</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#accelerate-lidar-finishing-without-discarding-evidence" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Accelerate LiDAR finishing without discarding evidence</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#keep-full-quality-and-fast-site-finder-separate" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Keep Full quality and Fast Site Finder separate</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#keep-progress-and-interactive-ranking-off-the-critical-ui-path" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Keep progress and interactive ranking off the critical UI path</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#calibrate-complete-workloads-and-explain-benchmark-blockers" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Calibrate complete workloads and explain benchmark blockers</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#calibration-file-and-selection-rules-for-maintainers" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Calibration file and selection rules (for maintainers)</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#performance-calibrationjson" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>performance-calibration.json</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#lidar-probes-and-cpugpu-selection" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>LiDAR probes and CPU/GPU selection</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#mixed-device-diagnostics" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Mixed-device diagnostics</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#further-work" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Further work</span></a></li></ul></nav></starlight-toc><script type="module" src="/ridgecast/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Performance, optimizations and measured differences</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><span id="performance-and-optimization"></span></p>
+<p>RidgeCast improves performance by reusing completed work, sharing decoded data,
+running independent jobs concurrently, and using GPU compute where the complete
+workload benefits. Full quality CPU propagation remains available independently
+of the faster approximation.</p>
+<p>LiDAR preparation shares a CPU pool sized to the available logical processors.
+Independent surface jobs and point-cloud blocks overlap within the configured
+RAM allowance; there is no fixed two-job or eight-tile ceiling. GPU finishing
+is selected only when matching saved calibration qualifies it. Full quality Site Finder uses
+CPU; Fast uses CPU plus the available GPUs with a matching approximate model.
+These are the current application choices; the experiments below also test
+configurations that production does not select.</p>
+<p>Here, <strong>LiDAR compilation</strong> means converting point returns into surface-height
+and ground-height rasters and their cached supporting files, the work shown as
+“Building LiDAR surfaces.” A build queue/slot permits one independent build to
+run at a time. <strong>Fast</strong> is an approximate radio-loss calculation; Full quality
+uses the selected propagation model. Their mechanisms are explained below.</p>
+<p>This page describes the implemented optimizations and the development-computer
+measurements recorded on <strong>2026-10-08</strong>, with map-layer measurements added on
+<strong>2026-10-13</strong> and a CPU-scaling smoke check added on <strong>2026-11-13</strong>. The measurements use synthetic inputs;
+they do not predict every survey or measure RF accuracy. Detailed benchmark
+reports linked below retain the tested scope, source identity and validation.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="link-and-coverage-calculations">Link and coverage calculations</h2><a class="sl-anchor-link" href="#link-and-coverage-calculations"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Link and coverage calculations”</span></a></div>
+<p>All-pairs link calculations share an unordered path’s terrain samples in bounded
+parallel chunks, then evaluate both radio directions independently. Categorical
+pixels and measured clutter retain their directional sampling at raster boundaries.
+Receiver-noise work
+and clutter-loss calculations also run on workers. Published links retain their
+source/destination order. Surface planning keeps its existing coarse-pruning and
+finer-clearance sample grids: a coarse rejection is not proof that the final
+full-resolution calculation would reject a link.</p>
+<p>Two-way coverage shares profile traversal and clutter preparation for TX and RX,
+while keeping directional propagation inputs and cache entries. Radial sweeps
+reuse a ray’s canopy prefixes. Clutter sampling reuses overlapping half-intervals
+only when their sample coordinates match exactly, preserving raster boundary
+behavior. Coverage folds equal-resolution node grids directly and reuses receiver
+noise evaluations within a stable land-cover revision.</p>
+<p>These changes have numerical regression coverage. Their application-wide speedup
+has not been measured; terrain availability, raster layout and model choice
+still affect runtime.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="map-layer-loading-after-panning-and-zooming">Map-layer loading after panning and zooming</h2><a class="sl-anchor-link" href="#map-layer-loading-after-panning-and-zooming"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Map-layer loading after panning and zooming”</span></a></div>
+<p>Authored vector overlays are culled, simplified and tessellated on a cancellable
+worker. Unchanged views reuse the prepared meshes; changes to the camera, source
+geometry or styling invalidate that snapshot. Very dense views limit display to
+50,000 line segments and 1,000 point markers and show a zoom-in notice. These
+display limits do not change the project geometry or GIS exports.</p>
+<p>The Network navigator only formats visible rows. Node-editor aiming choices are
+sorted in the background and reused until the network changes. GIS export
+captures shared data before its worker builds the export snapshot, and opening
+an exported file performs filesystem checks outside the UI thread. Link-result
+delivery applies at most eight queued calculation messages per frame, with
+at most 128 links in each link-result message.</p>
+<p>Tile Manager refreshes its status and merged inventory on a worker at most twice
+per second. Automatic land-cover prefetch also plans its tile intersections on
+a worker, with one such prefetch batch active at a time.</p>
+<p>Terrain, land cover and cached LiDAR have independent CPU rendering pools. Each
+pool uses <code dir="auto">(available logical processors - 1) / 3</code> workers, clamped to 1–16.
+On the tested 32-processor machine this gives ten workers per layer. Jobs remain
+bounded until their replies are accepted, and each layer accepts at most four
+texture uploads per frame. Basemap downloads keep their existing concurrency.</p>
+<p>Terrain rendering captures configuration and decoded local DEMs once per tile,
+avoiding shared configuration and raster-store locks for every sampled pixel.
+Source priority, NoData handling and vertical-offset arithmetic are preserved.
+Recent sampled tile colors survive panning and zooming within the existing
+16 MiB budget per layer; offscreen colors are evicted first. Returning to retained
+tiles recolors them without sampling again. Source/style changes still invalidate
+content, and viewport changes still cancel obsolete jobs. See <a href="/ridgecast/docs/reference/map-views/">Map views</a>.</p>
+<p>The <strong>2026-10-13 release-build</strong> probe used 36 adjacent zoom-15 tiles near
+47.37°N, 122.03°W, a synthetic decoded local DEM and land-cover data, and five
+warm trials per worker count. Medians on this computer were:</p>
+<table>
+<thead>
+<tr>
+<th>Scope</th>
+<th style="text-align: right">Original two-worker path</th>
+<th style="text-align: right">Updated ten-worker path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU sampling, water mask, shading and recoloring of 36 tiles</td>
+<td style="text-align: right">212.6 ms</td>
+<td style="text-align: right">15.0 ms</td>
+</tr>
+<tr>
+<td>Headless viewport fill at 60 Hz, including admission and CPU texture creation</td>
+<td style="text-align: right">306.3 ms</td>
+<td style="text-align: right">153.0 ms</td>
+</tr>
+</tbody>
+</table>
+<p>Capturing source data once reduced the two-worker CPU time to 61.7 ms. The
+updated renderer took 31.2 ms with four workers, 18.3 ms with eight, 12.0 ms with
+16, and 13.6 ms with 32. The default divides CPU capacity among the three
+overlays rather than assigning a full machine-sized pool to each one.</p>
+<p>The approximately 14× CPU improvement is not a desktop loading-speed claim:
+the headless viewport improved by approximately 2×. These probes exclude
+network downloads, disk decoding, native GPU upload/draw time and the live UI.
+Other terrain providers, raster sizes and simultaneous overlays can behave
+differently. The regression tests additionally verify recent-view reuse,
+bounded memory, cancellation, opacity changes and changed water geometry.</p>
+<p>Reproduce the manual probe with:</p>
+<div class="expressive-code"><link rel="stylesheet" href="/ridgecast/_astro/ec.w36nc.css"><script type="module" src="/ridgecast/_astro/ec.0vx5m.js"></script><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">cargo</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">test</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--release</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--lib</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">map_render_worker_benchmark</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--ignored</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--nocapture</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="cargo test --release --lib map_render_worker_benchmark -- --ignored --nocapture"><div></div></button></div></figure></div>
+<div class="sl-heading-wrapper level-h2"><h2 id="measured-differences">Measured differences</h2><a class="sl-anchor-link" href="#measured-differences"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Measured differences”</span></a></div>
+<p>The development computer has a Ryzen 9 9950X with 16 cores / 32 logical processors,
+an NVIDIA RTX 4070 Ti, integrated AMD Radeon Graphics, and a WD_BLACK SN850X NVMe.
+Both GPUs were exposed through Vulkan. Timings below are medians of five warm
+trials after an initial observation or warmup. Smaller times are better.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="fast-site-finder-compute">Fast Site Finder compute</h3><a class="sl-anchor-link" href="#fast-site-finder-compute"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Fast Site Finder compute”</span></a></div>
+<p>This comparison evaluates the <strong>same Fast approximation</strong> on every device:
+32 candidates, each with 360 rays and 64 terrain-profile points. The timed work
+includes input packing, scheduling, propagation, GPU transfers and readback. It
+excludes terrain/land-cover loading, origin sampling, candidate scoring, result
+publication, adapter initialization and UI.</p>
+<p>The CPU worker allowance configures the approximate CPU evaluator, including its
+fallback pool. During successful execution, “GPU only” assigns no candidates to
+CPU propagation; CPU still packs inputs, schedules work and manages transfers.
+A device failure may retry propagation on CPU. The allowance is a limit, not a
+claim that all those workers were busy.</p>
+<table>
+<thead>
+<tr>
+<th>Execution</th>
+<th style="text-align: right">CPU worker allowance</th>
+<th style="text-align: right">Median time (ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU only</td>
+<td style="text-align: right">1</td>
+<td style="text-align: right">143.247</td>
+</tr>
+<tr>
+<td>CPU only</td>
+<td style="text-align: right">4</td>
+<td style="text-align: right">38.193</td>
+</tr>
+<tr>
+<td>CPU only</td>
+<td style="text-align: right">8</td>
+<td style="text-align: right">21.601</td>
+</tr>
+<tr>
+<td>CPU only, best measured CPU configuration</td>
+<td style="text-align: right">16</td>
+<td style="text-align: right">16.245</td>
+</tr>
+<tr>
+<td>CPU only</td>
+<td style="text-align: right">32</td>
+<td style="text-align: right">17.266</td>
+</tr>
+<tr>
+<td>NVIDIA GPU only</td>
+<td style="text-align: right">32</td>
+<td style="text-align: right">2.946</td>
+</tr>
+<tr>
+<td>AMD GPU only</td>
+<td style="text-align: right">32</td>
+<td style="text-align: right">11.898</td>
+</tr>
+<tr>
+<td>Both GPUs</td>
+<td style="text-align: right">32</td>
+<td style="text-align: right">3.315</td>
+</tr>
+<tr>
+<td>CPU + NVIDIA</td>
+<td style="text-align: right">32</td>
+<td style="text-align: right">3.021</td>
+</tr>
+<tr>
+<td>CPU + AMD</td>
+<td style="text-align: right">32</td>
+<td style="text-align: right">7.956</td>
+</tr>
+<tr>
+<td>CPU + both GPUs</td>
+<td style="text-align: right">32</td>
+<td style="text-align: right">3.480</td>
+</tr>
+</tbody>
+</table>
+<p>For this fixture, CPU + both GPUs completed compute <strong>4.7 times faster</strong> than the
+best CPU-only configuration (16.245 / 3.480). NVIDIA alone was fastest, about
+<strong>5.5 times faster</strong> than that CPU baseline. All 175 measured trials across 35
+configurations had zero GPU-to-CPU fallback; the maximum CPU/GPU loss difference
+was below 0.0001 dB, where dB is the decibel unit used for radio loss.</p>
+<p>These are compute-stage results, <strong>not measured whole-scan speedups</strong>. If loading
+and scoring take most of a real scan, faster propagation improves only the
+remaining portion. This also does not compare Fast with full CPU ITM: those use
+different propagation models. See the <a href="/ridgecast/docs/reference/site-finder-fast-benchmark/">Fast compute benchmark</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="complete-lidar-compilation-experiment">Complete LiDAR compilation experiment</h3><a class="sl-anchor-link" href="#complete-lidar-compilation-experiment"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Complete LiDAR compilation experiment”</span></a></div>
+<p>Each trial builds six 1024×1024 surfaces with a 32-worker CPU allowance. Times
+include native compressed-point decoding, coordinate projection, raster
+finishing, required CPU evidence work, cache encoding/writes, manifest
+publication, reload and index insertion. Downloads and application-wide surface
+planning are excluded. Sparse and dense fixtures contain different numbers of
+returns per cell.</p>
+<table>
+<thead>
+<tr>
+<th>Execution</th>
+<th style="text-align: right">Concurrent build queues</th>
+<th style="text-align: right">Sparse median (s)</th>
+<th style="text-align: right">Dense median (s)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU only</td>
+<td style="text-align: right">1</td>
+<td style="text-align: right">0.689</td>
+<td style="text-align: right">2.411</td>
+</tr>
+<tr>
+<td>CPU only</td>
+<td style="text-align: right">2</td>
+<td style="text-align: right">0.426</td>
+<td style="text-align: right">1.695</td>
+</tr>
+<tr>
+<td>CPU only</td>
+<td style="text-align: right">3</td>
+<td style="text-align: right">0.350</td>
+<td style="text-align: right">1.104</td>
+</tr>
+<tr>
+<td>CPU + NVIDIA</td>
+<td style="text-align: right">2</td>
+<td style="text-align: right">0.483</td>
+<td style="text-align: right">1.766</td>
+</tr>
+<tr>
+<td>CPU + AMD</td>
+<td style="text-align: right">2</td>
+<td style="text-align: right">0.469</td>
+<td style="text-align: right">1.747</td>
+</tr>
+<tr>
+<td>CPU + both GPUs</td>
+<td style="text-align: right">3</td>
+<td style="text-align: right">0.363</td>
+<td style="text-align: right">1.176</td>
+</tr>
+</tbody>
+</table>
+<p>Three CPU queues reduced median elapsed time by <strong>18% for sparse surfaces and
+35% for dense surfaces</strong> compared with two. No tested GPU combination met the
+conservative 15% improvement requirement against the strongest measured CPU-only
+configuration at its worker allowance.</p>
+<p>That experimental recommendation compares against the best CPU-only queue count,
+including three queues. Production’s automatic selection is narrower: CPU/GPU
+calibration must have matching execution slots. These historical probes used
+one or two production slots. Even with
+two queues on both sides, the dense GPU combinations above were slower than
+CPU only (1.766 / 1.747 seconds versus 1.695 seconds).</p>
+<p>The three-queue result is a historical <strong>experiment</strong>, not a prediction for the
+current scheduler. Production now sizes concurrency from CPU capacity and the
+configured RAM allowance. Some larger experimental combinations were
+unavailable because they exceeded the benchmark’s scratch limit. See the
+<a href="/ridgecast/docs/reference/mixed-device-qualification/">complete qualification report</a>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="why-low-utilization-can-accompany-a-long-wait">Why low utilization can accompany a long wait</h2><a class="sl-anchor-link" href="#why-low-utilization-can-accompany-a-long-wait"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Why low utilization can accompany a long wait”</span></a></div>
+<p>A surface build has several stages with different resource needs. Reading and
+decompressing points, projecting coordinates, filling rasters, transferring GPU
+buffers, encoding files and publishing results do not all run simultaneously.
+Speeding up one stage helps only its share of elapsed time.</p>
+<p>CPU utilization is usually averaged over logical processors. One fully occupied
+logical processor on a 32-processor machine accounts for roughly 3% overall;
+serialized decoding can therefore be busy while the total looks low. The dense
+LiDAR experiment used about 1.0, 2.0 and 2.7 CPU-time equivalents with one, two
+and three build queues despite allowing 32 workers. This is process CPU seconds
+divided by elapsed seconds: 1.0 corresponds to one continuously busy logical
+processor, not a count of physical cores. Decode/reprojection averaged about
+0.41 seconds per dense build; adding workers within a build did not remove that
+serialized stage.</p>
+<p>A GPU utilization number also needs its engine and time interval. Rendering,
+compute, transfers and CPU-only periods can appear in different counters. A
+30% GPU reading alone cannot identify the stage delaying surface preparation.
+The useful comparison is completed, verified work per elapsed second.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="can-nvme-still-be-the-limiter">Can NVMe still be the limiter?</h3><a class="sl-anchor-link" href="#can-nvme-still-be-the-limiter"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Can NVMe still be the limiter?”</span></a></div>
+<p>Yes, particularly with cold files, many small files, snapshots, writes or
+competing activity. A fast drive does not eliminate file-system overhead or CPU
+decompression, and memory limits can prevent enough concurrent work to saturate
+the drive.</p>
+<p>The measured warm LiDAR fixtures did <strong>not</strong> show queue buildup on the monitored
+NVMe.
+Dense cohorts reported about 39 MiB of process read traffic, but the largest
+sampled physical NVMe read rate was below 4 KiB/s because the operating system
+served most reads from memory. Windows’ average disk queue-length counter counts
+outstanding requests averaged over each one-second sampling interval. For the
+dense run, those samples averaged 0.0045 requests and the highest sample was
+0.0072; fractional values mean the disk had no outstanding requests for most of
+the interval, rather than a queue of fractional requests at an instant. Average
+transfer latency was about 61 microseconds. These warm results do not establish
+cold-survey performance. Process I/O counters also include device traffic and
+cannot be treated as physical disk reads.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="optimizations-in-the-application">Optimizations in the application</h2><a class="sl-anchor-link" href="#optimizations-in-the-application"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Optimizations in the application”</span></a></div>
+<p>The mechanisms below are implemented. The tables above quantify only their
+stated benchmark scopes; the other benefits have no whole-workflow speedup
+measurement recorded here.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="reuse-results-before-starting-expensive-preparation">Reuse results before starting expensive preparation</h3><a class="sl-anchor-link" href="#reuse-results-before-starting-expensive-preparation"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Reuse results before starting expensive preparation”</span></a></div>
+<p>Persistent per-node Coverage grids let unchanged nodes reuse previous
+calculations, including across application restarts. Each node’s grid resolution
+depends on that node rather than the selected group, so adding a distant node
+does not invalidate every existing grid. Cache checks precede expensive terrain
+and LiDAR preparation. Persistent network-link results similarly avoid repeating
+unchanged link evaluations.</p>
+<p>Reuse requires matching radio/model inputs and source identity. Surface changes
+invalidate incompatible results. If Coverage used land-cover categories in place
+of requested measured LiDAR, a later calculation must retry LiDAR rather than
+treat that fallback as permanent. This reduces both compute and disk work while
+preserving the meaning of a cached prediction. See
+<a href="/ridgecast/docs/reference/data-sources-and-caches/">data sources and caches</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="share-decoded-rasters-and-freeze-each-calculations-inputs">Share decoded rasters and freeze each calculation’s inputs</h3><a class="sl-anchor-link" href="#share-decoded-rasters-and-freeze-each-calculations-inputs"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Share decoded rasters and freeze each calculation’s inputs”</span></a></div>
+<p>Site Finder retains the managed terrain and land-cover decoded caches instead
+of creating another full working set for each scan. Refinement retains the scan’s
+captured source and radio assumptions. Shared surface contexts also retain the
+prepared rasters needed by their calculation, with memory accounting that counts
+shared buffers once.</p>
+<p>This avoids repeated decompression and allocation and reduces disk reads. It
+also keeps settings changes from silently changing an existing scan’s radio and
+source configuration. Site Finder captures its water geometry and existing
+coverage baseline: water polygons arriving afterward affect a new scan, rather
+than rewriting the current scan or its refinement. These retained scan inputs
+are separate from cache-validity checks for a new calculation. Decoded cache
+misses and large data preparation still cost time and run on workers.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="stream-and-overlap-lidar-builds-within-a-memory-budget">Stream and overlap LiDAR builds within a memory budget</h3><a class="sl-anchor-link" href="#stream-and-overlap-lidar-builds-within-a-memory-budget"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Stream and overlap LiDAR builds within a memory budget”</span></a></div>
+<p>The native compiler streams bounded point batches and projects them on the
+shared CPU pool. Independent surface jobs, EPT tiles and COPC blocks can use the
+available workers together. Eligible multi-chunk LAZ files also use parallel
+decompression when its extra codec and point buffers fit; unsupported or
+oversized layouts retain a serial compatibility path.</p>
+<p>Concurrency follows the configured decoded-memory allowance, rather than a
+fixed 2 GiB preparation ceiling. Automatic memory management sizes that allowance
+from detected RAM and available headroom; a manual setting is respected.
+Admission includes retained rasters, encoded points, codec buffers, finishing
+scratch and output encoding. A large job or a small allowance can still reduce
+concurrency to one slot.</p>
+<p>All CPU stages share the same worker pool. A worker allowance is a capacity,
+not a promise that every core stays busy: a short final batch, serial file I/O,
+ordered publication, provider waits and memory pressure can leave workers idle.
+Provider connection and rate limits remain independent of CPU workers. Changed
+execution semantics invalidate old LiDAR calibration; wider jobs need matching
+new evidence before GPU finishing or calibrated timing estimates are selected.</p>
+<p>The <strong>2026-11-13 release-build smoke check</strong> prepared 100 local corridor products
+at distinct grid spacings, using the same small source throughout. Each case
+rebuilt and published its outputs. One observation per configuration gave:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right">CPU workers</th>
+<th style="text-align: right">Maximum concurrent jobs observed</th>
+<th style="text-align: right">Elapsed time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right">1</td>
+<td style="text-align: right">1</td>
+<td style="text-align: right">1.737 s</td>
+</tr>
+<tr>
+<td style="text-align: right">2</td>
+<td style="text-align: right">2</td>
+<td style="text-align: right">1.199 s</td>
+</tr>
+<tr>
+<td style="text-align: right">32</td>
+<td style="text-align: right">32</td>
+<td style="text-align: right">0.650 s</td>
+</tr>
+</tbody>
+</table>
+<p>All configurations produced identical decoded surface payload hashes. A final
+reopen reused all 100 products without rebuilding. Automatic memory admission
+allowed approximately 18.7 GiB on this computer; this was a limit, not measured
+RAM consumption. The source was repeatedly reused and the OS file cache was not
+flushed. This single-run fixture check verifies wider dispatch and output
+equivalence; it does not qualify throughput for dense surveys, cold storage,
+network acquisition or the live desktop.</p>
+<p>Reproduce it with:</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="bash"><code><div class="ec-line"><div class="code"><span style="--0:#82AAFF;--1:#3B61B0">cargo</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">test</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--release</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--lib</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#ECC48D;--1:#3B61B0">real_lidar_hundred_request_preparation_reuses_after_restart</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--ignored</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--nocapture</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">--test-threads=1</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="cargo test --release --lib real_lidar_hundred_request_preparation_reuses_after_restart -- --ignored --nocapture --test-threads=1"><div></div></button></div></figure></div>
+<p>The report is written to
+<code dir="auto">.feature-work/lidar-cpu-scaling-2026-11-13/hundred-request-preparation.json</code>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="accelerate-lidar-finishing-without-discarding-evidence">Accelerate LiDAR finishing without discarding evidence</h3><a class="sl-anchor-link" href="#accelerate-lidar-finishing-without-discarding-evidence"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Accelerate LiDAR finishing without discarding evidence”</span></a></div>
+<p>The GPU compiler accelerates numeric raster finishing, including surface/ground
+filling and bounded interpolation. Point decoding and coordinate projection
+remain CPU work. GPU upload/readback, cache compression and publication remain
+part of the complete job.</p>
+<p>CPU replay repeats the filling/interpolation decisions on the already decoded
+rasters. It reconstructs which neighboring cells support each filled cell,
+support distances, missing-data masks and reference elevations; it does not
+decode the point cloud again. GPU heights alone do not preserve the distinction
+between measured returns and inferred ground: an interpolated gap must not
+become observed ground and bypass the chosen ground-evidence policy. GPU results
+must preserve missing-data masks and stay within the compiler’s qualified 1 mm
+elevation tolerance. Encoded obstacle heights used for clutter must also remain
+consistent. Failed or unsupported device work falls back to CPU. On this machine
+the finishing stage was too small to offset transfers and required CPU replay.</p>
+<p>To supply calibration, open <strong>Settings → Performance &amp; Calibration…</strong> from an
+Advanced <strong>Top Menu Bar</strong>, select <strong>LiDAR preparation</strong>, keep <strong>CPU</strong> selected,
+include <strong>GPU</strong> when available,
+and start the benchmark after other calculations finish. Successful benchmark
+records feed automatic selection for matching production builds; ordinary
+calculations do not automatically run this comparison experiment. <strong>Stages and
+storage details</strong> shows measured scopes and unavailable reasons, while LiDAR
+build progress identifies the active backend/stage when available.</p>
+<p>Automatic GPU use requires a qualifying CPU baseline and at least five
+matching complete paired trials. The fastest matching warm CPU time divided by
+the slowest GPU time in those trials must be at least 1.15. Hardware, build,
+worker allowance, grid, return density, execution slots and storage scope must
+match. RidgeCast checks these scopes automatically: build
+means executable identity; grid includes dimensions and cell spacing; return
+density uses supported sparse/dense classes based on accepted return counts.
+The current probes cover square 256/1024/2048 grids at 0.9144 m spacing. Other
+geometry or an unknown density class does not qualify. Result details show the
+measured scopes, rather than a complete explanation of every production mismatch.
+Unmatched or noisy measurements keep CPU execution.
+This allows a different CPU/GPU ratio to produce a different decision without
+assuming the development computer’s result applies everywhere.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="keep-full-quality-and-fast-site-finder-separate">Keep Full quality and Fast Site Finder separate</h3><a class="sl-anchor-link" href="#keep-full-quality-and-fast-site-finder-separate"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Keep Full quality and Fast Site Finder separate”</span></a></div>
+<p><strong>Full quality (CPU)</strong> evaluates the captured propagation model, including full
+ITM when selected. <strong>Fast (CPU + GPUs)</strong> uses a separate versioned approximation:
+free-space loss, up to three knife-edge diffraction contributions and a two-ray
+loss floor. CPU workers and GPUs run matching Fast arithmetic. A Fast scan never
+mixes full ITM scores with approximate scores, and choosing Fast does not change
+the Full quality evaluator.</p>
+<p>Fast has a shared CPU worker pool and an independent queue for each initialized,
+distinct GPU exposed by the selected compute backend. Discovery prefers Vulkan
+and avoids counting the same physical card through several APIs. CPU work claims
+one candidate at a time; GPU queues claim batches of eight. Each queue claims
+more work as it finishes, which adapts allocation to device throughput without
+assuming a fixed CPU/GPU ratio.</p>
+<p>Completed batches publish promptly; final tie ordering remains stable. Near
+quality-grade boundaries, the matching CPU approximation resolves tiny GPU
+rounding differences. Device failures retry the same sampled batch on CPU using
+the same approximation. Unsupported Fast settings leave Full quality available.</p>
+<p>Dynamic allocation cannot remove the last slow batch already claimed by a
+device. The 32-candidate benchmark therefore favored the discrete GPU alone;
+using every CPU core and GPU does not guarantee the shortest elapsed time.
+Production Fast currently uses CPU plus available GPUs; automatic selection of
+the best device combination still needs wider and whole-scan benchmarks. See
+<a href="/ridgecast/docs/how-to/find-and-validate-a-site/">Site Finder choices and limitations</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="keep-progress-and-interactive-ranking-off-the-critical-ui-path">Keep progress and interactive ranking off the critical UI path</h3><a class="sl-anchor-link" href="#keep-progress-and-interactive-ranking-off-the-critical-ui-path"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Keep progress and interactive ranking off the critical UI path”</span></a></div>
+<p>Site Finder publishes immutable chunks of results through a mailbox retaining
+the latest update, avoiding a growing backlog when workers outpace display.
+The UI receives shared chunk handles rather than copying every candidate row.
+Neighborhood/Jealousy changes recompute ranking from retained base scores on
+workers, without repeating propagation. Superseded jobs check cancellation and
+discard obsolete publications.</p>
+<p>These changes improve responsiveness and avoid wasted work; they are not
+additional measured propagation speedups.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="calibrate-complete-workloads-and-explain-benchmark-blockers">Calibrate complete workloads and explain benchmark blockers</h3><a class="sl-anchor-link" href="#calibrate-complete-workloads-and-explain-benchmark-blockers"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Calibrate complete workloads and explain benchmark blockers”</span></a></div>
+<p>An Advanced <strong>Top Menu Bar</strong> provides <strong>Settings → Performance &amp; Calibration…</strong>
+and <strong>Tools → Benchmark this computer…</strong>. The Advanced <strong>Coverage Panel</strong> has
+<strong>Benchmark…</strong> in the estimate row, and the open Site Finder window has
+<strong>Benchmark this computer…</strong> in its footer. Active link, Coverage or Site Finder
+calculations block calibration; the dialog names the blocker and offers enabled
+navigation to its progress. This avoids timing competing application work while
+leaving the user a useful action.</p>
+<p>Propagation and LiDAR are measured separately. LiDAR measurements include cache
+writes, reload and publication, rather than timing only a shader. Bounded storage
+diagnostics compare file operations and compression without changing production
+compression policy or claiming to flush the OS cache. Hardware/build/model keys,
+worker sweeps and recorded unavailable combinations prevent unsupported
+extrapolation. The existing single-device propagation calibration does not yet
+qualify Fast mixed-device whole-scan estimates. See
+<a href="/ridgecast/docs/how-to/benchmark-this-computer/">benchmark this computer</a>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="calibration-file-and-selection-rules-for-maintainers">Calibration file and selection rules (for maintainers)</h2><a class="sl-anchor-link" href="#calibration-file-and-selection-rules-for-maintainers"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Calibration file and selection rules (for maintainers)”</span></a></div>
+<p>Source: <code dir="auto">src/performance.rs</code>, <code dir="auto">src/performance/lidar.rs</code>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="performance-calibrationjson"><code dir="auto">performance-calibration.json</code></h3><a class="sl-anchor-link" href="#performance-calibrationjson"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “performance-calibration.json”</span></a></div>
+<p>Saved benchmark results live in <code dir="auto">performance-calibration.json</code> in the per-user
+configuration directory, written atomically. It is a version 1 envelope around
+two lists:</p>
+<ul>
+<li><code dir="auto">measurements</code> - propagation calibrations, one per (machine, backend, work
+family, fixture version, propagation settings). A work family is Coverage ·
+Vertex Grid, Coverage · Radial Sweep, or Site Finder (complete 360-ray,
+64-point candidates). Coverage units and Site Finder candidates are never
+interchangeable.</li>
+<li><code dir="auto">lidar_measurements</code> - LiDAR probes (below).</li>
+</ul>
+<p>Limits: the file must be 1 MiB or smaller, with at most 128 propagation
+measurements and 64 LiDAR probes; a larger or newer-version file is rejected with
+an error and the app keeps working without calibration. When saving would exceed
+1 MiB, the oldest measurement of either kind is dropped until it fits.</p>
+<p>On load, records from another machine are discarded (machine identity is the
+computer name, CPU identifier, logical processor count, and a build string that
+includes the version, git hash, OS, architecture, debug/release and a SHA-256 of
+the executable, so any new build starts without calibration). LiDAR probes that
+carry no storage identity are kept only for the session that measured them.</p>
+<p>A propagation record is trusted only if it passes strict checks, because the
+file is user-editable: the fixture version matches (currently 2); it contains
+exactly the three fixed probes for its family (3 km at 50 m grids, 5 km at 100 m,
+10 km at 200 m; Site Finder probes have the ranges but no grid); each probe and
+the total ran for at least 0.1 s with finite, positive, plausible rates (at most
+10^12 units/s); the totals equal the sums of the probes; and the stored
+range/grid envelope equals the probes’. A record that fails is ignored, not
+repaired.</p>
+<p>Benchmark time budgets are 30 s (Quick) and 120 s (Extended), split evenly
+between the selected workloads.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="lidar-probes-and-cpugpu-selection">LiDAR probes and CPU/GPU selection</h3><a class="sl-anchor-link" href="#lidar-probes-and-cpugpu-selection"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “LiDAR probes and CPU/GPU selection”</span></a></div>
+<p>A probe is one measured workload class: grid side (256, 1024 or 2048 cells),
+spacing, sparse or dense returns, cohort of 1 or 6 jobs, one or two pipeline
+slots, worker count (1 to 64), GPU adapter name, storage identity, warm or
+first-use, compiler version (currently 2) and fixture version (currently 3). It
+holds up to 15 trials; each must have been correctness-verified against the CPU
+reference and have finite, positive times. Quick runs gather 5 warm trials per
+probe and Extended runs 7.</p>
+<p><code dir="auto">select_lidar_execution</code> is deliberately conservative and uses no vendor or
+utilisation heuristic:</p>
+<ol>
+<li>Only probes that are valid, from this exact machine and build, measured with
+a worker count no larger than the current allowance, and matching the work’s
+side, spacing, density class, cohort size (6 when six or more jobs remain,
+else 1), pipeline slots and storage identity are considered. Unknown density
+gives CPU and the reason <code dir="auto">UnknownWork</code>.</li>
+<li>The <strong>CPU choice</strong> needs at least <strong>5 warm trials</strong>, and a probe measured at
+the current worker allowance must exist; among qualifying probes the one with
+the lowest median CPU time sets the worker count and the time estimate
+(median, minimum and maximum scaled by the remaining jobs per cohort). Without
+it, the decision is <code dir="auto">InsufficientEvidence</code> and the allowance is used.</li>
+<li>The <strong>GPU choice</strong> also needs the work’s adapter to match, the probe’s warm
+state to match whether the device is ready, at least 5 trials that all have a
+GPU time, and <strong>fastest CPU time over slowest GPU time of at least 1.15</strong>.
+The fastest CPU time is taken from every matching warm probe,
+even one with fewer than 5 trials, so partial observations can veto a GPU
+gain. If several GPU probes qualify, the one with the lowest median GPU time
+wins. No adapter gives <code dir="auto">DeviceUnavailable</code>.</li>
+<li><strong>At run time</strong> a batch’s GPU use is suspended for the rest of the batch on
+any GPU failure or fallback, or once the median of the last 5 GPU completions
+is slower than the slowest qualifying CPU trial. Runtime observations never
+become calibration.</li>
+</ol>
+<div class="sl-heading-wrapper level-h3"><h3 id="mixed-device-diagnostics">Mixed-device diagnostics</h3><a class="sl-anchor-link" href="#mixed-device-diagnostics"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Mixed-device diagnostics”</span></a></div>
+<p><code dir="auto">benchmark_mixed</code> (<code dir="auto">src/performance/lidar/mixed.rs</code>) runs separate experiment
+cohorts, never used for selection: CPU-only at 1 to N slots, each adapter paired
+with a CPU lane, and, with two or more adapters, every device together. Inputs
+are bounded: grid side 256, 1024 or 2048; 1 to 128 jobs, more than the number of
+adapters; 5 to 15 warm trials; 1 to 64 workers. Lane <code dir="auto">n</code> starts with job <code dir="auto">n</code>
+and later jobs are taken from a shared counter, so faster lanes do more work.
+Each record has one first-use observation plus the warm trials, per-lane job
+timings, process counters, and an <code dir="auto">unavailable_reason</code> when it could not run;
+a failing scenario marks only its own record. The report states the host
+memory limit, the aggregate device limit and scratch limit it ran under. Host
+memory for builds is divided evenly across lanes.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="further-work">Further work</h2><a class="sl-anchor-link" href="#further-work"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Further work”</span></a></div>
+<p>The measurements support testing wider CPU build-slot counts and parallel
+decode/reprojection before investing further in LiDAR GPU finishing. Those tests
+need representative cached surveys, cold-file measurements, memory admission
+and a shared CPU budget across builds and inner loops.</p>
+<p>For Fast Site Finder, the next measurements should vary candidate counts, batch
+sizes, worker allowances and CPU/GPU combinations, and include preparation and
+scoring. A full-quality GPU propagation backend would require implementing and
+validating the complete model independently. Current GPU knife-edge diffraction
+does not provide full ITM. CPU Full quality preserves the selected complete
+propagation model; these performance measurements do not establish either
+mode’s real-world prediction accuracy.</p>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/reference/performance.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/ridgecast/docs/reference/water-mask-provenance/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Water sources and mask provenance</span></span></a><a href="/ridgecast/docs/reference/mixed-device-benchmark/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Mixed CPU &amp; GPU benchmark</span></span></a></div></footer><div class="rc-snapshot-bar" data-testid="snapshot-bar"><span><strong>Development snapshot (0.5.0-dev)</strong>· revision <code>2b83064b</code> · <a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/reference/performance.md">Canonical source on GitHub</a></span><span><a href="/ridgecast/">Home</a> · <a href="/ridgecast/download/">Install</a> · <a href="/ridgecast/examples/">Examples</a> · <a href="/ridgecast/docs/glossary/">Glossary</a> · <a href="/ridgecast/docs/reference/model-limitations/">Model limits</a></span></div></div></div></main></div></div></div></div></body></html>

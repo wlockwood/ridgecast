@@ -1,0 +1,850 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Controls and shortcuts | RidgeCast</title><link rel="canonical" href="https://wlockwood.github.io/ridgecast/docs/reference/controls-and-shortcuts/"/><link rel="sitemap" href="/ridgecast/sitemap-index.xml"/><link rel="shortcut icon" href="/ridgecast/favicon.ico" type="image/x-icon"/><meta name="generator" content="Astro v7.4.12"/><meta name="generator" content="Starlight v0.43.1"/><meta property="og:title" content="Controls and shortcuts"/><meta property="og:type" content="article"/><meta property="og:url" content="https://wlockwood.github.io/ridgecast/docs/reference/controls-and-shortcuts/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><meta property="og:site_name" content="RidgeCast"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/ridgecast/_astro/print.C9eyqPGL.css" media="print"><style>:root{--rc-link-light:#005fa3;--rc-link-light-hover:#00477a;--rc-link-dark:#52bcff;--rc-link-dark-hover:#85d1ff;--rc-surface-light:#f6f8fa;--rc-surface-dark:#161a20;--rc-border-light:#d0d7de;--rc-border-dark:#2d333b;--rc-focus-color:var(--rc-link-dark);--sl-color-accent-low:#0b2b45;--sl-color-accent:#0098ff;--sl-color-accent-high:#66c4ff}:root[data-theme=light]{--rc-focus-color:var(--rc-link-light);--sl-color-accent-low:#e3f2fd;--sl-color-accent:#005fa3;--sl-color-accent-high:#003e6b;--sl-color-text-accent:var(--rc-link-light)}:root[data-theme=dark]{--sl-color-text-accent:var(--rc-link-dark)}:focus-visible{outline:2px solid var(--rc-focus-color);outline-offset:2px}.sl-markdown-content table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}.sl-markdown-content img{border-radius:.375rem;max-width:100%;height:auto}.rc-screenshot-link{text-decoration:none;display:block}.rc-screenshot-hint{color:var(--sl-color-gray-3);margin-top:.35rem;font-size:.8125rem;display:block}.rc-snapshot-bar{border:1px solid var(--sl-color-gray-5);background:var(--sl-color-bg-nav);border-radius:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1.25rem;margin-top:1.5rem;padding:.75rem 1rem;font-size:.875rem;display:flex}.rc-header-nav{align-items:center;gap:1rem;font-size:.9rem;font-weight:500;display:none}@media (width>=50rem){.rc-header-nav{display:flex}}.rc-header-nav a{color:var(--sl-color-text);border-radius:.25rem;padding:.25rem .4rem;text-decoration:none}.rc-header-nav a:hover,.rc-header-nav a[data-active],.rc-header-nav a[aria-current=page]{color:var(--sl-color-text-accent);text-underline-offset:.25rem;text-decoration:underline}
+</style><link rel="stylesheet" href="/ridgecast/_astro/index.agQ3Rch2.css"><script type="module" src="/ridgecast/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-pajnjz4f><div class="title-wrapper sl-flex" data-astro-cid-pajnjz4f><a href="/ridgecast/" class="site-title sl-flex" data-astro-cid-6rvad3va><img class="light:sl-hidden print:hidden" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-dark.BRnfdVUH.svg" width="128" height="128" data-astro-cid-6rvad3va><img class="dark:sl-hidden print:block" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-light.Bq1uDxhv.svg" width="128" height="128" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>RidgeCast</span></a><nav class="rc-header-nav" aria-label="Primary site navigation" data-astro-cid-pajnjz4f><a href="/ridgecast/" data-astro-cid-pajnjz4f>Home</a><a href="/ridgecast/download/" data-astro-cid-pajnjz4f>Install</a><a href="/ridgecast/examples/" data-astro-cid-pajnjz4f>Examples</a><a href="/ridgecast/docs/" data-active data-astro-cid-pajnjz4f>Docs</a></nav></div><div class="sl-flex print:hidden" data-astro-cid-pajnjz4f><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/ridgecast/_astro/Search.astro_astro_type_script_index_0_lang.BsEu1Ztu.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-pajnjz4f><div class="sl-flex social-icons" data-astro-cid-pajnjz4f><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="0a29d6i" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Site</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/download/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install &amp; Downloads</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/examples/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Examples</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Documentation index</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Start here</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/install-and-run/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install and run RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/visual-tour/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Visual tour</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/tutorials/plan-your-first-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Plan your first network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Basic and Advanced modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-companion-guides/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use the in-app companion guides</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Complete a task</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Build and edit networks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-and-configure-a-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create and configure a network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/navigate-and-edit-on-the-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Navigate and edit on the map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/configure-network-nodes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Configure network nodes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-radio-mobile-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import a Radio Mobile network</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Check links and coverage</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/evaluate-a-radio-link/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Evaluate a radio link</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/generate-and-export-coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Generate and export a coverage map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-coverage-reports/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create a node coverage report</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Find sites and test the network</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/find-and-validate-a-site/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Find and validate a candidate site</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/plan-a-repeater-chain/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propose a repeater chain</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-network-resilience/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Analyze network resilience</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-packet-delivery/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Estimate packet delivery</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Manage data and files</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Work offline and manage cached data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/register-local-raster-sources/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Register local terrain, surveys and land cover</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-fcc-amateur-data/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use FCC amateur-license data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-overlays-and-export-gis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import vector overlays and export GIS data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/share-an-interactive-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Share an interactive map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Publish a WorldPop mirror</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Configure and troubleshoot</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/troubleshoot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Troubleshoot RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/benchmark-this-computer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Benchmark this computer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/drive-ridgecast-from-an-ai-assistant/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Drive RidgeCast from an AI assistant</span></a></li></ul></details></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="8"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/glossary/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Glossary</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/model-limitations/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Model limitations</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/data-and-caching/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data, caches, mirrors &amp; offline</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/data-sources-and-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data sources and caches</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Controls and shortcuts</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/display-units/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Display units</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/nodes-and-systems/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Nodes and systems</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/map-views/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Map views</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/link-view-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Link View Settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/connectivity-priorities/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Connectivity priorities</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-result-cache/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Partial link result cache</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/shortnames/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Shortnames</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/propagation-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/scientific-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Optional scientific CPU models</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/interference-scenarios/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Co-channel interference scenarios</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/coverage-modes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network-analysis commands</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/files-and-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Files and interchange formats</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/import-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import formats and limits</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/lidar-source-catalog/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Editable LiDAR source catalog</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/terrain-subtile-access/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Terrain blocks, circles &amp; profiles</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/water-mask-provenance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Water sources and mask provenance</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/performance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Performance &amp; measured differences</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed CPU &amp; GPU benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-qualification/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed-device qualification</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/site-finder-fast-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Fast Site Finder benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mcp-server/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MCP server</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Understand the models</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="9"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Concepts overview</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/propagation-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Choosing a propagation model</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/clutter-and-lidar/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Clutter, LiDAR, and canopy density</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-budget-and-noise/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>From transmit power to fade margin</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage maps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/site-finder/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Finding sites</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network analysis</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Project &amp; Developer</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="10"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-5-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.5.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-4-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.4.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/security/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Security policy</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/third-party-notices/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Third-party notices</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/propagation-model-decisions/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation model decisions (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/app-concurrency/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Application concurrency (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/contributing/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contributing (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/threat-model/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Threat model (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/review-protocol/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Collaborative review protocol (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/screenshots-checklist/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Screenshot checklist (Dev)</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#interface-mode-basic-and-advanced" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Interface mode (Basic and Advanced)</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#planning-workspace" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Planning workspace</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#floating-windows" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Floating windows</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#map-controls" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Map controls</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#save-and-recovery-controls" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Save and recovery controls</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#selection-behavior" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Selection behavior</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#map-tools" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Map tools</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#terrain-overlay-and-water" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Terrain overlay and water</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#coordinate-entry" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Coordinate entry</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#bulk-add-tags" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Bulk add tags</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#regex-mode" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Regex mode</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#table-columns-and-custom-attributes" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Table columns and custom attributes</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#undo-and-redo" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Undo and redo</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#appendix-why-the-menus-are-arranged-this-way" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Appendix: Why the menus are arranged this way</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#familiar-categories-with-a-place-for-radio-planning" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Familiar categories, with a place for radio planning</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#grouping-keeps-related-choices-together" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Grouping keeps related choices together</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#labels-explain-scope-and-what-happens-next" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Labels explain scope and what happens next</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#stable-commands-and-reversible-actions" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Stable commands and reversible actions</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#link-profile-workbench" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Link Profile workbench</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/ridgecast/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#interface-mode-basic-and-advanced" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Interface mode (Basic and Advanced)</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#planning-workspace" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Planning workspace</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#floating-windows" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Floating windows</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#map-controls" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Map controls</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#save-and-recovery-controls" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Save and recovery controls</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#selection-behavior" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Selection behavior</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#map-tools" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Map tools</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#terrain-overlay-and-water" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Terrain overlay and water</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#coordinate-entry" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Coordinate entry</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#bulk-add-tags" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Bulk add tags</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#regex-mode" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Regex mode</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#table-columns-and-custom-attributes" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Table columns and custom attributes</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#undo-and-redo" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Undo and redo</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#appendix-why-the-menus-are-arranged-this-way" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Appendix: Why the menus are arranged this way</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#familiar-categories-with-a-place-for-radio-planning" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Familiar categories, with a place for radio planning</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#grouping-keeps-related-choices-together" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Grouping keeps related choices together</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#labels-explain-scope-and-what-happens-next" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Labels explain scope and what happens next</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#stable-commands-and-reversible-actions" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Stable commands and reversible actions</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#link-profile-workbench" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Link Profile workbench</span></a></li></ul></nav></starlight-toc><script type="module" src="/ridgecast/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Controls and shortcuts</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><span id="controls-and-shortcuts"></span></p>
+<div class="sl-heading-wrapper level-h2"><h2 id="interface-mode-basic-and-advanced">Interface mode (Basic and Advanced)</h2><a class="sl-anchor-link" href="#interface-mode-basic-and-advanced"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Interface mode (Basic and Advanced)”</span></a></div>
+<p>Use the <strong>Basic | Advanced</strong> toggle on the right side of the menu bar or pick
+a mode in <strong>Settings → Application Preferences</strong>.</p>
+<ul>
+<li><strong>Basic</strong> (default until changed, with a one-time notice dialog for upgrading
+users) streamlines the interface around placing and grouping sites, adding
+nodes by coordinates, measuring paths with the Multi-Point Ruler, inspecting
+Link Profiles, and running TX, RX, or two-way coverage maps with
+<strong>Draft</strong>, <strong>Planning</strong>, or <strong>Detailed</strong> presets. Node details and editors
+show site identity, coordinates, groups, system profile, <strong>TX Power</strong>,
+<strong>Antenna Gain</strong>, and <strong>Antenna Height</strong>, while LiDAR controls, test-radio
+editing, and advanced analysis menus stay hidden. <strong>File → Export</strong> includes
+document and map exports and shortcuts to tools that export analysis results.</li>
+<li><strong>Advanced</strong> exposes every control and menu, including <strong>Edit test radio</strong>,
+the <strong>Analysis</strong> and <strong>Tools</strong> menus, Site Finder, FCC
+Amateur Licenses, vector and land-cover layers, LiDAR surface settings,
+hillshade and height references, custom attributes, directional patterns and
+tilt, range circles, propagation models, ambient noise, and Terrain &amp; Geodata
+settings.</li>
+<li><strong>Custom</strong> is available in <strong>Application Preferences → Interface mode</strong>.
+Open <strong>Window and panel levels</strong> to select <strong>Basic</strong> or <strong>Advanced</strong> for each
+surface. Surfaces without a saved level use Basic. Your choices are restored
+when you return to Custom.</li>
+</ul>
+<p>Both modes restore saved coverage settings, including test radio, direction,
+algorithm, and the selected comparison. A fresh project starts with
+<strong>TX</strong>, a waist-height test radio (3 ft / 0.9144 m), and <strong>Vertex Grid</strong> as the
+saved algorithm. With ITM, an eligible GPU drag preview uses <strong>Radial Sweep</strong>.
+Full calculations use the saved algorithm.</p>
+<p>The in-app guides for <strong>Coverage</strong>, <strong>Layers</strong>, the map, and the node editors
+account for the controls visible in their panels or windows. If coverage offers an additional terrain dataset, the button to enable
+it and try again is available in either mode. Switch to Advanced to manage
+terrain sources and restore missing-dataset prompts under <strong>Settings → Terrain &amp;
+Geodata Settings → Terrain Data Sources</strong>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="planning-workspace">Planning workspace</h2><a class="sl-anchor-link" href="#planning-workspace"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Planning workspace”</span></a></div>
+<p><strong>Network</strong> on the left keeps the site list above selected-site details and
+directional viable links. Sort by name, good links, or terrain elevation. Advanced adds Harmonic connectivity and the area and population Site score sorts. Filter by group (<strong>All Groups</strong>, <strong>Ungrouped</strong>, or a specific group), toggle <strong>By Group</strong> for collapsible group sections with batch <strong>Select</strong>, <strong>Enable</strong>/<strong>Disable</strong>, and <strong>Hide</strong>/<strong>Show</strong> actions, or open <strong>Groups…</strong> (<strong>Edit → Node Groups Manager…</strong>). Ctrl-click to select
+several sites, double-click a list row to center the map, or right-click a row
+for its actions (including the <strong>Groups</strong> submenu). <strong>Edit selected…</strong> supports single-site and bulk editing.
+The list and details scroll separately.</p>
+<p>In <strong>By Group</strong>, each shared site appears in all its groups and counts once in
+the selection. Click a group’s <strong>Select</strong> button to select its members. Hold
+<strong>Shift</strong> to add them to the current selection. Right-click a group name under
+<strong>Details</strong> for group selection, filtering, and membership actions.</p>
+<p>On a narrow window, use the <strong>Map</strong>, <strong>Network</strong>, and <strong>Coverage</strong> tabs to keep
+the map usable. Click the map or Tab to it to focus it. Use the arrow keys to pan and
+plus or minus to zoom. Enter opens actions for the center of the map.</p>
+<p><strong>Coverage</strong> on the right shows the eligible selected-site count and TX, RX,
+or Two-way direction. Both modes identify the hypothetical radio used at each
+cell. Advanced lets you edit it.
+Expand <strong>Edit test radio</strong> to adjust power, sensitivity, gain, height, or system
+loss. In both modes, <strong>Multi-site coverage</strong> appears with at least two eligible
+selected sites and offers strongest fade margin, best serving site, and
+redundancy. Advanced offers a <strong>Unique contribution of one site</strong> checkbox
+when exactly one eligible network radio is selected without amateur-license
+locations. The site count includes enabled, visible radios and selected
+amateur-license locations.</p>
+<p>Use <strong>Draft</strong>, <strong>Planning</strong>, or <strong>Detailed</strong>, then set <strong>Default evaluation radius</strong> and
+check the workload/time estimate. Advanced <strong>Calculation options</strong> includes hex
+radius, algorithm, the Radial Sweep angular step, and <strong>Reset all N range
+overrides</strong> for the entire network. The requested hex radius runs from center
+to corner. A radius of 50 m gives about 87 m between adjacent centers in the
+nominal projected grid. The calculation may use larger cells for large jobs.
+Population and calculation results follow the inputs. Coverage scrolls
+independently from Network.</p>
+<p>Open <strong>Layers</strong> on the map for basemap, terrain overlay, and coverage appearance.
+Basic offers <strong>Use Patterns (Colorblind)</strong> and <strong>Opacity</strong>. Advanced adds
+<strong>Blur Radius (Heatmap)</strong>, <strong>Min Cluster Size</strong>, <strong>Blend</strong>, detailed terrain
+appearance, land cover, amateur locations, vector layers, and cached LiDAR
+when enabled. <strong>Pin</strong> reserves space beside
+the map; <strong>Unpin</strong> floats the drawer; <strong>Close</strong> gives the space back. Visibility
+and pinning are remembered. A pinned drawer floats temporarily on smaller
+windows to preserve map space, then returns when the window is widened.
+The floating drawer grows and shrinks as sections open and close. Drag its
+side edges to adjust its width; scrolling begins only when its contents exceed
+the available window height.</p>
+<p>In Advanced, <strong>Layers → Data preparation</strong> remains available with overlays
+hidden. It contains <strong>Terrain &amp; Geodata Settings…</strong>, visible-area terrain/land-cover
+downloads, and <strong>Prepare Offline Area…</strong>. Provider selection and terrain source
+resolution belong in Terrain &amp; Geodata Settings, separate from display style.
+Use the map’s <strong>Fit</strong> menu to fit nodes, evaluation range, or visible coverage;
+the same commands remain in <strong>View</strong>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="floating-windows">Floating windows</h2><a class="sl-anchor-link" href="#floating-windows"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Floating windows”</span></a></div>
+<p>Workspace panels and substantial tools offer a <strong>Guide</strong> button for floating
+workflow help. New tool guides are on demand, with independent saved auto-show
+preferences; closing the tool also closes its guide. See
+<a href="/ridgecast/docs/how-to/use-companion-guides/">Use the in-app guides</a> for the full list.</p>
+<p>In Advanced, <strong>Settings → Performance &amp; Calibration…</strong> and <strong>Tools → Benchmark this computer…</strong>
+open the <a href="/ridgecast/docs/how-to/benchmark-this-computer/">computer benchmark</a>. If calculations
+are running, it names the blocking work and offers <strong>Show calculation progress</strong>
+or <strong>Show Site Finder</strong>. Start becomes available when that work finishes.</p>
+<p>The status bar at the bottom of the window shows <strong>Links</strong>, <strong>Coverage</strong>, and,
+only while it runs in Advanced, <strong>Ham links</strong>. Each readout keeps a fixed width, so the others
+do not shift as its text changes.</p>
+<ul>
+<li><strong>Links</strong> shows a progress meter with the percentage and estimated time left
+while links calculate. Otherwise it shows <strong>Calculated (N)</strong>, where N is the
+number of links, or <strong>Incomplete (N)</strong> when a calculation was stopped or
+interrupted before every link was recomputed.</li>
+<li><strong>Coverage</strong> shows node progress with an estimate, then <strong>Assembling map</strong>
+while the final map is built. Afterward it shows <strong>Ready</strong> when the current
+coverage is complete, or <strong>Idle</strong> when there is none.</li>
+<li><strong>Ham links</strong> tracks the background analysis of links between selected
+amateur-license locations. These are not links in your network.</li>
+</ul>
+<p>The document save status (for example <strong>Saved</strong>) appears after these readouts.
+Click the bottom-right download status, which reads <strong>Downloads: idle</strong> when
+idle, for <strong>Downloads</strong> and <strong>Work offline</strong>.</p>
+<p>Click <strong>Links</strong>, <strong>Coverage</strong>, or <strong>Ham links</strong> while its progress meter is
+visible to open <strong>Calculation Progress</strong>. The finished readouts (<strong>Calculated</strong>,
+<strong>Ready</strong>, <strong>Idle</strong>) are not clickable. To see the window again, start a
+recalculation from <strong>Analysis → Recalculate</strong> (Advanced) or <strong>Settings →
+Recalculate All Links &amp; Coverage</strong> (Basic), which opens it. <strong>Stop Calculations</strong> stops all
+three kinds of work that are currently active. <strong>Run in Background</strong> closes the
+window and lets the calculations continue. Use <strong>Previous nodes</strong> and
+<strong>Next nodes</strong> to see other coverage work on large networks.</p>
+<p>Floating windows grow and shrink vertically as sections open, results appear,
+or controls are hidden. Drag their side edges to adjust width. Scrolling begins
+when the contents exceed the available application-window height. Dialogs with
+bottom action rows keep those actions visible while their bodies scroll;
+exceptionally short windows allow the whole dialog to scroll so actions remain
+reachable. Plots, horizontal tables, and compact dropdown menus retain their
+own viewports.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="map-controls">Map controls</h2><a class="sl-anchor-link" href="#map-controls"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Map controls”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Control</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Select a node or amateur marker</td>
+<td>Click it</td>
+</tr>
+<tr>
+<td>Add an item to the selection</td>
+<td><strong>Control-click</strong></td>
+</tr>
+<tr>
+<td>Lasso-select</td>
+<td>Hold <strong>Control</strong> and drag a freeform region</td>
+</tr>
+<tr>
+<td>Append with the lasso</td>
+<td>Hold <strong>Control+Shift</strong> and drag</td>
+</tr>
+<tr>
+<td>Move a node</td>
+<td><strong>Shift-drag</strong> the node</td>
+</tr>
+<tr>
+<td>Edit a node or nodes</td>
+<td>Double-click the node or choose <strong>Edit selected…</strong>. See <a href="/ridgecast/docs/how-to/configure-network-nodes/">Configure network nodes</a></td>
+</tr>
+<tr>
+<td>Open Node Editor Guide</td>
+<td><strong>Edit → Node Editor Guide</strong> or <strong>Help → Node Editor Guide</strong>. Shows help beside an open editor, opens one node if the editor is closed, or opens the documentation if the network is empty.</td>
+</tr>
+<tr>
+<td>Clear the selection</td>
+<td>Click empty map space</td>
+</tr>
+<tr>
+<td>Replace selection with all non-hidden nodes, including offscreen nodes</td>
+<td><strong>Control+A</strong></td>
+</tr>
+<tr>
+<td>Replace selection with non-hidden nodes inside the map view</td>
+<td><strong>Control+Shift+A</strong></td>
+</tr>
+<tr>
+<td>Delete selected nodes</td>
+<td><strong>Delete</strong> or <strong>Edit → Delete Selected Nodes</strong></td>
+</tr>
+<tr>
+<td>Preview an unlinked pair</td>
+<td><strong>Control-click</strong> to select two radio nodes without an established link</td>
+</tr>
+<tr>
+<td>Open a link profile</td>
+<td>Right-click a link or provisional path → <strong>Show Link Profile</strong></td>
+</tr>
+<tr>
+<td>Open a context menu</td>
+<td>Right-click the map, a node, a link, or a Site Finder result</td>
+</tr>
+<tr>
+<td>Open Search</td>
+<td><strong>Edit → Search…</strong> or <strong>Control+F</strong> (<strong>Command+F</strong> on macOS)</td>
+</tr>
+<tr>
+<td>Undo the last network edit</td>
+<td><strong>Control+Z</strong></td>
+</tr>
+<tr>
+<td>Redo the last undone edit</td>
+<td><strong>Control+Y</strong> or <strong>Control+Shift+Z</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Menu shortcuts use <strong>Command</strong> on macOS. Pointer gestures for selection and
+lasso use the physical <strong>Control</strong> key. Text fields keep
+Delete, Select All, Undo, and Redo for text editing while focused. Search always
+opens and focuses its input, including when the Search window is already open.
+The menu bar does not provide native <strong>Alt+letter</strong> access keys; use the listed
+command shortcuts or open menus with the pointer.</p>
+<p>Deleting multiple nodes asks for confirmation. The confirmation applies to the
+nodes captured when requested, even if selection changes, and becomes invalid
+when another network replaces the document. Node deletion is undoable.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="save-and-recovery-controls">Save and recovery controls</h2><a class="sl-anchor-link" href="#save-and-recovery-controls"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Save and recovery controls”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Control</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Create an empty network</td>
+<td><strong>File → New Network</strong>, <strong>Control+N</strong></td>
+</tr>
+<tr>
+<td>Open a network, replacing the current document</td>
+<td><strong>File → Open Network…</strong>, <strong>Control+O</strong></td>
+</tr>
+<tr>
+<td>Save the current project; choose a location for an untitled document</td>
+<td><strong>File → Save</strong>, <strong>Control+S</strong></td>
+</tr>
+<tr>
+<td>Save to a different project file</td>
+<td><strong>File → Save As…</strong>, <strong>Control+Shift+S</strong></td>
+</tr>
+<tr>
+<td>Reopen the retained recovery-snapshot list</td>
+<td><strong>File → Recover Unsaved Work…</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The title’s <code dir="auto">*</code> and the persistent <strong>Unsaved changes</strong> status identify edits
+that differ from the last saved content. The status changes to <strong>Saving…</strong> while
+a save runs, <strong>Saved</strong> after the current content is saved, or <strong>Save failed</strong>
+when it fails. A new empty document shows <strong>Untitled</strong>. <strong>Recovery saved</strong> and
+<strong>Recovery failed</strong> report the independent recovery snapshot; recovery does not
+make the project file current. Hover the status for the destination or error.</p>
+<p>Before replacing or closing unsaved work, <strong>Save</strong> writes it and continues only
+after success, <strong>Don’t Save</strong> continues without saving it, and <strong>Cancel</strong> keeps
+it open. A canceled save-file chooser also keeps the document open.
+<strong>Closing RidgeCast…</strong> appears during shutdown cleanup.
+See <a href="/ridgecast/docs/how-to/create-and-configure-a-network/#save-and-recover-your-work">saving and recovery</a>.</p>
+<p>Selecting two nodes that do not have a calculated network link draws a dashed,
+terrain-aware provisional preview. It is visual guidance, not a persisted link
+result.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="selection-behavior">Selection behavior</h2><a class="sl-anchor-link" href="#selection-behavior"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Selection behavior”</span></a></div>
+<ul>
+<li><strong>Edit → Select All Non-Hidden Nodes</strong> and <strong>Select Non-Hidden Nodes in Map View</strong>
+replace the selection and exclude hidden nodes. Visible disabled nodes remain
+selectable for editing; solvers ignore them.</li>
+<li>Coverage uses selected enabled, visible radio nodes. An empty selection clears
+coverage; use <strong>Control+A</strong> to evaluate all eligible nodes.</li>
+<li>Route and throughput analyses require exactly two selected nodes.</li>
+<li><strong>Simulate Selected Node Failure</strong> requires one selected node.</li>
+<li><strong>Export Selected Nodes &amp; Links Only</strong> retains a link only when both endpoints
+are selected. It does not filter coverage or vector layers.</li>
+</ul>
+<div class="sl-heading-wrapper level-h2"><h2 id="map-tools">Map tools</h2><a class="sl-anchor-link" href="#map-tools"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Map tools”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Location</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add Node at Coordinates</td>
+<td><strong>Edit → Add Node at Coordinates…</strong></td>
+<td>Create a single node at specific latitude and longitude coordinates in decimal degrees or degrees-minutes-seconds (DMS) markup (e.g. <code dir="auto">45°57'10.00"N 123°56'18.73"W</code>), with or without hemisphere indicators.</td>
+</tr>
+<tr>
+<td>Bulk Add Nodes</td>
+<td><strong>Edit → Bulk Add Nodes by Coordinates…</strong></td>
+<td>Import spreadsheet rows with <a href="#table-columns-and-custom-attributes">Table Columns</a>, or extract nodes from text and logs using <a href="#bulk-add-tags">Tag Pattern</a> or <a href="#regex-mode">Regex</a>, and assign target group(s).</td>
+</tr>
+<tr>
+<td>Node Groups Manager</td>
+<td><strong>Edit → Node Groups Manager…</strong> or <strong>Groups…</strong> in <strong>Network</strong></td>
+<td>Create, rename, recolor, select, batch-toggle enable/visibility, filter, or delete user node groups.</td>
+</tr>
+<tr>
+<td>Multi-Point Ruler</td>
+<td>Empty map right-click context menu</td>
+<td><strong>Start Ruler Here</strong>, <strong>Add Ruler Point Here</strong>, <strong>Show Ruler Profile</strong>, and <strong>Clear Ruler</strong>. Click empty map space to extend the ruler, click a section to insert a point, or click an anchor to delete it. Drag anchors to move them. Each section shows its own distance. The second point opens the terrain profile.</td>
+</tr>
+<tr>
+<td>Independent Paths (Advanced)</td>
+<td><strong>View → Independent Paths for Two Selected Nodes</strong>, or right-click two selected nodes → <strong>Show Independent Paths</strong></td>
+<td>Draw up to three routes between two nodes that share no intermediate node. See <a href="/ridgecast/docs/reference/map-views/#independent-paths">Independent paths</a>. Clear a pinned pair from the map’s right-click menu.</td>
+</tr>
+<tr>
+<td>Main Viewport Guide</td>
+<td>Map header <strong>Guide</strong> button, <strong>Help → Main Viewport Guide</strong>, or <strong>View → Main Viewport Guide</strong></td>
+<td>Open a floating help window explaining map navigation, multi-selection, Shift-dragging, lasso, and shortcuts. See <a href="/ridgecast/docs/how-to/navigate-and-edit-on-the-map/">Navigate and edit on the map</a>.</td>
+</tr>
+<tr>
+<td>Tile Manager Mode (Advanced)</td>
+<td><strong>Tools → Tile Manager Mode</strong></td>
+<td>Inspect, select, and remove cached terrain, land-cover, and surface tiles on the map.</td>
+</tr>
+<tr>
+<td>Packet Delivery</td>
+<td><strong>File → Export → Analysis Results → Packet Delivery Results…</strong>. Advanced also offers <strong>Analysis → Packet Delivery…</strong> and shortcuts in the map’s right-click menu.</td>
+<td>Estimate the probability that a packet from an origin reaches a target point, a drawn target circle, or the whole network. See <a href="/ridgecast/docs/how-to/analyze-packet-delivery/">Analyze packet delivery</a>.</td>
+</tr>
+<tr>
+<td>Reports</td>
+<td><strong>File → Export → Analysis Results → Coverage Reports…</strong></td>
+<td>Rank radios by modeled area or estimated population covered and save a standalone HTML report. See <a href="/ridgecast/docs/how-to/create-coverage-reports/">Create coverage reports</a>.</td>
+</tr>
+<tr>
+<td>Find Best 5 Routes (Advanced)</td>
+<td>Select exactly two nodes, then right-click the map → <strong>Find Best 5 Routes</strong></td>
+<td>Compare routes by <strong>Fewer links</strong> or <strong>Most reliable</strong>. Both sites must qualify and links must be calculated.</td>
+</tr>
+<tr>
+<td>Site Finder</td>
+<td><strong>File → Export → Analysis Results → Site Finder Results…</strong>. Advanced also offers <strong>Analysis → Planning → Site Finder</strong>.</td>
+<td>Rank candidate radio locations in the visible area.</td>
+</tr>
+<tr>
+<td>Search (both modes)</td>
+<td><strong>Edit → Search…</strong> or <strong>Control+F</strong> (<strong>Command+F</strong> on macOS)</td>
+<td>Search locations, FCC records, coordinates, or RidgeCast nodes.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Search</strong> separates <strong>Location</strong> fields from the <strong>Node</strong> field. Textual
+location criteria and latitude/longitude are mutually exclusive. Callsign and
+name search the local FCC catalog, with location fields as filters. With both
+blank, an online street address or city lookup can send the entered street,
+city, state, and ZIP to the U.S. Census geocoder. Coordinates and state- or
+ZIP-only lookups use local data. Enter part of a node name or shortname to see
+suggestions, or run the search and use <strong>Previous results</strong> and <strong>Next results</strong>
+to page through all matches. Advanced adds FCC catalog management and the map
+overlay.</p>
+<p>The checked <strong>Tile Manager Mode</strong> command enters or leaves that mode. The map
+header also provides an exit. Selected tile details appear in pages of 25; use
+<strong>Previous</strong> and <strong>Next</strong> to navigate them. Selection and inventory preparation
+run in the background; deletion waits for the current selection to finish.
+The map prepares visible tile rectangles in the background and displays up to
+4,096 at once, with a zoom-in notice for denser views. Lasso, select-all, totals
+and deletion still apply to the full eligible inventory. Inventory and download
+states refresh in the background while the map remains available.
+<strong>Analysis → Recalculate</strong> offers <strong>All Links</strong>,
+<strong>Coverage for All Active Radio Nodes</strong>, and <strong>All Links and Coverage</strong>. These
+commands ignore selection; coverage includes enabled, non-hidden radio nodes.
+Running calculations disable these commands with an explanation. Basic has no
+Analysis menu; use <strong>Settings → Recalculate All Links &amp; Coverage</strong>, which runs
+both calculations for every enabled, non-hidden radio node.</p>
+<p>Both modes offer <strong>Application Preferences</strong> for display units, <strong>Network
+Frequency…</strong>, <strong>Fade Margin Settings</strong>, and <strong>Work Offline</strong>. The <strong>Best Unit
+Threshold (dB)</strong> in Fade Margin Settings requires Advanced. Switch to Advanced
+for <strong>Propagation</strong> in Application Preferences, <strong>Ambient Noise Settings</strong>,
+and <strong>Terrain &amp; Geodata Settings</strong> for cache and source configuration.</p>
+<p><strong>Help → User Guide</strong>, <strong>Getting Started</strong>, and <strong>Glossary</strong> open local bundled
+documentation (or checkout documentation during development) in the default
+viewer. <strong>About RidgeCast</strong> shows version and build information. Third-party
+license information is linked from the repository README.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="terrain-overlay-and-water">Terrain overlay and water</h2><a class="sl-anchor-link" href="#terrain-overlay-and-water"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Terrain overlay and water”</span></a></div>
+<p>Enable <strong>Terrain overlay</strong> in the map settings panel to shade the loaded terrain.
+Oceans and lakes show the basemap through in every terrain style, including
+contours. While online, detailed regional water polygons download in the
+background and persist for offline reuse. They preserve island holes; fractional
+shoreline transparency smooths pixel edges without inventing source detail.
+A valid regional tile containing no water keeps land visible.</p>
+<p>At overview zooms below 6, RidgeCast uses bundled Natural Earth polygons.
+Zooming beyond the regional source’s published detail limit reuses its parent
+tile. Missing regional data falls back to available cached land-cover classes
+and the bundled mask. <strong>Work Offline</strong>, download pause and cancel apply to water
+requests. Cached water belongs to the <strong>Map tiles</strong> budget and clear action.</p>
+<p>Transparency uses water classification, not an elevation threshold: land below
+sea level remains visible, and lakes above sea level are transparent. Elevations
+used for links, coverage, and terrain profiles stay unchanged. Contours are off
+by default; only enabled intervals are drawn. Contour lines
+are drawn about 1.5 pixels wide whatever the slope, so gentle valley floors get
+a thin line rather than a wide black band, and level ground has no line. When an
+interval’s lines would sit only a few pixels apart on steep ground, that
+interval fades out; enable a wider interval (such as 100 m) to keep lines there.</p>
+<p>The fallback uses <a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/">Natural Earth’s 1:10 million polygons</a>.
+Its generalized shorelines can omit small ponds, narrow rivers and tiny islands.
+Loaded regional or land-cover data refreshes the terrain overlay automatically.
+See <a href="/ridgecast/docs/reference/water-mask-provenance/">water sources and attribution</a>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="coordinate-entry">Coordinate entry</h2><a class="sl-anchor-link" href="#coordinate-entry"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Coordinate entry”</span></a></div>
+<p><strong>Add Node at Coordinates</strong> accepts separate latitude and longitude values, or
+a pair pasted into the Latitude field while Longitude is empty. The <strong>Paste</strong>
+button also accepts pairs. Use a comma, semicolon, slash, newline, or space
+between coordinates; a comma makes degrees/minutes/seconds pairs easier to read.</p>
+<p>Adding a node selects it and centers the map with nearby geographic context.
+The view shows roughly 5 km along its shorter edge, expanding up to about 20 km
+to include the nearest enabled, visible node within 8 km. Zoom accounts for the
+map’s size and latitude, independently of the coverage evaluation range.
+Bulk entry selects the new nodes and fits their positions with padding; even
+colocated nodes retain the minimum geographic context.</p>
+<table>
+<thead>
+<tr>
+<th>Format</th>
+<th>Example pair</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decimal degrees</td>
+<td><code dir="auto">45.8383, -120.333</code></td>
+</tr>
+<tr>
+<td>Decimal degrees with hemispheres</td>
+<td><code dir="auto">45.8383S, 120.333E</code></td>
+</tr>
+<tr>
+<td>Degrees and decimal minutes</td>
+<td><code dir="auto">45°30.5'N, 120°15.5'W</code></td>
+</tr>
+<tr>
+<td>Degrees, minutes, seconds</td>
+<td><code dir="auto">45°30'30"N, 120°15'30"W</code></td>
+</tr>
+<tr>
+<td>Colon or letter units</td>
+<td><code dir="auto">45:30:30, -120d15m30s</code></td>
+</tr>
+</tbody>
+</table>
+<p>Without hemisphere letters, enter latitude first, then longitude. <code dir="auto">N</code>/<code dir="auto">S</code>
+identify latitude and <code dir="auto">E</code>/<code dir="auto">W</code> identify longitude, so a labelled pair can be
+entered in either order, even if only one coordinate is labelled. Full names
+such as <code dir="auto">south</code> or <code dir="auto">west</code> also work, before or after the value. Southern
+latitudes and western longitudes become negative. An explicit sign must agree
+with the hemisphere: <code dir="auto">-45S</code> is valid; <code dir="auto">-45N</code> and <code dir="auto">+45S</code> are errors.</p>
+<p>Uppercase <code dir="auto">S</code> always means South. A lowercase <code dir="auto">s</code> after three angular components
+is a seconds unit, as in <code dir="auto">45d30m30s</code>; use <code dir="auto">S</code> or <code dir="auto">south</code> to make that coordinate
+southern. Unicode degree, prime, and minus (<code dir="auto">−</code>) marks are accepted. Decimal clipboard pairs
+can also be quoted, wrapped in brackets, or included in prose or JSON containing
+exactly two numbers.</p>
+<p>Latitude must be between −90 and 90, and longitude between −180 and 180.
+Minutes and seconds must be less than 60 and cannot be negative. Only the last
+component may include a decimal fraction. Invalid numbers, conflicting
+hemispheres, and malformed angular values are rejected instead of being used
+to place a node at an unintended location.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="bulk-add-tags">Bulk add tags</h2><a class="sl-anchor-link" href="#bulk-add-tags"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Bulk add tags”</span></a></div>
+<p><strong>Edit → Bulk Add Nodes by Coordinates…</strong> organizes bulk imports into four
+collapsible sections—<strong>Input Data</strong>, <strong>Parsing</strong>, <strong>Preview</strong>, and <strong>Node
+Groups</strong>—and supports three parsing modes: <strong>Table Columns</strong>, <strong>Tag Pattern</strong>,
+and <strong>Regex</strong>.</p>
+<ul>
+<li><strong>Large pastes</strong>: When pasted text exceeds 16 KB, 200 lines, or 2,000
+characters on a single line, <strong>Input Data</strong> automatically switches to a
+bounded read-only preview of the first 20 lines so the interface stays
+responsive. The background worker still parses every line in full.</li>
+<li><strong>Tag Pattern</strong>: Write a template using <code dir="auto">$tag</code> placeholders for coordinates
+and most scalar node settings. Open the <strong>Tag Picker</strong> section (collapsed by
+default) to filter tags and insert one at the cursor, or click <strong>Edit as
+Regex</strong> to expand the current template into <strong>Regex</strong> mode for direct edits.</li>
+</ul>
+<p><code dir="auto">$lat</code> and <code dir="auto">$long</code> (or <code dir="auto">$lon</code> / <code dir="auto">$lng</code>) are required. Each tag may be used
+<strong>once</strong> per pattern; <code dir="auto">$skip</code> is the exception and steps over columns you do
+not want. Values that a row leaves out simply keep the node default.</p>
+<p>Pattern compilation and input text scanning occur asynchronously on a background
+worker with exact revision caching. A brief “Parsing coordinates…” status is displayed
+while scanning large logs or datasets, during which the Add button remains disabled until
+the latest inputs have been completely parsed and validated.</p>
+<p>After adding a batch, the map fits the combined coverage evaluation ranges of
+the nodes created in that operation. Each node uses its imported range override
+or the network’s default range. Existing nodes and the current selection do not
+affect this automatic framing. A batch containing one node centers it on the map.</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Tags</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Position</td>
+<td><code dir="auto">$lat</code>, <code dir="auto">$long</code></td>
+</tr>
+<tr>
+<td>Identity</td>
+<td><code dir="auto">$name</code>, <code dir="auto">$shortname</code>, <code dir="auto">$group</code></td>
+</tr>
+<tr>
+<td>Classification</td>
+<td><code dir="auto">$node_type</code>, <code dir="auto">$marker_icon</code>, <code dir="auto">$system</code>, <code dir="auto">$enabled</code>, <code dir="auto">$hidden</code>, <code dir="auto">$backbone</code>, <code dir="auto">$risk_group</code></td>
+</tr>
+<tr>
+<td>Radio</td>
+<td><code dir="auto">$tx_power</code>, <code dir="auto">$rx_sensitivity</code>, <code dir="auto">$noise_figure</code>, <code dir="auto">$noise_bandwidth</code>, <code dir="auto">$noise_floor_mode</code>, <code dir="auto">$equipment_id</code>, <code dir="auto">$system_loss</code></td>
+</tr>
+<tr>
+<td>Antenna</td>
+<td><code dir="auto">$antenna_gain</code>, <code dir="auto">$antenna_height</code>, <code dir="auto">$antenna_height_ft</code>, <code dir="auto">$height_ref</code>, <code dir="auto">$directional</code>, <code dir="auto">$azimuth</code>, <code dir="auto">$azimuth_target</code>, <code dir="auto">$front_to_back</code>, <code dir="auto">$tilt</code></td>
+</tr>
+<tr>
+<td>Coverage</td>
+<td><code dir="auto">$range_km</code>, <code dir="auto">$range_mi</code>, <code dir="auto">$range_m</code>, <code dir="auto">$resolution</code>, <code dir="auto">$angular_resolution</code></td>
+</tr>
+<tr>
+<td>Structure</td>
+<td><code dir="auto">$skip</code></td>
+</tr>
+</tbody>
+</table>
+<p>Most tags accept aliases, so a pattern can be written with your own column
+headings - <code dir="auto">$latitude</code>, <code dir="auto">$lng</code>, <code dir="auto">$site_name</code>, <code dir="auto">$power</code>, <code dir="auto">$gain</code>, <code dir="auto">$height_ft</code>,
+and <code dir="auto">$antenna_height_agl</code> all work. Hover any tag in the picker for its unit,
+its accepted values, and its aliases.</p>
+<p>Notes on particular tags:</p>
+<ul>
+<li><code dir="auto">$system</code> accepts a system’s name or its ID. A value matching no system is
+reported after the import rather than applied.</li>
+<li><code dir="auto">$azimuth_target</code> names a node to keep the antenna aimed at, and resolves
+against nodes already in the network as well as other nodes in the same
+import.</li>
+<li><code dir="auto">$antenna_height_ft</code> and <code dir="auto">$range_mi</code> convert on import. Use them <em>instead of</em>
+their metric counterparts, not alongside them.</li>
+<li><code dir="auto">$risk_group</code> takes several failure domains separated by semicolons.</li>
+<li><code dir="auto">$group</code> (or <code dir="auto">$groups</code>) assigns the node to one or more node groups separated by semicolons; missing groups are created automatically.</li>
+<li>Yes/no tags accept <code dir="auto">true</code>/<code dir="auto">false</code>, <code dir="auto">yes</code>/<code dir="auto">no</code>, <code dir="auto">on</code>/<code dir="auto">off</code>, <code dir="auto">y</code>/<code dir="auto">n</code>, <code dir="auto">1</code>/<code dir="auto">0</code>.</li>
+</ul>
+<p>Three node settings have no tag, because they are structured rather than a
+single value: <strong>range circles</strong>, <strong>measured noise floors</strong>, and the
+<strong>azimuth lock by node ID</strong> (use <code dir="auto">$azimuth_target</code> and name the node instead).
+Set those with the node editor or with <strong>Edit N nodes</strong> after importing.</p>
+<p>In the tag and manual table-column pickers, <strong>Height reference</strong> requires
+Advanced. Existing patterns containing <code dir="auto">$height_ref</code> still parse in Basic.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="regex-mode">Regex mode</h3><a class="sl-anchor-link" href="#regex-mode"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Regex mode”</span></a></div>
+<p>Choose <strong>Regex</strong> to match records with a verbatim Rust regular expression
+without automatic whitespace or wildcard rewriting:</p>
+<ul>
+<li>Enter the expression directly without outer <code dir="auto">/.../</code> delimiters; <code dir="auto">^</code> and <code dir="auto">$</code>
+match line boundaries (multiline mode is always enabled).</li>
+<li>Toggle <strong>Case-insensitive (?i)</strong> and <strong>Dot matches newline (?s)</strong> to match
+across multi-line objects or mixed-case labels.</li>
+<li>Use named capture groups <code dir="auto">(?&lt;lat&gt;...)</code> and <code dir="auto">(?&lt;lon&gt;...)</code> (or <code dir="auto">(?P&lt;lat&gt;...)</code>,
+plus any optional tag name or alias such as <code dir="auto">(?&lt;name&gt;...)</code> or
+<code dir="auto">(?&lt;tx_power&gt;...)</code>), or omit named groups and use positional capture groups
+(group <code dir="auto">1</code> = latitude, group <code dir="auto">2</code> = longitude, optional group <code dir="auto">3</code> = name).
+Named capture groups also accept DMS and hemisphere coordinate text.</li>
+<li>Open <strong>Named Capture Groups</strong> (collapsed by default) to insert a
+<code dir="auto">(?&lt;tag&gt;...)</code> snippet at the cursor; a live capture summary lists the active
+bindings and flags any unrecognized named capture groups.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="table-columns-and-custom-attributes">Table columns and custom attributes</h3><a class="sl-anchor-link" href="#table-columns-and-custom-attributes"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Table columns and custom attributes”</span></a></div>
+<p>Paste a spreadsheet or delimited text and choose <strong>Table Columns</strong> (or click
+<strong>Switch to Table Columns</strong> when RidgeCast detects a delimited table with
+latitude and longitude headers). For example, paste this CSV to add two sites
+with contacts and site codes.</p>
+<div class="expressive-code"><link rel="stylesheet" href="/ridgecast/_astro/ec.w36nc.css"><script type="module" src="/ridgecast/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="csv"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">Name,</span><span style="--0:#C792EA;--1:#8844AE">Latitude,</span><span style="--0:#82AAFF;--1:#3B61B0">Longitude,</span><span style="--0:#919F9F;--1:#5F636F">Point of contact,</span><span style="--0:#ECC48D;--1:#3B61B0">Site code</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">Capitol Peak,</span><span style="--0:#C792EA;--1:#8844AE">45.8383,</span><span style="--0:#82AAFF;--1:#3B61B0">-120.333,</span><span style="--0:#919F9F;--1:#5F636F">"Morgan Lee, Facilities",</span><span style="--0:#ECC48D;--1:#3B61B0">0012</span></div></div><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">Beacon Ridge,</span><span style="--0:#C792EA;--1:#8844AE">46.1000,</span><span style="--0:#82AAFF;--1:#3B61B0">-121.5000,</span><span style="--0:#919F9F;--1:#5F636F">Sam Rivera,</span><span style="--0:#ECC48D;--1:#3B61B0">0042</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Name,Latitude,Longitude,Point of contact,Site codeCapitol Peak,45.8383,-120.333,&quot;Morgan Lee, Facilities&quot;,0012Beacon Ridge,46.1000,-121.5000,Sam Rivera,0042"><div></div></button></div></figure></div>
+<ol>
+<li>Check <strong>Separator</strong> and <strong>First row contains headers</strong>. RidgeCast suggests
+both and maps recognized headings—including common variants (<code dir="auto">lng</code>,
+<code dir="auto">site_name</code>, <code dir="auto">height_agl_ft</code>) and parenthetical units such as <code dir="auto">Latitude (deg)</code>,
+<code dir="auto">TX Power (dBm)</code>, and <code dir="auto">Antenna Height (ft)</code>—to node fields. For a table
+without headers, map <strong>Latitude</strong> and <strong>Longitude</strong> using the column
+dropdowns.</li>
+<li>Choose <strong>Custom attribute</strong> for a column to keep its values as text. The
+header supplies the attribute name, which you can edit. Enter a name for
+each attribute if the table has no headers. <strong>Keep Unmapped Headers as
+Attributes</strong> assigns all remaining named columns at once.</li>
+<li>Review the names, coordinates, captured settings, and attributes inside the
+<strong>Preview</strong> section, then choose <strong>Add Nodes</strong>. The import is one undo step.
+Find the imported values in <strong>Custom Attributes</strong> in each node’s editor, in
+<strong>Network → Details</strong>, and, in Advanced, in map hover tooltips (up to four
+attributes, each shortened to 48 characters).</li>
+</ol>
+<p>Attribute names must be unique within the mapping (clicking <strong>Keep Unmapped
+Headers as Attributes</strong> automatically numbers any duplicate headings). Blank
+attribute cells are omitted and codes such as <code dir="auto">0012</code> are kept as text. Comma,
+tab, semicolon, and pipe separators handle spaces around double-quoted cells,
+escaped <code dir="auto">""</code> quotes, multiline quoted cells, <code dir="auto">\r\n</code>/<code dir="auto">\n</code>/<code dir="auto">\r</code> line endings,
+literal quotes inside unquoted fields (such as <code dir="auto">45°57'10"N</code>), leading UTF-8
+byte-order marks (BOMs), and trailing blank cells. <strong>Whitespace</strong> splits on runs
+of spaces or tabs while keeping double-quoted fields intact. Latitude and
+longitude columns accept both decimal degrees and DMS/hemisphere coordinates.
+The <strong>Preview</strong> section counts skipped rows with line-numbered diagnostics (such
+as missing/invalid coordinates, unclosed quotes, or extra non-empty columns),
+and invalid numeric values in built-in node setting columns are reported after
+import rather than silently dropped. <strong>Apply to Tag Pattern</strong> converts a mapping
+of standard node fields into an editable <code dir="auto">$tag</code> template.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="undo-and-redo">Undo and redo</h2><a class="sl-anchor-link" href="#undo-and-redo"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Undo and redo”</span></a></div>
+<p><strong>Edit → Undo</strong> (<strong>Control+Z</strong>) and <strong>Edit → Redo</strong> (<strong>Control+Y</strong>) step through
+everything stored in the network file. The history holds the last 200 steps.</p>
+<p>Undo covers:</p>
+<ul>
+<li>Adding, duplicating, moving, editing, and deleting nodes, including bulk adds,
+bulk edits, bulk deletes, and hide/enable changes made from a context menu.
+Adding, renaming, removing, or finishing a custom attribute value records an
+undo step while the node editor is open. Other node edits are grouped as you
+work and recorded when the editor closes.</li>
+<li>Nodes created from Search results and from selected FCC amateur
+licences. A whole licence selection is one step.</li>
+<li>Radio Systems Manager changes: adding, duplicating, deleting, and editing a system.
+One gesture is one step; the change is recorded when the pointer is released
+and no field has keyboard focus, which is also when the network is re-solved.
+Dirty status and recovery capture include live field edits before that gesture
+settles.</li>
+<li>Node Groups Manager and group membership edits: creating, renaming,
+recoloring, or deleting node groups (including unlinking deleted groups from
+member nodes), toggling group membership from node editors or context menus,
+and assigning groups during bulk imports or network merges.</li>
+<li><strong>Network Frequency</strong>, <strong>Fade Margin Settings</strong> thresholds (including the Best Unit threshold), and <strong>Ambient Noise Settings</strong> (in-band traffic seeds, adjacent-band desense, and population density blending).</li>
+<li>Importing Radio Mobile units or networks, and the choices made in the import
+collision dialog.</li>
+<li>Merging another RidgeCast network file into the open one with
+<strong>File → Import → Merge Network…</strong>. The whole merge is one step.</li>
+<li>Clearing per-node coverage ranges, and shrinking coverage to fit.</li>
+<li>Authored coverage selections/order, algorithm, TX/RX direction, merge mode,
+Test Node profile (including its range/resolution), land cover, angular
+resolution, threshold, patterns, blur, cluster size, opacity, and blend mode.
+Pointer drags produce one history step. Display-only changes redraw retained
+coverage without recalculating RF paths. Removing a selected node restores
+its coverage selection with the node when undone.</li>
+<li>Importing, relinking, removing, styling, or changing storage/visibility of
+vector layers.</li>
+</ul>
+<p>Undo does not cross the operations that replace the whole document, because
+there is no earlier state left to return to. Each warns first, and each clears
+the history:</p>
+<ul>
+<li><strong>File → New Network</strong> and opening a network file.
+New, Load, Recent, Quit, native window close, and update installation share
+<strong>Save / Don’t Save / Cancel</strong> protection, including text still being edited.</li>
+<li>Accepting a downloaded node-source network with <strong>Use Imported Network</strong>.
+<strong>Import (Use Cache)</strong> / <strong>Import (Force Fresh)</strong> fetch first and leave the
+current document intact until acceptance; failed or empty imports retain it.</li>
+<li><strong>Compact Now</strong> in the node ID limit warning, which renumbers every node.</li>
+</ul>
+<p>Analysis output - coverage overlays, Site Finder results, routes, exports - is
+not part of the network file and is not undoable. Re-run the analysis instead.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="appendix-why-the-menus-are-arranged-this-way">Appendix: Why the menus are arranged this way</h2><a class="sl-anchor-link" href="#appendix-why-the-menus-are-arranged-this-way"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Appendix: Why the menus are arranged this way”</span></a></div>
+<p>The menu layout applies the principle of least surprise: start with the task
+you want to accomplish, then choose the command whose label describes its
+effect. Familiar categories, explicit scope, and opportunities to cancel help
+reduce surprises. This rationale draws on Nielsen’s principles of consistency,
+recognition, user control, and error prevention. See
+<a href="https://www.nngroup.com/articles/ten-usability-heuristics/">Nielsen’s usability heuristics</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="familiar-categories-with-a-place-for-radio-planning">Familiar categories, with a place for radio planning</h3><a class="sl-anchor-link" href="#familiar-categories-with-a-place-for-radio-planning"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Familiar categories, with a place for radio planning”</span></a></div>
+<p>RidgeCast uses the following order:</p>
+<table>
+<thead>
+<tr>
+<th>Menu</th>
+<th>The question it answers</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>File</strong></td>
+<td>What document or external file am I working with?</td>
+<td>New Network, Open Network…, Save, Import, Export</td>
+</tr>
+<tr>
+<td><strong>Edit</strong></td>
+<td>What network content or selection do I want to change?</td>
+<td>Undo, Add Node at Coordinates…, Radio Systems Manager, Node Groups Manager…, Delete Selected Nodes</td>
+</tr>
+<tr>
+<td><strong>View</strong></td>
+<td>How do I want to see or frame the network?</td>
+<td>Link coloring, node labels, Connection Weakness Overlay, Fit to Visible Coverage</td>
+</tr>
+<tr>
+<td><strong>Analysis</strong> (Advanced)</td>
+<td>What calculation or planning study do I want to run?</td>
+<td>Recalculate, Network Health, Routes, Failure &amp; Service Impact, Packet Delivery, Reports, Planning</td>
+</tr>
+<tr>
+<td><strong>Settings</strong></td>
+<td>What assumptions, sources, or preferences should apply?</td>
+<td>Network Frequency…, Ambient Noise Settings, Terrain &amp; Geodata Settings, Fade Margin Settings, Application Preferences, Performance &amp; Calibration…, Work Offline</td>
+</tr>
+<tr>
+<td><strong>Tools</strong> (Advanced)</td>
+<td>What supporting data operation or working mode do I need?</td>
+<td>Prepare Data for Offline Calculations…, FCC Amateur Licenses, Tile Manager Mode</td>
+</tr>
+<tr>
+<td><strong>Help</strong></td>
+<td>Where can I learn more or identify this installation?</td>
+<td>User Guide, Getting Started, Glossary, About RidgeCast</td>
+</tr>
+</tbody>
+</table>
+<p>File, Edit, View, and Help provide familiar anchors; Analysis gives radio
+planning its own home. Microsoft’s classic menu guidance recommends standard
+document menus while allowing categories based on an application’s tasks.
+That guide was written for Windows 7 and is historical guidance, rather than
+a specification for current Windows or every platform. See
+<a href="https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus#standard-menus">Microsoft’s menu organization guidance</a>.</p>
+<p>The boundaries follow the user’s intent, rather than whether the implementation
+does calculations:</p>
+<ul>
+<li><strong>View versus Analysis:</strong> <strong>View → Node Colors → Site Score (All Nodes)</strong>
+colors existing sites by a score; <strong>Analysis → Planning → Site Finder</strong>
+searches for candidate locations. Displaying a score can require computation,
+but its purpose is to interpret the map. A planning search asks for a new study.</li>
+<li><strong>Settings versus Analysis:</strong> <strong>Settings → Network Frequency…</strong> changes a
+saved network assumption; <strong>Analysis → Recalculate → All Links</strong> requests a
+solve. Changing an assumption can also trigger recalculation. Settings is not
+restricted to cosmetic or application-wide preferences: its <strong>Current Network</strong>
+group identifies network parameters separately from application preferences.</li>
+<li><strong>Settings versus File versus Tools:</strong> register a local terrain source in
+Settings, import or export a file through File, and prepare cached requirements
+through Tools. <strong>Prepare Data for Offline Calculations…</strong> checks the needs of
+selected tasks; it is not a general command to download an arbitrary map area.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="grouping-keeps-related-choices-together">Grouping keeps related choices together</h3><a class="sl-anchor-link" href="#grouping-keeps-related-choices-together"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Grouping keeps related choices together”</span></a></div>
+<p>New, Open, Save, and Save As are directly available in File. Format-specific
+commands live in Import and Export submenus. Undo and Redo come first in Edit.
+Analysis groups commands by the question being studied, such as routes or
+failure impact. Separators distinguish groups without adding another menu level.
+These choices apply Microsoft’s recommendations to group related commands and
+keep frequent commands out of unnecessary submenus. See
+<a href="https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus#guidelines">Microsoft’s menu guidelines</a>.</p>
+<p>Both modes offer <strong>File → Export → Interactive Map (HTML)…</strong>, <strong>Links to CSV…</strong>,
+<strong>geojson.io Link…</strong>, <strong>GIS Data…</strong>, <strong>Project Bundle…</strong>, and <strong>Coverage Image…</strong>. <strong>Analysis
+Results</strong> under the Export menu opens the tools that produce coverage reports,
+Site Finder exports, height-study GIFs, Packet Delivery results, and analysis
+tables. Link Profile also has an <strong>Export…</strong> menu in both modes. See
+<a href="/ridgecast/docs/how-to/share-an-interactive-map/">Share an interactive map</a>.</p>
+<p>For example, <strong>File → Open Network…</strong> replaces the current document after
+handling unsaved work; <strong>File → Import → Merge Network…</strong> adds content to it.
+Their different locations and verbs distinguish two operations that both read
+a RidgeCast network file. Likewise, <strong>Legacy Site List…</strong> imports node locations,
+not a coverage result.</p>
+<p>The menu bar exposes commands for the application as a whole. Map context menus
+provide actions at the clicked node or location. This distinction follows the
+modern Windows guidance that a context menu attaches secondary commands to a
+particular element. See <a href="https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/menus-and-context-menus">Microsoft’s menus and context menus guidance</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="labels-explain-scope-and-what-happens-next">Labels explain scope and what happens next</h3><a class="sl-anchor-link" href="#labels-explain-scope-and-what-happens-next"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Labels explain scope and what happens next”</span></a></div>
+<p>Scope matters more than brevity when similar commands affect different nodes.
+<strong>Select All Non-Hidden Nodes</strong> includes offscreen nodes; <strong>Select Non-Hidden
+Nodes in Map View</strong> is restricted to the viewport. Both allow disabled nodes to
+be selected for editing. <strong>Coverage for All Active Radio Nodes</strong> instead targets
+enabled, non-hidden radio nodes regardless of selection. See
+<a href="#selection-behavior">selection behavior</a>.</p>
+<p>Domain terms remain available alongside explanations: <strong>Long and Strong
+(Fortuity)</strong> describes the link-coloring idea before naming the metric, while
+<strong>Single-Node Failure Sweep (N-1)</strong> describes the study before its shorthand.
+<strong>Connection Weakness Overlay</strong> highlights nodes with few or weak incoming and
+outgoing links. For topology bottlenecks, use <strong>Analysis → Network Health →
+Critical Nodes / Articulation Points</strong>; for a failure scenario, use
+<strong>Analysis → Failure &amp; Service Impact</strong>.</p>
+<p>An ellipsis normally signals that a command needs further choices. <strong>Save As…</strong>
+asks for a destination; <strong>Best 5 Routes…</strong> opens the route-objective choices.
+<strong>Best Route</strong> runs with the current assumptions. <strong>About RidgeCast</strong> needs no
+ellipsis just because it opens a window, and submenu arrows already indicate
+another choice. This convention comes from
+<a href="https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus#using-ellipses">Microsoft’s guidance on ellipses</a>.
+It is a useful cue, not an absolute promise: <strong>Save</strong> may ask for a first filename,
+and <strong>Delete Selected Nodes</strong> asks for confirmation when several nodes are selected.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="stable-commands-and-reversible-actions">Stable commands and reversible actions</h3><a class="sl-anchor-link" href="#stable-commands-and-reversible-actions"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Stable commands and reversible actions”</span></a></div>
+<p>Commands with unmet prerequisites stay in place with an explanation on hover.
+For example, route commands require exactly two selected nodes, and
+<strong>Links to CSV…</strong> requires calculated links. Keeping unavailable commands visible preserves their location
+and makes prerequisites discoverable. Independent switches, such as <strong>Tile
+Manager Mode</strong>, use a checkmark; <strong>Normal Network View</strong> and <strong>Connection
+Weakness Overlay</strong> are mutually exclusive choices. These follow
+<a href="https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus#guidelines">Microsoft’s guidance on menu states</a>.</p>
+<p>Actions that could lose authored work have an escape route: document replacement
+offers <strong>Save / Don’t Save / Cancel</strong>, multiple-node deletion offers confirmation,
+and network edits can be undone. These protections apply Nielsen’s user-control
+and error-prevention principles; see <a href="https://www.nngroup.com/articles/ten-usability-heuristics/">the usability heuristics</a>,
+<a href="#save-and-recovery-controls">save and recovery</a>, and <a href="#undo-and-redo">undo and redo</a>.</p>
+<p>Keyboard shortcuts provide another route to common actions. Command replaces
+Ctrl on macOS, and editing keys belong to a focused text field while typing.
+RidgeCast uses a shared in-window menu bar: those shortcut substitutions do not
+make it a native macOS menu layout. Native <strong>Alt+letter</strong> menu access keys are
+also unavailable. The layout therefore adopts desktop conventions selectively;
+the controls documented above describe the behavior you can rely on.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="link-profile-workbench">Link Profile workbench</h2><a class="sl-anchor-link" href="#link-profile-workbench"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Link Profile workbench”</span></a></div>
+<p>Open <strong>Show Link Profile</strong> from a link’s context menu. A remains left and B remains right when selecting either direction’s budget. The persistent legend toggles drawing layers. <strong>View…</strong> changes Earth projection and equal scale, and <strong>Fit path</strong> resets pan/zoom. <strong>Inspector</strong> exposes <strong>Path</strong> and <strong>Heights</strong>, with scrolling below the plot on narrow windows. Both modes label each configured height as <strong>above ground</strong> or <strong>above surface</strong> and show ground and antenna elevations on endpoint hover. Advanced adds <strong>Inputs</strong>, detailed data-source information, surface elevation on hover, and the <strong>Details</strong> shortcut.</p>
+<p>Click the plot or edit <strong>Sample</strong> to inspect physical elevations and clearance. <strong>Go to limiting obstruction</strong> selects the smallest signed gap below the 60% boundary. <strong>Heights</strong> searches the retained path in finite steps, previews a proposal, and applies the request-owned nodes only. <strong>Control+Z</strong> undoes application. Missing noise leaves margin Unknown and clearance solving available. <strong>Refresh profile</strong> creates new retained inputs. Prior results are read-only while refreshing. <strong>Cancel preparation</strong>, <strong>Cancel search</strong>, and <strong>Close</strong> reject their late worker results. <strong>Export… → Copy profile CSV</strong> preserves physical elevations and separately names the projection-dependent <code dir="auto">drawn_ground_m</code>. <strong>Guide</strong> opens help and remembers its auto-show setting.</p>
+<p>See <a href="/ridgecast/docs/how-to/evaluate-a-radio-link/">Evaluate a radio link</a> for references, model limitations, and the complete workflow.</p>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/reference/controls-and-shortcuts.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/ridgecast/docs/reference/data-sources-and-caches/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Data sources and caches</span></span></a><a href="/ridgecast/docs/reference/display-units/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Display units</span></span></a></div></footer><div class="rc-snapshot-bar" data-testid="snapshot-bar"><span><strong>Development snapshot (0.5.0-dev)</strong>· revision <code>2b83064b</code> · <a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/reference/controls-and-shortcuts.md">Canonical source on GitHub</a></span><span><a href="/ridgecast/">Home</a> · <a href="/ridgecast/download/">Install</a> · <a href="/ridgecast/examples/">Examples</a> · <a href="/ridgecast/docs/glossary/">Glossary</a> · <a href="/ridgecast/docs/reference/model-limitations/">Model limits</a></span></div></div></div></main></div></div></div></div></body></html>

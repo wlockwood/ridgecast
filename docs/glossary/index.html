@@ -1,0 +1,459 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Glossary | RidgeCast</title><link rel="canonical" href="https://wlockwood.github.io/ridgecast/docs/glossary/"/><link rel="sitemap" href="/ridgecast/sitemap-index.xml"/><link rel="shortcut icon" href="/ridgecast/favicon.ico" type="image/x-icon"/><meta name="generator" content="Astro v7.4.12"/><meta name="generator" content="Starlight v0.43.1"/><meta property="og:title" content="Glossary"/><meta property="og:type" content="article"/><meta property="og:url" content="https://wlockwood.github.io/ridgecast/docs/glossary/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><meta property="og:site_name" content="RidgeCast"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/ridgecast/_astro/print.C9eyqPGL.css" media="print"><style>:root{--rc-link-light:#005fa3;--rc-link-light-hover:#00477a;--rc-link-dark:#52bcff;--rc-link-dark-hover:#85d1ff;--rc-surface-light:#f6f8fa;--rc-surface-dark:#161a20;--rc-border-light:#d0d7de;--rc-border-dark:#2d333b;--rc-focus-color:var(--rc-link-dark);--sl-color-accent-low:#0b2b45;--sl-color-accent:#0098ff;--sl-color-accent-high:#66c4ff}:root[data-theme=light]{--rc-focus-color:var(--rc-link-light);--sl-color-accent-low:#e3f2fd;--sl-color-accent:#005fa3;--sl-color-accent-high:#003e6b;--sl-color-text-accent:var(--rc-link-light)}:root[data-theme=dark]{--sl-color-text-accent:var(--rc-link-dark)}:focus-visible{outline:2px solid var(--rc-focus-color);outline-offset:2px}.sl-markdown-content table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}.sl-markdown-content img{border-radius:.375rem;max-width:100%;height:auto}.rc-screenshot-link{text-decoration:none;display:block}.rc-screenshot-hint{color:var(--sl-color-gray-3);margin-top:.35rem;font-size:.8125rem;display:block}.rc-snapshot-bar{border:1px solid var(--sl-color-gray-5);background:var(--sl-color-bg-nav);border-radius:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1.25rem;margin-top:1.5rem;padding:.75rem 1rem;font-size:.875rem;display:flex}.rc-header-nav{align-items:center;gap:1rem;font-size:.9rem;font-weight:500;display:none}@media (width>=50rem){.rc-header-nav{display:flex}}.rc-header-nav a{color:var(--sl-color-text);border-radius:.25rem;padding:.25rem .4rem;text-decoration:none}.rc-header-nav a:hover,.rc-header-nav a[data-active],.rc-header-nav a[aria-current=page]{color:var(--sl-color-text-accent);text-underline-offset:.25rem;text-decoration:underline}
+</style><link rel="stylesheet" href="/ridgecast/_astro/index.agQ3Rch2.css"><script type="module" src="/ridgecast/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-pajnjz4f><div class="title-wrapper sl-flex" data-astro-cid-pajnjz4f><a href="/ridgecast/" class="site-title sl-flex" data-astro-cid-6rvad3va><img class="light:sl-hidden print:hidden" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-dark.BRnfdVUH.svg" width="128" height="128" data-astro-cid-6rvad3va><img class="dark:sl-hidden print:block" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-light.Bq1uDxhv.svg" width="128" height="128" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>RidgeCast</span></a><nav class="rc-header-nav" aria-label="Primary site navigation" data-astro-cid-pajnjz4f><a href="/ridgecast/" data-astro-cid-pajnjz4f>Home</a><a href="/ridgecast/download/" data-astro-cid-pajnjz4f>Install</a><a href="/ridgecast/examples/" data-astro-cid-pajnjz4f>Examples</a><a href="/ridgecast/docs/" data-active data-astro-cid-pajnjz4f>Docs</a></nav></div><div class="sl-flex print:hidden" data-astro-cid-pajnjz4f><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/ridgecast/_astro/Search.astro_astro_type_script_index_0_lang.BsEu1Ztu.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-pajnjz4f><div class="sl-flex social-icons" data-astro-cid-pajnjz4f><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="0a29d6i" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Site</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/download/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install &amp; Downloads</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/examples/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Examples</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Documentation index</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Start here</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/install-and-run/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install and run RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/visual-tour/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Visual tour</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/tutorials/plan-your-first-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Plan your first network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Basic and Advanced modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-companion-guides/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use the in-app companion guides</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Complete a task</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Build and edit networks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-and-configure-a-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create and configure a network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/navigate-and-edit-on-the-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Navigate and edit on the map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/configure-network-nodes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Configure network nodes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-radio-mobile-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import a Radio Mobile network</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Check links and coverage</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/evaluate-a-radio-link/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Evaluate a radio link</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/generate-and-export-coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Generate and export a coverage map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-coverage-reports/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create a node coverage report</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Find sites and test the network</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/find-and-validate-a-site/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Find and validate a candidate site</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/plan-a-repeater-chain/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propose a repeater chain</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-network-resilience/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Analyze network resilience</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-packet-delivery/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Estimate packet delivery</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Manage data and files</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Work offline and manage cached data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/register-local-raster-sources/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Register local terrain, surveys and land cover</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-fcc-amateur-data/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use FCC amateur-license data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-overlays-and-export-gis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import vector overlays and export GIS data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/share-an-interactive-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Share an interactive map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Publish a WorldPop mirror</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Configure and troubleshoot</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/troubleshoot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Troubleshoot RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/benchmark-this-computer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Benchmark this computer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/drive-ridgecast-from-an-ai-assistant/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Drive RidgeCast from an AI assistant</span></a></li></ul></details></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="8"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/glossary/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Glossary</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/model-limitations/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Model limitations</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/data-and-caching/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data, caches, mirrors &amp; offline</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/data-sources-and-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data sources and caches</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Controls and shortcuts</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/display-units/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Display units</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/nodes-and-systems/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Nodes and systems</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/map-views/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Map views</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/link-view-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Link View Settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/connectivity-priorities/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Connectivity priorities</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-result-cache/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Partial link result cache</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/shortnames/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Shortnames</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/propagation-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/scientific-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Optional scientific CPU models</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/interference-scenarios/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Co-channel interference scenarios</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/coverage-modes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network-analysis commands</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/files-and-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Files and interchange formats</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/import-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import formats and limits</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/lidar-source-catalog/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Editable LiDAR source catalog</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/terrain-subtile-access/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Terrain blocks, circles &amp; profiles</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/water-mask-provenance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Water sources and mask provenance</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/performance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Performance &amp; measured differences</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed CPU &amp; GPU benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-qualification/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed-device qualification</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/site-finder-fast-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Fast Site Finder benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mcp-server/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MCP server</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Understand the models</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="9"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Concepts overview</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/propagation-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Choosing a propagation model</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/clutter-and-lidar/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Clutter, LiDAR, and canopy density</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-budget-and-noise/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>From transmit power to fade margin</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage maps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/site-finder/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Finding sites</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network analysis</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Project &amp; Developer</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="10"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-5-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.5.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-4-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.4.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/security/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Security policy</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/third-party-notices/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Third-party notices</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/propagation-model-decisions/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation model decisions (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/app-concurrency/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Application concurrency (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/contributing/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contributing (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/threat-model/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Threat model (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/review-protocol/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Collaborative review protocol (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/screenshots-checklist/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Screenshot checklist (Dev)</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#start-here-the-six-words-everything-else-uses" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Start here: the six words everything else uses</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#elevation-and-surface-data" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Elevation and surface data</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#formats-projections-and-gis" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Formats, projections, and GIS</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#land-cover-population-and-licensing-data" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Land cover, population, and licensing data</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#propagation-and-rf-radio-frequency" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Propagation and RF (radio frequency)</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#ridgecast-specific-terms" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>RidgeCast-specific terms</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#where-else-to-look" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Where else to look</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/ridgecast/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#start-here-the-six-words-everything-else-uses" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Start here: the six words everything else uses</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#elevation-and-surface-data" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Elevation and surface data</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#formats-projections-and-gis" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Formats, projections, and GIS</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#land-cover-population-and-licensing-data" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Land cover, population, and licensing data</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#propagation-and-rf-radio-frequency" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Propagation and RF (radio frequency)</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#ridgecast-specific-terms" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>RidgeCast-specific terms</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#where-else-to-look" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Where else to look</span></a></li></ul></nav></starlight-toc><script type="module" src="/ridgecast/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Glossary</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><span id="glossary"></span></p>
+<p>Terms used throughout RidgeCast’s documentation, its interface, and its source.
+Terms are grouped by subject. Everything in the final section, <strong>RidgeCast-specific
+terms</strong>, is an invention of this application rather than general practice; a few
+RidgeCast coinages sit in an earlier topical section because that is where you
+would look for them, and those carry an explicit <em>(RidgeCast)</em> tag.</p>
+<p>Each definition is meant to stand on its own. Where a term needs more than a
+paragraph, the entry points at the document that gives it one.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="start-here-the-six-words-everything-else-uses">Start here: the six words everything else uses</h2><a class="sl-anchor-link" href="#start-here-the-six-words-everything-else-uses"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Start here: the six words everything else uses”</span></a></div>
+<p>If you read nothing else on this page, read these. Every other entry is built on
+top of them.</p>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Node</strong></td>
+<td>One radio installation - an antenna, at a place, at a height, with a power and a receiver. The basic object you place on the map. RidgeCast models one radio per node. A <em>marker</em> node is an annotation carrying no radio at all. “Site” and “terminal” mean the same as node; the interface uses all three.</td>
+</tr>
+<tr>
+<td><strong>Link</strong></td>
+<td>A predicted radio path between two nodes, and the numbers that describe it. Links are <strong>directed</strong>: A hearing B is a separate link from B hearing A, and they routinely differ, because power, antenna gain, and receiver sensitivity differ at the two ends.</td>
+</tr>
+<tr>
+<td><strong>System profile</strong> <em>(RidgeCast)</em></td>
+<td>A named, reusable set of radio parameters - power, sensitivity, antenna gain and height, system loss - that any number of nodes inherit from, so a fleet of identical radios is described once. Individual nodes can override any field.</td>
+</tr>
+<tr>
+<td><strong>Coverage</strong></td>
+<td>A map of predicted signal quality over an <em>area</em> rather than along one path: RidgeCast evaluates a link from a node to a hypothetical receiver (the <a href="#ridgecast-specific-terms"><strong>Test Node</strong></a>) at every cell of a grid, and colors each cell by the result. See <a href="/ridgecast/docs/concepts/coverage/">Coverage maps</a>.</td>
+</tr>
+<tr>
+<td><strong>Fade margin</strong> / <strong>SNR</strong></td>
+<td><strong>The same number</strong>, in decibels: how far the arriving signal sits above the noise the receiver has to hear it over. The single quantity links, coverage, Site Finder, and every network analysis are graded on. See <a href="/ridgecast/docs/concepts/link-budget-and-noise/">From transmit power to fade margin</a>.</td>
+</tr>
+<tr>
+<td><strong>Site Finder</strong></td>
+<td>The tool that inverts the coverage question - instead of scoring one chosen site, it scores <em>every</em> location in the visible map by how good a site it would be, and ranks them. See <a href="/ridgecast/docs/concepts/site-finder/">Finding sites</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>Two more that recur constantly:</p>
+<ul>
+<li>A <strong>terrain profile</strong> is the list of ground elevations sampled at regular steps
+along the straight line between two points. It is what every propagation model
+is actually handed.</li>
+<li>A <strong>cache</strong> is data downloaded or computed once and kept on disk so it need not
+be fetched or recomputed. RidgeCast caches map tiles, terrain, land cover,
+LiDAR, population, and calculated coverage. See
+<a href="/ridgecast/docs/data-and-caching/"><code dir="auto">docs/data-and-caching.md</code></a>.</li>
+</ul>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="elevation-and-surface-data">Elevation and surface data</h2><a class="sl-anchor-link" href="#elevation-and-surface-data"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Elevation and surface data”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>3DEP</strong></td>
+<td>USGS 3D Elevation Program: the United States national elevation and LiDAR program. RidgeCast uses its 1/3-arcsecond (~10 m) DEM tiles for terrain and its public point-cloud acquisitions for measured surfaces. A single 1° tile is roughly 400 MB.</td>
+</tr>
+<tr>
+<td><strong>Bare earth</strong></td>
+<td>The ground surface with vegetation, buildings, and other above-ground returns removed. What a DEM/DTM represents, and what ITM and P.1812 expect as their terrain profile. RidgeCast never splices measured LiDAR elevations into the DEM - the sources use different vertical datums and epochs.</td>
+</tr>
+<tr>
+<td><strong>COG (Cloud Optimized GeoTIFF)</strong></td>
+<td>A GeoTIFF laid out so a client can fetch only the byte ranges it needs over HTTP instead of downloading the whole raster. The Copernicus and 3DEP tiles RidgeCast fetches are COGs, and they arrive already compressed.</td>
+</tr>
+<tr>
+<td><strong>Copernicus GLO-30</strong></td>
+<td>The ESA Copernicus 30 m global DEM. RidgeCast’s default elevation source outside the United States. Tile filenames start with <code dir="auto">Copernicus_DSM_COG_10_...</code>; some mirrors drop the <code dir="auto">COG_</code> segment, which is why the mirror URL schema is configurable.</td>
+</tr>
+<tr>
+<td><strong>DEM (Digital Elevation Model)</strong></td>
+<td>A raster of ground elevations. Used loosely for any elevation grid; in RidgeCast it always means bare-earth terrain, and it is the authoritative terrain source even when measured surfaces are enabled.</td>
+</tr>
+<tr>
+<td><strong>DSM (Digital Surface Model)</strong></td>
+<td>A raster of the <em>top</em> surface - treetops, rooftops, and the ground where nothing stands on it. Derived from <strong>first returns</strong>: a LiDAR pulse striking a tree reflects several times on its way down, and the first echo back is whatever it hit first, so first returns trace the top of everything.</td>
+</tr>
+<tr>
+<td><strong>DTM (Digital Terrain Model)</strong></td>
+<td>A raster of bare-earth ground elevation, derived from <strong>ground-classified</strong> returns - the echoes a survey has labelled as having reached actual soil rather than vegetation or a roof. Paired with a DSM, <code dir="auto">max(DSM − DTM, 0)</code> gives measured obstruction height above ground.</td>
+</tr>
+<tr>
+<td><strong>EPT (Entwine Point Tile)</strong></td>
+<td>A cloud-native, HTTP-addressable octree format for LiDAR point clouds. Each dataset publishes an <code dir="auto">ept.json</code> describing the octree; RidgeCast walks the hierarchy and fetches only the nodes covering a link corridor or node area. USGS 3DEP and NOAA coastal acquisitions are served this way.</td>
+</tr>
+<tr>
+<td><strong>HGT</strong></td>
+<td>The raw fixed-size SRTM elevation tile format (<code dir="auto">N47W123.hgt</code>), served by Skadi-layout hosts. Supported as a legacy fallback source only.</td>
+</tr>
+<tr>
+<td><strong>Hillshade</strong></td>
+<td>A shaded-relief rendering of an elevation or surface raster. RidgeCast’s <strong>Cached LiDAR hillshade</strong> draws exactly the measured surface areas already on disk and never triggers a download.</td>
+</tr>
+<tr>
+<td><strong>LAS / LAZ</strong></td>
+<td>The standard LiDAR point-cloud interchange format and its compressed variant. RidgeCast decodes them natively in Rust - no PDAL, LAStools, or Conda environment is required. LAZ is already entropy-coded, so cache compaction skips it.</td>
+</tr>
+<tr>
+<td><strong>LiDAR</strong></td>
+<td>Light Detection And Ranging: airborne laser scanning that returns a classified 3-D point cloud. RidgeCast uses public LiDAR to derive measured DSM/DTM surfaces rather than relying on categorical land-cover clutter heights. See <a href="/ridgecast/docs/concepts/clutter-and-lidar/">Clutter, LiDAR, and canopy density</a>.</td>
+</tr>
+<tr>
+<td><strong>NoData</strong></td>
+<td>A raster cell with no valid measurement, distinct from a cell measuring zero. RidgeCast excludes NoData from area weighting instead of treating it as quiet land or open air, and reports coverage below 90% as a warning.</td>
+</tr>
+<tr>
+<td><strong>Point cloud</strong></td>
+<td>The unrasterized set of 3-D LiDAR returns, each with a classification (ground, vegetation, building, water). Rasterizing it produces the DSM and DTM. The largest thing RidgeCast downloads.</td>
+</tr>
+<tr>
+<td><strong>Skadi</strong></td>
+<td>The directory layout Mapzen/AWS used to serve SRTM <code dir="auto">.hgt</code> tiles. Available in RidgeCast as the legacy 30–90 m elevation fallback.</td>
+</tr>
+<tr>
+<td><strong>SRTM</strong></td>
+<td>Shuttle Radar Topography Mission: the 2000-era global 30–90 m elevation dataset behind the legacy fallback source.</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h2"><h2 id="formats-projections-and-gis">Formats, projections, and GIS</h2><a class="sl-anchor-link" href="#formats-projections-and-gis"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Formats, projections, and GIS”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>CRS</strong></td>
+<td>Coordinate Reference System: the datum and projection a dataset’s coordinates are expressed in. RidgeCast reprojects every LiDAR point from its source CRS through WGS84 into a local frame before binning, and treats an unrecognized CRS as a hard error rather than risking an empty raster.</td>
+</tr>
+<tr>
+<td><strong>EPSG:3857 / Web Mercator</strong></td>
+<td>The projected coordinate system used by web maps, in meters. Files exported by Mapbox, Leaflet, or ArcGIS Web often carry these coordinates; RidgeCast unprojects out-of-range vector coordinates on import rather than rejecting them. USGS 3DEP EPT data is also published in EPSG:3857.</td>
+</tr>
+<tr>
+<td><strong>EPSG:4326 / WGS84</strong></td>
+<td>The geographic latitude/longitude datum RidgeCast stores and displays everywhere.</td>
+</tr>
+<tr>
+<td><strong>Geocoding</strong></td>
+<td>Turning a postal address into coordinates. RidgeCast batches nearby ungeocoded FCC addresses to the U.S. Census geocoder and caches results by canonical address; it never geocodes the whole national catalog.</td>
+</tr>
+<tr>
+<td><strong>GeoJSON</strong></td>
+<td>A JSON encoding of vector features with WGS84 coordinates. Supported for both vector-overlay import and GIS export, where RF values become feature properties.</td>
+</tr>
+<tr>
+<td><strong>GeoTIFF</strong></td>
+<td>A TIFF carrying georeferencing metadata. Used both for downloaded elevation rasters and for coverage export in <strong>Color Categories (Default)</strong>, <strong>Fade Margin (dB)</strong>, or <strong>Receive Power (dBm; unavailable)</strong> encodings.</td>
+</tr>
+<tr>
+<td><strong>GPX</strong></td>
+<td>The GPS exchange format for tracks, routes, and waypoints. Supported as a vector-overlay import source.</td>
+</tr>
+<tr>
+<td><strong>ISO3</strong></td>
+<td>The three-letter ISO 3166-1 country code used in WorldPop filenames, for example <code dir="auto">usa_ppp_2020_UNadj_constrained.tif</code>. Mirrors must preserve it.</td>
+</tr>
+<tr>
+<td><strong>KML</strong></td>
+<td>Keyhole Markup Language, the XML format Google Earth reads. RidgeCast exports nodes, links, and coverage to it with an <code dir="auto">&lt;ExtendedData&gt;</code> block of RF attributes, and imports it as vector overlays.</td>
+</tr>
+<tr>
+<td><strong>KMZ</strong></td>
+<td>A zipped KML, optionally bundling its resources. The usual Google Earth delivery format.</td>
+</tr>
+<tr>
+<td><strong>Raster / vector</strong></td>
+<td>A raster is a grid of cells (coverage, terrain, land cover); a vector is discrete geometry (nodes, links, imported overlays). RidgeCast exports both.</td>
+</tr>
+<tr>
+<td><strong>R-tree</strong></td>
+<td>A spatial index for bounding boxes. Backs viewport queries against the full national amateur-license table in SQLite.</td>
+</tr>
+<tr>
+<td><strong>UTM</strong></td>
+<td>Universal Transverse Mercator, a zoned metric projection. NOAA coastal LiDAR surveys commonly arrive in it and are reprojected on ingest.</td>
+</tr>
+<tr>
+<td><strong>World file (<code dir="auto">.tfw</code>)</strong></td>
+<td>A small ESRI sidecar giving a raster’s pixel size and top-left pixel center. Written next to every exported coverage GeoTIFF so QGIS, ArcGIS, and Global Mapper place it over the network instead of at <code dir="auto">(0, 0)</code>.</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h2"><h2 id="land-cover-population-and-licensing-data">Land cover, population, and licensing data</h2><a class="sl-anchor-link" href="#land-cover-population-and-licensing-data"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Land cover, population, and licensing data”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Clutter</strong></td>
+<td>Vegetation, buildings, and other above-ground obstruction near a terminal or along a path. RidgeCast derives it either categorically from NLCD or WorldCover or, where enabled, from measured LiDAR surfaces. Crucially, clutter is charged as <em>traversal loss</em> rather than being added onto the terrain profile as if it were opaque ground.</td>
+</tr>
+<tr>
+<td><strong>Clutter density</strong></td>
+<td>The calibrated density associated with an NLCD or WorldCover land-cover class. RidgeCast uses it when calculating categorical RF attenuation. It is not a LiDAR measurement.</td>
+</tr>
+<tr>
+<td><strong>Land-cover blob</strong> <em>(RidgeCast)</em></td>
+<td>The four-connected component of same-class land-cover pixels containing a node - the forest or urban patch the node actually sits in - capped at a 1 km radius. One of the <strong>two scopes</strong> that can request LiDAR data; the other is the <strong>link corridor</strong>, a narrow strip along an eligible node-to-node path. Either, both, or neither can be enabled.</td>
+</tr>
+<tr>
+<td><strong>LiDAR return density</strong></td>
+<td>The share of available LiDAR returns in a cell that were not classified as bare surface. RidgeCast stores this as a diagnostic only; it does not scale RF attenuation because return counts depend on how the survey was collected. See <a href="/ridgecast/docs/concepts/clutter-and-lidar/#5-return-density-diagnostic">Clutter, LiDAR, and canopy density</a>.</td>
+</tr>
+<tr>
+<td><strong>NLCD</strong></td>
+<td>The USGS/MRLC National Land Cover Database: a 30 m categorical land-cover raster for the United States. RidgeCast uses it for clutter height and attenuation, and as a proxy for man-made noise source density.</td>
+</tr>
+<tr>
+<td><strong>Source density index</strong> <em>(RidgeCast)</em></td>
+<td>The area-weighted man-made-noise weight around a node, from 0 (no modeled local sources) to 1 (high-intensity development). Open water has a small nonzero NLCD weight of 0.003. RidgeCast can also use population density when land-cover data is missing or blend both sources. The index scales the city reference down to the site. See <a href="/ridgecast/docs/concepts/link-budget-and-noise/">From transmit power to fade margin</a>.</td>
+</tr>
+<tr>
+<td><strong>ULS</strong></td>
+<td>The Universal Licensing System of the FCC (the U.S. Federal Communications Commission), source of the bulk amateur-license archive RidgeCast downloads and normalizes into a local SQLite catalog. The archive and the resulting database contain public mailing addresses and are excluded from version control.</td>
+</tr>
+<tr>
+<td><strong>WorldCover (ESA WorldCover 2021 v200)</strong></td>
+<td>Global 10 m categorical land-cover dataset used outside U.S. NLCD coverage. Supports optional cropped GeoTIFF registration mapped to clutter classes via an approximate crosswalk.</td>
+</tr>
+<tr>
+<td><strong>WorldPop</strong></td>
+<td>The open gridded population dataset used to estimate population under coverage: 2020 UN-adjusted constrained country rasters, ~100 m, people per pixel, CC-BY-4.0. UN-adjusted means adjusted to United Nations national totals; filenames use <code dir="auto">UNadj</code>. Population is restricted to mapped settlements. Fetched from configurable mirrors and retained until cleared manually.</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h2"><h2 id="propagation-and-rf-radio-frequency">Propagation and RF (radio frequency)</h2><a class="sl-anchor-link" href="#propagation-and-rf-radio-frequency"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Propagation and RF (radio frequency)”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>dB / dBm</strong></td>
+<td>A <strong>dB</strong> is a ratio - a gain or a loss. A <strong>dBm</strong> is an absolute power referenced to one milliwatt. 10 dB is a factor of ten in power, 20 dB a hundredfold. Losses along a path add in dB while the corresponding powers multiply.</td>
+</tr>
+<tr>
+<td><strong>Diffraction</strong></td>
+<td>The bending of a radio wave around an edge, which is why there is any signal at all in the shadow behind a ridge. Weakened, but present. Predicting a terrain path is largely a matter of predicting diffraction loss.</td>
+</tr>
+<tr>
+<td><strong>EIRP</strong></td>
+<td>Effective Isotropic Radiated Power: transmit power + antenna gain − system loss. What the antenna radiates in its best direction.</td>
+</tr>
+<tr>
+<td><strong>Fade margin</strong></td>
+<td>RidgeCast’s received level minus effective noise floor, in dB: the reported SNR does not automatically subtract a modem’s required decode SNR. Quality bands are configured under <strong>Settings → Fade Margin Settings</strong>; coverage defaults are Good ≥ 20 dB, Fair ≥ 10 and &lt; 20 dB, Marginal &gt; 0 and &lt; 10 dB, and Poor ≤ 0 dB. See <a href="/ridgecast/docs/concepts/link-budget-and-noise/">From transmit power to fade margin</a> for translating radio requirements into planning thresholds.</td>
+</tr>
+<tr>
+<td><strong>Fresnel zone</strong></td>
+<td>The ellipsoid around a line-of-sight path that actually carries the signal - fattest in the middle, widening with wavelength and distance. An obstacle intruding into it causes diffraction loss <em>even when the straight line to the antenna is clear</em>, which is why “line of sight” is not the same as “unobstructed”. Link profiles report <strong>clearance</strong>: how far the terrain sits below that ellipsoid, so a positive clearance is good and a negative one means intrusion.</td>
+</tr>
+<tr>
+<td><strong>FSPL (free-space path loss)</strong></td>
+<td>Loss over an unobstructed path with nothing in it, following ITU-R P.525: <code dir="auto">20·log10(d_km) + 20·log10(f_MHz) + 32.44</code>. A <strong>floor</strong> - terrain, diffraction, and clutter can only add to it - which is what lets RidgeCast reject hopeless pairs before downloading any terrain or LiDAR data for them.</td>
+</tr>
+<tr>
+<td><strong>ITM / Longley–Rice</strong></td>
+<td>The Irregular Terrain Model, a terrain-aware propagation model in use since the 1960s. RidgeCast bridges the bundled reference C++ implementation from the NTIA (the U.S. National Telecommunications and Information Administration) and uses it as the default. By default it uses the legacy preset - average-ground electrical constants, continental-temperate climate, vertical polarization, and 50% confidence/reliability (<em>median</em> outcome) - and lets you override those inputs under <strong>Settings → Application Preferences → Propagation → Advanced ITM environment and statistics</strong>. See <a href="/ridgecast/docs/concepts/propagation-models/">Choosing a propagation model</a> for what each input means and when the defaults are wrong.</td>
+</tr>
+<tr>
+<td><strong>ITU-R P.1812</strong></td>
+<td>A point-to-area terrestrial propagation recommendation. RidgeCast’s selectable <strong>P.1812-inspired terrain-diffraction approximation</strong> is not a complete implementation: it computes free-space plus dominant-edge terrain diffraction and omits clutter, complete delta-Bullington diffraction, variability, anomalous propagation, and troposcatter.</td>
+</tr>
+<tr>
+<td><strong>Knife edge</strong></td>
+<td>An idealised infinitely thin, perfectly sharp obstacle. Real ridges and rooftops are not knife edges, but the diffraction loss over one is exactly solvable, so models approximate obstacles as knife edges and accept the error.</td>
+</tr>
+<tr>
+<td><strong>Noise-equivalent bandwidth (NEB)</strong></td>
+<td>How much spectrum a receiver integrates noise over. Doubling it costs 3 dB of noise floor. Held on the system profile and overridable per node; default 125 kHz.</td>
+</tr>
+<tr>
+<td><strong>Noise figure (NF)</strong></td>
+<td>How much noise a receiver’s own front end adds above the theoretical minimum. A good VHF/UHF receiver is 3–8 dB. When none is given, RidgeCast derives the figure that reproduces the stored receive sensitivity exactly, so old networks keep their answers.</td>
+</tr>
+<tr>
+<td><strong>P.372</strong></td>
+<td>The ITU-R recommendation for radio noise, source of the city man-made noise reference RidgeCast applies from 0.3–200 MHz. Above that it uses the Hagn/NTIA extension to 1,000 MHz.</td>
+</tr>
+<tr>
+<td><strong>PHY rate</strong></td>
+<td>The physical-layer modulation rate assumed for airtime and throughput math. RidgeCast does not predict it per link, so it is an explicit assumption entered in kbit/s - and zero means <em>unavailable</em>, not <em>free</em>.</td>
+</tr>
+<tr>
+<td><strong>RSL (received signal level)</strong></td>
+<td>The power arriving at the receiver, in dBm: EIRP − path loss + receive gain − receive system loss. Also called <strong>received level</strong> (GeoTIFF export lists <strong>Receive Power (dBm; unavailable)</strong> because coverage grids store margins rather than RSL). Not to be confused with fade margin, which is this number <em>minus the noise floor</em>.</td>
+</tr>
+<tr>
+<td><strong>SNR</strong></td>
+<td>Signal-to-noise ratio, in dB. The quantity coverage cells and link colors are graded on. In RidgeCast it is the received signal minus the effective noise floor and is displayed as the same number as fade margin; it is a planning measure, not a guarantee that a particular receiver will decode the signal. See <a href="/ridgecast/docs/concepts/link-budget-and-noise/">From transmit power to fade margin</a>.</td>
+</tr>
+</tbody>
+</table>
+<div class="sl-heading-wrapper level-h2"><h2 id="ridgecast-specific-terms">RidgeCast-specific terms</h2><a class="sl-anchor-link" href="#ridgecast-specific-terms"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “RidgeCast-specific terms”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Backbone hub</strong></td>
+<td>A node ticked as part of the network’s core - the gateways and sites everything else is supposed to reach. Reachability, criticality, and service analyses are all measured against this set, so those commands (Backbone Connectivity, Critical Nodes, the N-1 sweep, node-failure simulation, Population Service, candidate ranking) stay disabled until at least one hub exists. The route and throughput commands do not need one.</td>
+</tr>
+<tr>
+<td><strong>Best Unit</strong></td>
+<td>The coverage merge mode that colors each cell by <em>which</em> node serves it best. It retains per-cell serving margins, as do Redundancy and Unique Coverage, for coverage-weighted analyses and per-site figures. The Best Unit threshold (default 10 dB) is an absolute minimum fade margin, not the required gap between the strongest and second-strongest node.</td>
+</tr>
+<tr>
+<td><strong>Contention domain</strong></td>
+<td>A set of hops on a route that cannot transmit at the same time, because they share a node, a radio, or a channel. The <strong>End-to-End Throughput</strong> analysis’s interference-aware estimate takes the tightest domain’s capacity.</td>
+</tr>
+<tr>
+<td><strong>Effective noise floor</strong></td>
+<td>The receiver’s internal thermal floor (derived from bandwidth and noise figure, or from the stored RX sensitivity when no explicit noise figure is given) combined in linear power with modeled environmental noise. Determines link and coverage fade margin instead of treating datasheet RX sensitivity alone as the floor.</td>
+</tr>
+<tr>
+<td><strong>Fortuity</strong></td>
+<td>Two ranking heuristics. As a <strong>link view</strong>, it multiplies normalized distance by normalized fade margin, each clamped to 0–1, favoring links that are both long and strong. The default display range is 1–500 miles with at least 0 dB; full-credit references are 500 miles and 30 dB. The link score is the product of the two credits, each clamped to 0–1; adjust references, colors, and filters in <a href="/ridgecast/docs/reference/link-view-settings/#long-and-strong-fortuity">Link View Settings</a>. It is not a reliability probability. As a <strong>Site Finder</strong> figure, it is the site score divided by the square of the cell’s average ground elevation in meters (the mean of the cell’s center and its six corners, floored at 1 m), favoring high-scoring lower-elevation sites.</td>
+</tr>
+<tr>
+<td><strong>Hexel</strong></td>
+<td>A single hexagonal cell inside RidgeCast’s <strong>Vertex Grid</strong>. Hexagons are used rather than squares because every neighbor of a hexagon sits at the same center-to-center distance, so a coverage boundary stays smooth instead of turning into a staircase. The lattice is fixed globally so separate nodes’ cached grids line up cell for cell. Coverage runs one terrain profile from the node to each cell; in Site Finder, the sampling strategy chooses where inside the cell the candidate antenna stands.</td>
+</tr>
+<tr>
+<td><strong>Jealousy</strong></td>
+<td>The Site Finder cluster-suppression control that blends between damping a peak’s neighbors in proportion to their score gap (0) and outright winner-take-all (1), so one good ridge yields one candidate instead of a blob. Default 0.75.</td>
+</tr>
+<tr>
+<td><strong>N-1</strong></td>
+<td>The power-industry term for surviving the loss of any single component. The <strong>Single-Node Failure Sweep (N-1)</strong> removes each node in turn and ranks what its loss costs, deterministically regardless of thread count.</td>
+</tr>
+<tr>
+<td><strong>Radial Sweep</strong></td>
+<td>The coverage algorithm that casts rays outward from a node. Faster than the Vertex Grid, but rays diverge with distance - 1° is 17 m apart at 1 km and 175 m at 10 km - and can leave gaps at long range.</td>
+</tr>
+<tr>
+<td><strong>Range circles</strong></td>
+<td>Configurable planning-distance rings drawn around a node. Purely visual; they do not change the node’s RF model.</td>
+</tr>
+<tr>
+<td><strong>Risk group</strong></td>
+<td>An arbitrary label such as <code dir="auto">tower:beacon</code> or <code dir="auto">power:feed-2</code> marking nodes that fail together - same tower, same generator. Nothing infers them; they encode knowledge only you have. They are read by one analysis: <strong>shared-risk-disjoint</strong> route counting, which asks how many paths between two nodes share no failure domain, and is therefore only as good as the labels entered.</td>
+</tr>
+<tr>
+<td><strong>Site score</strong></td>
+<td>Site Finder’s composite for one candidate cell: 360 rays × 63 sample points, each scoring +1 (Good), +0.5 (Fair), +0.1 (Marginal), or −0.1 (None / no usable coverage). The scale therefore runs from −2,268 to 22,680. Comparative within one scan, not meaningful across scans.</td>
+</tr>
+<tr>
+<td><strong>Test Node</strong></td>
+<td>The hypothetical radio at each coverage map cell, editable under <strong>Coverage → Edit test radio</strong> in the right-hand panel. Defaults model a waist-height pocket node at 3 ft (0.9 m) above ground, with 22 dBm transmit power, −105 dBm sensitivity, 0 dBi antenna gain, and 0 dB system loss.</td>
+</tr>
+<tr>
+<td><strong>Vertex Grid</strong></td>
+<td>RidgeCast’s global hexagonal evaluation grid used for smooth, gap-free coverage maps (as opposed to <strong>Radial Sweep</strong>). Slower than casting diverging rays, but it leaves no angular gaps at long range.</td>
+</tr>
+<tr>
+<td><strong>Work Offline</strong></td>
+<td>The setting that refuses new outbound requests and holds in-flight ones at their next checkpoint. Cached data stays available; areas never downloaded stay blank.</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="where-else-to-look">Where else to look</h2><a class="sl-anchor-link" href="#where-else-to-look"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Where else to look”</span></a></div>
+<ul>
+<li><strong><a href="/ridgecast/docs/">RidgeCast documentation</a></strong> - tutorials, task guides, and
+reference material for using the application.</li>
+<li><strong><a href="/ridgecast/docs/concepts/"><code dir="auto">docs/concepts/</code></a></strong> - long-form explanations of the modeling
+behind these terms.</li>
+<li><strong><a href="/ridgecast/docs/data-and-caching/"><code dir="auto">docs/data-and-caching.md</code></a></strong> - data sources, caches,
+mirrors, and offline operation.</li>
+<li><strong><a href="/ridgecast/docs/project/propagation-model-decisions/"><code dir="auto">docs/propagation-model-decisions.md</code></a></strong> -
+the engineering decision record.</li>
+</ul>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/glossary.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/ridgecast/docs/how-to/drive-ridgecast-from-an-ai-assistant/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Drive RidgeCast from an AI assistant</span></span></a><a href="/ridgecast/docs/reference/model-limitations/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Model limitations</span></span></a></div></footer><div class="rc-snapshot-bar" data-testid="snapshot-bar"><span><strong>Development snapshot (0.5.0-dev)</strong>· revision <code>2b83064b</code> · <a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/glossary.md">Canonical source on GitHub</a></span><span><a href="/ridgecast/">Home</a> · <a href="/ridgecast/download/">Install</a> · <a href="/ridgecast/examples/">Examples</a> · <a href="/ridgecast/docs/glossary/">Glossary</a> · <a href="/ridgecast/docs/reference/model-limitations/">Model limits</a></span></div></div></div></main></div></div></div></div></body></html>

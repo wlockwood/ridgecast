@@ -1,0 +1,903 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Clutter, LiDAR, and canopy density | RidgeCast</title><link rel="canonical" href="https://wlockwood.github.io/ridgecast/docs/concepts/clutter-and-lidar/"/><link rel="sitemap" href="/ridgecast/sitemap-index.xml"/><link rel="shortcut icon" href="/ridgecast/favicon.ico" type="image/x-icon"/><meta name="generator" content="Astro v7.4.12"/><meta name="generator" content="Starlight v0.43.1"/><meta property="og:title" content="Clutter, LiDAR, and canopy density"/><meta property="og:type" content="article"/><meta property="og:url" content="https://wlockwood.github.io/ridgecast/docs/concepts/clutter-and-lidar/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><meta property="og:site_name" content="RidgeCast"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/ridgecast/_astro/print.C9eyqPGL.css" media="print"><style>:root{--rc-link-light:#005fa3;--rc-link-light-hover:#00477a;--rc-link-dark:#52bcff;--rc-link-dark-hover:#85d1ff;--rc-surface-light:#f6f8fa;--rc-surface-dark:#161a20;--rc-border-light:#d0d7de;--rc-border-dark:#2d333b;--rc-focus-color:var(--rc-link-dark);--sl-color-accent-low:#0b2b45;--sl-color-accent:#0098ff;--sl-color-accent-high:#66c4ff}:root[data-theme=light]{--rc-focus-color:var(--rc-link-light);--sl-color-accent-low:#e3f2fd;--sl-color-accent:#005fa3;--sl-color-accent-high:#003e6b;--sl-color-text-accent:var(--rc-link-light)}:root[data-theme=dark]{--sl-color-text-accent:var(--rc-link-dark)}:focus-visible{outline:2px solid var(--rc-focus-color);outline-offset:2px}.sl-markdown-content table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}.sl-markdown-content img{border-radius:.375rem;max-width:100%;height:auto}.rc-screenshot-link{text-decoration:none;display:block}.rc-screenshot-hint{color:var(--sl-color-gray-3);margin-top:.35rem;font-size:.8125rem;display:block}.rc-snapshot-bar{border:1px solid var(--sl-color-gray-5);background:var(--sl-color-bg-nav);border-radius:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1.25rem;margin-top:1.5rem;padding:.75rem 1rem;font-size:.875rem;display:flex}.rc-header-nav{align-items:center;gap:1rem;font-size:.9rem;font-weight:500;display:none}@media (width>=50rem){.rc-header-nav{display:flex}}.rc-header-nav a{color:var(--sl-color-text);border-radius:.25rem;padding:.25rem .4rem;text-decoration:none}.rc-header-nav a:hover,.rc-header-nav a[data-active],.rc-header-nav a[aria-current=page]{color:var(--sl-color-text-accent);text-underline-offset:.25rem;text-decoration:underline}
+</style><link rel="stylesheet" href="/ridgecast/_astro/index.agQ3Rch2.css"><script type="module" src="/ridgecast/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-pajnjz4f><div class="title-wrapper sl-flex" data-astro-cid-pajnjz4f><a href="/ridgecast/" class="site-title sl-flex" data-astro-cid-6rvad3va><img class="light:sl-hidden print:hidden" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-dark.BRnfdVUH.svg" width="128" height="128" data-astro-cid-6rvad3va><img class="dark:sl-hidden print:block" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-light.Bq1uDxhv.svg" width="128" height="128" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>RidgeCast</span></a><nav class="rc-header-nav" aria-label="Primary site navigation" data-astro-cid-pajnjz4f><a href="/ridgecast/" data-astro-cid-pajnjz4f>Home</a><a href="/ridgecast/download/" data-astro-cid-pajnjz4f>Install</a><a href="/ridgecast/examples/" data-astro-cid-pajnjz4f>Examples</a><a href="/ridgecast/docs/" data-active data-astro-cid-pajnjz4f>Docs</a></nav></div><div class="sl-flex print:hidden" data-astro-cid-pajnjz4f><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/ridgecast/_astro/Search.astro_astro_type_script_index_0_lang.BsEu1Ztu.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-pajnjz4f><div class="sl-flex social-icons" data-astro-cid-pajnjz4f><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="0a29d6i" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Site</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/download/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install &amp; Downloads</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/examples/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Examples</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Documentation index</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Start here</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/install-and-run/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install and run RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/visual-tour/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Visual tour</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/tutorials/plan-your-first-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Plan your first network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Basic and Advanced modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-companion-guides/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use the in-app companion guides</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Complete a task</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Build and edit networks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-and-configure-a-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create and configure a network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/navigate-and-edit-on-the-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Navigate and edit on the map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/configure-network-nodes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Configure network nodes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-radio-mobile-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import a Radio Mobile network</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Check links and coverage</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/evaluate-a-radio-link/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Evaluate a radio link</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/generate-and-export-coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Generate and export a coverage map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-coverage-reports/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create a node coverage report</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Find sites and test the network</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/find-and-validate-a-site/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Find and validate a candidate site</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/plan-a-repeater-chain/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propose a repeater chain</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-network-resilience/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Analyze network resilience</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-packet-delivery/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Estimate packet delivery</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Manage data and files</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Work offline and manage cached data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/register-local-raster-sources/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Register local terrain, surveys and land cover</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-fcc-amateur-data/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use FCC amateur-license data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-overlays-and-export-gis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import vector overlays and export GIS data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/share-an-interactive-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Share an interactive map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Publish a WorldPop mirror</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Configure and troubleshoot</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/troubleshoot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Troubleshoot RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/benchmark-this-computer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Benchmark this computer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/drive-ridgecast-from-an-ai-assistant/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Drive RidgeCast from an AI assistant</span></a></li></ul></details></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="8"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/glossary/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Glossary</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/model-limitations/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Model limitations</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/data-and-caching/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data, caches, mirrors &amp; offline</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/data-sources-and-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data sources and caches</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Controls and shortcuts</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/display-units/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Display units</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/nodes-and-systems/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Nodes and systems</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/map-views/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Map views</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/link-view-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Link View Settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/connectivity-priorities/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Connectivity priorities</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-result-cache/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Partial link result cache</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/shortnames/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Shortnames</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/propagation-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/scientific-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Optional scientific CPU models</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/interference-scenarios/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Co-channel interference scenarios</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/coverage-modes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network-analysis commands</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/files-and-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Files and interchange formats</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/import-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import formats and limits</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/lidar-source-catalog/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Editable LiDAR source catalog</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/terrain-subtile-access/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Terrain blocks, circles &amp; profiles</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/water-mask-provenance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Water sources and mask provenance</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/performance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Performance &amp; measured differences</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed CPU &amp; GPU benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-qualification/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed-device qualification</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/site-finder-fast-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Fast Site Finder benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mcp-server/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MCP server</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Understand the models</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="9"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Concepts overview</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/propagation-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Choosing a propagation model</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/clutter-and-lidar/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Clutter, LiDAR, and canopy density</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-budget-and-noise/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>From transmit power to fade margin</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage maps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/site-finder/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Finding sites</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network analysis</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Project &amp; Developer</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="10"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-5-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.5.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-4-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.4.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/security/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Security policy</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/third-party-notices/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Third-party notices</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/propagation-model-decisions/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation model decisions (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/app-concurrency/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Application concurrency (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/contributing/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contributing (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/threat-model/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Threat model (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/review-protocol/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Collaborative review protocol (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/screenshots-checklist/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Screenshot checklist (Dev)</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#1-the-question-every-link-asks" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>1. The question every link asks</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#a-note-on-decibels" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>A note on decibels</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#2-terrain-versus-clutter" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>2. Terrain versus clutter</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#why-the-distinction-is-worth-this-much-fuss" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Why the distinction is worth this much fuss</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#two-ways-past-a-tree" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Two ways past a tree</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-ceiling-on-the-through-route" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The ceiling on the “through” route</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#3-where-the-data-comes-from" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>3. Where the data comes from</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#dem---the-shape-of-the-ground" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>DEM - the shape of the ground</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#nlcd---what-things-are-made-of" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>NLCD - what things are made of</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#lidar---actual-measurement" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>LiDAR - actual measurement</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#4-getting-lidar-from-a-national-archive-onto-one-link" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>4. Getting LiDAR from a national archive onto one link</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#two-gates-before-anything-is-fetched" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Two gates, before anything is fetched</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#fetching-only-the-right-points" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Fetching only the right points</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#output-grid-and-source-detail" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Output grid and source detail</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#from-points-to-a-grid" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>From points to a grid</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#filling-the-holes" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Filling the holes</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#choosing-how-much-ground-evidence-to-require" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Choosing how much ground evidence to require</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#what-is-kept" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>What is kept</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#incomplete-sources-and-recovery" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Incomplete sources and recovery</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#one-rule-that-is-never-broken" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>One rule that is never broken</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-pipeline-end-to-end" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The pipeline, end to end</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#5-return-density-diagnostic" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>5. Return-density diagnostic</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#6-what-this-does-not-do" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>6. What this does not do</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#lidar-cache-and-build-internals-for-maintainers" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>LiDAR cache and build internals (for maintainers)</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#stores-and-keys" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Stores and keys</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#version-numbers-and-what-each-invalidates" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Version numbers and what each invalidates</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#surface-directory-and-publish-protocol" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Surface directory and publish protocol</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#node-budget-relaxation-and-ept-depth" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Node budget, relaxation, and EPT depth</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-rcsupp01-support-sidecar" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The RCSUPP01 support sidecar</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#build-memory-admission" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Build memory admission</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#gpu-surface-finishing" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>GPU surface finishing</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#worldcover-publication-seqlock" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>WorldCover publication (seqlock)</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#supplied-local-dsmdtm-surveys" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Supplied local DSM/DTM surveys</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#related-reading" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Related reading</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/ridgecast/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#1-the-question-every-link-asks" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>1. The question every link asks</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#a-note-on-decibels" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>A note on decibels</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#2-terrain-versus-clutter" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>2. Terrain versus clutter</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#why-the-distinction-is-worth-this-much-fuss" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Why the distinction is worth this much fuss</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#two-ways-past-a-tree" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Two ways past a tree</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-ceiling-on-the-through-route" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The ceiling on the “through” route</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#3-where-the-data-comes-from" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>3. Where the data comes from</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#dem---the-shape-of-the-ground" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>DEM - the shape of the ground</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#nlcd---what-things-are-made-of" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>NLCD - what things are made of</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#lidar---actual-measurement" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>LiDAR - actual measurement</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#4-getting-lidar-from-a-national-archive-onto-one-link" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>4. Getting LiDAR from a national archive onto one link</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#two-gates-before-anything-is-fetched" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Two gates, before anything is fetched</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#fetching-only-the-right-points" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Fetching only the right points</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#output-grid-and-source-detail" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Output grid and source detail</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#from-points-to-a-grid" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>From points to a grid</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#filling-the-holes" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Filling the holes</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#choosing-how-much-ground-evidence-to-require" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Choosing how much ground evidence to require</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#what-is-kept" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>What is kept</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#incomplete-sources-and-recovery" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Incomplete sources and recovery</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#one-rule-that-is-never-broken" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>One rule that is never broken</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-pipeline-end-to-end" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The pipeline, end to end</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#5-return-density-diagnostic" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>5. Return-density diagnostic</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#6-what-this-does-not-do" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>6. What this does not do</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#lidar-cache-and-build-internals-for-maintainers" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>LiDAR cache and build internals (for maintainers)</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#stores-and-keys" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Stores and keys</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#version-numbers-and-what-each-invalidates" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Version numbers and what each invalidates</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#surface-directory-and-publish-protocol" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Surface directory and publish protocol</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#node-budget-relaxation-and-ept-depth" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Node budget, relaxation, and EPT depth</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-rcsupp01-support-sidecar" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The RCSUPP01 support sidecar</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#build-memory-admission" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Build memory admission</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#gpu-surface-finishing" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>GPU surface finishing</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#worldcover-publication-seqlock" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>WorldCover publication (seqlock)</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#supplied-local-dsmdtm-surveys" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Supplied local DSM/DTM surveys</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#related-reading" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Related reading</span></a></li></ul></nav></starlight-toc><script type="module" src="/ridgecast/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Clutter, LiDAR, and canopy density</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><span id="clutter-lidar-and-canopy-density"></span></p>
+<p><em>An explanation of what sits between two radios, why RidgeCast cares, where the
+data comes from, and what it does with it. Written for someone who has never
+seen the code and does not need to.</em></p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="1-the-question-every-link-asks">1. The question every link asks</h2><a class="sl-anchor-link" href="#1-the-question-every-link-asks"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “1. The question every link asks”</span></a></div>
+<p>Point two radios at each other. Will they hear each other?</p>
+<p>Some vocabulary, used consistently from here on. A <strong>node</strong> is one radio
+installation - an antenna at a place, at a height. A <strong>link</strong> is a pair of nodes
+being evaluated against each other. (“Site” and “terminal” mean the same as
+node; the application uses all three in different corners of its interface.)</p>
+<p>The distance matters, and the transmitter’s power matters, but the thing that
+usually decides the answer is <strong>what is in the way</strong>. A hill. A ridge. A stand
+of Douglas fir. A row of houses. Radio does not simply stop at an obstacle - it
+bends around it, punches through it, and bounces off it, all at once - but every
+one of those routes costs signal, and predicting a link means predicting that
+cost.</p>
+<p>So the whole job is: <em>describe the ground between two nodes accurately enough
+that the physics can be applied to it.</em></p>
+<div class="sl-heading-wrapper level-h3"><h3 id="a-note-on-decibels">A note on decibels</h3><a class="sl-anchor-link" href="#a-note-on-decibels"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “A note on decibels”</span></a></div>
+<p>Loss is quoted in <strong>decibels (dB)</strong>, and one property of that scale drives
+everything below: it is <strong>logarithmic</strong>. Every 10 dB is another factor of ten in
+power. 20 dB is a hundredfold, 30 dB a thousandfold, 60 dB a millionfold.</p>
+<p>The consequence that matters here is that <strong>dB add up along a path while powers
+multiply</strong>. If crossing vegetation costs some number of dB per meter, then
+doubling the distance through it doubles the dB - and squares the power
+reduction. A rate that sounds trivial per meter becomes decisive over a few
+hundred meters, which is why §3’s per-meter figures deserve the care they get
+there.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="2-terrain-versus-clutter">2. Terrain versus clutter</h2><a class="sl-anchor-link" href="#2-terrain-versus-clutter"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “2. Terrain versus clutter”</span></a></div>
+<p>RidgeCast splits everything between the antennas into two categories, and the
+split matters more than it might sound.</p>
+<p><strong>Terrain</strong> is the bare earth - the shape of the ground with everything removed.
+Hills, valleys, the slope of a ridge. Terrain is <em>opaque</em>. A mountain does not
+let a signal through it. What a signal does at a mountain is bend over the top,
+losing strength as it goes, which is a well-understood calculation called
+diffraction.</p>
+<p><strong>Clutter</strong> is everything standing <em>on</em> the ground: trees, buildings, hedges,
+crops. Clutter is <strong>not</strong> opaque, and this is the crucial difference. A forest is
+mostly air with trunks and branches in it. A suburb is mostly air with houses in
+it. A signal crossing 200 m of woodland does not stop - it arrives weakened,
+roughly in proportion to how much wood it actually passed through.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="why-the-distinction-is-worth-this-much-fuss">Why the distinction is worth this much fuss</h3><a class="sl-anchor-link" href="#why-the-distinction-is-worth-this-much-fuss"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Why the distinction is worth this much fuss”</span></a></div>
+<p>Software of this kind often adds clutter height onto the terrain profile -
+treats the treetops as if they were the ground - because it is easy and it looks
+reasonable. It is catastrophically wrong.</p>
+<p>RidgeCast has a worked case on record: a real 911 MHz link near Kent,
+Washington, running 600 m between antennas 10 m and 8 m above ground. This link
+is usable in practice. Three ways of predicting it:</p>
+<table>
+<thead>
+<tr>
+<th>Treatment</th>
+<th>Predicted loss</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Free space - as if nothing at all were there</td>
+<td>87.2 dB</td>
+<td>A floor. Not the truth, but nothing real can beat it.</td>
+</tr>
+<tr>
+<td>Clutter added onto terrain, treated as a solid ridge</td>
+<td>148.4 dB</td>
+<td>61 dB worse than the floor.</td>
+</tr>
+<tr>
+<td>Bare terrain plus traversal loss (what RidgeCast does)</td>
+<td>agrees with an Okumura-Hata suburban estimate</td>
+<td>An independent, long-established empirical model.</td>
+</tr>
+</tbody>
+</table>
+<p>Be careful about what the 61 dB is. It is the gap between the naive treatment
+and the free-space <em>floor</em>, not the error against a measured value - there
+genuinely is clutter there, so some loss above free space is correct. But 61 dB
+is a factor of over a million in power, on a link that works, and no plausible
+600 m suburban path loses that much. The naive treatment is not slightly
+pessimistic; it is describing a different world.</p>
+<p>So RidgeCast keeps the terrain profile bare, and charges clutter as a separate
+<strong>traversal loss</strong>: signal lost by crossing the stuff, rather than by being
+stopped by it.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="two-ways-past-a-tree">Two ways past a tree</h3><a class="sl-anchor-link" href="#two-ways-past-a-tree"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Two ways past a tree”</span></a></div>
+<p>A signal meeting a tree has two routes, and it takes both:</p>
+<ol>
+<li><strong>Through</strong> - arriving attenuated, weakened in proportion to how much
+vegetation it crossed.</li>
+<li><strong>Over</strong> - diffracting across the top of the canopy, exactly the way it would
+over a ridge.</li>
+</ol>
+<p><strong>If route 2 sounds like the thing just condemned, that is the crux.</strong> The error
+was never in <em>computing</em> diffraction over the canopy - that calculation is
+correct and necessary. The error was making it the <strong>only</strong> available route, so
+that every signal was forced over the top of every tree. RidgeCast computes both
+routes and lets them compete.</p>
+<p>They are combined <strong>in power terms</strong>: each loss is converted back to a power, the
+powers are summed, and the result converted to dB. In practice a route 10 dB
+worse than its rival contributes about 9% of the total, and one 20 dB worse
+contributes about 1% - so the cheaper route dominates, without the abrupt
+switching that simply taking the minimum would produce. This is what the physics
+does:</p>
+<ul>
+<li><strong>Scattered trees over open ground.</strong> Pushing through costs a few dB and wins.
+The canopy never behaves like terrain, which is the failure mode above.</li>
+<li><strong>Continuous 60 m fir with the antennas underneath it.</strong> Pushing through is
+hopeless, so going over the top is what actually carries the signal - and the
+diffraction geometry decides the answer, as it should. (Reaching that route
+costs extra: a node buried under canopy is charged for climbing vertically out
+of it first, or a radio under sixty meters of fir would look identical to one
+on a mast.)</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-ceiling-on-the-through-route">The ceiling on the “through” route</h3><a class="sl-anchor-link" href="#the-ceiling-on-the-through-route"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The ceiling on the “through” route”</span></a></div>
+<p>The through route does not accumulate without limit. It follows a saturating
+curve that approaches <strong>30 dB</strong> and never exceeds it.</p>
+<p>The <em>shape</em> is well-founded: past a few tens of dB, the energy arriving beyond a
+forest has diffracted around and over it rather than penetrated it, so continuing
+to extrapolate penetration loss stops describing anything real. Capping one route
+while explicitly computing the other is a consistent pair of statements rather
+than a contradiction - the cap says “penetration stops explaining this,” and the
+over-the-top calculation supplies what does.</p>
+<p>The <em>specific value</em> of 30 dB is an engineering judgement, not a derived
+constant, and worth reading as such. In practice it is approached rather than
+struck: at the along-path rates in §3, saturation requires several hundred meters
+of continuous dense forest.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="3-where-the-data-comes-from">3. Where the data comes from</h2><a class="sl-anchor-link" href="#3-where-the-data-comes-from"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “3. Where the data comes from”</span></a></div>
+<p>Three public sources answer three different questions.</p>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Question it answers</th>
+<th>Resolution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>DEM</strong> (digital elevation model)</td>
+<td>Where is the bare ground?</td>
+<td>~10 m (USGS 3DEP) or ~30 m (Copernicus GLO-30)</td>
+</tr>
+<tr>
+<td><strong>NLCD</strong> (National Land Cover Database)</td>
+<td>What <em>kind</em> of stuff is standing here?</td>
+<td>30 m</td>
+</tr>
+<tr>
+<td><strong>LiDAR</strong> point clouds</td>
+<td>How tall is it, and how much of it is there?</td>
+<td>Sub-meter</td>
+</tr>
+</tbody>
+</table>
+<p>These are not three isolated capabilities - LiDAR could in principle supply
+ground elevation too, and §4 explains why RidgeCast deliberately refuses to let
+it. But each answers its question better than the others do, and no two of them
+substitute cleanly.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="dem---the-shape-of-the-ground">DEM - the shape of the ground</h3><a class="sl-anchor-link" href="#dem---the-shape-of-the-ground"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “DEM - the shape of the ground”</span></a></div>
+<p>A grid of ground elevations. In the United States RidgeCast defaults to the USGS
+3D Elevation Program’s 1/3-arcsecond tiles, roughly 10 m per pixel; elsewhere it
+uses the ESA Copernicus 30 m global DEM. This is the authoritative bare-earth
+terrain and nothing else is allowed to overwrite it - see §4.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="nlcd---what-things-are-made-of">NLCD - what things are made of</h3><a class="sl-anchor-link" href="#nlcd---what-things-are-made-of"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “NLCD - what things are made of”</span></a></div>
+<p>A 30 m grid where every pixel carries a class: <em>Evergreen Forest</em>, <em>Developed,
+Medium Intensity</em>, <em>Open Water</em>, <em>Cultivated Crops</em>, and so on. It does not say
+how tall anything is or how dense it is; it says what <em>category</em> of thing is
+there.</p>
+<p>That matters, because the material determines how strongly something attenuates
+radio. RidgeCast maps each class to a <strong>material rate</strong>: forest classes 1.0 dB
+per meter, dense urban development 1.5, low development and scrub 0.5, open water
+and bare rock 0.</p>
+<p><strong>These are <em>vertical</em> rates, and a path does not use them directly.</strong> They
+describe a signal climbing straight up out of the stuff - a few meters of
+genuinely solid canopy. A signal crossing a suburb <em>horizontally</em> spends most of
+its distance in air: between trunks, over roofs, along streets. Charging the
+vertical rate for hundreds of meters of that would saturate any ceiling
+immediately. So <strong>along a path RidgeCast charges one tenth of the vertical
+rate.</strong> Every horizontal figure in this document already has that tenth applied;
+only the vertical climb out of clutter at a node uses the full rate.</p>
+<p>NLCD also carries an <em>assumed</em> density per class - how much of a typical pixel of
+that class is actually solid. Evergreen Forest is assumed 85% full; Developed,
+Medium Intensity 70%; Shrub/Scrub 20%; grassland 0%. The charge per meter is the
+product:</p>
+<div class="expressive-code"><link rel="stylesheet" href="/ridgecast/_astro/ec.w36nc.css"><script type="module" src="/ridgecast/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">along-path attenuation  =  material rate  ×  density  ÷  10</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="along-path attenuation  =  material rate  ×  density  ÷  10"><div></div></button></div></figure></div>
+<p>For evergreen forest: 1.0 × 0.85 ÷ 10 = <strong>0.085 dB/m</strong>. For medium-density
+development: 1.5 × 0.70 ÷ 10 = <strong>0.105 dB/m</strong>. Crossing 200 m of that forest
+accumulates about 17 dB, which §2’s saturating ceiling then compresses to about
+13 dB - significant, survivable, and nothing like the 170 dB the undivided
+vertical rate would imply.</p>
+<p>Those two figures sit inside the 0.08–0.12 dB/m that ITU-R P.833 - a
+recommendation of the International Telecommunication Union’s radio arm, the body
+that publishes the standard reference models for this field - measures through
+woodland at 1 GHz. In fairness, that agreement is a <strong>calibration</strong> rather than
+an independent confirmation: the factor of ten was chosen partly <em>because</em> it
+lands the result there. It is a sanity check that the model is in the right
+regime, not proof arrived at from first principles.</p>
+<p>Two things this does <strong>not</strong> account for, both of which reappear in §6:</p>
+<ul>
+<li><strong>Frequency.</strong> The material rates carry no frequency term, while the ITU
+figure that calibrates them is specifically at 1 GHz. Vegetation loss really is
+frequency-dependent, so the model is on its firmest ground near 1 GHz and
+progressively less so away from it.</li>
+<li><strong>Reality.</strong> The assumed densities are <em>assumptions about a category</em>, not
+observations of a place. <strong>They are the weak link</strong>, and replacing them is what
+§5 is about.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="lidar---actual-measurement">LiDAR - actual measurement</h3><a class="sl-anchor-link" href="#lidar---actual-measurement"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “LiDAR - actual measurement”</span></a></div>
+<p>Everything above is inference from categories. LiDAR is measurement.</p>
+<p>An aircraft flies over with a downward-pointing laser, firing hundreds of
+thousands of pulses per second. Each pulse travels down, hits something, and
+bounces back; the round-trip time gives the distance, and combined with the
+aircraft’s position that gives a 3-D coordinate. Do this across a whole state and
+you get a <strong>point cloud</strong>: billions of individual measured points, typically 2 to
+8 of them per square meter of ground.</p>
+<p>Two properties make this far more useful than it first appears.</p>
+<p><strong>Pulses penetrate.</strong> A laser pulse hitting a tree does not necessarily stop at
+the first leaf. Part of it reflects off the canopy top, part carries on through
+gaps, hits a branch, reflects again, and part may reach the ground. One pulse
+therefore produces <em>multiple returns</em> at different heights. Over a car park you
+get one return per pulse, off the tarmac. Over dense forest you get several, and
+often none of them reach the ground at all.</p>
+<p><strong>Points are classified.</strong> Whoever processed the survey has already labelled each
+point with what it hit, using a standard scheme: class 2 is bare earth, class 9
+is water, classes 3–5 are vegetation by height, class 6 is buildings, and classes
+7 and 18 mark noise - birds, cloud reflections, and stray points below ground.</p>
+<p>RidgeCast reads national and state acquisitions through its built-in numerical
+readers; no PDAL, LAStools or Python environment is required. The
+<a href="/ridgecast/docs/reference/lidar-source-catalog/">source catalog</a> includes point clouds and
+compiled clutter rasters. Point classifications and return counts are retained
+when supplied; raster products do not acquire invented point evidence. A
+surface raster is paired with verified matching ground to derive relative
+clutter height, while an already-normalized height raster needs no such pair.</p>
+<p>Withheld returns, noise classes 7 and 18, and invalid coordinates or elevations
+are excluded before reconstruction and return-density counts. Synthetic and
+overlap flags alone do not exclude a valid return.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="4-getting-lidar-from-a-national-archive-onto-one-link">4. Getting LiDAR from a national archive onto one link</h2><a class="sl-anchor-link" href="#4-getting-lidar-from-a-national-archive-onto-one-link"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “4. Getting LiDAR from a national archive onto one link”</span></a></div>
+<p>A national point cloud is measured in <em>terabytes</em>. A link needs a strip of ground
+a few meters wide. Almost all of the engineering here is about not downloading
+the rest.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="two-gates-before-anything-is-fetched">Two gates, before anything is fetched</h3><a class="sl-anchor-link" href="#two-gates-before-anything-is-fetched"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Two gates, before anything is fetched”</span></a></div>
+<p><strong>Gate one: could this link work at all?</strong> At fixed antenna elevations, clutter
+only ever <em>adds</em> loss. Network link planning runs bare-earth ITM with the captured
+environment settings and the final solve’s terrain spacing (about 30 m, bounded
+to 10–600 samples). It skips a corridor only if both directions fail with 6 dB
+of safety margin. Missing terrain and surface-relative antennas retain their
+requests: a measured roof or canopy can raise a surface-mounted antenna.</p>
+<p><strong>Gate two: which stretches could actually matter?</strong> A long link only exists
+between two nodes that are already high, which means most of its path is far
+above anything on the ground. RidgeCast keeps only the stretches where the signal
+comes within reach of the ground, judged along a clearance profile sampled every
+100 m. A stretch is kept when the ray clears bare terrain by less than:</p>
+<ul>
+<li><strong>120 m</strong> - the tallest thing a measured surface is asked to represent. For
+scale, the categorical model tops out at 25 m for evergreen forest and 20 m for
+dense development, so this is already several times the clutter this ground is
+modeled as carrying. It rises to <strong>400 m</strong> under dense urban land cover,
+because a city center is the one place a structure genuinely stands far above
+what land cover predicts.</li>
+<li><strong>plus the Fresnel radius</strong> - the cigar-shaped volume around the direct line
+that carries most of the energy. Clutter outside it does not obstruct, so its
+radius is part of the reach that must be cleared.</li>
+<li><strong>minus the earth’s bulge.</strong> Over tens of kilometers the ground curves up
+relative to a straight line, reducing real clearance. RidgeCast subtracts that
+bulge, computed at the standard 4/3 effective earth radius that accounts for
+atmospheric refraction bending signals slightly downward.</li>
+</ul>
+<p>Both ends are always kept, and each retained stretch is widened by one clearance
+sample - about 100 m - at either end, because a gate that is wrong is far more
+expensive than a gate that is generous. The upshot: <strong>a path that clears
+everything along its length downloads no point cloud at all beyond its two
+ends.</strong></p>
+<div class="sl-heading-wrapper level-h3"><h3 id="fetching-only-the-right-points">Fetching only the right points</h3><a class="sl-anchor-link" href="#fetching-only-the-right-points"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Fetching only the right points”</span></a></div>
+<p>Survey selection follows the requested stretches of a link, or the requested
+node footprint. A survey gap in a skipped stretch does not reduce the reported
+coverage of the requested ground. Extra context around a node can add nearby
+surveys without counting that optional margin as missing coverage. Coverage is
+estimated with bounded probes; it does not guarantee a measured return in every
+surface cell.</p>
+<p>Where surveys overlap, the newest acquisition takes priority. Holes in its
+published boundary remain holes, so an older survey can supply their coverage.
+Catalog selections are cached for the requested geometry and provider; enlarging
+a footprint or changing the requested stretches triggers a new selection. If a
+catalog item times out, the successful portion stays available offline and
+discovery is retried online rather than treating the partial answer as complete.</p>
+<p>Point clouds are published as <strong>EPT</strong> (Entwine Point Tile) - an octree. Picture
+the dataset as a cube, split into eight sub-cubes, each split again, and so on.
+Coarse levels hold a thin scattering of points across a wide area; deeper levels
+hold dense points over small areas. A web-addressable index describes the tree.</p>
+<p>RidgeCast walks that tree and fetches only the nodes overlapping the corridor
+<em>polygon</em> - not its bounding box, which for a diagonal path would be enormously
+larger. It stops descending once the level is fine enough for the requested cell
+size, so it never pays for precision it will not use. If a corridor would still
+require too many octree nodes, it steps back a level and accepts a sparser cloud
+rather than refusing the link.</p>
+<p>Downloaded files are kept on disk exactly as served, because neighbouring
+requests reuse them heavily - one neighbourhood generated 78 separate prepared
+areas from a few dozen shared source files.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="output-grid-and-source-detail">Output grid and source detail</h3><a class="sl-anchor-link" href="#output-grid-and-source-detail"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Output grid and source detail”</span></a></div>
+<p>A <strong>1 m LiDAR grid</strong> means one output cell per metre. It does not guarantee that
+LiDAR returns are spaced one metre apart. RidgeCast chooses the EPT hierarchy
+level in ground metres, converting geographic degrees, correcting Web Mercator
+for the scene latitude, and accounting for UTM scale. Turning a link does not
+change that physical spacing estimate. It is a nominal sampling measure, not
+survey accuracy or a promise of observed ground in every cell.</p>
+<p>Status records the requested grid, selected hierarchy depth and nominal spacing,
+and the finest populated level actually found. A sparse survey can stop above
+the requested level. These details remain attached to a cached surface, so a
+warm calculation reports the source detail that produced it.</p>
+<p>Each requested surface and acquisition has its own limit of <strong>4,096 populated
+EPT nodes</strong>, including coarser ancestor nodes that contribute additional returns.
+If needed, selection becomes up to three levels coarser and reports that choice.
+Combining several requests for download does not make their source data coarser
+merely because the combined total exceeds that limit. The output grid itself
+stays at the requested spacing.</p>
+<p>Planning includes the wider context prepared for a cache miss and fixes the
+catalog and node selection for that calculation. Downloads, per-node readiness
+and preparation use those same dependencies; a tile from one survey cannot
+complete another survey’s progress. Later cache or catalog changes affect a new
+calculation. Short requests crossing the international date line keep a compact
+footprint for planning, cache reuse and status probes.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="from-points-to-a-grid">From points to a grid</h3><a class="sl-anchor-link" href="#from-points-to-a-grid"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “From points to a grid”</span></a></div>
+<p>Individual points are awkward to work with: there are enormous numbers of them,
+they are irregularly spaced, and answering “how tall is it <em>here</em>” means
+searching. So RidgeCast bins them into a grid, by default 1 m per cell.</p>
+<p>Withheld returns and noise classes 7 and 18 are discarded first. Invalid
+coordinates, nonfinite elevations, elevations outside Float32 range, and
+elevations that equal or round to the internal −9999 m missing-value marker are
+also excluded before classification or counting. The adjacent representable
+elevations remain valid. These filters apply equally to DSM, DTM, and diagnostic
+return counts. This matters more than it sounds,
+because the two surfaces below are a maximum and a minimum - the two statistics
+most easily wrecked by one stray point. A single uncorrected bird would become a
+building.</p>
+<p>Each surviving point is reprojected from the survey’s own coordinate system into
+a local meter-based frame, checked against the corridor, and folded into three
+tallies for the cell it lands in:</p>
+<ul>
+<li><strong>DSM</strong> (digital surface model) - the <em>highest</em> return. Treetops, rooftops, or
+the ground where nothing stands on it.</li>
+<li><strong>DTM</strong> (digital terrain model) - the <em>lowest ground-classified</em> return. Bare
+earth, including the ground beneath a canopy wherever a pulse found its way
+down. The minimum rather than an average because ground returns that are too
+<em>high</em> are the realistic error - a low branch misclassified as ground - while
+points below true ground have already been removed as noise.</li>
+<li><strong>Density</strong> - how many returns landed here, and how many reached a bare
+surface. §5 is entirely about this one.</li>
+</ul>
+<p>Subtract the two surfaces and you get what the model wants: <strong>height above
+ground = DSM − DTM</strong>, cell by cell.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="filling-the-holes">Filling the holes</h3><a class="sl-anchor-link" href="#filling-the-holes"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Filling the holes”</span></a></div>
+<p>Real surveys have gaps. Under dense canopy no pulse reaches the ground, so there
+is a DSM value with no DTM beneath it - and no ground means no height. Under a
+large building it is worse: the roof blocks everything.</p>
+<p>RidgeCast fills these with a local average over neighbouring cells, run much
+harder on the ground surface than on the top: a 5×5 window in one pass for the
+top surface, against a 9×9 window in three passes for the ground. Then, for
+ground only, it bridges runs of missing cells bracketed by real ground
+values on both sides, up to a 300 m span. Those endpoints can themselves be
+locally filled. The support record therefore retains an inherited distance bound
+back to contributing original cells; the conservative policy checks that bound,
+not just the length of the last filled gap.</p>
+<p>The asymmetry is deliberate. Bare earth is smooth and continuous, so estimating
+it between nearby measurements can preserve buildings and canopy heights, but
+remains an inference rather than a direct measurement. A canopy top is neither,
+and smearing it would
+invent obstacles that are not there or erase ones that are.</p>
+<p>The <em>height</em> surface is filled. The <em>density</em> surface deliberately is not - §5
+explains why.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="choosing-how-much-ground-evidence-to-require">Choosing how much ground evidence to require</h3><a class="sl-anchor-link" href="#choosing-how-much-ground-evidence-to-require"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Choosing how much ground evidence to require”</span></a></div>
+<p><strong>LiDAR ground policy</strong> in propagation settings controls when reconstructed
+height replaces categorical clutter. New settings use <strong>Conservative v1</strong>.
+It accepts class-2 ground observed in the cell, or ground inferred from
+classified returns whose inherited source-cell distance bound is at most 300 m.
+The top surface must be observed or locally filled within two diagonal cell
+steps (plus 0.1 m for upward distance rounding). Bounded interpolation under a
+building remains usable; a distant or unsupported ground estimate does not.</p>
+<p><strong>Legacy minimum return v1</strong> retains the earlier estimator: if an acquisition
+has no accepted classified ground, its minimum accepted return estimates DTM,
+including subsequent gap filling. This is useful compatibility behavior, but
+roof-only or canopy-only returns cannot establish the true bare earth. For
+example, one unclassified return at 20 m yields DSM = estimated DTM = 20 m and
+an estimated obstruction of <strong>0 m</strong>. Conservative mode retains a configured
+categorical <strong>20 m</strong> height there; legacy mode replaces it with <strong>0 m</strong>. A real
+classified ground return with DSM = DTM is a supported zero and replaces the
+categorical height with zero in both modes.</p>
+<p>Both policies reject cells overlapping a failed source region and cells whose
+inference depends on such a region. An unusable newer acquisition does not hide
+usable older support: selection continues through the ordered crops and
+acquisitions before falling back to categorical clutter. DSM and DTM are always
+paired from the same acquisition. Open water and permanent ice retain their
+categorical heights regardless of LiDAR evidence.</p>
+<p>Existing saved configurations with an explicit <code dir="auto">itm_dsm</code> object but no
+<code dir="auto">ground_policy</code> preserve <strong>Legacy minimum return v1</strong>. Configurations without
+that object keep both LiDAR scopes disabled and get the new conservative policy
+if enabled later. Saving writes <code dir="auto">conservative_v1</code> or
+<code dir="auto">legacy_minimum_return_v1</code> explicitly. Changing policy changes predictions and
+their cache identity without rebuilding point clouds or support rasters;
+running calculations continue using their captured policy.</p>
+<p><strong>Details at Point</strong> and headless point reports expose the raw estimate and
+its ground/surface methods, direct return counts, immediate donor-cell count,
+source-distance bounds and policy rejection reason. Counts of 255 mean <strong>255
+or more</strong>, not exactly 255. Donors are cells, not independent laser pulses.
+Distances round upward to 0.1 m and bound original cell centers, not laser range
+error or statistical confidence. Profile status counts observed, inferred,
+estimated, rejected and missing support at centerline probes. These probes
+summarize availability; actual RF composition also samples the corridor strip
+and terminal neighborhood. Cache totals count stored cells, including overlaps,
+not unique geographic area or the fraction of a provider catalog downloaded.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="what-is-kept">What is kept</h3><a class="sl-anchor-link" href="#what-is-kept"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “What is kept”</span></a></div>
+<p>Before a network link or node coverage run fetches LiDAR, the calculation
+dialog estimates the disk space for its point clouds and compiled surfaces.
+The point-cloud estimate uses the public EPT hierarchy’s point counts and the
+sizes of tiles already cached. The surface estimate counts each new surface
+once using its actual crop orientation, raster resolution, and acquisitions,
+before compression. These are planning estimates, so actual file sizes vary.
+The dialog shows each configured cache limit beside the estimate. If either
+working set is much larger than its limit, a warning also appears in the status
+bar. Point-cloud eviction can force repeated downloads and may prevent a run
+from finishing; surface eviction can force rebuilding in later calculations.
+Cancel the run, then raise the relevant LiDAR cache limit, reduce the area, or
+use a coarser LiDAR cell size before trying again.</p>
+<p>Storing two floating-point surfaces per cell was extravagant, and only their
+difference was ever read. RidgeCast stores the height above ground directly, as
+<strong>one byte per cell</strong>, in steps of 0.6 m - eight times smaller than the pair it
+replaced. One real cache had accumulated 87 GB of prepared surfaces built from
+only 34 GB of downloaded point clouds, which is plainly the wrong way round.</p>
+<p>One byte gives 256 values. One is reserved as a sentinel meaning “nothing was
+measured here”, which is deliberately distinct from a measured height of zero -
+open ground overrides the categorical estimate, whereas an unmeasured cell keeps
+it. That leaves heights up to about 152 m, and anything taller saturates there
+rather than wrapping around, so a skyscraper stays the tallest thing on the path
+instead of reappearing as open ground.</p>
+<p>Diagnostic return density is a second byte with the same sentinel convention.
+An <strong>eight-byte support record</strong> per full-resolution cell retains ground and
+surface methods, direct counts, donor count, source-distance bounds and failed
+source flags. The uncompressed full-resolution payload is therefore <strong>10 bytes
+per cell</strong>, plus four bytes per ground cell decimated by eight on each axis.
+Each support plane adds a 48-byte header. TIFF headers, manifests and compression
+also affect disk size. Decoded pixel accounting includes the full support
+records; reconstruction additionally needs DSM, DTM, return tallies and bounded
+fill scratch. A 10 × 10 crop at 1 m has 1,016 decoded sample bytes and 1,064
+uncompressed sample bytes including its support header, before TIFF/manifest
+overhead. The decimated ground exists for diagnostic elevation and hillshade;
+it never replaces the authoritative DEM in RF propagation.</p>
+<p>Support and source-failure provenance are mandatory in cache format 6. Missing, corrupt, misaligned or
+semantically inconsistent sidecars make the derived surface a cache miss.
+Older derived cache formats are rebuilt using reusable raw LAZ inputs rather
+than treating old numeric heights as observed ground.</p>
+<p>The current ground rasters retain the crop’s upper-left corner as their GeoTIFF
+tiepoint. An 8-by-8 block of one-meter cells has its ground sample at the block
+center, four meters inward; partial edge blocks retain that same grid. This
+corrects shifted ground sampling without shifting the obstruction-height grid.</p>
+<p>Preparation checks a byte allowance before allocating raster planes. The check
+includes support and return counts, interpolation scratch, native codec and
+metadata storage, rollback state, output compression, and already retained
+surfaces and frozen source selections. Native point clouds are decoded once in
+chunks of at most 4,096 accepted points. A failed source node rolls back all its
+chunks, including any change to the acquisition’s classified-ground state.
+Encoded input is admitted as it grows, including both allocations during buffer
+growth; small sources do not reserve the maximum download size. Local LAS/LAZ
+files are streamed into a private temporary file before validation, so external
+edits cannot change allocation metadata during decoding. This uses temporary
+disk space equal to the source file’s initially observed size and adds one
+encoded read/write pass. Point decoding still happens once.
+If preparation cannot fit, it reports a surface memory limit and leaves the
+unavailable cells on categorical clutter. Diagnostic return density remains
+available, while RF attenuation continues to use categorical material density.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="incomplete-sources-and-recovery">Incomplete sources and recovery</h3><a class="sl-anchor-link" href="#incomplete-sources-and-recovery"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Incomplete sources and recovery”</span></a></div>
+<p>A downloaded point-cloud file is a candidate until native LAS/LAZ decoding
+finishes. If a cached candidate is corrupt, RidgeCast invalidates that exact
+payload and allows one replacement download. A corrupt replacement or an
+ordinary provider failure remains explicit and retryable on a later preparation.
+A valid file with zero accepted points is an empty success, not corruption.
+Work Offline, cancellation, and resource refusal stop a new build. Already
+prepared partial surfaces remain available in cache-only and offline use.</p>
+<p>Successful nodes and independent acquisitions can still supply useful support.
+The prepared report retains failed acquisition/node identities, error stages,
+and conservative regions where point contributions may be missing. Those
+regions can include surviving observed returns: a missing node might have
+contained a higher roof or a lower ground return. Both ground policies reject
+such incomplete heights. Interpolation keeps a separate flag when it depends
+on an affected donor, including outside the failed region. Another independently
+supported acquisition can supply the height; otherwise categorical clutter is
+used. Numeric gap filling never establishes observed coverage.</p>
+<p>Three coverage quantities answer different questions. Catalog footprint
+percentages estimate where survey polygons cover request probes. Stored support
+totals count raster cells, including overlapping crops. A result’s usable,
+observed, inferred, estimated, failed-source, and missing counts describe its
+actual <strong>centerline probes</strong>, after the selected policy and acquisition
+precedence; they are not geographic area percentages or exact strip/terminal
+percentile contributions. Failed-source reports include their coordinate frame.
+Exported details are bounded to 16 source reports and 64 failure entries per
+report, with omitted counts; prepared metadata retains the full bounded set.</p>
+<p>Catalog completeness is separate from footprint coverage. Online preparation
+revisits incomplete selections and unresolved source failures, including crops
+already in memory or on disk. Complete discovery with a genuine geographic gap
+can be reused. If a refresh remains incomplete, an existing useful surface stays
+published and available to the current calculation. The attempted refresh’s
+incomplete-discovery and source-error details remain in that result’s diagnostics,
+and later online preparations retry. Only a complete refresh replaces that useful
+generation; a first partial surface can still be cached when none existed.
+Supplied raster heights have no native point-cloud evidence. If a supplied
+raster has a retained native fallback, diagnostics still include that fallback’s
+source report once, even when several supplied surfaces share it. Report regions
+use the native crop’s coordinate frame; actual supplied and native probe counts
+remain separate.
+A replacement surface is staged and validated, then its manifest
+is published after all new planes are available. An interrupted replacement
+preserves the previous usable generation and existing calculations keep their
+immutable prepared inputs.</p>
+<p>The finer mechanics of gap filling, caching, and storage layout live in the
+<a href="/ridgecast/docs/project/propagation-model-decisions/">decision record</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="one-rule-that-is-never-broken">One rule that is never broken</h3><a class="sl-anchor-link" href="#one-rule-that-is-never-broken"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “One rule that is never broken”</span></a></div>
+<p><strong>Measured LiDAR elevations are never spliced into the DEM.</strong> LiDAR could supply
+ground elevation - it is exactly what the DTM is - but the two sources use
+different vertical reference datums (the agreed zero-height surface a survey
+measures against, which is not a single universal definition) and were captured
+years apart. Stitching them would create false cliffs at the edge of every
+surveyed patch. So the DEM remains the authoritative ground; LiDAR contributes
+only <em>height above</em> that ground, and NLCD remains authoritative for material.</p>
+<p>Where LiDAR is missing the model falls back to categorical NLCD clutter and says
+so, rather than treating unsurveyed ground as open air. An unmeasured gap reading
+as free space would make an obstructed link look excellent, which is exactly the
+class of confidently wrong answer this whole design exists to avoid.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-pipeline-end-to-end">The pipeline, end to end</h3><a class="sl-anchor-link" href="#the-pipeline-end-to-end"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The pipeline, end to end”</span></a></div>
+<p>Now that the terms are defined:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="mermaid"><code><div class="ec-line"><div class="code"><span style="--0:#C792EA;--1:#8844AE">flowchart</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#82AAFF;--1:#3B61B0">TD</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">A</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">A pair of nodes</span><span style="--0:#C792EA;--1:#8844AE">]</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">B</span><span style="--0:#C792EA;--1:#8844AE">{</span><span style="--0:#ECC48D;--1:#3B61B0">Could this link work&lt;br/&gt;even over bare terrain?</span><span style="--0:#C792EA;--1:#8844AE">}</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">B </span><span style="--0:#C792EA;--1:#8844AE">--</span><span style="--0:#ECC48D;--1:#3B61B0"> no </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">Z</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Stop. Nothing downloaded.</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">B </span><span style="--0:#C792EA;--1:#8844AE">--</span><span style="--0:#ECC48D;--1:#3B61B0"> yes </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">C</span><span style="--0:#C792EA;--1:#8844AE">{</span><span style="--0:#ECC48D;--1:#3B61B0">Which stretches come&lt;br/&gt;within reach of the ground?</span><span style="--0:#C792EA;--1:#8844AE">}</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">C </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">D</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Corridor: a thin rectangle&lt;br/&gt;along the path</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">D </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">E</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Walk the EPT octree;&lt;br/&gt;fetch only overlapping nodes</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">E </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">F</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Decode points, drop noise,&lt;br/&gt;reproject, clip to corridor</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">F </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">G</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Bin into a 1 m grid</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">G </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">H1</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">DSM: highest return</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">G </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">H2</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">DTM: lowest ground return</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">G </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">H3</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Density: share not&lt;br/&gt;reaching bare ground</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">H1 </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">I</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Height above ground&lt;br/&gt;</span><span style="--0:#D6DEEB;--1:#403F53">= </span><span style="--0:#ECC48D;--1:#3B61B0">DSM </span><span style="--0:#D6DEEB;--1:#403F53">− </span><span style="--0:#ECC48D;--1:#3B61B0">DTM</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">H2 </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">I</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">I </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">J</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Cache height plus&lt;br/&gt;support evidence and diagnostics</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div><div class="ec-line"><div class="code"><span class="indent">    </span><span style="--0:#C5E478;--1:#3B61B0">H3 </span><span style="--0:#C792EA;--1:#8844AE">--&gt;</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C5E478;--1:#3B61B0">K</span><span style="--0:#C792EA;--1:#8844AE">[</span><span style="--0:#ECC48D;--1:#3B61B0">Cache as</span><span style="--0:#D6DEEB;--1:#403F53">-</span><span style="--0:#ECC48D;--1:#3B61B0">is, never gap</span><span style="--0:#D6DEEB;--1:#403F53">-</span><span style="--0:#ECC48D;--1:#3B61B0">filled</span><span style="--0:#C792EA;--1:#8844AE">]</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="flowchart TD    A[A pair of nodes] --> B{Could this link work<br/>even over bare terrain?}    B -- no --> Z[Stop. Nothing downloaded.]    B -- yes --> C{Which stretches come<br/>within reach of the ground?}    C --> D[Corridor: a thin rectangle<br/>along the path]    D --> E[Walk the EPT octree;<br/>fetch only overlapping nodes]    E --> F[Decode points, drop noise,<br/>reproject, clip to corridor]    F --> G[Bin into a 1 m grid]    G --> H1[DSM: highest return]    G --> H2[DTM: lowest ground return]    G --> H3[Density: share not<br/>reaching bare ground]    H1 --> I[Height above ground<br/>= DSM − DTM]    H2 --> I    I --> J[Cache height plus<br/>support evidence and diagnostics]    H3 --> K[Cache as-is, never gap-filled]"><div></div></button></div></figure></div>
+<div class="sl-heading-wrapper level-h2"><h2 id="5-return-density-diagnostic">5. Return-density diagnostic</h2><a class="sl-anchor-link" href="#5-return-density-diagnostic"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “5. Return-density diagnostic”</span></a></div>
+<p>The LiDAR preparation pass stores this per-cell ratio beside obstruction height:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">return density = 1 − (bare-surface returns ÷ all returns)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="return density = 1 − (bare-surface returns ÷ all returns)"><div></div></button></div></figure></div>
+<p>The byte is useful for inspecting an acquisition, but it is <strong>not used as RF
+canopy density</strong>. The available decoded points do not retain pulse identity, and
+one laser pulse can produce several canopy returns plus a ground return. Counting
+those as independent observations makes the ratio depend on sensor configuration,
+return mode, classification, and acquisition processing rather than only on how
+closed the canopy is.</p>
+<p>For that reason, measured return density does not replace the calibrated NLCD or
+WorldCover class density in path-loss calculations. A zero or 100% stored ratio
+has no direct attenuation meaning. The raster and profile plumbing remain so a
+future pulse-aware, acquisition-normalized estimator can be validated without
+changing the surface-cache format again.</p>
+<p>Cells with no returns, acquisitions without usable bare-surface classifications,
+and areas outside LiDAR coverage use the reserved no-data value. Return-density
+rasters are not gap-filled.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="6-what-this-does-not-do">6. What this does not do</h2><a class="sl-anchor-link" href="#6-what-this-does-not-do"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “6. What this does not do”</span></a></div>
+<p>The honest edges, including the ones that limit any future calibrated use of the
+diagnostic return ratio.</p>
+<ul>
+<li><strong>The laser looks down; the signal goes sideways.</strong> Even a pulse-aware vertical
+gap fraction would need calibration before it could describe a horizontal RF
+path through trunks, branches, streets, and roofs.</li>
+<li><strong>The two instruments disagree about what counts as solid.</strong> A ~1 µm laser
+pulse and a decimeter-wavelength radio wave interact with leaves and branches
+differently. The stored return ratio is therefore diagnostic only.</li>
+<li><strong>Frequency is not modeled in the traversal term.</strong> Material rates carry no
+frequency dependence, and the ITU figures they are calibrated against are at
+1 GHz. Treat results well away from that with more caution. (Frequency <em>is</em>
+used elsewhere - Fresnel geometry and the over-the-top diffraction route both
+depend on it.)</li>
+<li><strong>Buildings are treated statistically, not structurally.</strong> A house is clutter
+with a categorical density and material rate; there is no model of wall penetration. At
+around 0.105 dB/m, crossing a 10 m building costs about 1 dB, which is
+reasonable as an average over a 30 m suburban pixel and clearly optimistic for
+a signal actually passing through one specific wall.</li>
+<li><strong>The model uses a path profile.</strong> RidgeCast builds a one-dimensional profile
+along the path and applies established propagation models to it; it does not
+reconstruct individual building surfaces.</li>
+<li><strong>Material is still inferred.</strong> LiDAR measures geometry, not electrical
+composition. The mapping from land-cover class to electrical properties is an
+assumption, and the application labels it as one wherever it is shown.</li>
+<li><strong>LiDAR coverage is patchy and dated.</strong> Availability varies by region, and any
+survey is a snapshot from a particular year. A forest logged since the flight
+is still a forest in the data.</li>
+<li><strong>Return density is not a vertical profile.</strong> A cell knows only the ratio of
+classified returns, not their pulse grouping or how material is distributed
+with height.</li>
+<li><strong>A coarsened octree walk thins the evidence.</strong> When a corridor is too large,
+RidgeCast drops a level and works from a sparser cloud (§4). Density is a ratio
+of return counts, so fewer returns make it noisier - the subsample is spatially
+even, so it should stay roughly unbiased, but it is a weaker measurement and
+nothing in the output currently distinguishes it.</li>
+<li><strong>Quantisation is small but not negligible, and worth stating precisely.</strong>
+Height is stored in 0.6 m steps, which is <em>coarser</em> than a LiDAR system’s raw
+vertical ranging accuracy of roughly 10 cm. What it is far below is the spread
+of the quantity actually stored: a profile vertex is a percentile over hundreds
+of samples across a strip of real, uneven ground, and that summary varies by
+much more than 0.6 m from one vertex to the next. The same argument covers the
+one-percent density step.</li>
+</ul>
+<div class="sl-heading-wrapper level-h2"><h2 id="lidar-cache-and-build-internals-for-maintainers">LiDAR cache and build internals (for maintainers)</h2><a class="sl-anchor-link" href="#lidar-cache-and-build-internals-for-maintainers"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “LiDAR cache and build internals (for maintainers)”</span></a></div>
+<p>Source: <code dir="auto">src/engine/itm_dsm.rs</code>, <code dir="auto">src/engine/lidar/</code>. Numbers here are the
+constants in the code today.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="stores-and-keys">Stores and keys</h3><a class="sl-anchor-link" href="#stores-and-keys"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Stores and keys”</span></a></div>
+<p>The LiDAR caches live under <code dir="auto">&lt;cache root&gt;/lidar/</code> in three stores:</p>
+<table>
+<thead>
+<tr>
+<th>Store</th>
+<th>Holds</th>
+<th>Key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">catalog/</code></td>
+<td>resolved EPT acquisition sets, one <code dir="auto">&lt;key&gt;.json</code> each</td>
+<td>digest of <code dir="auto">catalog3</code>, <code dir="auto">GEOMETRY_ALGORITHM_VERSION</code>, provider, the required geometry (terminals, corridor width, spans) or footprints, and the snapped context</td>
+</tr>
+<tr>
+<td><code dir="auto">surfaces/</code></td>
+<td>prepared surfaces, one directory per key</td>
+<td><code dir="auto">itm-v&lt;ALGORITHM_VERSION&gt;-&lt;digest&gt;</code></td>
+</tr>
+<tr>
+<td><code dir="auto">tiles/</code></td>
+<td>raw provider point-cloud tiles (<code dir="auto">&lt;digest of dataset URL&gt;/&lt;depth-x-y-z&gt;.laz</code>) and the dataset header and hierarchy documents (<code dir="auto">index/&lt;name&gt;.json</code>)</td>
+<td>dataset base URL, tile key</td>
+</tr>
+</tbody>
+</table>
+<p>All three are prepared before a new cache root is activated. File names that
+come from downloaded manifests are restricted (tile keys to digits and <code dir="auto">-</code>,
+document names to 64 letters, digits and <code dir="auto">-</code>) so a hostile manifest cannot
+escape the store.</p>
+<p>A <strong>surface key</strong> is derived from the <em>ground a surface covers</em>, not from the
+request that asked for it: the prepared outline rings are canonicalised
+(rotated to the smallest vertex, the smaller direction taken, seven decimal
+places of degrees, rings sorted), then hashed with the entry format, the
+geometry and material-map versions, the LiDAR provider, and the LiDAR cell size.
+Two nodes inside one land-cover component therefore share one entry. (Before
+this, one node accumulated 22 byte-identical surfaces.) Transmit power,
+sensitivity, loss and antenna gain are deliberately absent: they are cheap
+link-budget arithmetic and must not trigger a re-download.</p>
+<p>Raw tiles are kept separately because a node blob, its neighbour and the link
+between them are different surfaces cut from the same provider tiles. A cached
+tile is capped at 512 MiB encoded, protected by 64 striped locks, and
+invalidated only if its SHA-256 still equals the one the failed decoder saw, so
+a late decoder cannot delete a newer replacement.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="version-numbers-and-what-each-invalidates">Version numbers and what each invalidates</h3><a class="sl-anchor-link" href="#version-numbers-and-what-each-invalidates"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Version numbers and what each invalidates”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Bump when</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">GEOMETRY_ALGORITHM_VERSION</code></td>
+<td>3</td>
+<td>DSM/DTM/mesh construction changes</td>
+<td>every surface key and catalog key changes</td>
+</tr>
+<tr>
+<td><code dir="auto">MATERIAL_MAP_VERSION</code></td>
+<td>1</td>
+<td>the class-to-material table changes</td>
+<td>surface keys change</td>
+</tr>
+<tr>
+<td><code dir="auto">ALGORITHM_VERSION</code></td>
+<td>8</td>
+<td>the <em>stored</em> surface changes</td>
+<td>surface directory name changes; also in the coverage cache key</td>
+</tr>
+<tr>
+<td><code dir="auto">SURFACE_FORMAT</code></td>
+<td>6</td>
+<td>the directory layout changes</td>
+<td>manifests with another format are misses; raw tiles stay reusable</td>
+</tr>
+<tr>
+<td><code dir="auto">COMPOSITION_VERSION</code></td>
+<td>9</td>
+<td>how rasters become a clutter profile changes</td>
+<td>coverage cache key only; surfaces are untouched</td>
+</tr>
+</tbody>
+</table>
+<p><code dir="auto">COMPOSITION_VERSION</code> is separate because changing how a profile summarises an
+interval changes every propagation result while the surfaces stay valid.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="surface-directory-and-publish-protocol">Surface directory and publish protocol</h3><a class="sl-anchor-link" href="#surface-directory-and-publish-protocol"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Surface directory and publish protocol”</span></a></div>
+<p>A prepared surface is a directory <code dir="auto">surfaces/&lt;key&gt;/</code> containing <code dir="auto">surface.json</code>
+(the manifest, at most 64 MiB) and one set of planes per acquisition tile:</p>
+<ul>
+<li><code dir="auto">g&lt;pid&gt;-&lt;n&gt;-obs-&lt;i&gt;-&lt;tile&gt;.tif</code> - height above ground, one byte per cell;</li>
+<li><code dir="auto">…-gnd-….tif</code> - bare ground decimated by 8 (<code dir="auto">GROUND_DECIMATION</code>);</li>
+<li><code dir="auto">…-den-….tif</code> - diagnostic return density;</li>
+<li><code dir="auto">…-sup-….bin</code> - the support sidecar (below).</li>
+</ul>
+<p>The manifest lists every file name, the frame origin and bearing, resolution,
+bounds, the coverage ring actually prepared, the selection identity
+(<code dir="auto">product_identity</code>), the preparation report and the support summary. File
+names read from a manifest must be 1 to 199 characters of letters, digits, <code dir="auto">-</code>
+and <code dir="auto">.</code>. A manifest is also rejected unless it lists the same number of
+support, obstruction and ground planes.</p>
+<p>Publication never edits a visible generation:</p>
+<ol>
+<li>The build writes everything into a private staging directory
+<code dir="auto">.&lt;key&gt;.tmp-&lt;pid&gt;-&lt;n&gt;</code>, with plane names unique to the build, and the
+manifest last.</li>
+<li>The staged directory is loaded and validated as if it were a reader.</li>
+<li>Under the write side of a process-wide publication lock, the planes are
+renamed into the live directory (a name collision aborts), then the manifest
+is written through a temporary file, synced, checked for cancellation, and
+renamed. <strong>The manifest rename is the commit point.</strong></li>
+<li>Only then are planes the old manifest alone referenced deleted. Readers hold
+the read side of the lock, and decoded surfaces own their bytes, so none sees
+a half-published generation. An interrupted publish leaves the previous
+generation intact.</li>
+</ol>
+<p>An incomplete refresh (catalog or sources incomplete) is refused if the existing
+generation has any usable cells, so a worse result never replaces a useful one.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="node-budget-relaxation-and-ept-depth">Node budget, relaxation, and EPT depth</h3><a class="sl-anchor-link" href="#node-budget-relaxation-and-ept-depth"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Node budget, relaxation, and EPT depth”</span></a></div>
+<p>Each request or acquisition chooses an octree depth from the LiDAR cell size:
+the smallest depth whose nominal point spacing resolves the cell
+(<code dir="auto">ceil(log2(root spacing / resolution))</code>, at most 21). It then walks the
+hierarchy and stops as soon as more than <strong>4,096 nodes</strong> would be needed. When
+that happens it tries one level shallower, repeatedly, for up to
+<strong>3 levels</strong> (<code dir="auto">MAX_DEPTH_RELAXATION</code>). Each level doubles the spacing and
+quarters the node count, so three levels buys a 64-fold larger area. If the
+walk still exceeds 4,096 nodes at the floor, preparation fails with advice to
+reduce the surface context or shorten the link. A successful relaxation is
+recorded (<code dir="auto">NodeBudgetFallback</code>: requested and selected depth, node counts,
+approximate source spacing) and is shown in the plan before any download
+starts. Each request keeps its own depth and budget; combining requests for
+transport never changes any selection’s detail.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-rcsupp01-support-sidecar">The <code dir="auto">RCSUPP01</code> support sidecar</h3><a class="sl-anchor-link" href="#the-rcsupp01-support-sidecar"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The RCSUPP01 support sidecar”</span></a></div>
+<p>Each full-resolution cell has an eight-byte <code dir="auto">CellSupport</code> record, stored in a
+<code dir="auto">.bin</code> file: the eight-byte magic <code dir="auto">RCSUPP01</code>; width and height as u64 LE; origin
+x, origin y and resolution as f64 LE (a 48-byte header); then the records in row
+order. The whole file is zstd-compressed. A record is:</p>
+<table>
+<thead>
+<tr>
+<th>Byte</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>methods: bits 0–2 ground method (missing, classified observed/focal/bracketed, minimum-return observed/focal/bracketed, legacy), bits 3–4 surface method (missing, observed, focal), bit 5 failed source, bit 6 failed donor, bit 7 reserved zero</td>
+</tr>
+<tr>
+<td>1</td>
+<td>direct surface returns, saturating at 255</td>
+</tr>
+<tr>
+<td>2</td>
+<td>direct ground returns, saturating at 255</td>
+</tr>
+<tr>
+<td>3</td>
+<td>immediate ground donor cells</td>
+</tr>
+<tr>
+<td>4–5</td>
+<td>upper bound on distance to the ground returns, decimetres, u16 LE; <code dir="auto">0xFFFF</code> unknown</td>
+</tr>
+<tr>
+<td>6–7</td>
+<td>the same for the surface</td>
+</tr>
+</tbody>
+</table>
+<p>Counts are provenance, not statistical confidence. Observed cells have returns
+and distance zero, inferred cells have no direct returns and a nonzero distance,
+and missing cells have neither; a record that contradicts this, sets the
+reserved bit, or uses the reserved surface method is rejected on read. The reader
+checks the sidecar against its paired obstruction grid rather than trusting its
+header, refuses a file larger than the expected size, and admits twice the
+payload plus 128 MiB of decoder slack before allocating.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="build-memory-admission">Build memory admission</h3><a class="sl-anchor-link" href="#build-memory-admission"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Build memory admission”</span></a></div>
+<p>One raster build may not hold more than <strong>2 GiB</strong> at once
+(<code dir="auto">MAX_BUILD_BYTES</code>), whatever its caller allows. The check is made once, up
+front, for the peak: planes, support, interpolation scratch, a 32 MiB
+allowance for the native LAS/LAZ reader’s metadata, a 128 MiB allowance for
+codec workspace, and a 64 KiB streaming chunk charged per encoded buffer
+(including the old allocation while a buffer grows). The calling calculation’s
+already retained surfaces are subtracted first. A refusal is reported as
+“surface too large” and the cells stay on categorical clutter. Point decoding
+works in chunks of 4,096 accepted points.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="gpu-surface-finishing">GPU surface finishing</h3><a class="sl-anchor-link" href="#gpu-surface-finishing"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “GPU surface finishing”</span></a></div>
+<p>The GPU stage fills gaps and interpolates (up to the maximum DTM gap span) on
+two f32 planes. It is <strong>transactional</strong>:</p>
+<ul>
+<li>The crop must fit the device: no more than 256 MiB of device buffers (four
+planes of eight bytes per cell plus a uniform), 128-invocation workgroups,
+at least three storage buffers, and <code dir="auto">u32</code> cell counts. Otherwise the crop
+goes to the CPU (<code dir="auto">Limits</code>).</li>
+<li><strong>Precision envelope.</strong> Elevations must be finite and within ±1024 m (plus
+1 mm), so four compensated passes stay within 1 mm.</li>
+<li><strong>CPU replay.</strong> While the GPU runs, the CPU replays the same fill passes on
+the decoded rasters (without decoding points again) to produce the exact
+presence masks, reference elevations and the support evidence, which only the
+CPU computes. The GPU readback is accepted only if its data/no-data masks
+match the replay exactly and every height is within 1 mm of the replay’s. A
+cell whose GPU and CPU heights quantise to different 0.6 m obstruction bins
+takes the CPU pair.</li>
+<li>Any failure (unavailable, limits, precision, device error, a 30-second wait)
+retries the crop on the CPU. A device error also disables the GPU compiler
+for later crops. Cancellation is not retried.</li>
+<li>Multi-acquisition or incomplete-catalog builds are forced to the CPU backend
+when the backend setting is automatic.</li>
+</ul>
+<p>Backend selection from the calibration benchmark is described in
+<a href="/ridgecast/docs/reference/performance/">Performance, optimizations and measured differences</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="worldcover-publication-seqlock">WorldCover publication (seqlock)</h3><a class="sl-anchor-link" href="#worldcover-publication-seqlock"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “WorldCover publication (seqlock)”</span></a></div>
+<p>Registered global land-cover (WorldCover) sources, rasters and tiles are three
+separate structures, swapped together under a publication mutex. A revision
+counter works like a seqlock: it is made odd before the swap and incremented to
+even after. <code dir="auto">registered_source_fingerprint</code> returns <code dir="auto">None</code> if the revision is
+odd (or changed mid-read), so a coverage run cannot compute a cache key from a
+half-published state and persist it. Missing configured rasters also prevent a
+fingerprint, so a result is never reused against payloads that were not loaded.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="supplied-local-dsmdtm-surveys">Supplied local DSM/DTM surveys</h3><a class="sl-anchor-link" href="#supplied-local-dsmdtm-surveys"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Supplied local DSM/DTM surveys”</span></a></div>
+<p>Registered local DSM/DTM surveys keep their configured priority over public
+surfaces. Both ground policies accept valid supplied raster heights: these
+products provide a ground surface without native return classifications or
+counts. A missing local cell tries the next configured pair, then an already
+cached public surface under the selected native ground policy, then categorical
+clutter. Each calculation retains its decoded survey rasters, so replacing or
+removing a survey affects the next calculation. Both directions of a two-way
+coverage run use the same prepared surface context.</p>
+<p>Point diagnostics identify <code dir="auto">supplied_raster</code> and <code dir="auto">native_lidar</code> origins. Supplied
+products have no native support object; their height does not create class-2
+observations or return counts. Profile status counts supplied DSM/DTM probes
+separately. Headless point queries and map <strong>Details at Point</strong> use their own
+configured pair priority and ground policy. Inspection uses decoded cache data
+without acquiring or decoding a missing survey. A rejected native estimate can
+remain visible as a raw diagnostic while the policy-usable height is absent.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="related-reading">Related reading</h2><a class="sl-anchor-link" href="#related-reading"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Related reading”</span></a></div>
+<ul>
+<li><a href="/ridgecast/docs/project/propagation-model-decisions/"><code dir="auto">docs/propagation-model-decisions.md</code></a> -
+the engineering decision record, including why each of these choices was made
+and what was tried first.</li>
+<li><a href="/ridgecast/docs/">RidgeCast documentation</a> - the settings and task guides that
+turn these scopes on, and
+what they cost in disk and bandwidth.</li>
+</ul>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/concepts/clutter-and-lidar.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/ridgecast/docs/concepts/propagation-models/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Choosing a propagation model</span></span></a><a href="/ridgecast/docs/concepts/link-budget-and-noise/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>From transmit power to fade margin</span></span></a></div></footer><div class="rc-snapshot-bar" data-testid="snapshot-bar"><span><strong>Development snapshot (0.5.0-dev)</strong>· revision <code>2b83064b</code> · <a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/concepts/clutter-and-lidar.md">Canonical source on GitHub</a></span><span><a href="/ridgecast/">Home</a> · <a href="/ridgecast/download/">Install</a> · <a href="/ridgecast/examples/">Examples</a> · <a href="/ridgecast/docs/glossary/">Glossary</a> · <a href="/ridgecast/docs/reference/model-limitations/">Model limits</a></span></div></div></div></main></div></div></div></div></body></html>

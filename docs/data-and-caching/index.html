@@ -1,0 +1,753 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Data, caches, mirrors, and working offline | RidgeCast</title><link rel="canonical" href="https://wlockwood.github.io/ridgecast/docs/data-and-caching/"/><link rel="sitemap" href="/ridgecast/sitemap-index.xml"/><link rel="shortcut icon" href="/ridgecast/favicon.ico" type="image/x-icon"/><meta name="generator" content="Astro v7.4.12"/><meta name="generator" content="Starlight v0.43.1"/><meta property="og:title" content="Data, caches, mirrors, and working offline"/><meta property="og:type" content="article"/><meta property="og:url" content="https://wlockwood.github.io/ridgecast/docs/data-and-caching/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><meta property="og:site_name" content="RidgeCast"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/ridgecast/_astro/print.C9eyqPGL.css" media="print"><style>:root{--rc-link-light:#005fa3;--rc-link-light-hover:#00477a;--rc-link-dark:#52bcff;--rc-link-dark-hover:#85d1ff;--rc-surface-light:#f6f8fa;--rc-surface-dark:#161a20;--rc-border-light:#d0d7de;--rc-border-dark:#2d333b;--rc-focus-color:var(--rc-link-dark);--sl-color-accent-low:#0b2b45;--sl-color-accent:#0098ff;--sl-color-accent-high:#66c4ff}:root[data-theme=light]{--rc-focus-color:var(--rc-link-light);--sl-color-accent-low:#e3f2fd;--sl-color-accent:#005fa3;--sl-color-accent-high:#003e6b;--sl-color-text-accent:var(--rc-link-light)}:root[data-theme=dark]{--sl-color-text-accent:var(--rc-link-dark)}:focus-visible{outline:2px solid var(--rc-focus-color);outline-offset:2px}.sl-markdown-content table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}.sl-markdown-content img{border-radius:.375rem;max-width:100%;height:auto}.rc-screenshot-link{text-decoration:none;display:block}.rc-screenshot-hint{color:var(--sl-color-gray-3);margin-top:.35rem;font-size:.8125rem;display:block}.rc-snapshot-bar{border:1px solid var(--sl-color-gray-5);background:var(--sl-color-bg-nav);border-radius:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1.25rem;margin-top:1.5rem;padding:.75rem 1rem;font-size:.875rem;display:flex}.rc-header-nav{align-items:center;gap:1rem;font-size:.9rem;font-weight:500;display:none}@media (width>=50rem){.rc-header-nav{display:flex}}.rc-header-nav a{color:var(--sl-color-text);border-radius:.25rem;padding:.25rem .4rem;text-decoration:none}.rc-header-nav a:hover,.rc-header-nav a[data-active],.rc-header-nav a[aria-current=page]{color:var(--sl-color-text-accent);text-underline-offset:.25rem;text-decoration:underline}
+</style><link rel="stylesheet" href="/ridgecast/_astro/index.agQ3Rch2.css"><script type="module" src="/ridgecast/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-pajnjz4f><div class="title-wrapper sl-flex" data-astro-cid-pajnjz4f><a href="/ridgecast/" class="site-title sl-flex" data-astro-cid-6rvad3va><img class="light:sl-hidden print:hidden" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-dark.BRnfdVUH.svg" width="128" height="128" data-astro-cid-6rvad3va><img class="dark:sl-hidden print:block" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-light.Bq1uDxhv.svg" width="128" height="128" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>RidgeCast</span></a><nav class="rc-header-nav" aria-label="Primary site navigation" data-astro-cid-pajnjz4f><a href="/ridgecast/" data-astro-cid-pajnjz4f>Home</a><a href="/ridgecast/download/" data-astro-cid-pajnjz4f>Install</a><a href="/ridgecast/examples/" data-astro-cid-pajnjz4f>Examples</a><a href="/ridgecast/docs/" data-active data-astro-cid-pajnjz4f>Docs</a></nav></div><div class="sl-flex print:hidden" data-astro-cid-pajnjz4f><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/ridgecast/_astro/Search.astro_astro_type_script_index_0_lang.BsEu1Ztu.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-pajnjz4f><div class="sl-flex social-icons" data-astro-cid-pajnjz4f><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="0a29d6i" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Site</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/download/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install &amp; Downloads</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/examples/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Examples</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Documentation index</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Start here</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/install-and-run/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install and run RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/visual-tour/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Visual tour</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/tutorials/plan-your-first-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Plan your first network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Basic and Advanced modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-companion-guides/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use the in-app companion guides</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Complete a task</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Build and edit networks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-and-configure-a-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create and configure a network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/navigate-and-edit-on-the-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Navigate and edit on the map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/configure-network-nodes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Configure network nodes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-radio-mobile-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import a Radio Mobile network</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Check links and coverage</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/evaluate-a-radio-link/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Evaluate a radio link</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/generate-and-export-coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Generate and export a coverage map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-coverage-reports/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create a node coverage report</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Find sites and test the network</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/find-and-validate-a-site/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Find and validate a candidate site</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/plan-a-repeater-chain/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propose a repeater chain</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-network-resilience/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Analyze network resilience</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-packet-delivery/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Estimate packet delivery</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Manage data and files</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Work offline and manage cached data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/register-local-raster-sources/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Register local terrain, surveys and land cover</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-fcc-amateur-data/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use FCC amateur-license data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-overlays-and-export-gis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import vector overlays and export GIS data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/share-an-interactive-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Share an interactive map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Publish a WorldPop mirror</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Configure and troubleshoot</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/troubleshoot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Troubleshoot RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/benchmark-this-computer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Benchmark this computer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/drive-ridgecast-from-an-ai-assistant/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Drive RidgeCast from an AI assistant</span></a></li></ul></details></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="8"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/glossary/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Glossary</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/model-limitations/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Model limitations</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/data-and-caching/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data, caches, mirrors &amp; offline</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/data-sources-and-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data sources and caches</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Controls and shortcuts</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/display-units/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Display units</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/nodes-and-systems/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Nodes and systems</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/map-views/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Map views</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/link-view-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Link View Settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/connectivity-priorities/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Connectivity priorities</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-result-cache/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Partial link result cache</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/shortnames/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Shortnames</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/propagation-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/scientific-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Optional scientific CPU models</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/interference-scenarios/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Co-channel interference scenarios</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/coverage-modes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network-analysis commands</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/files-and-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Files and interchange formats</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/import-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import formats and limits</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/lidar-source-catalog/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Editable LiDAR source catalog</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/terrain-subtile-access/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Terrain blocks, circles &amp; profiles</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/water-mask-provenance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Water sources and mask provenance</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/performance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Performance &amp; measured differences</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed CPU &amp; GPU benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-qualification/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed-device qualification</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/site-finder-fast-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Fast Site Finder benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mcp-server/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MCP server</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Understand the models</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="9"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Concepts overview</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/propagation-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Choosing a propagation model</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/clutter-and-lidar/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Clutter, LiDAR, and canopy density</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-budget-and-noise/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>From transmit power to fade margin</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage maps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/site-finder/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Finding sites</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network analysis</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Project &amp; Developer</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="10"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-5-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.5.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-4-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.4.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/security/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Security policy</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/third-party-notices/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Third-party notices</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/propagation-model-decisions/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation model decisions (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/app-concurrency/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Application concurrency (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/contributing/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contributing (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/threat-model/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Threat model (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/review-protocol/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Collaborative review protocol (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/screenshots-checklist/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Screenshot checklist (Dev)</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#1-ridgecast-downloads-a-great-deal" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>1. RidgeCast downloads a great deal</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#2-where-things-land" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>2. Where things land</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#moving-the-cache" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Moving the cache</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#3-where-the-data-comes-from" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>3. Where the data comes from</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#egress-allowlist" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Egress allowlist</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#4-mirrors-and-the-fallback-chain" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>4. Mirrors and the fallback chain</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#one-rule-that-is-not-configurable-https-only" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>One rule that is not configurable: HTTPS only</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#5-worldpop-population-mirrors" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>5. WorldPop population mirrors</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#upgrading-existing-installations" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Upgrading existing installations</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#interrupted-downloads-resume" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Interrupted downloads resume</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#publishing-a-mirror-for-one-country" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Publishing a mirror for one country</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#6-cache-categories-and-budgets" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>6. Cache categories and budgets</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#local-file-inventory-and-lidar-admission" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Local file inventory and LiDAR admission</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#how-the-defaults-are-applied---and-when-they-are-not" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>How the defaults are applied - and when they are not</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#compaction" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Compaction</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#7-working-offline" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>7. Working offline</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#8-the-downloads-window" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>8. The Downloads window</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#9-privacy" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>9. Privacy</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#10-cache-troubleshooting" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>10. Cache troubleshooting</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#where-else-to-look" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Where else to look</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/ridgecast/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#1-ridgecast-downloads-a-great-deal" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>1. RidgeCast downloads a great deal</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#2-where-things-land" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>2. Where things land</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#moving-the-cache" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Moving the cache</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#3-where-the-data-comes-from" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>3. Where the data comes from</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#egress-allowlist" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Egress allowlist</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#4-mirrors-and-the-fallback-chain" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>4. Mirrors and the fallback chain</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#one-rule-that-is-not-configurable-https-only" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>One rule that is not configurable: HTTPS only</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#5-worldpop-population-mirrors" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>5. WorldPop population mirrors</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#upgrading-existing-installations" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Upgrading existing installations</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#interrupted-downloads-resume" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Interrupted downloads resume</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#publishing-a-mirror-for-one-country" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Publishing a mirror for one country</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#6-cache-categories-and-budgets" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>6. Cache categories and budgets</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#local-file-inventory-and-lidar-admission" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Local file inventory and LiDAR admission</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#how-the-defaults-are-applied---and-when-they-are-not" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>How the defaults are applied - and when they are not</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#compaction" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Compaction</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#7-working-offline" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>7. Working offline</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#8-the-downloads-window" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>8. The Downloads window</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#9-privacy" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>9. Privacy</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#10-cache-troubleshooting" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>10. Cache troubleshooting</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#where-else-to-look" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Where else to look</span></a></li></ul></nav></starlight-toc><script type="module" src="/ridgecast/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>Data, caches, mirrors, and working offline</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><span id="data-caches-mirrors-and-working-offline"></span></p>
+<p><em>Where RidgeCast’s data comes from, where it lands on disk, how much of it there
+will be, how the caches are bounded, and how to work without a network - plus how
+to publish a population mirror of your own.</em></p>
+<p>For concise procedures, use
+<a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/">Work offline and manage cached data</a> or
+<a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/">Acquire constrained WorldPop tiles and publish a mirror</a>. This page is the
+detailed operator reference behind those tasks.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="1-ridgecast-downloads-a-great-deal">1. RidgeCast downloads a great deal</h2><a class="sl-anchor-link" href="#1-ridgecast-downloads-a-great-deal"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “1. RidgeCast downloads a great deal”</span></a></div>
+<p>RidgeCast ships with no bundled elevation or basemap tiles. A small worldwide
+ocean/lake mask is bundled for <a href="/ridgecast/docs/reference/controls-and-shortcuts/#terrain-overlay-and-water">terrain-display water transparency</a>.
+Data used for calculations is fetched on demand and cached locally: elevation, land cover,
+LiDAR point clouds, population, basemap tiles, the FCC amateur catalog, and
+geocoding results.</p>
+<p>No API keys are required for any of the built-in sources. Internet access is
+needed only when something is not already cached.</p>
+<p>Almost all of it arrives as <strong>rasters</strong> - regular grids of values covering an
+area, like a very large image whose pixels are ground heights or land-cover
+classes rather than colors. They are big.</p>
+<p>A single USGS 3DEP elevation tile - one degree of latitude by one of longitude,
+roughly 110 km on a side - is about 400 MB. Constrained WorldPop country COGs
+range from a few megabytes to hundreds of megabytes or more. Raw LiDAR point clouds are
+the largest thing the application fetches, and a single suburban neighbourhood
+can pull a few hundred megabytes of them. Planning for tens of gigabytes is
+realistic; one real installation reached 164 GB before cache budgets existed.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="2-where-things-land">2. Where things land</h2><a class="sl-anchor-link" href="#2-where-things-land"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “2. Where things land”</span></a></div>
+<p><strong>Save</strong> writes the authored network to its selected JSON or YAML document path.
+Startup opens the most recent surviving network from <strong>File → Recent Networks</strong>.
+If no remembered network survives, RidgeCast can load a legacy <code dir="auto">network.json</code>
+or <code dir="auto">network.yaml</code> in the current working directory. Back up the saved network at
+its actual path and any external files it references.</p>
+<p>These settings use the <strong>current working directory</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">terrain_config.json</code></td>
+<td>Terrain and geodata settings, including registered DEMs</td>
+</tr>
+<tr>
+<td><code dir="auto">landcover_sources.json</code></td>
+<td>Registered WorldCover crops and category settings</td>
+</tr>
+<tr>
+<td><code dir="auto">node_sources.json</code></td>
+<td>Configured JSON node-source APIs</td>
+</tr>
+<tr>
+<td><code dir="auto">window_config.json</code></td>
+<td>Window layout</td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>per-user configuration directory</strong> holds <code dir="auto">propagation_config.json</code>, which
+records registered local LiDAR surveys along with the other propagation
+settings. The app-data <code dir="auto">recovery</code> directory holds separate snapshots of unsaved
+work. For file formats and recovery, see <a href="/ridgecast/docs/reference/files-and-formats/">Files and interchange
+formats</a>.</p>
+<p>Most large downloads and prepared results use the <strong>selected application cache
+root</strong>. The platform locations below apply to a default installation.</p>
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Cache root (the large one)</th>
+<th>Config directory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Windows</strong></td>
+<td><code dir="auto">%LOCALAPPDATA%\ridgecast\ridgecast\cache</code></td>
+<td><code dir="auto">%APPDATA%\ridgecast\ridgecast\config</code></td>
+</tr>
+<tr>
+<td><strong>macOS</strong></td>
+<td><code dir="auto">~/Library/Caches/com.ridgecast.ridgecast</code></td>
+<td><code dir="auto">~/Library/Application Support/com.ridgecast.ridgecast</code></td>
+</tr>
+<tr>
+<td><strong>Linux</strong></td>
+<td><code dir="auto">~/.cache/ridgecast</code> (or <code dir="auto">$XDG_CACHE_HOME</code>)</td>
+<td><code dir="auto">~/.config/ridgecast</code> (or <code dir="auto">$XDG_CONFIG_HOME</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Settings → Terrain &amp; Geodata Settings</strong> displays the active root, including
+custom or migrated locations. Switch to <strong>Advanced</strong> at the right end of the
+menu bar. In <a href="/ridgecast/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced">Custom mode</a>,
+set <strong>Top Menu Bar</strong> to <strong>Advanced</strong>.</p>
+<p>Keep the original DEMs, surveys and WorldCover crops outside managed cache
+paths. Back up their registrations and the files at the recorded backing paths,
+including derived survey rasters. RidgeCast restores a registration from the
+backing copy. If the copy is lost, re-import the original explicitly. A
+<a href="/ridgecast/docs/reference/files-and-formats/#portable-project-bundles">portable project bundle</a>
+can validate and package registered content within its 64 MiB per-entry and
+256 MiB total size limits.</p>
+<p>The repository’s <code dir="auto">.gitignore</code> excludes runtime state, downloaded datasets,
+generated networks, and diagnostic artifacts. This is load-bearing for the FCC
+data in particular: the downloaded archive, the extracted records, the SQLite
+database, and its write-ahead-log files contain <strong>public mailing addresses</strong> and
+must not be committed.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="moving-the-cache">Moving the cache</h3><a class="sl-anchor-link" href="#moving-the-cache"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Moving the cache”</span></a></div>
+<p><strong>Settings → Terrain &amp; Geodata Settings</strong> lets you choose a cache directory, then
+press <strong>Apply Cache Folder</strong>. The dialog shows the currently active cache
+root. Switch to <strong>Advanced</strong> at the right end of the menu bar, or set
+<strong>Top Menu Bar</strong> to <strong>Advanced</strong> in <strong>Custom</strong>.</p>
+<p>The switch cancels active downloads after the target cache and registered
+rasters are ready. New cache work uses the new root. Registered rasters keep
+their recorded paths. Keep the old backing files accessible, or explicitly re-import each
+source before removing its backing copy. Verify that each registered source
+supplies data immediately after changing the root and again after restarting.
+Each installation needs its own writable cache root.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="3-where-the-data-comes-from">3. Where the data comes from</h2><a class="sl-anchor-link" href="#3-where-the-data-comes-from"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “3. Where the data comes from”</span></a></div>
+<table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Sources</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Basemaps</td>
+<td>OpenStreetMap, OpenTopoMap, Esri World Imagery</td>
+</tr>
+<tr>
+<td>Elevation</td>
+<td>Default static USGS 3DEP (10 m, US) and Copernicus GLO-30 (global). Optional dynamic USGS 3DEP and legacy Skadi/SRTM <code dir="auto">.hgt</code>. Local DEMs require registration.</td>
+</tr>
+<tr>
+<td>Land cover</td>
+<td>MRLC / NLCD (United States), with registered ESA WorldCover crops as fallback</td>
+</tr>
+<tr>
+<td>Regional water</td>
+<td>OpenFreeMap / OpenMapTiles water polygons from OpenStreetMap, with cached land cover and bundled Natural Earth as fallback</td>
+</tr>
+<tr>
+<td>LiDAR</td>
+<td>National and state point clouds and numerical clutter rasters in the <a href="/ridgecast/docs/reference/lidar-source-catalog/">source catalog</a>, including USGS, NOAA and Microsoft Planetary Computer</td>
+</tr>
+<tr>
+<td>Population</td>
+<td>WorldPop 2020 UN-adjusted constrained country rasters</td>
+</tr>
+<tr>
+<td>Amateur licenses</td>
+<td>FCC ULS bulk amateur archive</td>
+</tr>
+<tr>
+<td>Geocoding</td>
+<td>U.S. Census geocoder and postal-area data</td>
+</tr>
+<tr>
+<td>Node sources</td>
+<td>whatever URLs you configure</td>
+</tr>
+</tbody>
+</table>
+<p>Elevation tiles can contain blank areas even when the tile downloads successfully.
+RidgeCast honors each GeoTIFF’s NoData marker and tries the next enabled terrain
+source there. For example, a USGS tile extending into Canada can contain no
+elevation data on the Canadian side, where Copernicus GLO-30 can supply terrain.
+See the <a href="/ridgecast/docs/reference/data-sources-and-caches/#elevation-source-cascade">elevation source cascade</a>
+for lookup order, including local DEMs. Existing downloaded tiles can be reused. Completed
+coverage retains available results and can offer to enable a disabled dataset;
+see <a href="/ridgecast/docs/reference/data-sources-and-caches/#missing-terrain-and-disabled-datasets">Missing terrain and disabled datasets</a>
+for the dialog choices and the Geodata prompt control.</p>
+<p>Use of these services is subject to their own availability, attribution,
+licensing, and usage policies.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="egress-allowlist">Egress allowlist</h3><a class="sl-anchor-link" href="#egress-allowlist"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Egress allowlist”</span></a></div>
+<p>The table lists published starting hosts for built-in desktop sources and
+optional online features. A provider can redirect requests or return separate
+delivery URLs. Check the active source settings and actual traffic when
+building a firewall allowlist. RidgeCast has no telemetry, analytics, crash
+reporting or automatic background update check. In-app release checks and
+downloads run only when requested through <strong>Help → Check for Updates</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Host</th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code dir="auto">tile.openstreetmap.org</code>, <code dir="auto">a.tile.opentopomap.org</code>, <code dir="auto">b.tile.opentopomap.org</code>, <code dir="auto">c.tile.opentopomap.org</code>, <code dir="auto">services.arcgisonline.com</code></td>
+<td>basemaps</td>
+</tr>
+<tr>
+<td><code dir="auto">tiles.openfreemap.org</code></td>
+<td>regional water polygons</td>
+</tr>
+<tr>
+<td><code dir="auto">elevation.nationalmap.gov</code></td>
+<td>optional USGS 3DEP dynamic elevation exports</td>
+</tr>
+<tr>
+<td><code dir="auto">prd-tnm.s3.amazonaws.com</code>, <code dir="auto">prd-tnm.s3.us-west-2.amazonaws.com</code></td>
+<td>USGS 3DEP elevation</td>
+</tr>
+<tr>
+<td><code dir="auto">rockyweb.usgs.gov</code></td>
+<td>USGS 3DEP elevation (fallback)</td>
+</tr>
+<tr>
+<td><code dir="auto">copernicus-dem-30m.s3.amazonaws.com</code>, <code dir="auto">copernicus-dem-30m.s3.eu-central-1.amazonaws.com</code></td>
+<td>Copernicus GLO-30 elevation</td>
+</tr>
+<tr>
+<td><code dir="auto">opentopography.s3.sdsc.edu</code></td>
+<td>Copernicus GLO-30 elevation (fallback)</td>
+</tr>
+<tr>
+<td><code dir="auto">s3.amazonaws.com</code></td>
+<td>optional legacy Skadi/SRTM elevation</td>
+</tr>
+<tr>
+<td><code dir="auto">www.mrlc.gov</code></td>
+<td>MRLC / NLCD land cover</td>
+</tr>
+<tr>
+<td><code dir="auto">worldpop.ridgecast.org</code></td>
+<td>population (first mirror)</td>
+</tr>
+<tr>
+<td><code dir="auto">data.source.coop</code></td>
+<td>population (WFP / Source Cooperative fallback)</td>
+</tr>
+<tr>
+<td>Selected LiDAR catalog’s discovery and delivery hosts, including USGS, NOAA, Microsoft/Azure, NEON, OpenTopography and state programs</td>
+<td>point clouds and numerical clutter rasters</td>
+</tr>
+<tr>
+<td><code dir="auto">data.fcc.gov</code></td>
+<td>FCC ULS amateur catalog</td>
+</tr>
+<tr>
+<td><code dir="auto">www2.census.gov</code></td>
+<td>Census postal-area index for nearby amateur geocoding</td>
+</tr>
+<tr>
+<td><code dir="auto">geocoding.geo.census.gov</code></td>
+<td>Census address Search and nearby batch geocoding</td>
+</tr>
+<tr>
+<td><code dir="auto">api.github.com</code>, <code dir="auto">github.com</code></td>
+<td>opt-in release discovery and downloads. Configured GitHub mirrors can also start at <code dir="auto">github.com</code></td>
+</tr>
+</tbody>
+</table>
+<p>Node sources and mirror templates can name user-supplied endpoints. Confirm
+your active mirrors in <strong>Settings → Terrain &amp; Geodata Settings → Mirror
+Preferences</strong>, available from an Advanced <strong>Top Menu Bar</strong>, and use the selected
+<a href="/ridgecast/docs/reference/lidar-source-catalog/">LiDAR source catalog</a> entries to identify
+their discovery and delivery services.</p>
+<p><code dir="auto">worldpop.ridgecast.org</code> is operated by the RidgeCast project rather than by
+WorldPop, and it is first in the order because it is fast and flat-file simple.
+It carries no uptime guarantee. If you would rather not depend on it, disable it
+and let the WFP / Source Cooperative collection serve instead -
+the fallback chain is designed for exactly that.</p>
+<p>The basemap endpoints in particular are <strong>shared public services intended for
+interactive viewing</strong>. RidgeCast requests only the tiles needed for the current
+view and does not prefetch or bulk-download them. Please do not work around that.</p>
+<p>Cached third-party data is not part of this repository and carries its own
+license terms - WorldPop, for instance, is CC-BY-4.0 and its attribution must
+travel with any copy you redistribute.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="4-mirrors-and-the-fallback-chain">4. Mirrors and the fallback chain</h2><a class="sl-anchor-link" href="#4-mirrors-and-the-fallback-chain"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “4. Mirrors and the fallback chain”</span></a></div>
+<p>Switch to <strong>Advanced</strong> at the right end of the menu bar, or set <strong>Top Menu Bar</strong>
+to <strong>Advanced</strong> in <strong>Custom</strong>, to open <strong>Settings → Terrain &amp; Geodata Settings →
+Mirror Preferences</strong>.</p>
+<p>Mirror Preferences includes a <strong>Test</strong> button for each source and a separate test
+for the dynamic USGS 3DEP service. Tests fetch fresh samples and stop after the
+first valid raster. See <a href="/ridgecast/docs/reference/data-sources-and-caches/#testing-mirrors-and-sources">Testing mirrors and sources</a>
+for sample locations, limits, and result meanings.</p>
+<p>The configurable USGS mirrors below serve static ~10 m tiles. The finer target
+(3 m by default) uses USGS’s dynamic, multi-resolution elevation service, with
+no configurable mirror list. Requested pixel spacing and available native
+resolution are different: resampling to 3 m does not create finer source detail.</p>
+<p>Several data types are fetched through an <strong>ordered list of mirrors</strong>. Each entry
+has a label, a URL template, and an enabled flag; RidgeCast tries the enabled
+entries in order and moves to the next when one fails.</p>
+<p>LiDAR uses regional-first acquisition and national fallback in Automatic mode.
+In <strong>Use one source only</strong> mode, expand the active provider or inspect a provider
+under <strong>Browse other sources</strong>. Open its <strong>Advanced delivery settings</strong> to edit
+same-dataset mirrors. Independent objects are distributed across healthy
+equivalent backends. EPT tiles prefer less outstanding work and rotate ties;
+other assets keep a stable object affinity so concurrent callers still share a
+transfer. A source may expose EPT/COPC/LAS point clouds or compiled surface rasters. Each mirror
+must serve identical objects and formats from the selected dataset. Byte-range
+readers retain their successful endpoint and source validator. AWS bucket aliases
+share capacity; independent bandwidth requires independent equivalent mirrors.
+General templates accept <code dir="auto">{url}</code> (the canonical URL) or <code dir="auto">{path}</code> (the full
+object path); legacy USGS and NOAA retain their documented layouts. Read
+<a href="/ridgecast/docs/reference/lidar-source-catalog/">LiDAR source configuration</a> for discovery,
+ground pairing, source identity and cache behavior.</p>
+<p>Defaults ship for elevation:</p>
+<p><strong>USGS 3DEP</strong> (template placeholder <code dir="auto">{tile}</code>)</p>
+<ol>
+<li>AWS us-east-1 (The National Map)</li>
+<li>USGS delivery host (<code dir="auto">rockyweb.usgs.gov</code>)</li>
+<li>AWS us-west-2</li>
+</ol>
+<p><strong>Copernicus GLO-30</strong> (placeholders <code dir="auto">{cog}</code>, <code dir="auto">{cop30}</code>)</p>
+<ol>
+<li>AWS Open Data, us-east-1</li>
+<li>AWS Open Data, eu-central-1</li>
+<li>OpenTopography</li>
+</ol>
+<p>A placeholder is substituted with the tile identifier before the request is made.
+The first 3DEP entry above, with <code dir="auto">{tile}</code> filled in for the tile covering
+Seattle, becomes:</p>
+<div class="expressive-code"><link rel="stylesheet" href="/ridgecast/_astro/ec.w36nc.css"><script type="module" src="/ridgecast/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n48w123/USGS_13_n48w123.tif</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n48w123/USGS_13_n48w123.tif"><div></div></button></div></figure></div>
+<p>The templates are editable, which is what makes a private or institutional mirror
+possible - point one at your own host and keep the rest of the path identical.
+Copernicus tiles are named <code dir="auto">Copernicus_DSM_COG_10_...</code>, and some mirrors drop the
+<code dir="auto">COG_</code> segment; being able to change the schema is the reason this is
+configurable rather than hard-coded.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="one-rule-that-is-not-configurable-https-only">One rule that is not configurable: HTTPS only</h3><a class="sl-anchor-link" href="#one-rule-that-is-not-configurable-https-only"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “One rule that is not configurable: HTTPS only”</span></a></div>
+<p><strong>A mirror URL that is not <code dir="auto">https://</code> is skipped.</strong> This is deliberate and it is
+not a preference. The refusal is written to standard error, so it is visible when
+RidgeCast is launched from a terminal and easy to miss when it is launched from a
+desktop icon - if a mirror you configured never seems to be used, check its
+scheme first.</p>
+<p>Everything a mirror serves is fed straight into a parser - and, for the
+population GitHub layout, into an archive extractor - with <strong>no signature checked
+afterwards</strong>. There is no integrity check downstream that would catch a modified
+tile. A plaintext endpoint therefore hands an on-path attacker control of the
+elevation, land cover, and population data the application acts on. Refusing the
+fetch is the only defense available at that layer.</p>
+<p>Endpoint lists arrive both from the settings UI and from configuration files that
+can be shared between people, so nothing guarantees the scheme without this
+check. The comparison is case-insensitive, because <code dir="auto">HTTPS://</code> is typed often
+enough to matter.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="5-worldpop-population-mirrors">5. WorldPop population mirrors</h2><a class="sl-anchor-link" href="#5-worldpop-population-mirrors"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “5. WorldPop population mirrors”</span></a></div>
+<p>Coverage population, Site Finder population weighting, and ambient-noise density
+use WorldPop’s <strong>2020 UN-adjusted constrained</strong> country rasters (~100 m,
+people per pixel, WGS 84, CC-BY-4.0). Population is restricted to mapped
+settlements and country totals are adjusted to UN estimates. The matching files
+in <code dir="auto">worldpop_tiles/</code> are named <code dir="auto">&lt;iso3&gt;_ppp_2020_UNadj_constrained.tif</code>.</p>
+<p>RidgeCast ships two sources tried in order:</p>
+<table>
+<thead>
+<tr>
+<th>Order</th>
+<th>Source</th>
+<th>Layout</th>
+<th>Multi-part</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code dir="auto">worldpop.ridgecast.org</code></td>
+<td>Flat GeoTIFF - <code dir="auto">{base}/{iso3}_ppp_2020_UNadj_constrained.tif</code></td>
+<td>no</td>
+</tr>
+<tr>
+<td>2</td>
+<td><a href="https://source.coop/wfp/wp-pop-icunadj">WFP / Source Cooperative</a></td>
+<td>Lowercase country directory - <code dir="auto">{base}/{iso3}/{iso3}_ppp_2020_UNadj_constrained.tif</code></td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p>Order, enablement, URL, and expected path layout are editable under
+<strong>Settings → Terrain &amp; Geodata Settings → Mirror Preferences</strong> with an
+Advanced <strong>Top Menu Bar</strong>.</p>
+<p>The Source Cooperative base URL is
+<code dir="auto">https://data.source.coop/wfp/wp-pop-icunadj</code>. Its layout is <strong>Source Cooperative
+country directory</strong>; both country codes in the path are lowercase. <strong>WorldPop
+country directory</strong> remains available for custom hosts with uppercase country
+directories. Every layout requests the constrained filename, preserving <code dir="auto">UNadj</code>
+case. <code dir="auto">RIDGECAST_WORLDPOP_MIRROR</code> also uses the constrained filename with the
+existing uppercase-directory convention (or a flat path for release URLs and
+bases ending in <code dir="auto">/flat</code>).</p>
+<p>GitHub Releases remains an optional configurable source. With <strong>7z parts</strong>
+enabled, RidgeCast fetches <code dir="auto">&lt;iso3&gt;_ppp_2020_UNadj_constrained.7z.001</code>, <code dir="auto">.002</code>,
+and later parts, reassembles the archive, and extracts the exact expected TIFF.
+All countries, including USA, use this basename. Old unconstrained archives
+are not a fallback.</p>
+<p>Population rasters are <strong>retained until you clear them manually</strong> - they are not
+swept by ordinary cache eviction.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="upgrading-existing-installations">Upgrading existing installations</h3><a class="sl-anchor-link" href="#upgrading-existing-installations"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Upgrading existing installations”</span></a></div>
+<p>Old <code dir="auto">*_ppp_2020.tif</code> cache files are ignored, rather than relabeled or mixed with
+constrained data. They remain on disk until removed manually or through <strong>Clear cache… → Population</strong> in <strong>Settings → Terrain &amp; Geodata Settings</strong>. Constrained files can be copied into the <code dir="auto">population/</code> cache while
+RidgeCast is closed; the next startup preloads them on a worker.</p>
+<p>Saved source order, labels, and enablement remain intact. The former built-in
+unconstrained WorldPop upstream URL is automatically changed to the WFP / Source
+Cooperative endpoint and layout. A saved GitHub source requests only the new
+constrained assets; remove it if it still hosts only legacy archives. Fresh
+installations use the two defaults above. Recalculate coverage and
+population-weighted site results; the coverage calculation cache version has
+changed to prevent reuse of the previous population model.</p>
+<p>A country missing from the project mirror falls through to Source Cooperative.
+Mirror contents can change independently of RidgeCast; inspect <strong>Downloads</strong>
+for the source actually used. To acquire or publish additional countries, see
+<a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/">Acquire constrained WorldPop tiles and publish a mirror</a>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="interrupted-downloads-resume">Interrupted downloads resume</h3><a class="sl-anchor-link" href="#interrupted-downloads-resume"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Interrupted downloads resume”</span></a></div>
+<p>A population download in progress is written to <code dir="auto">&lt;iso3&gt;_ppp_2020_UNadj_constrained.tif.tmp</code> in the
+population cache, beside a small <code dir="auto">.tmp.source</code> file recording which URL those
+bytes came from. If the transfer is interrupted - you cancel it, the connection
+drops, or RidgeCast is closed - the partial is kept and the next attempt
+continues from where it stopped with an HTTP range request, so a multi-gigabyte
+raster does not start over.</p>
+<p>A partial is only ever continued against the exact URL that produced it. Each
+mirror serves its own byte stream for the same country, so when the fallback
+chain moves to a different source the partial is discarded and the new source
+starts from zero.</p>
+<p>Resuming needs the host to honour <code dir="auto">Range</code>. If a host returns the whole file when
+a range was requested, <strong>Downloads</strong> reports the transfer as unresumable rather
+than retrying it from the beginning. Split GitHub archives are re-fetched rather
+than resumed. This describes RidgeCast’s downloader; the acquisition script
+below starts a fresh transfer when rerun.</p>
+<p>A download that ends early is now rejected instead of being cached: RidgeCast
+compares the bytes received against the length the server declared, so a
+truncated raster never lands in the cache looking complete.</p>
+<p>The exact rules, for when a download behaves unexpectedly:</p>
+<ul>
+<li><strong>Sidecar.</strong> <code dir="auto">&lt;name&gt;.tmp.source</code> holds two lines: the URL, then the expected
+whole-file length (empty if the server did not say). A partial with no sidecar,
+with a sidecar naming another URL, or longer than its recorded total is
+discarded and the download starts from zero. The total is read from the
+<code dir="auto">Content-Range</code> header of a <code dir="auto">206</code> response (a <code dir="auto">206</code>’s <code dir="auto">Content-Length</code> counts
+only the slice), or from <code dir="auto">Content-Length</code> otherwise.</li>
+<li><strong>Already complete.</strong> If the partial’s length equals the recorded total, the
+stream is treated as finished and renamed into place without another request.</li>
+<li><strong>Server rejects the range (HTTP 416).</strong> The partial is deleted and that
+attempt fails; the next attempt starts from zero.</li>
+<li><strong>Host ignores <code dir="auto">Range</code>.</strong> A <code dir="auto">200</code> answer to a ranged request overwrites the
+partial rather than appending. If that transfer then fails, the source is
+reported unresumable and RidgeCast moves on to the next source instead of
+retrying it.</li>
+<li><strong>Retries per source.</strong> One source gets up to <strong>12</strong> attempts, but only while
+each failed attempt left more bytes on disk than it started with; the first
+attempt that makes no progress hands over to the next source. A single request
+may last up to 30 minutes before it is abandoned as hung, so a slow
+multi-gigabyte transfer converges across several requests.</li>
+<li><strong>Cancel and failure.</strong> Canceling keeps the partial. When no source can supply
+a country, the failure is remembered in memory for that source configuration, so
+the same session does not retry it until the sources change or RidgeCast
+restarts; the partial stays on disk for a later attempt.</li>
+<li><strong>Split archives.</strong> For a GitHub 7z-parts source, parts <code dir="auto">.001</code>, <code dir="auto">.002</code>, …
+are downloaded until the first 404, up to <strong>4 GiB</strong> in total, joined, and
+extracted in a scratch directory that is always removed. They are not resumed:
+a failure restarts the archive. An archive entry whose name is absolute or
+contains <code dir="auto">..</code> is refused, and only a file with the exact expected constrained
+name is accepted as the country raster.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="publishing-a-mirror-for-one-country">Publishing a mirror for one country</h3><a class="sl-anchor-link" href="#publishing-a-mirror-for-one-country"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Publishing a mirror for one country”</span></a></div>
+<p>From the repository root, download the constrained country TIFFs, then upload
+them to a public flat-file mirror. The download and upload scripts are
+<a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/tools/Download-WorldPop2020.ps1"><code dir="auto">tools/Download-WorldPop2020.ps1</code></a> and
+<a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/tools/Upload-CloudflareR2.ps1"><code dir="auto">tools/Upload-CloudflareR2.ps1</code></a>:</p>
+<div class="expressive-code"><figure class="frame is-terminal not-content"><figcaption class="header"><span class="title"></span><span class="sr-only">Terminal window</span></figcaption><pre data-language="powershell"><code><div class="ec-line"><div class="code"><span style="--0:#D6DEEB;--1:#403F53">.\tools\Download</span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">WorldPop2020.ps1 </span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">Countries CAN</span><span style="--0:#7FDBCA;--1:#096E72">,</span><span style="--0:#D6DEEB;--1:#403F53"> USA</span><span style="--0:#7FDBCA;--1:#096E72">,</span><span style="--0:#D6DEEB;--1:#403F53"> AUS</span></div></div><div class="ec-line"><div class="code"><span style="--0:#919F9F;--1:#5F636F"># Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET first.</span></div></div><div class="ec-line"><div class="code"><span style="--0:#7FDBCA;--1:#096E72">Get-ChildItem</span><span style="--0:#D6DEEB;--1:#403F53"> </span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">Path .\worldpop_tiles\</span><span style="--0:#C792EA;--1:#8844AE">*</span><span style="--0:#D6DEEB;--1:#403F53">_ppp_2020_UNadj_constrained.tif </span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">File </span><span style="--0:#7FDBCA;--1:#096E72">|</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#D6DEEB;--1:#403F53">    </span></span><span style="--0:#D6DEEB;--1:#403F53">.\tools\Upload</span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">CloudflareR2.ps1 </span><span style="--0:#C792EA;--1:#8844AE">-</span><span style="--0:#D6DEEB;--1:#403F53">PassThru</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code=".\tools\Download-WorldPop2020.ps1 -Countries CAN, USA, AUSGet-ChildItem -Path .\worldpop_tiles\*_ppp_2020_UNadj_constrained.tif -File |    .\tools\Upload-CloudflareR2.ps1 -PassThru"><div></div></button></div></figure></div>
+<p>The download script defaults to <code dir="auto">worldpop_tiles/</code>; the upload script preserves
+each filename as its object key. Keep WorldPop attribution and CC-BY-4.0 terms
+with any mirror. See the <a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/">acquisition and publishing guide</a>
+for credentials, public R2 reads, offline cache installation, optional GitHub
+archives, and verification.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="6-cache-categories-and-budgets">6. Cache categories and budgets</h2><a class="sl-anchor-link" href="#6-cache-categories-and-budgets"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “6. Cache categories and budgets”</span></a></div>
+<p>The cache has eight managed categories. Seven have independent default limits.
+Population has no automatic eviction.</p>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Holds</th>
+<th>Default cap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Map tiles</strong></td>
+<td>basemap imagery and regional water under <code dir="auto">water_vector/</code></td>
+<td>2 GiB</td>
+</tr>
+<tr>
+<td><strong>Terrain</strong></td>
+<td>elevation rasters (3DEP, GLO-30, legacy HGT)</td>
+<td>20 GiB</td>
+</tr>
+<tr>
+<td><strong>Land cover</strong></td>
+<td>NLCD rasters and registered WorldCover copies</td>
+<td>4 GiB</td>
+</tr>
+<tr>
+<td><strong>LiDAR surfaces</strong></td>
+<td>derived DSM/DTM products and resolved catalogs</td>
+<td>16 GiB</td>
+</tr>
+<tr>
+<td><strong>Point clouds</strong></td>
+<td>raw LiDAR source payloads, cached range blocks and bounded immutable exports/archives</td>
+<td>16 GiB</td>
+</tr>
+<tr>
+<td><strong>Coverage</strong></td>
+<td>completed per-node coverage grids</td>
+<td>1 GiB</td>
+</tr>
+<tr>
+<td><strong>Links</strong></td>
+<td>completed network link results</td>
+<td>256 MiB</td>
+</tr>
+<tr>
+<td><strong>Population</strong></td>
+<td>WorldPop country rasters</td>
+<td>uncapped</td>
+</tr>
+</tbody>
+</table>
+<p>The seven clean-profile caps total <strong>59.25 GiB (about 63.6 GB)</strong>. Allow extra
+space for population rasters, uncategorized files, and working headroom while
+categories are trimmed back to their limits.</p>
+<p>Population is exempt on purpose. Re-fetching a 900 MB raster to reclaim a
+gigabyte is a poor trade, so those files are removed only when you clear them
+yourself. That exemption is enforced in two places - the limit is stripped when
+budgets are normalised, and the eviction pass skips the category outright - so it
+holds even if a configuration file names a population limit.</p>
+<p>Each capped category is trimmed <strong>independently</strong>, and <strong>one category never
+evicts another</strong>. The two LiDAR categories are separate for a specific reason:
+point clouds are the largest thing downloaded, are shared by every surface that
+overlaps them, and are the expensive item to re-fetch, while surfaces are small,
+numerous, and cheap to rebuild from a cached cloud. Capping them together would
+let a burst of surfaces evict the clouds that make the next surface cheap.</p>
+<p>Eviction runs in the background. Recency uses the newest available timestamp
+from recorded RidgeCast use, filesystem access or filesystem writes. Files
+without a timestamp are treated as recent.</p>
+<p><strong>Clear cache…</strong> operates on the selected category regardless of its size cap.
+Clearing <strong>Map tiles</strong> removes downloaded regional water along with basemap
+imagery. A <strong>Land cover</strong> cap can evict registered WorldCover copies under
+<code dir="auto">landcover/local-sources/</code>, and clearing <strong>Land cover</strong> or <strong>Everything</strong> can
+remove those copies even with limits disabled. Files protected by current use
+can be skipped. Keep the external WorldCover originals for re-import.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="local-file-inventory-and-lidar-admission">Local file inventory and LiDAR admission</h3><a class="sl-anchor-link" href="#local-file-inventory-and-lidar-admission"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Local file inventory and LiDAR admission”</span></a></div>
+<p>RidgeCast keeps a rebuildable SQLite file inventory in
+<code dir="auto">.ridgecast-cache-index-v1.sqlite</code> beside the <code dir="auto">lidar</code> directory. In-memory file
+sizes and shared reservations let LiDAR workers check available storage without
+walking the cache after each download. Successful publication, replacement,
+invalidation and maintenance deletion update the accounting. A failed or canceled
+write releases its reservation; files actively in use remain protected.</p>
+<p>The maintenance worker loads and reconciles the inventory and persists small
+updates in batches. A missing, corrupt or incompatible inventory is rebuilt from
+local files. The first capped download can wait for that initial inventory;
+later admission normally uses memory only. Periodic reconciliation detects manual
+file changes and other cache writers. Deleting the inventory does not delete data.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="how-the-defaults-are-applied---and-when-they-are-not">How the defaults are applied - and when they are not</h3><a class="sl-anchor-link" href="#how-the-defaults-are-applied---and-when-they-are-not"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “How the defaults are applied - and when they are not”</span></a></div>
+<p>This is subtle and worth stating precisely. There are three states, not two:</p>
+<ul>
+<li><strong>No cache configuration file exists</strong> - the defaults above are applied.
+Nothing was ever chosen, so nothing was ever enforced, and a cache that only
+grows is not a defensible default.</li>
+<li><strong>A configuration file exists</strong> - it is honoured exactly as written, including
+categories you deliberately left uncapped. A field missing from a configuration
+you wrote means “no cap”, and an upgrade must not start deleting your data
+behind your back.</li>
+<li><strong>A configuration file exists but is unreadable or malformed</strong> - <strong>no limits
+are enforced at all</strong>, and the desktop shows <strong>Cache limits are disabled</strong>
+with the file location and the read or parse error. A file
+RidgeCast cannot parse is not consent to delete data, so enforcement stays off
+until you fix or replace it.</li>
+</ul>
+<p>Choose <strong>Open cache settings</strong> in the warning, or open <strong>Settings → Terrain &amp;
+Geodata Settings → Geodata Disk Cache</strong> with an Advanced <strong>Top Menu Bar</strong>. The
+load failure remains visible there if you dismiss the startup warning. Back up <code dir="auto">cache_budget_config.json</code> at
+the shown location, choose the intended category limits, and finish editing a
+limit or choose <strong>Save current budgets</strong>. Enforcement resumes after that save
+succeeds. If the save fails, <strong>Settings were not saved</strong> offers <strong>Retry</strong>; check
+configuration-directory permissions and free space first. You can also repair
+the file while RidgeCast is closed and restart. The diagnostic is written to
+standard error for headless and terminal-launched sessions.</p>
+<p><strong>The file is written only when you save budgets in Settings → Terrain &amp;
+Geodata Settings.</strong> It is not created on first run. Until you have saved once, your
+install is in the first state, and a future release that changes the suggested
+defaults would change your enforced caps with it. Saving once pins them.</p>
+<p><strong>Settings → Terrain &amp; Geodata Settings</strong> measures every category and lets you
+change or remove any limit.</p>
+<p>Files in the cache folder that belong to <strong>no</strong> category - the amateur license
+database, for instance - are measured and shown but <strong>never deleted
+automatically</strong>.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="compaction">Compaction</h3><a class="sl-anchor-link" href="#compaction"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Compaction”</span></a></div>
+<p><strong>Compact</strong> tests cached elevation rasters in <strong>Terrain</strong> and TIFFs in <strong>LiDAR
+surfaces</strong> for compression savings. The savings depend on the input. Terrain
+tiles are also tested on arrival and keep their original encoding unless
+compression saves at least 10%. A file in current use can be skipped. See
+<a href="/ridgecast/docs/reference/terrain-subtile-access/">Terrain blocks, circles and profiles</a>
+for how outer compression affects selective terrain reads.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="7-working-offline">7. Working offline</h2><a class="sl-anchor-link" href="#7-working-offline"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “7. Working offline”</span></a></div>
+<ul>
+<li><strong>Work Offline</strong> is available in Basic through <strong>Settings</strong> and <strong>Downloads</strong>.
+It blocks new data requests for terrain, land cover, LiDAR, population, FCC,
+Census geocoding, node sources, basemaps and regional water. The in-app update
+check and update download also require online mode.</li>
+<li><strong>Requests already inside HTTP can finish.</strong> Supported transfers pause at
+their next checkpoint and resume on return to online mode. The <strong>Downloads</strong>
+window shows registered transfers. Browser links use the browser’s settings.</li>
+<li><strong>Cached data stays fully available.</strong> Calculations that need nothing new run
+normally.</li>
+<li><strong>Basemap tiles already drawn keep rendering</strong>, coarsening as you zoom past
+what is cached rather than disappearing.</li>
+<li><strong>Areas never downloaded are left blank</strong> until downloads are re-enabled.</li>
+</ul>
+<p>If the map, overlay or basemap is unexpectedly blank, check whether Work Offline
+is on and whether the required data was downloaded.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="8-the-downloads-window">8. The Downloads window</h2><a class="sl-anchor-link" href="#8-the-downloads-window"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “8. The Downloads window”</span></a></div>
+<p>The Downloads window shows active work with per-file download rates (MB/s), total
+network utilisation, and expandable URIs with copy and open controls. It provides
+pause, cancel, retry, and the offline toggle.</p>
+<p>LiDAR discovery shows when RidgeCast is querying a provider inventory and how many
+file headers it has checked when the inventory lacks tile footprints. Once the
+calculation has a download list, a single row tracks the missing tiles and byte
+ranges across the calculation. It shows how many are ready, pending, or unavailable,
+alongside the bytes transferred. The status bar shows how many LiDAR items are
+pending, including work in progress. You can follow the tile count even when the
+provider cannot supply a total byte size or ETA.</p>
+<p>Independent point-cloud files can download in parallel. LiDAR transfers share a
+limit of four active HTTP requests and two per provider group. The USGS S3 URL
+aliases share one group. An EPT tile makes at most three attempts
+within a 45-second budget, with backoff for transient connection, HTTP 429 and
+server errors. Unhealthy endpoints temporarily cool down so later tiles can try
+another configured endpoint. A missing object, cancellation, offline refusal or
+resource limit is not retried as a transient server error. Different surveys keep
+their own identities; aliases do not establish independent copies of the data.</p>
+<p>Two things about it are more useful than they sound:</p>
+<ul>
+<li><strong>Each entry names what asked for it</strong>, by node name - a specific node’s
+coverage, a node’s radial proximity blob, or the corridor between two named nodes.
+LiDAR downloads explicitly distinguish whether point-cloud data was requested for
+a narrow <strong>link corridor</strong> (e.g. evaluating a link between two nodes) versus a 360°
+<strong>proximity blob</strong> (evaluating clutter around a node for coverage calculations).</li>
+<li><strong>Show on map</strong> centers and zooms on the thing that caused it: the two ends of
+a link corridor, every link of a node, or the downloaded tile itself, with the
+downloaded area outlined until you click elsewhere.</li>
+</ul>
+<div class="sl-heading-wrapper level-h2"><h2 id="9-privacy">9. Privacy</h2><a class="sl-anchor-link" href="#9-privacy"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “9. Privacy”</span></a></div>
+<p>Downloaded or queried data <strong>may disclose the geographic area you are studying</strong>
+to the selected public providers. Every terrain tile, land-cover request, LiDAR
+corridor, basemap tile, and geocoder batch is an observable request for a
+specific place at a specific time.</p>
+<p>If that matters for your work, the options are to prefetch an area in advance and
+then work offline, or to run mirrors you control (§4–§5).</p>
+<p>FCC records contain <strong>public mailing addresses</strong>. When you choose <strong>Find hams
+in current view</strong> online, RidgeCast can fetch the public Census postal-area
+index and send selected licensees’ street, city, state, ZIP and local row ID to
+the Census batch geocoder. Viewport, margin and license filters select those
+addresses. When you submit <strong>Search</strong> online with a street address or city and
+with callsign and name blank, RidgeCast sends the entered street, city, state and
+ZIP to Census even if a cached match exists. Callsign or name lookups,
+coordinates, and state or ZIP alone use local data. See <a href="/ridgecast/docs/how-to/use-fcc-amateur-data/#requests-and-privacy">Use FCC amateur-license
+data</a>.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="10-cache-troubleshooting">10. Cache troubleshooting</h2><a class="sl-anchor-link" href="#10-cache-troubleshooting"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “10. Cache troubleshooting”</span></a></div>
+<p>These Settings paths require an Advanced <strong>Top Menu Bar</strong>. Switch to <strong>Advanced</strong>
+at the right end of the menu bar, or set the menu bar level in <strong>Custom</strong>.</p>
+<p><strong>“The cache is on the wrong disk.”</strong> Open <strong>Settings → Terrain &amp; Geodata Settings</strong>, choose a
+cache directory, then select <strong>Apply Cache Folder</strong> beside the path.</p>
+<p><strong>“The cache has grown very large.”</strong> Check each category’s measured size in
+<strong>Settings → Terrain &amp; Geodata Settings</strong> (<strong>Geodata Disk Cache</strong>). If you have a configuration file with categories left
+uncapped, they are uncapped on purpose (§6) - set limits explicitly. Run
+<strong>Compact</strong> once if the data predates automatic compression.</p>
+<p><strong>“LiDAR surfaces cached by a much earlier version are not reused.”</strong> Surfaces
+are now stored as a height above ground rather than as a pair of elevation
+rasters, which is about eight times smaller. Directories in the old layout are
+ignored and rebuilt from the point clouds, which stay cached - so <strong>no LiDAR is
+downloaded again</strong>. The superseded files are removed by the ordinary cache sweep.</p>
+<p><strong>“A calculation appears to wait.”</strong> Terrain and land cover must be available
+before full propagation can finish. Hover the <strong>Links</strong> or <strong>Coverage</strong>
+meter in the status bar, or click it to open <strong>Calculation Progress</strong>, to see
+whether a run is checking local data, waiting for downloads, preparing
+profiles, or calculating RF, and which step it is actually in.</p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="where-else-to-look">Where else to look</h2><a class="sl-anchor-link" href="#where-else-to-look"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Where else to look”</span></a></div>
+<ul>
+<li><strong><a href="/ridgecast/docs/">RidgeCast documentation</a></strong> - tutorials, operational guides, and
+reference pages for the features these caches support.</li>
+<li><strong><a href="/ridgecast/docs/concepts/clutter-and-lidar/">Clutter, LiDAR, and canopy density</a></strong> - why
+point clouds are the largest download, and the two gates that decide how much
+of one is worth fetching.</li>
+<li><strong><a href="/ridgecast/docs/concepts/coverage/">Coverage maps</a></strong> - how the coverage grid cache is keyed
+and invalidated (its 1 GiB disk budget is managed under <strong>Geodata Disk Cache</strong> above).</li>
+<li><strong><a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/">Work offline and manage cached data</a></strong> - step-by-step workflows for <strong>Tools → Prepare Data for Offline Calculations…</strong> and <strong>Layers → Data preparation → Prepare Offline Area…</strong>.</li>
+<li><strong><a href="/ridgecast/docs/project/security/"><code dir="auto">SECURITY.md</code></a></strong> and
+<strong><a href="/ridgecast/docs/project/threat-model/"><code dir="auto">docs/security/THREAT_MODEL.md</code></a></strong> - the full
+threat model behind the HTTPS-only rule and the input-validation policy.</li>
+</ul>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/data-and-caching.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/ridgecast/docs/reference/model-limitations/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Model limitations</span></span></a><a href="/ridgecast/docs/reference/data-sources-and-caches/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Data sources and caches</span></span></a></div></footer><div class="rc-snapshot-bar" data-testid="snapshot-bar"><span><strong>Development snapshot (0.5.0-dev)</strong>· revision <code>2b83064b</code> · <a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/data-and-caching.md">Canonical source on GitHub</a></span><span><a href="/ridgecast/">Home</a> · <a href="/ridgecast/download/">Install</a> · <a href="/ridgecast/examples/">Examples</a> · <a href="/ridgecast/docs/glossary/">Glossary</a> · <a href="/ridgecast/docs/reference/model-limitations/">Model limits</a></span></div></div></div></main></div></div></div></div></body></html>

@@ -1,0 +1,1084 @@
+<!DOCTYPE html><html lang="en" dir="ltr" data-theme="dark" data-has-toc data-has-sidebar data-astro-cid-g5ptsecz><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>From transmit power to fade margin | RidgeCast</title><link rel="canonical" href="https://wlockwood.github.io/ridgecast/docs/concepts/link-budget-and-noise/"/><link rel="sitemap" href="/ridgecast/sitemap-index.xml"/><link rel="shortcut icon" href="/ridgecast/favicon.ico" type="image/x-icon"/><meta name="generator" content="Astro v7.4.12"/><meta name="generator" content="Starlight v0.43.1"/><meta property="og:title" content="From transmit power to fade margin"/><meta property="og:type" content="article"/><meta property="og:url" content="https://wlockwood.github.io/ridgecast/docs/concepts/link-budget-and-noise/"/><meta property="og:locale" content="en"/><meta property="og:description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><meta property="og:site_name" content="RidgeCast"/><meta name="twitter:card" content="summary_large_image"/><meta name="description" content="Desktop radio and mesh network planning with terrain-aware propagation, clutter, coverage maps, and resilience analysis."/><script>
+	(() => {
+		const storedTheme =
+			typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+		const theme =
+			storedTheme ||
+			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+	})();
+</script><link rel="stylesheet" href="/ridgecast/_astro/print.C9eyqPGL.css" media="print"><style>:root{--rc-link-light:#005fa3;--rc-link-light-hover:#00477a;--rc-link-dark:#52bcff;--rc-link-dark-hover:#85d1ff;--rc-surface-light:#f6f8fa;--rc-surface-dark:#161a20;--rc-border-light:#d0d7de;--rc-border-dark:#2d333b;--rc-focus-color:var(--rc-link-dark);--sl-color-accent-low:#0b2b45;--sl-color-accent:#0098ff;--sl-color-accent-high:#66c4ff}:root[data-theme=light]{--rc-focus-color:var(--rc-link-light);--sl-color-accent-low:#e3f2fd;--sl-color-accent:#005fa3;--sl-color-accent-high:#003e6b;--sl-color-text-accent:var(--rc-link-light)}:root[data-theme=dark]{--sl-color-text-accent:var(--rc-link-dark)}:focus-visible{outline:2px solid var(--rc-focus-color);outline-offset:2px}.sl-markdown-content table{border-collapse:collapse;max-width:100%;display:block;overflow-x:auto}.sl-markdown-content img{border-radius:.375rem;max-width:100%;height:auto}.rc-screenshot-link{text-decoration:none;display:block}.rc-screenshot-hint{color:var(--sl-color-gray-3);margin-top:.35rem;font-size:.8125rem;display:block}.rc-snapshot-bar{border:1px solid var(--sl-color-gray-5);background:var(--sl-color-bg-nav);border-radius:.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem 1.25rem;margin-top:1.5rem;padding:.75rem 1rem;font-size:.875rem;display:flex}.rc-header-nav{align-items:center;gap:1rem;font-size:.9rem;font-weight:500;display:none}@media (width>=50rem){.rc-header-nav{display:flex}}.rc-header-nav a{color:var(--sl-color-text);border-radius:.25rem;padding:.25rem .4rem;text-decoration:none}.rc-header-nav a:hover,.rc-header-nav a[data-active],.rc-header-nav a[aria-current=page]{color:var(--sl-color-text-accent);text-underline-offset:.25rem;text-decoration:underline}
+</style><link rel="stylesheet" href="/ridgecast/_astro/index.agQ3Rch2.css"><script type="module" src="/ridgecast/_astro/page.cNngjUgL.js"></script></head><body data-astro-cid-g5ptsecz><a class="sl-skip-link" href="#_top" data-astro-cid-qb7clj6f>Skip to content</a><div class="page sl-flex" data-astro-cid-yntsjkba><header class="header" data-astro-cid-yntsjkba><div class="header" data-astro-cid-pajnjz4f><div class="title-wrapper sl-flex" data-astro-cid-pajnjz4f><a href="/ridgecast/" class="site-title sl-flex" data-astro-cid-6rvad3va><img class="light:sl-hidden print:hidden" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-dark.BRnfdVUH.svg" width="128" height="128" data-astro-cid-6rvad3va><img class="dark:sl-hidden print:block" alt="RidgeCast network mark" src="/ridgecast/_astro/logo-light.Bq1uDxhv.svg" width="128" height="128" data-astro-cid-6rvad3va><span translate="no" data-astro-cid-6rvad3va>RidgeCast</span></a><nav class="rc-header-nav" aria-label="Primary site navigation" data-astro-cid-pajnjz4f><a href="/ridgecast/" data-astro-cid-pajnjz4f>Home</a><a href="/ridgecast/download/" data-astro-cid-pajnjz4f>Install</a><a href="/ridgecast/examples/" data-astro-cid-pajnjz4f>Examples</a><a href="/ridgecast/docs/" data-active data-astro-cid-pajnjz4f>Docs</a></nav></div><div class="sl-flex print:hidden" data-astro-cid-pajnjz4f><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-b5kgnn7o="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-b5kgnn7o><svg data-astro-cid-b5kgnn7o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-b5kgnn7o>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-b5kgnn7o><kbd data-astro-cid-b5kgnn7o>Ctrl</kbd><kbd data-astro-cid-b5kgnn7o>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-b5kgnn7o><div class="dialog-frame sl-flex" data-astro-cid-b5kgnn7o><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-b5kgnn7o>Cancel</button><div class="search-container" data-astro-cid-b5kgnn7o><div id="starlight__search" data-astro-cid-b5kgnn7o></div></div></div></dialog></site-search><script>
+	(() => {
+		const openBtn = document.querySelector('button[data-open-modal]');
+		const shortcut = openBtn?.querySelector('kbd');
+		if (!openBtn || !(shortcut instanceof HTMLElement)) return;
+		const platformKey = shortcut.querySelector('kbd');
+		if (platformKey && /(Mac|iPhone|iPod|iPad)/i.test(navigator.platform)) {
+			platformKey.textContent = '⌘';
+			openBtn.setAttribute('aria-keyshortcuts', 'Meta+K');
+		}
+		shortcut.style.display = '';
+	})();
+</script><script type="module" src="/ridgecast/_astro/Search.astro_astro_type_script_index_0_lang.BsEu1Ztu.js"></script></div><div class="sl-hidden md:sl-flex print:hidden right-group" data-astro-cid-pajnjz4f><div class="sl-flex social-icons" data-astro-cid-pajnjz4f><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script><script type="module">var e=`starlight-theme`,t=e=>e===`auto`||e===`dark`||e===`light`?e:`auto`,n=()=>t(typeof localStorage<`u`&&localStorage.getItem(e));function r(t){typeof localStorage<`u`&&localStorage.setItem(e,t===`light`||t===`dark`?t:``)}var i=()=>matchMedia(`(prefers-color-scheme: light)`).matches?`light`:`dark`;function a(e){document.querySelectorAll(`starlight-theme-select select`).forEach(t=>{t.value=e}),document.documentElement.dataset.theme=e===`auto`?i():e,r(e)}matchMedia(`(prefers-color-scheme: light)`).addEventListener(`change`,()=>{n()===`auto`&&a(`auto`)});var o=class extends HTMLElement{constructor(){super(),a(n()),this.querySelector(`select`)?.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&a(t(e.currentTarget.value))})}};customElements.define(`starlight-theme-select`,o);</script><script type="module">var e=class extends HTMLElement{constructor(){super();let e=this.querySelector(`select`);e&&(e.addEventListener(`change`,e=>{e.currentTarget instanceof HTMLSelectElement&&(window.location.pathname=e.currentTarget.value)}),window.addEventListener(`pageshow`,t=>{if(!t.persisted)return;let n=e.querySelector(`option[selected]`)?.index;n!==e.selectedIndex&&(e.selectedIndex=n??0)}))}};customElements.define(`starlight-lang-select`,e);</script></div></div></header><nav class="sidebar print:hidden" aria-label="Main" data-astro-cid-yntsjkba><button popovertarget="starlight__sidebar" class="sl-menu-button sl-flex md:sl-hidden print:hidden" data-astro-cid-r2osgdlg><svg class="open-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M3 8h18a1 1 0 1 0 0-2H3a1 1 0 0 0 0 2Zm18 8H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Zm0-5H3a1 1 0 0 0 0 2h18a1 1 0 0 0 0-2Z"/></svg><svg class="close-menu" data-astro-cid-r2osgdlg="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="m13.41 12 6.3-6.29a1.004 1.004 0 1 0-1.42-1.42L12 10.59l-6.29-6.3a1.004 1.004 0 0 0-1.42 1.42l6.3 6.29-6.3 6.29a1 1 0 0 0 0 1.42.998.998 0 0 0 1.42 0l6.29-6.3 6.29 6.3a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.42L13.41 12Z"/></svg><span class="sr-only" data-astro-cid-r2osgdlg>Menu</span></button><script type="module">var e=class extends HTMLElement{constructor(){super();let e=matchMedia(`(min-width: 50em)`),t=()=>{this.popover=e.matches?null:`auto`};t(),e.addEventListener(`change`,()=>t()),this.addEventListener(`toggle`,({newState:e})=>this.trapFocus(e===`open`))}trapFocus(e){document.querySelectorAll(`.main-frame, .sl-skip-link`).forEach(t=>{t.toggleAttribute(`inert`,e)})}};customElements.define(`sl-sidebar-pane`,e);</script><sl-sidebar-pane popover id="starlight__sidebar" class="sidebar-pane" data-astro-cid-yntsjkba="true"><div class="sidebar-content sl-flex" data-astro-cid-yntsjkba><sl-sidebar-state-persist data-hash="0a29d6i" data-astro-cid-ipdry5cl="true"><script aria-hidden="true">
+		(() => {
+			try {
+				if (!matchMedia('(min-width: 50em)').matches) return;
+				/** @type {HTMLElement | null} */
+				const target = document.querySelector('sl-sidebar-state-persist');
+				const state = JSON.parse(sessionStorage.getItem('sl-sidebar-state') || '0');
+				if (!target || !state || target.dataset.hash !== state.hash) return;
+				window._starlightScrollRestore = state.scroll;
+				customElements.define(
+					'sl-sidebar-restore',
+					class SidebarRestore extends HTMLElement {
+						connectedCallback() {
+							try {
+								const idx = parseInt(this.dataset.index || '');
+								const details = this.closest('details');
+								if (details && typeof state.open[idx] === 'boolean') details.open = state.open[idx];
+							} catch {}
+						}
+					}
+				);
+			} catch {}
+		})();
+	</script><ul class="top-level" data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Site</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="0"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Home</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/download/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install &amp; Downloads</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/examples/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Examples</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Documentation index</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Start here</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="1"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/install-and-run/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Install and run RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/visual-tour/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Visual tour</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/tutorials/plan-your-first-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Plan your first network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Basic and Advanced modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-companion-guides/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use the in-app companion guides</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Complete a task</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="2"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Build and edit networks</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="3"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-and-configure-a-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create and configure a network</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/navigate-and-edit-on-the-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Navigate and edit on the map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/configure-network-nodes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Configure network nodes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-radio-mobile-network/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import a Radio Mobile network</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Check links and coverage</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="4"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/evaluate-a-radio-link/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Evaluate a radio link</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/generate-and-export-coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Generate and export a coverage map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/create-coverage-reports/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Create a node coverage report</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Find sites and test the network</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="5"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/find-and-validate-a-site/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Find and validate a candidate site</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/plan-a-repeater-chain/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propose a repeater chain</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-network-resilience/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Analyze network resilience</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/analyze-packet-delivery/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Estimate packet delivery</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Manage data and files</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="6"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/work-offline-and-manage-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Work offline and manage cached data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/register-local-raster-sources/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Register local terrain, surveys and land cover</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/use-fcc-amateur-data/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Use FCC amateur-license data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/import-overlays-and-export-gis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import vector overlays and export GIS data</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/share-an-interactive-map/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Share an interactive map</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/publish-a-worldpop-mirror/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Publish a WorldPop mirror</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Configure and troubleshoot</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="7"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/troubleshoot/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Troubleshoot RidgeCast</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/benchmark-this-computer/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Benchmark this computer</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/how-to/drive-ridgecast-from-an-ai-assistant/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Drive RidgeCast from an AI assistant</span></a></li></ul></details></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Reference</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="8"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/glossary/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Glossary</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/model-limitations/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Model limitations</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/data-and-caching/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data, caches, mirrors &amp; offline</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/data-sources-and-caches/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Data sources and caches</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/controls-and-shortcuts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Controls and shortcuts</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/display-units/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Display units</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/nodes-and-systems/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Nodes and systems</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/map-views/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Map views</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/link-view-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Link View Settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/connectivity-priorities/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Connectivity priorities</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-result-cache/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Partial link result cache</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/shortnames/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Shortnames</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/propagation-settings/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation settings</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/scientific-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Optional scientific CPU models</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/interference-scenarios/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Co-channel interference scenarios</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/coverage-modes/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage modes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network-analysis commands</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/files-and-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Files and interchange formats</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/import-formats/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Import formats and limits</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/lidar-source-catalog/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Editable LiDAR source catalog</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/terrain-subtile-access/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Terrain blocks, circles &amp; profiles</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/water-mask-provenance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Water sources and mask provenance</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/performance/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Performance &amp; measured differences</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed CPU &amp; GPU benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mixed-device-qualification/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Mixed-device qualification</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/site-finder-fast-benchmark/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Fast Site Finder benchmark</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/reference/mcp-server/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>MCP server</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details open data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Understand the models</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="9"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Concepts overview</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/propagation-models/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Choosing a propagation model</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/clutter-and-lidar/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Clutter, LiDAR, and canopy density</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/link-budget-and-noise/" aria-current="page" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>From transmit power to fade margin</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/coverage/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Coverage maps</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/site-finder/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Finding sites</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/concepts/network-analysis/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Network analysis</span></a></li></ul></details></li><li data-astro-cid-rmhv4bp6><details data-astro-cid-rmhv4bp6><summary data-astro-cid-rmhv4bp6><span class="group-label" data-astro-cid-rmhv4bp6><span class="large" data-astro-cid-rmhv4bp6>Project &amp; Developer</span></span><svg class="caret" data-astro-cid-rmhv4bp6="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.25rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></summary><sl-sidebar-restore data-index="10"></sl-sidebar-restore><ul data-astro-cid-rmhv4bp6><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-5-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.5.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/release-0-4-0/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>RidgeCast 0.4.0 release notes</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/security/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Security policy</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/third-party-notices/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Third-party notices</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/propagation-model-decisions/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Propagation model decisions (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/app-concurrency/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Application concurrency (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/contributing/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Contributing (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/threat-model/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Threat model (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/review-protocol/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Collaborative review protocol (Dev)</span></a></li><li data-astro-cid-rmhv4bp6><a href="/ridgecast/docs/project/screenshots-checklist/" data-astro-cid-rmhv4bp6><span data-astro-cid-rmhv4bp6>Screenshot checklist (Dev)</span></a></li></ul></details></li></ul><script aria-hidden="true">
+		(() => {
+			const scroller = document.getElementById('starlight__sidebar');
+			if (!window._starlightScrollRestore || !scroller) return;
+			scroller.scrollTop = window._starlightScrollRestore;
+			delete window._starlightScrollRestore;
+		})();
+	</script></sl-sidebar-state-persist><div class="md:sl-hidden"><div class="mobile-preferences sl-flex" data-astro-cid-p4azlveh><div class="social-icons" data-astro-cid-p4azlveh><a href="https://github.com/wlockwood/ridgecast" rel="me" class="sl-flex" data-astro-cid-n2mnl6yq><span class="sr-only" data-astro-cid-n2mnl6yq>GitHub</span><svg data-astro-cid-n2mnl6yq="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.83-.26.83-.57L9 21.07c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.08-.74.09-.73.09-.73 1.2.09 1.83 1.24 1.83 1.24 1.08 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .31.2.69.82.57A12 12 0 0 0 12 .3Z"/></svg></a></div><starlight-theme-select data-astro-cid-smhvfpqh="true"><label style="--sl-select-width: 6.25em" data-astro-cid-2z5xp7gb><span class="sr-only" data-astro-cid-2z5xp7gb>Select theme</span><span class="icon label-icon" data-astro-cid-2z5xp7gb><svg class="sl-theme-icon-dark" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21.64 13a1 1 0 0 0-1.05-.14 8.049 8.049 0 0 1-3.37.73 8.15 8.15 0 0 1-8.14-8.1 8.59 8.59 0 0 1 .25-2A1 1 0 0 0 8 2.36a10.14 10.14 0 1 0 14 11.69 1 1 0 0 0-.36-1.05Zm-9.5 6.69A8.14 8.14 0 0 1 7.08 5.22v.27a10.15 10.15 0 0 0 10.14 10.14 9.784 9.784 0 0 0 2.1-.22 8.11 8.11 0 0 1-7.18 4.32v-.04Z"/></svg><svg class="sl-theme-icon-light" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M5 12a1 1 0 0 0-1-1H3a1 1 0 0 0 0 2h1a1 1 0 0 0 1-1Zm.64 5-.71.71a1 1 0 0 0 0 1.41 1 1 0 0 0 1.41 0l.71-.71A1 1 0 0 0 5.64 17ZM12 5a1 1 0 0 0 1-1V3a1 1 0 0 0-2 0v1a1 1 0 0 0 1 1Zm5.66 2.34a1 1 0 0 0 .7-.29l.71-.71a1 1 0 1 0-1.41-1.41l-.66.71a1 1 0 0 0 0 1.41 1 1 0 0 0 .66.29Zm-12-.29a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.71-.71a1.004 1.004 0 1 0-1.43 1.41l.73.71ZM21 11h-1a1 1 0 0 0 0 2h1a1 1 0 0 0 0-2Zm-2.64 6A1 1 0 0 0 17 18.36l.71.71a1 1 0 0 0 1.41 0 1 1 0 0 0 0-1.41l-.76-.66ZM12 6.5a5.5 5.5 0 1 0 5.5 5.5A5.51 5.51 0 0 0 12 6.5Zm0 9a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm0 3.5a1 1 0 0 0-1 1v1a1 1 0 0 0 2 0v-1a1 1 0 0 0-1-1Z"/></svg><svg class="sl-theme-icon-auto" data-astro-cid-smhvfpqh="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M21 14h-1V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v7H3a1 1 0 0 0-1 1v2a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-2a1 1 0 0 0-1-1ZM6 7a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v7H6V7Zm14 10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-1h16v1Z"/></svg></span><select autocomplete="off" data-astro-cid-2z5xp7gb><option value="dark" data-astro-cid-2z5xp7gb>Dark</option><option value="light" data-astro-cid-2z5xp7gb>Light</option><option value="auto" selected data-astro-cid-2z5xp7gb>Auto</option></select><svg class="icon caret" data-astro-cid-2z5xp7gb="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-hkc32dio><path d="M17 9.17a1 1 0 0 0-1.41 0L12 12.71 8.46 9.17a1 1 0 1 0-1.41 1.42l4.24 4.24a1.002 1.002 0 0 0 1.42 0L17 10.59a1.002 1.002 0 0 0 0-1.42Z"/></svg></label></starlight-theme-select><script>(() => {
+		const theme = (typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme'));
+		if (theme) document.querySelectorAll('starlight-theme-select select').forEach((s) => { s.value = theme; });
+	})();</script></div></div></div></sl-sidebar-pane></nav><div class="main-frame" data-astro-cid-yntsjkba><script type="module">var e=document.getElementById(`starlight__sidebar`),t=e?.querySelector(`sl-sidebar-state-persist`),n=`sl-sidebar-state`,r=()=>{let r=[],i=t?.dataset.hash||``;try{let e=sessionStorage.getItem(n),t=JSON.parse(e||`{}`);Array.isArray(t.open)&&t.hash===i&&(r=t.open)}catch{}return{hash:i,open:r,scroll:e?.scrollTop||0}},i=e=>{try{sessionStorage.setItem(n,JSON.stringify(e))}catch{}},a=()=>i(r()),o=(e,t)=>{let n=r();n.open[t]=e,i(n)};t?.addEventListener(`click`,e=>{if(!(e.target instanceof Element))return;let t=e.target.closest(`summary`)?.closest(`details`);if(!t)return;let n=t.querySelector(`sl-sidebar-restore`),r=parseInt(n?.dataset.index||``);isNaN(r)||o(!t.open,r)}),addEventListener(`visibilitychange`,()=>{document.visibilityState===`hidden`&&a()});</script><div class="lg:sl-flex" data-astro-cid-lrzkfocr><aside class="right-sidebar-container print:hidden" data-astro-cid-lrzkfocr><div class="right-sidebar" data-astro-cid-lrzkfocr><div class="lg:sl-hidden" data-astro-cid-qok35upx><mobile-starlight-toc data-min-h="2" data-max-h="3" data-astro-cid-66cqc7ze="true"><nav aria-labelledby="starlight__on-this-page--mobile" data-astro-cid-66cqc7ze><details id="starlight__mobile-toc" data-astro-cid-66cqc7ze><summary id="starlight__on-this-page--mobile" class="sl-flex" data-astro-cid-66cqc7ze><span class="toggle sl-flex" data-astro-cid-66cqc7ze>On this page<svg class="caret" data-astro-cid-66cqc7ze="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1rem;" data-astro-cid-hkc32dio><path d="m14.83 11.29-4.24-4.24a1 1 0 1 0-1.42 1.41L12.71 12l-3.54 3.54a1 1 0 0 0 0 1.41 1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.24-4.24a1.002 1.002 0 0 0 0-1.42Z"/></svg></span><span class="display-current" data-astro-cid-66cqc7ze></span></summary><div class="dropdown" data-astro-cid-66cqc7ze><ul class="isMobile" style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#1-the-chain" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>1. The chain</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#a-note-on-decibels" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>A note on decibels</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#2-what-leaves-the-antenna" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>2. What leaves the antenna</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#direction" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Direction</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#beamwidth" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Beamwidth</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#curved-or-flat" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Curved or flat</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#3-what-the-path-costs" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>3. What the path costs</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#4-what-arrives" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>4. What arrives</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#5-what-it-must-be-heard-over" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>5. What it must be heard over</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#where-the-radios-decode-requirement-goes" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Where the radio’s decode requirement goes</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#6-the-receivers-own-floor" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>6. The receiver’s own floor</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-compatibility-trick-worth-understanding" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The compatibility trick worth understanding</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#7-the-environments-contribution" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>7. The environment’s contribution</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#land-cover-as-a-proxy-for-source-density" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Land cover as a proxy for source density</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#two-rings-blended" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Two rings, blended</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#population-density-modulation-worldpop" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Population density modulation (WorldPop)</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#mechanism-1-unintentional-man-made-noise" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Mechanism 1: unintentional man-made noise</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#mechanism-2-in-band-traffic-on-shared-bands" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Mechanism 2: in-band traffic on shared bands</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#mechanism-3-adjacent-band-desensitization" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Mechanism 3: adjacent-band desensitization</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#tuning-the-model" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Tuning the model</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#where-it-refuses-to-answer" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Where it refuses to answer</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#8-combining-them" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>8. Combining them</span></a><ul class="isMobile" style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#two-worked-examples" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Two worked examples</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#what-actually-decides-whether-any-of-this-is-visible" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>What actually decides whether any of this is visible</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-site-finders-reference-receiver" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The Site Finder’s reference receiver</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#9-overriding-the-model-with-a-measurement" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>9. Overriding the model with a measurement</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#10-fade-margin-and-the-bands" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>10. Fade margin, and the bands</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#11-where-this-is-not-the-whole-story" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>11. Where this is not the whole story</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#where-else-to-look" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Where else to look</span></a></li></ul></div></details></nav></mobile-starlight-toc><script type="module" src="/ridgecast/_astro/MobileTableOfContents.astro_astro_type_script_index_0_lang.C3fM4Kra.js"></script></div><div class="right-sidebar-panel sl-hidden lg:sl-block" data-astro-cid-qok35upx><div class="sl-container" data-astro-cid-qok35upx><starlight-toc data-min-h="2" data-max-h="3"><nav aria-labelledby="starlight__on-this-page"><h2 id="starlight__on-this-page">On this page</h2><ul style="--depth: 0;" data-astro-cid-jugkfwgx><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#_top" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Overview</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#1-the-chain" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>1. The chain</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#a-note-on-decibels" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>A note on decibels</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#2-what-leaves-the-antenna" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>2. What leaves the antenna</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#direction" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Direction</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#beamwidth" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Beamwidth</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#curved-or-flat" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Curved or flat</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#3-what-the-path-costs" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>3. What the path costs</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#4-what-arrives" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>4. What arrives</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#5-what-it-must-be-heard-over" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>5. What it must be heard over</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#where-the-radios-decode-requirement-goes" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Where the radio’s decode requirement goes</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#6-the-receivers-own-floor" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>6. The receiver’s own floor</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-compatibility-trick-worth-understanding" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The compatibility trick worth understanding</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#7-the-environments-contribution" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>7. The environment’s contribution</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#land-cover-as-a-proxy-for-source-density" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Land cover as a proxy for source density</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#two-rings-blended" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Two rings, blended</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#population-density-modulation-worldpop" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Population density modulation (WorldPop)</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#mechanism-1-unintentional-man-made-noise" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Mechanism 1: unintentional man-made noise</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#mechanism-2-in-band-traffic-on-shared-bands" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Mechanism 2: in-band traffic on shared bands</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#mechanism-3-adjacent-band-desensitization" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Mechanism 3: adjacent-band desensitization</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#tuning-the-model" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Tuning the model</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#where-it-refuses-to-answer" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Where it refuses to answer</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#8-combining-them" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>8. Combining them</span></a><ul style="--depth: 1;" data-astro-cid-jugkfwgx><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#two-worked-examples" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>Two worked examples</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#what-actually-decides-whether-any-of-this-is-visible" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>What actually decides whether any of this is visible</span></a></li><li style="--depth: 1;" data-astro-cid-jugkfwgx><a href="#the-site-finders-reference-receiver" style="--depth: 1;" data-astro-cid-jugkfwgx><span style="--depth: 1;" data-astro-cid-jugkfwgx>The Site Finder’s reference receiver</span></a></li></ul></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#9-overriding-the-model-with-a-measurement" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>9. Overriding the model with a measurement</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#10-fade-margin-and-the-bands" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>10. Fade margin, and the bands</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#11-where-this-is-not-the-whole-story" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>11. Where this is not the whole story</span></a></li><li style="--depth: 0;" data-astro-cid-jugkfwgx><a href="#where-else-to-look" style="--depth: 0;" data-astro-cid-jugkfwgx><span style="--depth: 0;" data-astro-cid-jugkfwgx>Where else to look</span></a></li></ul></nav></starlight-toc><script type="module" src="/ridgecast/_astro/TableOfContents.astro_astro_type_script_index_0_lang.BpJaGz7G.js"></script></div></div></div></aside><div class="main-pane" data-astro-cid-lrzkfocr><main data-pagefind-body lang="en" dir="ltr" data-astro-cid-g5ptsecz><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><h1 id="_top" data-astro-cid-bebwqqxs>From transmit power to fade margin</h1></div></div><div class="content-panel" data-astro-cid-a7po4psb><div class="sl-container" data-astro-cid-a7po4psb><div class="sl-markdown-content"><p><span id="from-transmit-power-to-fade-margin"></span></p>
+<p><em>An explanation of the chain RidgeCast walks to decide whether a link works -
+what leaves the transmitter, what arrives at the receiver, what the receiver has
+to hear it over, and what “fade margin” is a margin against. Written for someone
+who has never seen the code and does not need to.</em></p>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="1-the-chain">1. The chain</h2><a class="sl-anchor-link" href="#1-the-chain"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “1. The chain”</span></a></div>
+<p>Every link, every coverage cell, and every site score in RidgeCast comes down to
+one comparison:</p>
+<blockquote>
+<p>Is the signal arriving here <strong>louder than the noise already here</strong>, and by how
+much?</p>
+</blockquote>
+<p>That “by how much” is the <strong>fade margin</strong>, measured in decibels, and it is the
+single number RidgeCast colors links by, grades coverage on, and thresholds
+every network analysis against. Everything else is machinery for computing its
+two halves.</p>
+<p>The chain has four steps:</p>
+<div class="expressive-code"><link rel="stylesheet" href="/ridgecast/_astro/ec.w36nc.css"><script type="module" src="/ridgecast/_astro/ec.0vx5m.js"></script><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">EIRP            what actually leaves the antenna          (§2)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">− path loss    what the world between them costs         (§3)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">= RSL           what arrives at the receiver              (§4)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">   </span></span><span style="--0:#d6deeb;--1:#403f53">− noise floor  what it has to be heard over              (§5–§8)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">  </span></span><span style="--0:#d6deeb;--1:#403f53">= fade margin   how much room is left                     (§10)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="  EIRP            what actually leaves the antenna          (§2)   − path loss    what the world between them costs         (§3)  = RSL           what arrives at the receiver              (§4)   − noise floor  what it has to be heard over              (§5–§8)  = fade margin   how much room is left                     (§10)"><div></div></button></div></figure></div>
+<p><strong>Fade margin and SNR are the same number in RidgeCast</strong>, and both names appear
+in the interface. “SNR” (signal-to-noise ratio) is what it <em>is</em>; “fade margin” is
+what it is <em>for</em> - the headroom available to absorb rain, foliage, and everything
+the model does not know about. Wherever this document says one, the other would
+have been equally correct.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="a-note-on-decibels">A note on decibels</h3><a class="sl-anchor-link" href="#a-note-on-decibels"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “A note on decibels”</span></a></div>
+<p>Everything here is in decibels, and three notations appear:</p>
+<ul>
+<li><strong>dB</strong> is a <em>ratio</em> - a gain or a loss. “20 dB of loss” means the power came out
+a hundredth of what went in.</li>
+<li><strong>dBm</strong> is an <em>absolute power</em>, referenced to one milliwatt. 0 dBm is 1 mW,
+30 dBm is 1 W, −100 dBm is a ten-billionth of a milliwatt.</li>
+<li><strong>dBi</strong> is an <em>antenna gain</em>, referenced to a theoretical antenna radiating
+equally in every direction. A 2 dBi antenna concentrates its best direction to
+about 1.6× that ideal; a 10 dBi antenna, about 10×. An antenna does not amplify -
+it only redirects - so gain in one direction is paid for by loss in another.</li>
+</ul>
+<p>You may add a dB or a dBi to a dBm (22 dBm plus 2 dBi of gain is 24 dBm) but you
+may not meaningfully add two dBm figures as if they were numbers - that is §8’s
+problem.</p>
+<p>The scale is logarithmic: 10 dB is a factor of ten in power, 20 dB a hundredfold,
+60 dB a millionfold. Losses along a path <em>add</em> in dB while the corresponding
+powers <em>multiply</em>, which is the entire reason the industry works in dB at all.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="2-what-leaves-the-antenna">2. What leaves the antenna</h2><a class="sl-anchor-link" href="#2-what-leaves-the-antenna"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “2. What leaves the antenna”</span></a></div>
+<p><strong>EIRP</strong> - Effective Isotropic Radiated Power - is what the antenna radiates in
+its best direction, as if it were a perfect point source:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">EIRP = transmit power + antenna gain − system loss</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="EIRP = transmit power + antenna gain − system loss"><div></div></button></div></figure></div>
+<p>All three come from the node’s <strong>system profile</strong> - a named set of shared radio
+parameters (power, sensitivity, antenna, heights) that any number of nodes can
+inherit from, so a fleet of identical radios is described once. Any node can
+override individual fields.</p>
+<p>RidgeCast’s stock defaults are 22 dBm (about 160 mW), 2 dBi of antenna gain, and
+0 dB of system loss - so 24 dBm of EIRP.</p>
+<p>“System loss” is the catch-all for everything between the radio and the
+antenna: feedline, connectors, duplexers, a lightning arrestor. RidgeCast does
+not model any of those individually; you enter the total.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="direction">Direction</h3><a class="sl-anchor-link" href="#direction"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Direction”</span></a></div>
+<p>By default antennas are omnidirectional, and EIRP is the same on every bearing.</p>
+<p>A system or an individual node can instead declare a <strong>directional</strong> antenna with
+an azimuth and a <strong>front-to-back ratio</strong>.</p>
+<p>Two terms there. The <strong>boresight</strong> is the direction the antenna is aimed - the
+one direction its rated gain applies to. The <strong>front-to-back ratio</strong> is how many
+decibels <em>weaker</em> the antenna is directly behind the boresight than along it: a
+20 dB front-to-back ratio on a 10 dBi antenna means the back of the antenna
+behaves like −10 dBi.</p>
+<p>RidgeCast applies the rated gain along the boresight and tapers it to the
+front-to-back figure directly behind. This is a two-point pattern, not a measured
+one: RidgeCast knows the gain forward and the gain backward and interpolates
+between them. A real antenna pattern has sidelobes and nulls that this will not
+reproduce.</p>
+<p>An azimuth can be <strong>locked onto another node</strong>, in which case it is recomputed
+whenever either node moves. Both ends of a link are evaluated along the
+end-to-end bearing.</p>
+<p>An antenna also carries a <strong>tilt</strong>: where its main lobe points in elevation,
+positive above the horizon and negative below. Tilt is aiming information only -
+it is shown against each path but is not charged against any computed loss.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="beamwidth">Beamwidth</h3><a class="sl-anchor-link" href="#beamwidth"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Beamwidth”</span></a></div>
+<p>RidgeCast never asks for a beamwidth, but the link profile plot draws one for
+each end, because the numbers you do enter imply it.</p>
+<p>Each antenna’s beam is drawn <strong>twice</strong>, because one chart cannot show both things
+at once:</p>
+<ul>
+<li>Its two −3 dB <strong>edges</strong> run the length of the path with a dashed boresight
+between them, against the terrain, so a far end sitting above or below the beam
+is visible rather than arithmetic. This answers <em>where the beam goes</em>.</li>
+<li>A small shaded <strong>fan</strong> at the antenna, drawn at a fixed size on screen, answers
+<em>how wide the beam is</em>.</li>
+</ul>
+<p>The fan exists because a profile chart stretches height against distance, often
+by ten to one, so nothing drawn in its coordinates can be read as an angle - the
+line of sight on a typical path descends under two degrees and looks like twenty,
+and a 9° beam is drawn looking like 70°. The key under the plot names the
+stretch factor for the current view. The fan is immune to it, and to zooming.</p>
+<p>Enable <strong>View… → Equal horizontal and vertical scale</strong> to remove the stretch instead: one meter of height is then
+drawn the same size as one meter of distance, the fan and the edges agree, and
+every angle on the chart is the angle it claims to be. The cost is that terrain
+flattens - twenty kilometers of path against a few hundred meters of relief
+leaves the ground nearly level - so it is a check to reach for rather than a view
+to live in. Zooming into a stretch of the path brings the detail back without
+giving up the true angles.</p>
+<p>Hovering any part of a drawn beam names it: the fan, either −3 dB edge, and the
+boresight each report what they are and the angle they leave the antenna at.</p>
+<p>The beams are painted over the chart rather than plotted on it, so they never
+influence how the view is framed and they always run to the edge of whatever is
+on screen. <strong>Fit path</strong> returns the plot to the view it opened with, framing
+the whole path, which is also what double-clicking it does.</p>
+<p>An antenna aimed away from the path in azimuth is drawn faintly: its elevation
+cut is still true, but it is a cut through a direction that antenna is not
+covering.</p>
+<p>The <strong>azimuth beamwidth</strong> is exactly where the front-to-back taper above passes
+3 dB below the boresight, so it is the true half-power width of the pattern the
+link budget uses - not a separate estimate. It works out to
+<code dir="auto">2 · arccos(1 − 6 / front_to_back)</code>: a 20 dB front-to-back ratio is 91° wide, 30 dB
+is 74°, and 40 dB is 64°. A ratio below 3 dB never drops half its power anywhere,
+so it reports the full circle, as does every omni.</p>
+<p>The <strong>elevation beamwidth</strong> has nothing behind it in the stored parameters, so it
+is inferred from the power budget instead. Gain and the two half-power widths are
+tied together by <code dir="auto">gain ≈ 32400 / (azimuth_width · elevation_width)</code> in degrees, so
+an antenna concentrating its rated gain into the azimuth width above has to be
+about that many degrees tall. This is why an omni still reports one: a 6 dBi omni
+radiates the same power as an isotropic antenna but squashed into roughly 23° of
+elevation. Where the rated gain is too low to imply anything narrower than the
+sky, the beamwidth is reported as an em dash instead.</p>
+<p>Treat the drawn beam as a sanity check on aim, not a measured pattern. It assumes
+a single well-behaved main lobe and says nothing about sidelobes, nulls, or the
+difference between a corner reflector and a long Yagi of the same gain. A beam
+wider than 120° in elevation gets a fan but no edges: they would leave the chart
+within a few hundred meters of the antenna.</p>
+<p>Bear in mind how far a beam reaches. Half-power width is an angle, so its
+footprint grows with distance: a 9° beam is ±1.5 km tall twenty kilometers out,
+which is more vertical room than most paths have terrain. On a link like that the
+edges will run off the top and bottom of the chart almost at once, and that is
+itself the answer - the beam is nowhere near being the constraint. Beams narrow
+enough to matter, from a dish or a long Yagi, stay on the chart and can be read
+against the ground.</p>
+<p>The edges follow whichever view the profile is drawn in - see
+<strong><a href="#curved-or-flat">Curved or flat</a></strong> below - so a beam edge aimed at the far
+antenna arrives at it either way.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="curved-or-flat">Curved or flat</h3><a class="sl-anchor-link" href="#curved-or-flat"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Curved or flat”</span></a></div>
+<p>Radio does not travel in straight lines over a sphere and the ground does not sit
+on a plane, so a flat chart has to bend one of the two. The link profile offers
+both, through the <strong>View…</strong> menu:</p>
+<ul>
+<li><strong>Straight ray / curved terrain</strong> (the default) bends the ground: it is drawn bowed up onto the chord
+between the two antennas, which leaves every radio path straight. This is how
+path-profile charts are conventionally drawn, because clearance then reads by
+eye - the line of sight, the Fresnel envelope, and each antenna’s beam are all
+straight lines, so anything poking through one of them is an obstruction.</li>
+<li><strong>True terrain elevations / curved ray</strong> bends the radio instead: the ground is drawn at its true elevation,
+and the line of sight, Fresnel envelope, and beams all bow downward across the
+path. Terrain heights then match a map or a GPS, at the cost of no longer being
+able to judge clearance with a ruler.</li>
+</ul>
+<p>Both views describe the same path and predict exactly the same loss; the setting
+changes nothing that is calculated. The bow is the 4/3 effective Earth radius
+standing in for atmospheric refraction, and it grows with the square of distance -
+about 0.4 m over a 5 km path, 9 m over 25 km, 37 m over 50 km, and 147 m over
+100 km. The setting reaches every part of the window, including the hover
+readout and the CSV produced by <strong>Export… → Copy profile CSV</strong>, which carries the
+drawn ground height alongside the true one.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="3-what-the-path-costs">3. What the path costs</h2><a class="sl-anchor-link" href="#3-what-the-path-costs"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “3. What the path costs”</span></a></div>
+<p>Path loss is the large number in the chain - typically 100 to 160 dB - and it is
+the part that needs terrain, land cover, and a propagation model. That is a
+subject of its own; see <strong><a href="/ridgecast/docs/concepts/propagation-models/">Choosing a propagation model</a></strong>
+for how ITM and P.1812 differ and what each assumes, and <strong><a href="/ridgecast/docs/concepts/clutter-and-lidar/">Clutter, LiDAR, and
+canopy density</a></strong> for how the trees and buildings along the
+path are accounted for.</p>
+<p>For this document, one property is worth stating, because a great deal of
+RidgeCast’s efficiency rests on it: <strong>free-space loss is a floor</strong>. Terrain,
+diffraction, and clutter can only ever add to it. The free-space figure follows
+ITU-R P.525:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">FSPL(dB) = 20·log10(distance_km) + 20·log10(frequency_MHz) + 32.44</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="FSPL(dB) = 20·log10(distance_km) + 20·log10(frequency_MHz) + 32.44"><div></div></button></div></figure></div>
+<p>Because it is a floor, a pair of nodes whose <em>best possible</em> signal - free space,
+both antennas pointed straight at each other - still falls below the usable
+threshold cannot be rescued by any amount of modeling. RidgeCast tests that
+first and drops such pairs before they can trigger a terrain, land-cover, or
+LiDAR download. A 1 dB slack is allowed, because ITM’s median-deviation term can
+land a fraction of a dB under free space.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="4-what-arrives">4. What arrives</h2><a class="sl-anchor-link" href="#4-what-arrives"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “4. What arrives”</span></a></div>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">RSL = EIRP − path loss + receive antenna gain − receive system loss</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="RSL = EIRP − path loss + receive antenna gain − receive system loss"><div></div></button></div></figure></div>
+<p><strong>RSL</strong> (received signal level) is in dBm, and for a working link it is a large
+negative number - somewhere between −60 dBm for a short strong path and −120 dBm
+for a marginal one.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="5-what-it-must-be-heard-over">5. What it must be heard over</h2><a class="sl-anchor-link" href="#5-what-it-must-be-heard-over"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “5. What it must be heard over”</span></a></div>
+<p>Here is where RidgeCast differs from the simplest tools, and where most of the
+rest of this document goes.</p>
+<p>The naive approach is to compare RSL against a fixed <strong>receiver sensitivity</strong> -
+one number per radio, typically around −100 dBm, taken from a datasheet. That is
+what RidgeCast’s stock system profile still shows, and it is what older networks
+saved before this machinery existed.</p>
+<p>The trouble is that receiver sensitivity is a property of the <em>radio</em>, and the
+thing the signal actually competes with is a property of the <em>place</em>. A receiver
+that hears −110 dBm on a bench hears nothing of the sort inside a city, where
+switching supplies, LED drivers, vehicle ignition, and every other piece of
+electrical infrastructure raise the ambient floor by tens of decibels at VHF. The
+radio has not changed. The site has.</p>
+<p>So RidgeCast builds an <strong>effective noise floor</strong> for each receiving node, from
+two contributions:</p>
+<ol>
+<li>The noise the <strong>receiver itself</strong> makes (§6) - thermal, unavoidable, a
+property of the radio.</li>
+<li>The noise the <strong>environment</strong> delivers to the antenna (§7) - man-made,
+location-dependent, and the reason a hilltop above a town is not the same site
+as a hilltop above a forest.</li>
+</ol>
+<p>Those two are combined in §8, and the result <em>replaces</em> the datasheet sensitivity
+in the SNR calculation for network links.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="where-the-radios-decode-requirement-goes">Where the radio’s decode requirement goes</h3><a class="sl-anchor-link" href="#where-the-radios-decode-requirement-goes"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Where the radio’s decode requirement goes”</span></a></div>
+<p>RidgeCast has no separate modulation-specific required-SNR input. Its reported
+noise-floor margin is signal above the effective noise floor; it does not
+subtract the SNR your modem needs to decode. With an explicit noise figure, a
+datasheet sensitivity is therefore not automatically the pass/fail threshold.</p>
+<p>For a hypothetical radio with −110 dBm sensitivity, 125 kHz noise bandwidth,
+and 6 dB noise figure, the receiver baseline is about −117 dBm. Under those
+datasheet conditions, decoding needs about 7 dB signal above noise. If you also
+want 10 dB reserve, look for about 17 dB reported margin against the effective
+noise floor. This inference assumes the sensitivity and noise figure describe
+the same receiver mode, bandwidth, and test conditions; verify it for your radio.</p>
+<p>Choose thresholds to express that requirement; RidgeCast does not infer it:</p>
+<ul>
+<li><strong>Settings → Fade Margin Settings</strong> (<strong>Good</strong>, <strong>Fair</strong>, and <strong>Marginal</strong>) grade the result. Marginal also
+affects the network’s calculated-link cutoff; Best Unit Threshold separately
+controls admission for serving-margin coverage modes.</li>
+<li><strong>Visible Link Threshold</strong> filters drawn links and ordinary coverage; it is
+not a modem model.</li>
+<li><strong>Analysis Results → Minimum link margin</strong> sets the analysis cutoff. It
+cannot recover links excluded by an earlier calculation cutoff.</li>
+</ul>
+<p>For this example, 17 dB is a planning target, not a guarantee. A headless
+<code dir="auto">closes</code> flag at 0 dB likewise does not establish packet decoding at 7 dB.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="6-the-receivers-own-floor">6. The receiver’s own floor</h2><a class="sl-anchor-link" href="#6-the-receivers-own-floor"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “6. The receiver’s own floor”</span></a></div>
+<p>Every resistor, and every receiver front end, generates noise simply by being
+warmer than absolute zero. That floor is set by physics and two receiver
+parameters:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">receiver reference (dBm) = −173.98 + 10·log10(noise-equivalent bandwidth in Hz)</span></div></div><div class="ec-line"><div class="code"><span class="indent"><span style="--0:#d6deeb;--1:#403f53">                            </span></span><span style="--0:#d6deeb;--1:#403f53">+ receiver noise figure (dB)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="receiver reference (dBm) = −173.98 + 10·log10(noise-equivalent bandwidth in Hz)                            + receiver noise figure (dB)"><div></div></button></div></figure></div>
+<p>The constant −173.98 is <strong>kTB expressed for one hertz of bandwidth</strong>: Boltzmann’s
+constant <em>k</em>, times a reference temperature <em>T</em> of 290 K (about 17 °C, the
+industry’s standard stand-in for “ordinary outdoor temperature”), times a
+bandwidth <em>B</em> of 1 Hz, converted to dBm. The <code dir="auto">10·log10(bandwidth)</code> term is what
+scales that one-hertz figure up to the bandwidth the receiver actually uses -
+which is why the tables below label the combined figure “kTB”.</p>
+<p>The two inputs live on the system profile and can be overridden per node:</p>
+<ul>
+<li><strong>Noise-equivalent bandwidth (NEB)</strong> - how much spectrum the receiver actually
+integrates noise over. Wider bandwidth admits proportionally more noise:
+doubling it costs 3 dB. RidgeCast’s default is 125 kHz.</li>
+<li><strong>Receiver noise figure (NF)</strong> - how much noise the receiver’s own front end
+adds above the theoretical minimum. A good VHF/UHF receiver is 3–8 dB.</li>
+</ul>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-compatibility-trick-worth-understanding">The compatibility trick worth understanding</h3><a class="sl-anchor-link" href="#the-compatibility-trick-worth-understanding"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The compatibility trick worth understanding”</span></a></div>
+<p>Networks saved before these fields existed have only a receive sensitivity. If
+RidgeCast simply assumed a modern noise figure for them, every one of those
+networks would silently change its answers on upgrade.</p>
+<p>Instead, when no explicit noise figure is given, RidgeCast <strong>derives the noise
+figure that reproduces the stored sensitivity exactly</strong>:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">legacy-equivalent NF = stored sensitivity − (−173.98 + 10·log10(NEB))</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="legacy-equivalent NF = stored sensitivity − (−173.98 + 10·log10(NEB))"><div></div></button></div></figure></div>
+<p>Worked through with the stock defaults - −100 dBm sensitivity, 125 kHz NEB:</p>
+<table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kTB at 290 K over 125 kHz</td>
+<td>−173.98 + 50.97 = <strong>−123.01 dBm</strong></td>
+</tr>
+<tr>
+<td>Derived legacy-equivalent NF</td>
+<td>−100 − (−123.01) = <strong>23.01 dB</strong></td>
+</tr>
+<tr>
+<td>Receiver reference</td>
+<td>−123.01 + 23.01 = <strong>−100.00 dBm</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The old number comes back out unchanged. The derived figure is retained until you
+enter a real one - at which point the numbers move, because they should.</p>
+<p>Note what a 23 dB noise figure means: it is not a description of any real
+receiver. It is the noise figure a receiver would need for −100 dBm to be its
+thermal floor, and it exists to keep old files honest. Entering your radio’s
+actual noise figure is the single highest-value change you can make to a
+RidgeCast network’s realism.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="7-the-environments-contribution">7. The environment’s contribution</h2><a class="sl-anchor-link" href="#7-the-environments-contribution"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “7. The environment’s contribution”</span></a></div>
+<p>Where a receiver sits changes what it has to listen through. RidgeCast estimates
+that from land cover and population, and the estimate is explicitly a
+<strong>low-confidence prior</strong> - it is labelled as such in the interface and in every
+explanation it produces - which a site measurement can always replace (§9).</p>
+<p>The estimate is built in two stages, and it is worth keeping them apart:</p>
+<ol>
+<li>
+<p><strong>One number describes the place.</strong> Land cover and population are combined
+into a single <strong>source density index</strong> between 0 and 1, where 1 is solid
+high-intensity urban development and near-0 is forest, water or ice. This is
+the only thing RidgeCast knows about the site.</p>
+</li>
+<li>
+<p><strong>Three separate mechanisms consume that number.</strong> They are genuinely
+different physics, they have very different sizes, and which of them matters
+depends entirely on your frequency:</p>
+<table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>What it is</th>
+<th>Where it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Unintentional noise</strong></td>
+<td>Ignition, power lines, switching supplies - things that radiate by accident</td>
+<td>Strong at HF/VHF, nearly gone by 900 MHz</td>
+</tr>
+<tr>
+<td><strong>In-band traffic</strong></td>
+<td>Other people’s radios transmitting in a shared band</td>
+<td>Only on unlicensed bands, where it is usually the largest of the three</td>
+</tr>
+<tr>
+<td><strong>Adjacent-band desense</strong></td>
+<td>A strong licensed signal next door overwhelming a receiver with poor filtering</td>
+<td>Only where such a neighbour exists, and only for cheap front ends</td>
+</tr>
+</tbody>
+</table>
+</li>
+</ol>
+<p>The rest of this section builds the density index, then takes each mechanism in
+turn.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="land-cover-as-a-proxy-for-source-density">Land cover as a proxy for source density</h3><a class="sl-anchor-link" href="#land-cover-as-a-proxy-for-source-density"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Land cover as a proxy for source density”</span></a></div>
+<p>Man-made noise comes from electrical activity, and electrical activity roughly
+tracks development. RidgeCast has no census of switching supplies, but it does
+have <strong>NLCD</strong> - the National Land Cover Database, a 30 m raster published by the
+USGS and MRLC that labels every 30 m square of the United States with one of
+about twenty land-cover classes (open water, deciduous forest, developed high
+intensity, and so on). Each class carries a <strong>normalized source-density weight</strong>
+between 0 and 1:</p>
+<table>
+<thead>
+<tr>
+<th>NLCD class</th>
+<th>Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Developed, high intensity (24)</td>
+<td>1.000</td>
+</tr>
+<tr>
+<td>Developed, medium intensity (23)</td>
+<td>0.650</td>
+</tr>
+<tr>
+<td>Developed, low intensity (22)</td>
+<td>0.400</td>
+</tr>
+<tr>
+<td>Developed, open space (21)</td>
+<td>0.180</td>
+</tr>
+<tr>
+<td>Cultivated crops (82)</td>
+<td>0.100</td>
+</tr>
+<tr>
+<td>Pasture/hay (81)</td>
+<td>0.050</td>
+</tr>
+<tr>
+<td>Grassland (71)</td>
+<td>0.015</td>
+</tr>
+<tr>
+<td>Deciduous forest (41)</td>
+<td>0.012</td>
+</tr>
+<tr>
+<td>Open water (11)</td>
+<td>0.003</td>
+</tr>
+<tr>
+<td>Perennial ice/snow (12)</td>
+<td>0.001</td>
+</tr>
+</tbody>
+</table>
+<p>(The full table covers every NLCD class; these are the endpoints and the ones
+that move an answer.)</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="two-rings-blended">Two rings, blended</h3><a class="sl-anchor-link" href="#two-rings-blended"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Two rings, blended”</span></a></div>
+<p>Noise is local but not <em>only</em> local. A quiet clearing in the middle of an
+industrial park is not a quiet site. So RidgeCast area-weights NLCD pixels over
+two regions around the receiving node:</p>
+<ul>
+<li>a <strong>local circle</strong>, 0–200 m, weighted <strong>80%</strong></li>
+<li>a <strong>context ring</strong>, 200–1,000 m, weighted <strong>20%</strong></li>
+</ul>
+<p>Each region yields a <strong>density index</strong> - its area-weighted mean class weight -
+and the two are blended 80/20 (local/context) into one number. The difference
+between the two indices is reported as a <strong>locality sensitivity</strong> figure, which
+tells you whether the answer would move much if the node were relocated a few
+hundred meters.</p>
+<p><strong>A note on the word “density,” which this document unfortunately needs twice.</strong>
+The 0-to-1 number being built here is the <em>source density index</em>, also called the
+density index or the site density depending on how much of the phrase fits. It is
+always the same single number, and it is what all three mechanisms below consume.
+<strong>Population density</strong> is a different quantity entirely - real people per square
+kilometre - and it is one of the two <em>inputs</em> to the index, never the index
+itself.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="population-density-modulation-worldpop">Population density modulation (WorldPop)</h3><a class="sl-anchor-link" href="#population-density-modulation-worldpop"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Population density modulation (WorldPop)”</span></a></div>
+<p><strong>WorldPop</strong> is an open dataset of gridded population estimates - a raster of how
+many people live in each cell, published per country at roughly 100 m resolution
+by the WorldPop project. Where NLCD describes what the ground is <em>used for</em>,
+WorldPop counts who is actually <em>on</em> it, and unlike NLCD it covers most of the
+world. RidgeCast uses the <strong>2020 UN-adjusted constrained</strong> variant: counts are
+restricted to mapped settlements and country totals match UN estimates. Areas
+missing from the settlement mapping can lack population values, so this remains
+a proxy for electronics rather than a measurement of current activity.</p>
+<p>When it is available for the area, RidgeCast blends it into the density index.
+People are a direct proxy for active electronics - appliances, vehicles, phones,
+and on a shared band, radios:</p>
+<ul>
+<li>The local population density (people per km²) is sampled within the <strong>local circle</strong> - the same 200 m radius the land-cover local region uses, not the 1 km context ring.</li>
+<li>Only raster pixels that carry a value count, and the people found are divided by the area <em>those pixels</em> cover. A circle that runs off the edge of the raster or over water is normalized against the part of it that was actually measured, so a coastal site is not reported as quiet simply because half its circle is ocean.</li>
+<li>Constrained rasters can also contain NoData outside mapped settlements. These
+pixels are excluded from the density denominator, so this is density over
+pixels with modeled counts, not an average over all ground in the circle.
+An entirely NoData circle is unavailable, rather than a measured zero, and
+uses the noise model’s fallback. Overlapping country rasters are checked until
+one supplies usable counts.</li>
+<li>The density is normalized against an urban baseline reference (default 3,000 people/km²).</li>
+<li>When available, it is blended with the land-cover figure 80/20. This is a
+<strong>second and completely separate blend</strong> from the local/context one above, which
+has already finished by this point; the two merely happen to share the ratio.
+Land cover enters here as one settled number:
+<code dir="auto">effective_density = 0.80 · nlcd_density + 0.20 · clamp(population_density / 3000, 0, 1)</code>,
+where <code dir="auto">nlcd_density</code> is the local/context blend from above, and
+<code dir="auto">clamp(x, 0, 1)</code> means “hold x between 0 and 1” so a city denser than the
+reference cannot push the index past 1.</li>
+<li>Where land-cover coverage falls below the minimum - outside the United States, NLCD simply does not exist - population becomes the <strong>whole</strong> density index rather than being discarded. Outside the US it is usually the only signal there is.</li>
+<li>If neither source has usable data for the region, RidgeCast falls back to the receiver’s own noise floor and says so in the breakdown’s warnings.</li>
+</ul>
+<p>The breakdown in the node inspector and link profile window explicitly reports the
+observed population density and its contribution.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="mechanism-1-unintentional-man-made-noise">Mechanism 1: unintentional man-made noise</h3><a class="sl-anchor-link" href="#mechanism-1-unintentional-man-made-noise"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Mechanism 1: unintentional man-made noise”</span></a></div>
+<p>A warning about vocabulary before the physics: throughout this document and in
+the interface, <strong>“man-made noise” means this mechanism specifically</strong> - the
+accidental radiation covered by the ITU model below. Mechanism 2 is obviously
+also made by people, but it is never called man-made noise here, because the
+published model that phrase refers to does not include it.</p>
+<p>The density index is turned into an actual noise power using the ITU-R <strong>P.372</strong>
+city/business reference, or its <strong>Hagn/NTIA</strong> extension above 200 MHz. (P.372 is
+the ITU recommendation on radio noise; NTIA is the U.S. National
+Telecommunications and Information Administration, and Hagn is the author of the
+extension above P.372’s published range.)</p>
+<p>Both are expressed as <strong><code dir="auto">Fam</code></strong> - the conventional symbol for the <em>external
+noise figure from man-made sources</em>, in decibels above the thermal floor for the
+same bandwidth. An <code dir="auto">Fam</code> of 16 dB means the environment delivers 16 dB more noise
+than the receiver would generate on its own at absolute best.</p>
+<table>
+<thead>
+<tr>
+<th>Frequency range</th>
+<th>Reference <code dir="auto">Fam</code> (dB above kTB)</th>
+<th>Branch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.3 – 200 MHz</td>
+<td><code dir="auto">76.8 − 27.7·log10(f_MHz)</code></td>
+<td>P.372</td>
+</tr>
+<tr>
+<td>200 – 1000 MHz</td>
+<td><code dir="auto">49.2 − 15.8·log10(f_MHz)</code></td>
+<td>Hagn/NTIA</td>
+</tr>
+</tbody>
+</table>
+<p>Then:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">Fam(site)      = Fam(city reference) + 10·log10(site density index)</span></div></div><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">man-made (dBm) = kTB + Fam(site)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="Fam(site)      = Fam(city reference) + 10·log10(site density index)man-made (dBm) = kTB + Fam(site)"><div></div></button></div></figure></div>
+<p><code dir="auto">kTB</code> here and in every formula below is the receiver’s own thermal floor over
+<strong>its</strong> noise-equivalent bandwidth, exactly as computed in §6 - not over some
+fixed reference bandwidth. Change the bandwidth and every term below moves
+together.</p>
+<p>The <code dir="auto">10·log10(density)</code> term is what scales the city reference down to the site.
+A density of 1.0 (solid high-intensity development) <em>is</em> the city reference. A
+density of 0.1 is 10 dB quieter; 0.01 is 20 dB quieter.
+At an index of zero, the logarithm is undefined. RidgeCast omits the modeled
+man-made and in-band terms and uses the receiver baseline instead of taking the
+logarithm of zero. Open water has a small nonzero land-cover weight, so it is not
+the zero case by itself.</p>
+<p>The branches very nearly meet at the 200 MHz handover: P.372 gives 13.06 dB and
+Hagn/NTIA gives 12.84 dB, so crossing the boundary jumps the answer by about
+0.2 dB. That is small enough to ignore in practice, but it is a jump, not a
+perfectly smooth join.</p>
+<p><strong>Notice how steeply this falls.</strong> Using whichever branch applies: 16.9 dB at
+146 MHz (P.372), 7.3 dB at 446 MHz and 2.4 dB at 915 MHz (Hagn/NTIA) - a drop
+of about 16 dB per tenfold increase in frequency across the upper branch. That
+collapse is real, and it is a property of the
+<em>sources</em> - spark gaps and switching supplies radiate poorly at UHF. It says
+nothing about how many radios are nearby, which is what the next mechanism is
+about.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="mechanism-2-in-band-traffic-on-shared-bands">Mechanism 2: in-band traffic on shared bands</h3><a class="sl-anchor-link" href="#mechanism-2-in-band-traffic-on-shared-bands"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Mechanism 2: in-band traffic on shared bands”</span></a></div>
+<p>On an unlicensed band, the thing most likely to be sitting on your noise floor is
+not a power line. It is other people’s radios.</p>
+<p>(<strong>ISM</strong> - Industrial, Scientific and Medical - and <strong>SRD</strong> - Short Range Devices -
+are regulatory labels for bands anyone may transmit in without a licence, subject
+to power and duty-cycle limits. They are shared by everyone, which is exactly the
+problem here.)</p>
+<p>A dense suburb contains thousands of 900 MHz devices per square mile - smart
+meters, tyre-pressure sensors, garage remotes, wireless doorbells, weather
+stations, other mesh nodes. An empty forest contains approximately none. That
+gap tracks development almost exactly, which means <strong>the density index already
+measures it</strong>. What it must <em>not</em> inherit is P.372’s frequency collapse: the
+number of transmitters around you does not thin out because you tuned to
+900 MHz. If anything the opposite, since that is where the cheap unlicensed
+hardware lives.</p>
+<p>So RidgeCast models in-band traffic as a <strong>second, independent term</strong> - same
+density index, its own magnitude, no frequency slope at all:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">occupancy (dBm) = kTB + occupancy reference + 10·log10(site density index)</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="occupancy (dBm) = kTB + occupancy reference + 10·log10(site density index)"><div></div></button></div></figure></div>
+<p>Same <code dir="auto">kTB</code> as above, and the same density index - only the reference level and the
+absence of a frequency term differ.</p>
+<p>The reference is per band, and is the level at a density index of 1.0:</p>
+<table>
+<thead>
+<tr>
+<th>Band</th>
+<th>Occupancy reference</th>
+<th>Adjacent high-power service?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>433.05–434.79 MHz ISM</td>
+<td>+10 dB above kTB</td>
+<td>No</td>
+</tr>
+<tr>
+<td>863–870 MHz SRD (Europe)</td>
+<td>+8 dB above kTB</td>
+<td>Yes - GSM-900 uplink from 880 MHz</td>
+</tr>
+<tr>
+<td>902–928 MHz ISM (US)</td>
+<td>+12 dB above kTB</td>
+<td>Yes - cellular below, SMR/paging above</td>
+</tr>
+</tbody>
+</table>
+<p>Europe’s figure is lower because SRD rules cap duty cycle at around 1%; US ISM
+has no such limit.</p>
+<p>At 915 MHz in 125 kHz this puts a dense-urban site at about <strong>−111 dBm</strong> of
+in-band traffic against <strong>−121 dBm</strong> of unintentional noise. The traffic term is
+ten times the power of the one P.372 describes, and it is the reason the modeled
+floor moves at all on a 900 MHz network.</p>
+<p><strong>This is the least certain number in the whole model.</strong> The land-cover weights
+are at least anchored to a published raster; this reference is a seed chosen to
+land dense-urban around −111 dBm and rural near thermal. Every explanation on a
+shared band says so, and §9 explains how to displace it with a real measurement,
+which is by far the better option. To retune the seed itself, see <strong>Tuning the
+model by hand</strong> at the end of this section.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="mechanism-3-adjacent-band-desensitization">Mechanism 3: adjacent-band desensitization</h3><a class="sl-anchor-link" href="#mechanism-3-adjacent-band-desensitization"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Mechanism 3: adjacent-band desensitization”</span></a></div>
+<p>The third mechanism is not noise at all.</p>
+<p>902–928 MHz has cellular downlink immediately below it (869–894 MHz) and
+SMR/paging immediately above (928–941 MHz). Those are high-power licensed
+services, and a cell site radiates orders of magnitude more power than anything
+in the ISM band. A receiver with a good filter in front of it rejects that
+energy - typically a <strong>SAW filter</strong> (surface acoustic wave), a small passive part
+that passes the wanted band and rejects everything else. A cheap radio module
+built without one does not: the strong neighbour drives its front end out of its
+linear range, and the radio simply gets <em>worse</em> - its own noise figure degrades.</p>
+<p>That is <strong>blocking</strong>, or desensitization, and it behaves differently from noise:</p>
+<ul>
+<li>Noise <strong>adds power to the band</strong>, so it is power-summed with everything else
+(§8).</li>
+<li>Blocking <strong>degrades the receiver</strong>, so it is charged against the receiver’s own
+reference floor before anything is summed.</li>
+</ul>
+<p>Cell sites are built where people are, so this also tracks the density index -
+but linearly in dB rather than through a power law, because blocking is a
+receiver property, not a power sum:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">desense (dB) = configured desense at full density × site density index</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="desense (dB) = configured desense at full density × site density index"><div></div></button></div></figure></div>
+<p>The default is <strong>6 dB at a density index of 1.0</strong>, applied only on bands flagged
+above as having a high-power neighbour. A dense-urban site takes the full 6 dB; a
+suburb at 0.4 takes 2.4 dB; a forest takes essentially none. 433 MHz has no such
+neighbour and never takes any.</p>
+<p><strong>6 dB is a guess about your hardware, and RidgeCast cannot see your hardware.</strong>
+A module with a proper front-end filter deserves close to 0; a bare, unfiltered
+LoRa transceiver board within sight of a cell tower could be worse than 6. Only a
+blocking test on your own radio settles it. See <strong>Tuning the model</strong>
+below for how to change or disable it.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="tuning-the-model">Tuning the model</h3><a class="sl-anchor-link" href="#tuning-the-model"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Tuning the model”</span></a></div>
+<p>In Advanced, configure these parameters under <strong>Settings → Ambient Noise Settings</strong> in the top
+menu bar (or via <strong>Configure Ambient Noise…</strong> in <strong>Settings → Application Preferences</strong>
+under Propagation). Changes take effect immediately, are fully undoable (<code dir="auto">Ctrl+Z</code>),
+persist in your network file, and automatically update link evaluations and
+coverage overlays without requiring any manual JSON editing:</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Field</th>
+<th style="text-align: right">Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Model in-band traffic</strong></td>
+<td><code dir="auto">shared_band_occupancy_enabled</code></td>
+<td style="text-align: right"><code dir="auto">true</code></td>
+<td>Turns mechanism 2 off entirely across all shared spectrum bands</td>
+</tr>
+<tr>
+<td><strong>In-band traffic seeds</strong></td>
+<td><code dir="auto">shared_band_occupancy_db</code></td>
+<td style="text-align: right">see band table</td>
+<td>Per-band occupancy reference (dB above kTB at density index 1.0). Sliders and Reset buttons adjust each band</td>
+</tr>
+<tr>
+<td><strong>Receiver desense</strong></td>
+<td><code dir="auto">adjacent_band_desense_db</code></td>
+<td style="text-align: right"><code dir="auto">6.0 dB</code></td>
+<td>Desense at full density; <code dir="auto">0.0 dB</code> disables mechanism 3 (for well-filtered radios)</td>
+</tr>
+<tr>
+<td><strong>Population weight</strong></td>
+<td><code dir="auto">population_blend</code></td>
+<td style="text-align: right"><code dir="auto">0.20</code></td>
+<td>WorldPop population’s share of the density index vs NLCD land cover (0.0 = Land cover only, 1.0 = Population only)</td>
+</tr>
+<tr>
+<td><strong>Reference density</strong></td>
+<td><code dir="auto">population_reference_density</code></td>
+<td style="text-align: right"><code dir="auto">3000</code></td>
+<td>People/km² mapping to 1.0 density index (dense urban)</td>
+</tr>
+</tbody>
+</table>
+<p>Each slider includes an individual <strong>Reset</strong> button to return to its default, and
+<strong>Reset All to Defaults</strong> restores the entire noise model. In saved <code dir="auto">.json</code> network
+files, values are stored in the <code dir="auto">ambient_noise</code> object, where omitted fields keep
+their defaults.</p>
+<p>For example, when using radios with cavity filters in a quiet 900 MHz band: set
+<strong>902–928 MHz ISM</strong> to <code dir="auto">6.0 dB</code> and <strong>Receiver desense</strong> to <code dir="auto">0.0 dB</code>.</p>
+<p>The <strong>receiver noise figure</strong> is a different setting in a different place: it is
+per-radio rather than per-network, and lives on the node or system profile as
+<code dir="auto">receiver_noise_figure_db</code>. §6 explains why setting it correctly matters more
+than anything on this list.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="where-it-refuses-to-answer">Where it refuses to answer</h3><a class="sl-anchor-link" href="#where-it-refuses-to-answer"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Where it refuses to answer”</span></a></div>
+<p>All three mechanisms depend on the density index, so where the index cannot be
+computed, all three stop together and the receiver reference stands alone - with
+a warning rather than a silent substitution. Three cases do that:</p>
+<ul>
+<li><strong>Frequency outside 0.3–1000 MHz.</strong> The model is not extrapolated past the data
+behind it. (Every shared band in the table sits inside this range, so this case
+only ever silences mechanism 1.)</li>
+<li><strong>NLCD coverage below 90%</strong> of the requested area <em>and</em> no population data for
+the site. Coverage is measured against the area actually requested, so a node
+near a coastline or outside the United States falls short on land cover alone -
+but if WorldPop covers it, the model runs on population instead of giving up.</li>
+<li><strong>A land-cover class with no configured weight.</strong> An unknown class is treated
+like raster NoData rather than being quietly assigned a weight of zero, which
+would make unknown ground read as perfectly quiet.</li>
+</ul>
+<p>That last point generalises: <strong>NoData is excluded from the area weighting, never
+counted as quiet land.</strong> A cell with no measurement is not a cell measuring zero.</p>
+<p>Below 30 MHz the ordinary floor carries an extra warning because natural noise can dominate. The optional <a href="/ridgecast/docs/reference/scientific-models/#p372-atmospheric-noise-at-2030-mhz">verified P.372 atmospheric component</a> adds seasonal and geographic atmospheric power at 20–30 MHz after explicit preparation. Galactic noise remains unmodeled. Missing requested atmospheric inputs make modeled margins unavailable; a compatible measured total floor retains precedence.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="8-combining-them">8. Combining them</h2><a class="sl-anchor-link" href="#8-combining-them"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “8. Combining them”</span></a></div>
+<p>Blocking comes first, because it changes the receiver rather than the band:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">degraded receiver (dBm) = receiver reference + desense</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="degraded receiver (dBm) = receiver reference + desense"><div></div></button></div></figure></div>
+<p>Then the two noise powers are <strong>added in linear power</strong>, not in decibels:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">total = 10·log10( 10^(degraded receiver/10) + 10^(unintentional/10) + 10^(occupancy/10) )</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="total = 10·log10( 10^(degraded receiver/10) + 10^(unintentional/10) + 10^(occupancy/10) )"><div></div></button></div></figure></div>
+<p>Linear power addition is the only correct way to combine independent noise
+sources, and it has a useful property: whichever term is largest dominates, and a
+term 10 dB below its rival adds only about 0.4 dB. An environmental contribution
+therefore matters exactly when it is comparable to or larger than the receiver’s
+own floor - and not otherwise. This single fact explains most of what follows.</p>
+<p>The difference between the final floor and the receiver reference <strong>as it would
+have been without desense</strong> is reported as the <strong>environmental noise penalty</strong> -
+the number that tells you what this location is costing you. Measuring from the
+undesensed reference is deliberate: desense is part of what the location costs
+you, so it belongs inside the penalty. That is why the penalty can be non-zero
+even where both noise terms are negligible.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="two-worked-examples">Two worked examples</h3><a class="sl-anchor-link" href="#two-worked-examples"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Two worked examples”</span></a></div>
+<p>Both examples use <strong>a site density of 0.4</strong>. That is what §7’s machinery produces
+for an ordinary suburb: a local circle that is mostly NLCD class 22, developed
+low intensity, weight 0.400, with a context ring that is a mix of 22 and 23 and
+some open space. Blended 80/20, the answer lands near 0.4. Nothing below depends
+on that number being exactly right - the point is how much difference it makes.</p>
+<p><strong>A 915 MHz mesh node in a suburb, realistic receiver.</strong> 125 kHz NEB, 6 dB noise
+figure, site density 0.4, all three mechanisms in play:</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kTB over 125 kHz</td>
+<td>−123.01 dBm</td>
+</tr>
+<tr>
+<td>Receiver reference</td>
+<td>−123.01 + 6 = −117.01 dBm</td>
+</tr>
+<tr>
+<td>Desense (6 dB × 0.4)</td>
+<td>+2.40 dB → degraded receiver −114.61 dBm</td>
+</tr>
+<tr>
+<td>Hagn/NTIA city reference at 915 MHz</td>
+<td>49.2 − 15.8·2.961 = 2.41 dB</td>
+</tr>
+<tr>
+<td>Unintentional noise at density 0.4</td>
+<td>−123.01 + 2.41 − 3.98 = −124.58 dBm</td>
+</tr>
+<tr>
+<td>In-band traffic at density 0.4</td>
+<td>−123.01 + 12 − 3.98 = −114.99 dBm</td>
+</tr>
+<tr>
+<td>Combined floor</td>
+<td><strong>−111.56 dBm</strong></td>
+</tr>
+<tr>
+<td><strong>Environmental penalty</strong></td>
+<td><strong>≈ 5.5 dB</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Look at the ordering. In-band traffic (−114.99) is nearly <strong>10 dB louder</strong> than
+the unintentional noise P.372 describes (−124.58), and the desense charged
+against the receiver is worth more than the P.372 term too. On this band, the
+mechanism that the classical model covers is the one that matters least.</p>
+<p>Move the same radio to deciduous forest (density 0.012) and the penalty falls to
+about <strong>0.3 dB</strong> - a swing of over 5 dB between suburb and forest, at the same
+frequency with the same radio.</p>
+<p><strong>The same site and the same radio, with stock defaults.</strong> Everything is
+identical - 915 MHz, 125 kHz, density 0.4 - except the noise figure. This is the
+23.01 dB RidgeCast infers when a node declares a −100 dBm sensitivity and no
+explicit noise figure:</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kTB over 125 kHz</td>
+<td>−123.01 dBm</td>
+</tr>
+<tr>
+<td>Receiver reference</td>
+<td>−123.01 + 23.01 = −100.00 dBm</td>
+</tr>
+<tr>
+<td>Desense (6 dB × 0.4)</td>
+<td>+2.40 dB → degraded receiver −97.60 dBm</td>
+</tr>
+<tr>
+<td>Unintentional noise at density 0.4</td>
+<td>−123.01 + 2.41 − 3.98 = −124.58 dBm</td>
+</tr>
+<tr>
+<td>In-band traffic at density 0.4</td>
+<td>−123.01 + 12 − 3.98 = −114.99 dBm</td>
+</tr>
+<tr>
+<td>Combined floor</td>
+<td><strong>−97.51 dBm</strong></td>
+</tr>
+<tr>
+<td><strong>Environmental penalty</strong></td>
+<td><strong>≈ 2.5 dB</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Both noise terms are <em>numerically identical to the previous example</em> - same site,
+same band. Only the receiver changed.</p>
+<p>Almost all of that 2.5 dB is desense, and both noise terms have vanished - they
+are 15 dB and 25 dB below a receiver whose implied noise figure is 23 dB. This is
+worth dwelling on, because it is a trap: <strong>a receiver declared that noisy cannot
+show you an environmental effect, no matter how noisy the environment is.</strong> If
+your nodes use the stock −100 dBm sensitivity with no explicit noise figure, set
+a real <code dir="auto">receiver_noise_figure_db</code> on the system profile before drawing
+conclusions from this model. See §6.</p>
+<p><strong>A 146 MHz VHF receiver.</strong> 12.5 kHz NEB, 6 dB noise figure - a competent VHF
+radio - same suburban density of 0.4. 2 m is not a shared band, so only
+mechanism 1 applies: no in-band traffic term, no desense.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>kTB over 12.5 kHz</td>
+<td>−133.01 dBm</td>
+</tr>
+<tr>
+<td>Receiver reference</td>
+<td>−133.01 + 6 = −127.01 dBm</td>
+</tr>
+<tr>
+<td>P.372 city reference at 146 MHz</td>
+<td>76.8 − 27.7·2.164 = 16.85 dB</td>
+</tr>
+<tr>
+<td>Site <code dir="auto">Fam</code> at density 0.4</td>
+<td>16.85 − 3.98 = 12.87 dB</td>
+</tr>
+<tr>
+<td>Environmental noise power</td>
+<td>−133.01 + 12.87 = −120.14 dBm</td>
+</tr>
+<tr>
+<td>Combined floor</td>
+<td><strong>−119.33 dBm</strong></td>
+</tr>
+<tr>
+<td><strong>Environmental penalty</strong></td>
+<td><strong>≈ 7.7 dB</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Nearly 8 dB - a factor of six in power - lost purely to where the receiver sits,
+from unintentional noise alone. Move the same radio to deciduous forest and the
+penalty drops to about 0.6 dB.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="what-actually-decides-whether-any-of-this-is-visible">What actually decides whether any of this is visible</h3><a class="sl-anchor-link" href="#what-actually-decides-whether-any-of-this-is-visible"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “What actually decides whether any of this is visible”</span></a></div>
+<p>Two things, and neither of them is the environment:</p>
+<ul>
+<li><strong>Your receiver’s noise figure.</strong> Every mechanism here is judged against the
+receiver’s own floor, so a receiver 23 dB above thermal hides all of them. This
+is the single most common reason the model appears to do nothing.</li>
+<li><strong>Your band.</strong> Below 200 MHz, unintentional noise carries the result on its
+own. On 433/868/915 MHz it has faded to near-irrelevance and in-band traffic
+carries it instead. A model with only mechanism 1 would appear to do nothing at
+all on a 900 MHz network.</li>
+</ul>
+<p>Put together: a 2 m FM network with real noise figures sees a large effect from
+unintentional noise. A 915 MHz mesh with real noise figures sees a large effect
+from in-band traffic and desense. A 915 MHz mesh with datasheet sensitivities
+sees almost nothing from anything, because its declared receiver is already
+noisier than any environment RidgeCast can model.</p>
+<div class="sl-heading-wrapper level-h3"><h3 id="the-site-finders-reference-receiver">The Site Finder’s reference receiver</h3><a class="sl-anchor-link" href="#the-site-finders-reference-receiver"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “The Site Finder’s reference receiver”</span></a></div>
+<p>Site Finder scores hypothetical locations using its own transmitter and
+reference receiver settings. Its legacy preset uses a 30 dBm transmitter,
+5 dBi antenna and 10 m mast, and a receiver with a <strong>6 dB noise figure</strong> rather
+than the 23.01 dB a −100 dBm sensitivity would imply. Choose systems or edit
+these settings under <strong>Candidate transmitter and reference receiver</strong>; they
+are separate from coverage’s Test Node.</p>
+<p>That distinction is the difference between “Factor in Environmental Noise” doing
+something and doing nothing. A sensitivity figure is a demodulation threshold,
+not a thermal noise floor; treating one as the other puts the reference front end
+so far above thermal that no land cover or population anywhere could move it at
+UHF. The worked examples above are exactly that comparison.</p>
+<p>What Site Finder adds to its selected receiver threshold (−100 dBm in the
+legacy preset) is therefore the
+<strong>penalty</strong> - how much the environment raises a real receiver’s floor - not an
+absolute modeled floor. The penalty uses the selected receiver’s noise figure
+and bandwidth. With the toggle off, every candidate is scored against the
+selected threshold. Grading is unchanged; only the spread between noisy and quiet
+sites appears.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="9-overriding-the-model-with-a-measurement">9. Overriding the model with a measurement</h2><a class="sl-anchor-link" href="#9-overriding-the-model-with-a-measurement"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “9. Overriding the model with a measurement”</span></a></div>
+<p>A modeled prior should always lose to a real measurement, and a node can store
+measured noise floors - either an <strong>exact-channel</strong> measurement or a <strong>band</strong>
+measurement covering a frequency range.</p>
+<p>Three modes control how they are used:</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Automatic</strong> (default)</td>
+<td>Prefer the most specific compatible measurement; fall back to the model.</td>
+</tr>
+<tr>
+<td><strong>Modeled only</strong></td>
+<td>Ignore measurements entirely.</td>
+</tr>
+<tr>
+<td><strong>Measured override</strong></td>
+<td>Require a measurement; warn and fall back if none is compatible.</td>
+</tr>
+</tbody>
+</table>
+<p>A measurement is <strong>compatible</strong> only if all of these hold:</p>
+<ul>
+<li>It covers the frequency - an exact-channel measurement within 1 Hz of the
+network frequency, or a band measurement whose range contains it. Exact-channel
+wins over band; among equals, the most recent wins.</li>
+<li>Its <strong>equipment configuration ID</strong> matches the node’s. This is the field that
+stops a measurement taken with one antenna and preamplifier from being applied
+to a different setup.</li>
+<li>It is within the configured maximum age, if one is set.</li>
+<li>Its bandwidth matches the receiver’s to within 0.5% - <strong>or</strong> it is explicitly
+marked broadband/white-noise-like, in which case RidgeCast converts it by
+<code dir="auto">10·log10(target NEB / measured NEB)</code>.</li>
+</ul>
+<p>That last restriction is deliberate and worth dwelling on. Scaling a measurement
+by bandwidth is only valid if the noise is spectrally flat across the range. A
+measurement dominated by one carrier does not get ten times louder when you
+listen ten times wider - it stays exactly as loud, and converting it would
+overstate the floor badly. RidgeCast will not do the conversion unless you assert
+the measurement is broadband.</p>
+<p>When measurements exist but none is compatible, that is reported as a warning.
+The node editor shows the effective value, the modeled alternative, the receiver
+reference, the environmental penalty, the frequency branch, the density, the
+coverage fraction, and any warnings - after link recalculation.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="10-fade-margin-and-the-bands">10. Fade margin, and the bands</h2><a class="sl-anchor-link" href="#10-fade-margin-and-the-bands"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “10. Fade margin, and the bands”</span></a></div>
+<p>Finally:</p>
+<div class="expressive-code"><figure class="frame not-content"><figcaption class="header"></figcaption><pre data-language="plaintext"><code><div class="ec-line"><div class="code"><span style="--0:#d6deeb;--1:#403f53">fade margin (dB) = RSL − effective noise floor</span></div></div></code></pre><div class="copy"><div aria-live="polite"></div><button title="Copy to clipboard" data-copied="Copied!" data-code="fade margin (dB) = RSL − effective noise floor"><div></div></button></div></figure></div>
+<p>RidgeCast reports this as an SNR in dB, and grades it against three thresholds
+configured under <strong>Settings → Fade Margin Settings</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Band</th>
+<th>Default threshold</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Good</strong></td>
+<td>≥ 20 dB</td>
+</tr>
+<tr>
+<td><strong>Fair</strong></td>
+<td>≥ 10 dB</td>
+</tr>
+<tr>
+<td><strong>Marginal</strong></td>
+<td>&gt; 0 and &lt; 10 dB for coverage statistics</td>
+</tr>
+<tr>
+<td><strong>Poor</strong></td>
+<td>≤ 0 dB for coverage statistics</td>
+</tr>
+</tbody>
+</table>
+<p>These thresholds drive link colors, coverage colors and quality counts, Site
+Finder’s Good/Fair/Marginal/None tallies, and GIS link colors. Exact boundary
+classification differs: coverage counts a value exactly at Marginal as Poor,
+while Site Finder counts it as Marginal. Smooth coverage colors blend between
+the thresholds. See <a href="/ridgecast/docs/reference/coverage-modes/">Coverage modes</a> and
+<a href="/ridgecast/docs/concepts/site-finder/">Finding sites</a> for the relevant interpretation.</p>
+<p>A separate <strong>Best Unit threshold</strong> (default 10 dB) is an absolute minimum fade
+margin for retaining service in Best Unit, Redundancy, and Unique Coverage.
+It does not compare the winner with the runner-up: at a 10 dB threshold, nodes
+with 15 dB and 14 dB both qualify, and Best Unit chooses the stronger one.
+See <strong><a href="/ridgecast/docs/concepts/coverage/">Coverage maps</a></strong>.</p>
+<p>Note the precision on offer here is not the precision of the answer. The worked
+figures above are quoted to a hundredth of a decibel because that is what the
+arithmetic produces, but the environmental term feeding them is a <strong>low-confidence
+prior</strong> built from a land-use raster: it is a median expectation for a class of
+place, not a measurement of yours. Treat the modeled floor as good to within
+several decibels at best, and prefer a site measurement (§9) whenever you have
+one. That gap is exactly why §9’s compatibility rules are as strict as they are.</p>
+<p>Zero dB of margin does not mean “works”. It means the signal equals the noise. A
+real deployment wants margin for rain, foliage in leaf, seasonal variation,
+antenna misalignment, and everything the model does not know about - which is
+what the word <em>margin</em> is doing in the name.</p>
+<div class="sl-heading-wrapper level-h2"><h2 id="11-where-this-is-not-the-whole-story">11. Where this is not the whole story</h2><a class="sl-anchor-link" href="#11-where-this-is-not-the-whole-story"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “11. Where this is not the whole story”</span></a></div>
+<ul>
+<li><strong>Optional atmospheric noise has a limited range.</strong> The verified P.372 component supports 20–30 MHz, actual receiver coordinates, an authored month and UTC hour. It remains disabled by default. Galactic and precipitation noise remain unmodeled, so this is not a complete expected HF floor.</li>
+<li><strong>NLCD is a proxy, not a survey.</strong> It describes what the ground is used for,
+not what is plugged in. It is a median expectation, not a channel-occupancy
+model, and it cannot see a single loud offender - the failed streetlight
+ballast that dominates your actual noise floor is invisible to it.</li>
+<li><strong>Named interferers require an explicit scenario.</strong> <a href="/ridgecast/docs/reference/interference-scenarios/">Co-channel scenarios</a> evaluate bounded named transmitters through the shared CPU propagation and antenna paths, then report power contributions and SINR separately from ordinary SNR. The background policy states whether a measured floor already includes them. Adjacent-channel coupling is outside this scenario contract; aggregate shared-band traffic remains the separate prior in §7.</li>
+<li><strong>The in-band traffic term is a seed, not a survey.</strong> It is the largest term on
+a shared band and the least defensible: no raster backs it, and it cannot see
+the one busy gateway next door, a duty cycle unlike the assumed one, or a band
+that is simply quieter where you are. Treat it as a prior to tune against a
+measurement, not a prediction. Every explanation on a shared band says so.</li>
+<li><strong>Desense is a guess about hardware RidgeCast cannot see.</strong> 6 dB at full urban
+density is a plausible unfiltered module. A filtered one deserves near 0. Only
+a blocking test on your own radio settles it.</li>
+<li><strong>United States only.</strong> NLCD covers the US; elsewhere the land-cover gate fails
+and WorldPop population carries the model on its own, or the receiver reference
+is used with a warning if neither is available.</li>
+<li><strong>The receive threshold used by Site Finder is not this one.</strong> Site Finder
+scores thousands of hypothetical antenna positions that are not nodes, so it
+works from its selected receiver threshold (−100 dBm in the legacy preset)
+plus, optionally, the environmental penalty for
+each candidate. See <strong><a href="/ridgecast/docs/concepts/site-finder/">Finding sites</a></strong>.</li>
+<li><strong>Antenna patterns are two points.</strong> A boresight gain and a front-to-back
+ratio. Real patterns have structure this does not reproduce.</li>
+<li><strong>Beamwidths are derived, and only the azimuth one is charged.</strong> The azimuth
+width is the pattern’s own −3 dB crossing; the elevation width is inferred from
+gain, and neither it nor antenna tilt changes any computed loss.</li>
+<li><strong>Feedline, duplexer, and connector losses are one number you enter.</strong> Nothing
+is derived from cable type or run length.</li>
+</ul>
+<hr>
+<div class="sl-heading-wrapper level-h2"><h2 id="where-else-to-look">Where else to look</h2><a class="sl-anchor-link" href="#where-else-to-look"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Where else to look”</span></a></div>
+<ul>
+<li><strong><a href="/ridgecast/docs/concepts/propagation-models/">Choosing a propagation model</a></strong> - where the path-loss
+term in §3 comes from, and how ITM and P.1812 differ.</li>
+<li><strong><a href="/ridgecast/docs/concepts/clutter-and-lidar/">Clutter, LiDAR, and canopy density</a></strong> - how trees and
+buildings along the path are charged for.</li>
+<li><strong><a href="/ridgecast/docs/concepts/coverage/">Coverage maps</a></strong> - the same chain, evaluated over an area
+instead of one path.</li>
+<li><strong><a href="/ridgecast/docs/concepts/network-analysis/">Network analysis</a></strong> - what gets built on top of the
+fade margins this document produces.</li>
+<li><strong><a href="/ridgecast/docs/project/propagation-model-decisions/"><code dir="auto">docs/propagation-model-decisions.md</code></a></strong> -
+the engineering decision record behind these choices.</li>
+</ul>
+</div><footer class="sl-flex" data-astro-cid-ddtxxk7k><div class="meta sl-flex" data-astro-cid-ddtxxk7k><a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/concepts/link-budget-and-noise.md" class="sl-flex print:hidden" data-astro-cid-qlekgd3o><svg data-astro-cid-qlekgd3o="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.2em;" data-astro-cid-hkc32dio><path d="M22 7.24a1 1 0 0 0-.29-.71l-4.24-4.24a1 1 0 0 0-1.1-.22 1 1 0 0 0-.32.22l-2.83 2.83L2.29 16.05a1 1 0 0 0-.29.71V21a1 1 0 0 0 1 1h4.24a1 1 0 0 0 .76-.29l10.87-10.93L21.71 8c.1-.1.17-.2.22-.33a1 1 0 0 0 0-.24v-.14l.07-.05ZM6.83 20H4v-2.83l9.93-9.93 2.83 2.83L6.83 20ZM18.17 8.66l-2.83-2.83 1.42-1.41 2.82 2.82-1.41 1.42Z"/></svg>Edit page</a></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-b5raizh3><a href="/ridgecast/docs/concepts/clutter-and-lidar/" rel="prev" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-b5raizh3>Previous<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Clutter, LiDAR, and canopy density</span></span></a><a href="/ridgecast/docs/concepts/coverage/" rel="next" data-astro-cid-b5raizh3><svg data-astro-cid-b5raizh3="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-hkc32dio><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-b5raizh3>Next<br data-astro-cid-b5raizh3><span class="link-title" data-astro-cid-b5raizh3>Coverage maps</span></span></a></div></footer><div class="rc-snapshot-bar" data-testid="snapshot-bar"><span><strong>Development snapshot (0.5.0-dev)</strong>· revision <code>2b83064b</code> · <a href="https://github.com/wlockwood/ridgecast/blob/gh-pages/docs/concepts/link-budget-and-noise.md">Canonical source on GitHub</a></span><span><a href="/ridgecast/">Home</a> · <a href="/ridgecast/download/">Install</a> · <a href="/ridgecast/examples/">Examples</a> · <a href="/ridgecast/docs/glossary/">Glossary</a> · <a href="/ridgecast/docs/reference/model-limitations/">Model limits</a></span></div></div></div></main></div></div></div></div></body></html>
