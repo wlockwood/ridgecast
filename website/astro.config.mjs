@@ -99,6 +99,8 @@ export default defineConfig({
                 { label: 'Use FCC amateur-license data', slug: 'docs/how-to/use-fcc-amateur-data' },
                 { label: 'Import vector overlays and export GIS data', slug: 'docs/how-to/import-overlays-and-export-gis' },
                 { label: 'Share an interactive map', slug: 'docs/how-to/share-an-interactive-map' },
+                { label: 'Share an online network', slug: 'docs/how-to/share-an-online-network' },
+                { label: 'Host an online network on Cloudflare', slug: 'docs/how-to/host-an-online-network' },
                 { label: 'Publish a WorldPop mirror', slug: 'docs/how-to/publish-a-worldpop-mirror' },
               ],
             },
