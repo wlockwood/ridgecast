@@ -1,0 +1,172 @@
+[workspace]
+members = ["crates/ridgecast-mcp"]
+
+[package]
+name = "ridgecast"
+version = "0.5.0"
+edition = "2024"
+# Floor is set by our dependencies, not by the language features we use:
+# `eframe`/`egui` 0.36, `egui_plot` 0.37 and `walkers` 0.58+ all need 1.95.
+rust-version = "1.95"
+description = "Desktop RF mesh-network planning with terrain-aware propagation analysis"
+license = "GPL-3.0-only"
+repository = "https://github.com/wlockwood/ridgecast"
+publish = false
+autobins = false
+default-run = "ridgecast"
+
+# Shared by the desktop application and by the `ridgecast-mcp` automation
+# server, which links the engine without the event loop.
+[lib]
+name = "ridgecast"
+path = "src/lib.rs"
+
+# The desktop application.
+[[bin]]
+name = "ridgecast"
+path = "src/main.rs"
+
+[[bin]]
+name = "ridgecast-release-manifest"
+path = "src/bin/release_manifest.rs"
+
+# Offline shortname evaluation and benchmarking; see src/shortname/evaluate.rs.
+[[bin]]
+name = "ridgecast-shortname-eval"
+path = "src/bin/shortname_eval.rs"
+
+[dependencies]
+anyhow = "1.0"
+arboard = "3.4.1"
+base64 = "0.22.1"
+bytemuck = { version = "1.25.0", features = ["derive"] }
+csv = "1.4.0"
+cxx = "1.0.194"
+directories = "6.0.0"
+eframe = { version = "0.36.2", default-features = false, features = [
+    "accesskit",
+    "default_fonts",
+    "wgpu",
+    "x11",
+] }
+egui = "0.36.2"
+egui_plot = "0.37.0"
+flate2 = { version = "1.1.9", default-features = false, features = ["zlib-rs"] }
+image = { version = "0.25", default-features = false, features = [
+    "png",
+    "jpeg",
+    "gif",
+] }
+lru = "0.18.2"
+httpdate = "1.0"
+petgraph = "0.8.3"
+pollster = "1.0.1"
+rayon = "1.12.0"
+regex = "1.11"
+# `rustls` uses the aws-lc-rs provider and the platform certificate verifier;
+# `walkers` enables it too, so choosing another provider would not remove it.
+reqwest = { version = "0.13.5", default-features = false, features = [
+    "blocking",
+    "json",
+    "multipart",
+    "query",
+    "rustls",
+    "stream",
+] }
+rfd = "0.17.2"
+rusqlite = { version = "0.32.1", features = ["bundled", "functions", "hooks"] }
+ring = "0.17.14"
+semver = "1.0.28"
+# Decode-only in the shipped binary: we never write archives (no `compress`
+# encoder) and the mirror archives are unencrypted (no `aes256`). The decoders
+# are kept so a repack of the mirror in another codec still extracts. Tests
+# pull the encoder back in through dev-dependencies to build fixture archives.
+sevenz-rust2 = { version = "0.23.0", default-features = false, features = [
+    "bzip2",
+    "ppmd",
+    "util",
+] }
+serde = { version = "1.0.228", features = ["derive", "rc"] }
+serde_json = { version = "1.0.150", features = ["float_roundtrip"] }
+serde_yaml = "0.9.34"
+sha2 = "0.10.9"
+tempfile = "3.23.0"
+tiff = "0.11.3"
+weezl = "0.1"
+# Grapheme segmentation for node shortnames. Pinned exactly: a new release can
+# move cluster boundaries (it tracks the Unicode version), which changes how
+# long a shortname is. Upgrade deliberately; see src/shortname/unicode.rs.
+unicode-segmentation = "=1.13.3"
+unicode-normalization = "0.1"
+tokio = { version = "1.53.1", default-features = false, features = [
+    "rt-multi-thread",
+    "sync",
+    "time",
+] }
+# Compression at rest for cached rasters; see engine::terrain::blob.
+zstd = "0.14"
+zeroize = "1.9"
+wgpu = "30.0.1"
+walkers = "0.60.0"
+# Keep standard Deflate compression without compiling the unused Zopfli encoder.
+zip = { version = "8.6.0", default-features = false, features = [
+    "deflate-flate2-zlib-rs",
+] }
+las = { version = "0.9.0", features = ["laz", "laz-parallel"] }
+laz = "0.9.1"
+proj4rs = { version = "0.2.1", features = ["crs-definitions"] }
+crs-definitions = { version = "0.6.0", features = ["wkt"] }
+lerc = "0.2.1"
+
+
+[dev-dependencies]
+# `ArchiveWriter` lives behind `compress`, which the shipped binary does not
+# enable. Tests need it to build the 7z fixtures they then extract, and a
+# dev-dependency keeps the encoder out of the binary.
+sevenz-rust2 = { version = "0.23.0", default-features = false, features = [
+    "compress",
+    "util",
+] }
+
+[build-dependencies]
+cxx-build = "1.0.194"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Security_Credentials", "Win32_Storage_FileSystem"] }
+
+# Stamps the application logo into the executable so Explorer, the taskbar
+# and the Start menu shortcut show it before the window ever opens.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1.23"
+
+# Keep debug and test builds small: file and line info for backtraces, but no variable-level
+# debug info, which made each build of this crate about 800 MB and its PDBs about 10 GB.
+# To step through code in a debugger, build with `CARGO_PROFILE_DEV_DEBUG=full`.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Large cached terrain rasters spend most decode time in TIFF prediction and
+# LZW/Deflate/Zstd expansion. Keep these hot dependencies optimized in debug/test builds.
+[profile.dev.package.tiff]
+opt-level = 3
+
+[profile.dev.package.weezl]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.zlib-rs]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.zstd]
+opt-level = 3
+
+[profile.dev.package.zstd-safe]
+opt-level = 3

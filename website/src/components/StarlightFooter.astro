@@ -1,0 +1,32 @@
+---
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import { siteManifest, withBase } from '../lib/site-meta';
+
+const { editUrl } = Astro.locals.starlightRoute;
+---
+
+<DefaultFooter />
+
+<div class="rc-snapshot-bar" data-testid="snapshot-bar">
+  <span>
+    <strong>{siteManifest.versionLabel}</strong>
+    · revision <code>{siteManifest.sourceRevisionShort}</code>
+    {editUrl && (
+      <>
+        {' · '}
+        <a href={editUrl.href}>Canonical source on GitHub</a>
+      </>
+    )}
+  </span>
+  <span>
+    <a href={withBase('/')}>Home</a>
+    {' · '}
+    <a href={withBase('/download/')}>Install</a>
+    {' · '}
+    <a href={withBase('/examples/')}>Examples</a>
+    {' · '}
+    <a href={withBase('/docs/glossary/')}>Glossary</a>
+    {' · '}
+    <a href={withBase('/docs/reference/model-limitations/')}>Model limits</a>
+  </span>
+</div>

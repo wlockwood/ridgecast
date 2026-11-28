@@ -1,0 +1,5 @@
+"Radio Mobile"
+"$System"
+"System ID","System name","Tx power(W)","Line loss(dB)","Supplemental Line loss(dB/m)","Antenna type","Antenna gain(dBi)","Antenna height(m)","Rx threshold(dBm)"
+1,"Tutorial Relay",5,1,0,"omni.ant",3,15,-110
+2,"Tutorial Portable",1,0.5,0,"omni.ant",2,2,-105

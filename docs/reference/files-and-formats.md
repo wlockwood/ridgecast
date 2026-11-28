@@ -2,34 +2,16 @@
 
 ## Project and configuration files
 
+Use **File → Open Shared Network…** for an
+[online invitation](../how-to/share-an-online-network.md). Invitation and
+publisher credentials stay in the active RidgeCast session. Use **File →
+Open Network…** for a `.ridgecast-online` admin file and check the HTTPS
+host before choosing **Connect**. **Save Local Copy…** writes the open data
+to a regular JSON or YAML file free of access credentials.
+
 Network saves include a versioned [partial link-result cache](../concepts/link-result-cache.md).
 Passing calculations, below-margin calculations, and pruning reasons remain
 distinct; missing directions are unknown. Matching partial caches resume on open.
-
-### Measured antenna cuts
-
-Import UTF-8 CSV with this exact header and cut names:
-
-```csv
-cut,angle_deg,relative_gain_db
-azimuth,0,0
-azimuth,90,-6
-azimuth,180,-30
-azimuth,270,-6
-elevation,-10,-12
-elevation,0,0
-elevation,10,-12
-```
-
-Limit: 1 MiB and 4096 samples per cut. Azimuth needs three unique angles;
-elevation, when present, needs two. Angles/gains must be finite; raw gain lies
-in −300..100 dB. Each cut's peak is subtracted on import; normalized gain must
-remain in −300..0 dB. Azimuth accepts −180..360 degrees and wraps to [0,360);
-do not supply both 0 and 360 or other duplicate equivalent angles. Elevation
-accepts −180..180 degrees. Samples are sorted. Linear interpolation in dB joins
-azimuth across north; elevation holds the nearest endpoint outside its span.
-Use cuts covering elevations of interest. Embedded normalized samples and
-name round-trip in node/system profiles; CSV paths are not needed on reopen.
 
 The window title shows the RidgeCast version and the current network's filename,
 for example `RidgeCast 0.1.0 — hilltop.yaml`. It updates after a successful load
@@ -57,25 +39,53 @@ application's working directory.
 
 | File | Contents |
 | --- | --- |
-| `.json` / `.yaml` / `.yml` network file | Authored nodes, systems, and project network state, including coverage range, resolution, selection, Test Node, and display settings. Saving also stores the calculated links. Opening reuses them when nodes, radio, propagation and noise settings still match what they were calculated for (the status line says **Reused links saved with this network**); otherwise links are recalculated. Use **Analysis → Recalculate → All Links** to refresh them against newly downloaded terrain or LiDAR. Numeric coverage grids are stored separately in the local cache. Openable with **File → Open Network…** and mergeable with **File → Import → Merge Network…**. Legacy defaults are named `network.json` and `network.yaml`. Files larger than 256 MiB are refused. |
+| `.json` / `.yaml` / `.yml` network file | Authored nodes, systems, and project network state, including coverage range, resolution, selection, Test Node, and display settings. Saving also stores the calculated links. Opening reuses them when nodes, radio, propagation and noise settings still match what they were calculated for (the status line says **Reused links saved with this network**); otherwise links are recalculated. Use **Analysis → Recalculate → All Links** (in Basic, **Settings → Recalculate All Links & Coverage**) to refresh them against newly downloaded terrain or LiDAR. Node groups are saved as a network-level `groups` map (group ID to `name` and optional `color`), and each node lists the IDs of its groups in `groups`. Custom attributes imported or entered on a node are saved as a text-to-text `attributes` map. All three are optional, so networks saved before these fields existed still open. Numeric coverage grids are stored separately in the local cache. Openable with **File → Open Network…** and mergeable with **File → Import → Merge Network…**. Legacy defaults are named `network.json` and `network.yaml`. Files larger than 256 MiB are refused. |
+| `.ridgecast-online` admin file | Versioned JSON with the HTTPS host, network ID, network-scoped admin token in plain text, and creation state. A pending file keeps the creation details needed for retry. Shared sites and settings are stored on the host. **Anyone with this file can administer this network. Keep it private.** Use view or edit invitations to share access. |
 | `terrain_config.json` | Terrain and geodata-source configuration |
 | `landcover_sources.json` | Registered ESA WorldCover 2021 v200 crops and categorical model settings |
 | `.rccov` | Versioned retained numeric coverage archive with per-node/directional margins and RF/network/source provenance; explicit MCP save/load jobs |
 | `node_sources.json` | Configured JSON node-source APIs |
 | `window_config.json` | Window layout |
+| `interface_preferences.json` | The **Basic** / **Advanced** interface mode. It can also hold `"mode": "custom"` with a `surface_overrides` map of per-window levels (for example `"menu_bar": "advanced"`); a missing entry means Basic. Only hand edits create overrides. An unreadable file is ignored and the defaults apply. See [Controls and shortcuts](controls-and-shortcuts.md#interface-mode-basic-and-advanced). |
 
-Run RidgeCast from a dedicated directory for each project. Otherwise separate
-projects can share configuration files and legacy startup defaults.
+Use a dedicated working directory if you want separate geodata, node-source,
+and window settings for a project. Open and save ordinary project files from
+any writable directory. The app's working directory stays the same.
 
 Serialized configuration is designed to remain backward compatible. A current
 save can nevertheless contain fields that an older RidgeCast version does not
 understand, so keep a backup before moving a project back to an earlier build.
 
 For a portable backup, copy the network file and the adjacent configuration
-files you need. Include embedded layers automatically; for a layer stored as an
+files you need. Embedded vector layers are included automatically inside the network file; for a layer stored as an
 external reference, copy that source file too. Numeric coverage grids live in
 the local cache and are optional: omit them for a small backup, or preserve the
 cache separately when reproducing completed calculations matters.
+
+### Measured antenna cuts
+
+Switch to **Advanced** and import UTF-8 CSV via **Import measured cuts (CSV)…** in a node or system profile's antenna settings, using this exact header and cut names:
+
+```csv
+cut,angle_deg,relative_gain_db
+azimuth,0,0
+azimuth,90,-6
+azimuth,180,-30
+azimuth,270,-6
+elevation,-10,-12
+elevation,0,0
+elevation,10,-12
+```
+
+Limit: 1 MiB and 4096 samples per cut. Azimuth needs three unique angles;
+elevation, when present, needs two. Angles/gains must be finite; raw gain lies
+in −300..100 dB. Each cut's peak is subtracted on import; normalized gain must
+remain in −300..0 dB. Azimuth accepts −180..360 degrees and wraps to [0,360);
+do not supply both 0 and 360 or other duplicate equivalent angles. Elevation
+accepts −180..180 degrees. Samples are sorted. Linear interpolation in dB joins
+azimuth across north; elevation holds the nearest endpoint outside its span.
+Use cuts covering elevations of interest. Embedded normalized samples and
+name round-trip in node/system profiles; CSV paths are not needed on reopen.
 
 ### Performance log
 
@@ -133,6 +143,9 @@ for recovery failures.
 
 ## Portable project bundles
 
+**File → Export → Project Bundle…** is available in Basic and Advanced.
+Use **Advanced** to restore an archive with **File → Open Project Bundle…**.
+
 **File → Export → Project Bundle…** writes a versioned `.rcbundle` ZIP containing
 `manifest.json`, the native `network.json`, embedded vector geometry, and
  referenced vector source files under `layers/`, and registered local DEM,
@@ -155,7 +168,7 @@ The import dialog offers **Adopt the project's propagation, Site Finder, and
 terrain assumptions**. Adoption is an explicit choice and invalidates active
 calculation jobs. It keeps the application's cache roots, cache budgets,
 download limits, Work Offline policy, and display preferences. Opening the
-network follows the same **Save / Don’t Save / Cancel** protection as ordinary Open.
+network follows the same **Save / Discard Changes / Cancel** protection as ordinary Open.
 Plain JSON/YAML networks remain supported.
 
 ## Network import
@@ -193,10 +206,10 @@ error. Map the share to a drive letter, or embed the layer, to use it.
 | KML | Nodes, links, coverage, and optional vector overlays for compatible GIS tools |
 | KMZ | Compressed KML package with a `Vector Overlays` folder when overlays are included |
 | GeoJSON | Vector features and RF attributes; included overlays are written to a separate `{base}_layers.geojson` file |
-| GeoTIFF | Coverage Color Categories or retained Fade Margin (dB); Receive Power is NoData until absolute powers are available |
+| GeoTIFF | Coverage **Color Categories (Default)** or retained **Fade Margin (dB)**; **Receive Power (dBm; unavailable)** writes NoData because coverage cells do not store absolute powers |
 | CSV | Calculated link table |
 | PNG | Coverage or Site Finder image output, depending on the export command |
-| GIF | Animated transmitter coverage at successive antenna heights from Analysis → Planning → Transmitter Height Impact |
+| GIF | Animated transmitter coverage at successive antenna heights from **File → Export → Analysis Results → Height Study GIF…** |
 | JSON | Site Finder results |
 | CSV / GeoJSON candidate points | Ranked Site Finder base/refinement results with sampled origins and immutable scan provenance; full, top-10, or selected scope |
 
@@ -236,9 +249,10 @@ failure or **Cancel export** never leaves a half-written set:
    not exist before are deleted. If restoring itself fails, the error lists which
    files could not be restored.
 
-`base_filename` must be a bare name without a path separator or colon. The
-GeoTIFF and its world file are skipped, not written empty, when there is no
-coverage.
+`base_filename` must be a bare name without a path separator or colon. A
+GeoTIFF-only export requires coverage cells. When you also choose KML, KMZ or
+GeoJSON, those formats can be written without coverage and the result lists the
+skipped GeoTIFF.
 
 ### How a GeoTIFF rasterizes hexagonal cells
 

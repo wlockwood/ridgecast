@@ -1,4 +1,4 @@
-# RidgeCast — Threat Model
+# RidgeCast - Threat Model
 
 **Version**: 1.1<br>
 **Date**: 2026-08-25 (MCP controls integrated 2026-10-12)<br>
@@ -229,9 +229,37 @@ user who started it. Its controls, as of 2026-10-12:
 
 ---
 
-## 7. Security Architecture Recommendations & Roadmap
+## 7. Online networks
 
-1. **HTTP/HTTPS Mirror Policy**: ✅ **Implemented.** `is_transport_secure` (`src/engine/geodata_sources.rs`) rejects any mirror or population-source URL that isn't `https://` before it is rendered, so a plaintext endpoint can never be fetched — no warning badge needed, since the unencrypted path is refused outright rather than merely flagged.
+The desktop sends publisher, admin and invitation credentials to a
+user-approved HTTPS origin. RidgeCast registers the scoped admin token in
+the creation request and sends bearer credentials in authorization headers.
+The client disables redirects and proxies and bounds responses. A
+`.ridgecast-online` file contains a plaintext token for administering one
+network. Any holder can exercise that authority after confirming the host.
+Publisher and invitation credentials stay in the desktop session. Ordinary
+local copies and recovery drafts can contain downloaded site data. They omit
+the admin credential. The hosting provider and its operators can access site
+locations and user-selected custom fields on the server.
+
+The Worker checks the requested origin, route, and role. D1 binds each
+invitation and admin token to one network and rechecks access and revisions
+inside mutations. A separate publisher credential can manage every network
+on its host. The host stores a digest of each admin token. An unpublished
+network's reserved ID prevents delayed creation retries from recreating it.
+Restoring D1 can reinstate networks, credentials, and older write baselines.
+The [host recovery procedure](../how-to/host-an-online-network.md#recover-the-live-database)
+keeps the Worker in maintenance while the operator restores ID reservations,
+removes previously unpublished networks, disables restored admin credentials,
+and rotates the invitation key before reopening.
+The Worker configuration disables public version URLs and the Worker logs
+fixed error messages. Verify the live route, each client role, and host
+settings with test sites before sharing real sites.
+[Online network workflow](../how-to/share-an-online-network.md)
+
+## 8. Security Architecture Recommendations & Roadmap
+
+1. **HTTP/HTTPS Mirror Policy**: ✅ **Implemented.** `is_transport_secure` (`src/engine/geodata_sources.rs`) rejects any mirror or population-source URL that isn't `https://` before it is rendered, so a plaintext endpoint can never be fetched - no warning badge needed, since the unencrypted path is refused outright rather than merely flagged.
    - *Remaining recommendation*: Since scheme validation doesn't constrain which HTTPS host is contacted, consider an optional host allowlist (or an explicit confirmation prompt) for custom mirror URLs introduced via an imported/shared project config, to bound SSRF-style abuse of attacker-chosen HTTPS hosts.
 2. **Project File Integrity Verification**:
    - *Recommendation*: Include an optional HMAC or digital signature field in `.rcast` export packages to allow organizations to verify authentic field deployment plans.
@@ -244,7 +272,7 @@ user who started it. Its controls, as of 2026-10-12:
 
 ---
 
-## 8. Summary & Conclusion
+## 9. Summary & Conclusion
 
 The controls reviewed here include coordinate validation at the listed input
 paths, archive-entry path checks, HTTPS enforcement for configured geodata and

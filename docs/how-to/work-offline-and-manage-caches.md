@@ -1,13 +1,23 @@
 # Work offline and manage cached data
 
+An [online network](share-an-online-network.md) that is already open remains
+available for local work. Use **File → Save Local Copy…** to open it again
+without the host. Turn off **Work Offline** before opening or refreshing a
+link or saving changes to the host.
+
 ## Prepare a specific calculation task
 
+Switch to **Advanced** at the right end of the menu bar to reveal **Tools**. In
+**Custom**, set **Top Menu Bar** to **Advanced**.
+
 Open **Tools → Prepare Data for Offline Calculations…**. Choose the selected link (or pairs of
-selected nodes), coverage from selected enabled nodes, or Site Finder in the
-current viewport. The request freezes its geometry, range, actual coverage/scan
-resolution and refinement. Set profile spacing for link paths and choose optional
-categorical clutter, population grading, ambient-noise inputs and measured
-surfaces. Changing the network, selection or request invalidates an older report.
+selected nodes), coverage, or Site Finder in the current viewport. Coverage uses
+the same eligible radios and per-radio evaluation radii as the calculation.
+Hidden and disabled sites and markers are skipped. Unique Coverage includes
+the comparison radios. The request freezes the geometry, sampling resolution,
+refinement and applicable source requirements. Set profile spacing for links
+and add checks for any extra datasets you plan to use. Changing the network,
+selection or request invalidates the older report.
 
 **Check task from disk** runs on a worker and contacts no providers. Each selected
 requirement is reported as **ready**, **missing**, **partial**, **unsupported**,
@@ -24,8 +34,8 @@ rough planning figures; country files and public measured surfaces have variable
 size. A report describes the requested sampling, rather than certifying every
 pixel in a rectangular region.
 
-While online, **Prepare selected requirements online** visits only the bounded
-task requirements and checks them again after preparation. **Cancel task work**
+With downloads running, **Prepare selected requirements online** plans the
+bounded requests, prepares missing data and rechecks it. **Cancel task work**
 cancels that worker and its logical download tickets while unrelated downloads
 continue. A transfer already inside an HTTP call stops at its next bounded
 timeout/checkpoint. Normal download pause, cancel and offline controls also apply.
@@ -35,14 +45,12 @@ are reported as capped. Registered surveys and disk-cached public surfaces are
 also checked. A missing measured sample keeps categorical fallback, and this flow
 never promises global LiDAR.
 
-The optional basemap zoom range is reported explicitly as **unsupported** for
-certification: provider HTTP cache metadata cannot reliably establish exact
-image availability. This does not imply that other zooms are cached. RF readiness
-can be checked without selecting basemap certification. Inspect the map at the
-needed zooms while online and verify it after switching offline. Regional water
-polygons also require this visual check: task readiness does not certify their
-availability across a region. Site Finder uses available cached water at scan
-start; missing water keeps candidates eligible and does not block a scan.
+The optional basemap row reports the requested zoom range separately from RF
+readiness. Inspect the map at the needed zooms while online and verify them
+after switching offline. With **Exclude fully water** enabled, Site Finder's
+check includes categorical land cover and explains the limit of the regional
+vector water check. The scan uses available sources to classify water. Candidates
+that cannot be classified as fully water remain eligible.
 
 [Registered local rasters](register-local-raster-sources.md) are restored from
 their checked content copies. Corrupt or replaced copies are reported and require
@@ -51,57 +59,70 @@ data, then enable **Downloads → Work offline** and run the intended calculatio
 
 ## Prepare an area for offline work
 
-These steps check and prepare terrain and land cover. Regional water can queue
-asynchronously for a requested area; terrain/land-cover counts do not certify its
-completion. They do not verify basemap, LiDAR, population, or calculated-result
-caches. Run the specific links,
-coverage, and data loads you will need while online, then verify them after
-switching offline.
+Switch to **Advanced** at the right end of the menu bar. In **Custom**, set
+**Layers Drawer** to **Advanced** for **Prepare Offline Area…**.
 
-1. While online, open **Layers → Data preparation → Prepare Offline Area**.
+This dialog checks and downloads terrain and NLCD land-cover tiles. Use the
+separate checks below for regional water, basemap imagery, LiDAR, population
+and calculated results.
+
+1. While online, open **Layers → Data preparation → Prepare Offline Area…**.
    Enter the west, east, south, and north coordinates in decimal degrees, or
    choose **Use Visible Map** to copy the current map extent. You can edit the
    coordinates afterward; panning the map does not change the selected region.
-2. Choose **Check Availability**. RidgeCast checks local terrain and land-cover
-   files in the background and reports how many tiles are missing. If a count is
-   capped, split the selected region into smaller parts.
-3. Choose **Download Missing Tiles** while online. Watch the remaining counts
-   and the **Downloads** window for transfer failures. Both counts must reach
-   zero to establish file presence; use the task checker above to validate sampled
-   data and NoData coverage. **Cancel Downloads**
-   stops all active downloads, including those from other tasks.
-4. Inspect the intended viewport at the needed terrain-overlay zooms while
-   online so regional water can load. Run the links and coverage you expect to
-   use so their dependent data and persistent results are cached.
-5. Open **Downloads** and wait for active transfers to finish.
-6. Enable **Downloads → Work offline**.
-7. Revisit the area and repeat the important calculations to verify that the
-   required data is available.
+2. Choose **Check Availability**. RidgeCast checks local terrain and NLCD land-cover
+   files in the background and reports missing tiles and any data source with
+   no applicable tiles. The report describes a cache snapshot. Changing cache
+   folders, clearing inspected caches, or changing sources requires a new
+   check. If a count is capped, split the region into smaller parts.
+3. Choose **Download Missing Tiles** while online if the completed check reports
+   missing tiles and the counts are below the cap. Watch the remaining counts
+   and the **Downloads** window for failures. Hover over a failure for details.
+   **Retry supported failures** retries terrain and NLCD transfers from enabled
+   sources. FCC, water, population, and LiDAR rows point back to their own
+   controls. The area counts report file presence. Use the task checker
+   above to validate sampled data and detect NoData. **Cancel Downloads** stops
+   active downloads from all tasks.
+4. Pan with the terrain overlay visible at the needed zooms while online to
+   request regional water. Run the links and coverage you expect to use so their
+   dependent data and persistent results are cached.
+5. Open **Downloads** (click the status-bar downloads indicator at the bottom right) and wait for active transfers to finish.
+6. Enable **Settings → Work Offline** (or **Work offline** inside **Downloads**).
+7. Revisit the area and repeat the intended calculations, including any Site
+   Finder scan that relies on water exclusion. With exclusion enabled, Site Finder
+   removes footprints it can classify as fully water. Missing or incomplete water
+   data can leave offshore candidates eligible. See [Water sources and mask
+   provenance](../reference/water-mask-provenance.md).
 
-Offline mode blocks every outbound request, including basemap and regional water
-tiles. Previously cached data remains available; an area that was never downloaded can remain
-blank. Downloads already under way are held at their next checkpoint and can
-resume when **Work offline** is turned off; they are not discarded. Wait for
-**Downloads** to show no active transfers before relying on offline mode for a
-privacy-sensitive session.
+**Work Offline** is also available in **Basic**. It blocks new data requests,
+including basemap tiles, regional water, FCC refresh and Census geocoding.
+Previously cached data remains available. An area that was never downloaded can
+remain blank. A request already inside an HTTP call can finish, and supported
+transfers pause at their next checkpoint. The **Downloads** window tracks
+registered transfers. In-app update checks and downloads also require online
+mode. Browser links open outside RidgeCast and follow the browser's settings.
 
 ## Move the cache to another disk
 
-1. Open **Settings → Application Preferences**.
+1. Switch to **Advanced** at the right end of the menu bar. In **Custom**, set
+   **Top Menu Bar** to **Advanced**. Open **Settings → Terrain & Geodata Settings**.
 2. Choose a new cache directory.
-3. Select **Apply & Restart Caches**.
+3. Select **Apply Cache Folder** beside the path. Switching cancels active
+   downloads once the target cache and registered local sources are ready.
 4. Confirm that the dialog reports the new active root and that new work uses it.
-5. Move or remove the old cache manually only after verifying the new location.
+5. Check that registered DEMs, surveys, and WorldCover crops still supply data,
+   then restart RidgeCast and recheck them. RidgeCast redirects new cache work
+   and continues to use the recorded paths for registered rasters. Keep their
+   backing files at those paths, or explicitly re-import them and verify the
+   replacement registrations before moving or removing the old tree.
 
-The old cache can reveal downloaded study areas and derived results. Treat it as
-private project material: keep it in a protected location, or delete it only
-when you no longer need its downloaded data and can afford to obtain it again.
+Keep the external originals and registration settings with your backups. A
+[portable project bundle](../reference/files-and-formats.md#portable-project-bundles)
+can include registered rasters within its size limits. Protect the old cache
+while retaining it because it can reveal downloaded study areas and derived
+results. Each RidgeCast installation needs its own writable cache root.
 
-Changing the setting redirects future cache use; it does not migrate the old
-directory. A cache root is per-user and is not safe to share concurrently across
-several RidgeCast installations.
-
-After moving to another volume, rerun **Settings → Performance & Calibration**
+After moving to another volume, rerun **Settings → Performance & Calibration…**
 with **LiDAR preparation** selected. Old filesystem measurements cannot qualify
 the new volume. The benchmark works offline using local generated point clouds
 and at most 256 MiB of temporary files; cancellation removes its scratch files
@@ -112,6 +133,10 @@ state is warm or unknown, rather than a claimed cold NVMe measurement. See
 
 ## Reduce cache usage
 
+Switch to **Advanced** at the right end of the menu bar. In **Custom**, set
+**Top Menu Bar** to **Advanced**. The **Cache limits are disabled** warning also
+offers **Open cache settings** directly.
+
 For decoded terrain in RAM, open **Settings → Terrain & Geodata Settings →
 Memory & Disk Budgets → Decoded Tile Memory**. **Automatic** adjusts a combined
 terrain and prepared-surface allowance to physical RAM and current memory
@@ -120,11 +145,14 @@ includes link-worker caches and counts shared allocations once. Recently used
 terrain and working sets retained by calculations may temporarily exceed either
 allowance to avoid repeated decoding. This setting does not change disk limits.
 
-Use **Application Preferences** to inspect each cache category and set or remove
-its limit. **Compact** rewrites older uncompressed cached rasters without
-deleting them. WorldPop rasters and uncategorized files are not automatically
-evicted. Regional water under `water_vector/` shares the **Map tiles** budget;
-clearing that category removes downloaded water as well as basemap tiles.
+Use **Settings → Terrain & Geodata Settings** (**Geodata Disk Cache**) to inspect
+each category, edit limits, or use **Clear cache…**. **Compact** tests cached
+terrain and LiDAR surface TIFFs for compression savings. Regional water under
+`water_vector/` shares the **Map tiles** budget and is removed along with basemap
+tiles when that category is cleared. **Land cover** includes registered WorldCover
+copies. A land-cover cap can evict these copies, and clearing **Land cover** or
+**Everything** can remove them even with caps disabled. Keep the external originals
+for re-import. Automatic eviction skips WorldPop rasters and uncategorized files.
 
 See [Data sources and caches](../reference/data-sources-and-caches.md) for paths,
 categories, and network endpoints, and [the detailed data guide](../data-and-caching.md)

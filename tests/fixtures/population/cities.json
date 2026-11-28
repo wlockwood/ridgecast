@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Boulder city",
+    "fixture": "boulder.tif",
+    "geoid": "0807850",
+    "census_population": 108250,
+    "raster_population": 102677.187242046,
+    "valid_pixels": 6899,
+    "sha256": "da640d647d7335dc09595100178da3b3c6985b36a74e962e54153767ca2ac4ce"
+  },
+  {
+    "name": "Olympia city",
+    "fixture": "olympia.tif",
+    "geoid": "5351300",
+    "census_population": 55605,
+    "raster_population": 55124.95767376735,
+    "valid_pixels": 5613,
+    "sha256": "dacdbb380f9f4a61439c3d682f821d44f6920104d4527bd44bf565048ebcecd3"
+  },
+  {
+    "name": "Burlington city",
+    "fixture": "burlington.tif",
+    "geoid": "5010675",
+    "census_population": 44743,
+    "raster_population": 43229.6824589062,
+    "valid_pixels": 2407,
+    "sha256": "1436282f8164121d7b8e4349bd7944babd66236b2c4d5f9a35e941083fa96104"
+  }
+]

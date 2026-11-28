@@ -7,29 +7,39 @@ below-margin, and pruned outcomes separately; unknown directions resume on open.
 Use this guide to build a RidgeCast network from manually placed sites.
 
 To start over, choose **File → New Network**. If the current network has unsaved
-changes, choose **Save** to save it before continuing, **Don’t Save** to continue
+changes, choose **Save** to save it before continuing, **Discard Changes** to continue
 without those changes, or **Cancel** to keep working. A canceled file chooser or
 failed save keeps the current network open.
 
-1. Start RidgeCast with a dedicated project directory as its working directory.
-   For a source build, open a terminal in that directory and run
-   `cargo run --release --manifest-path /path/to/ridgecast/Cargo.toml`.
+1. Open RidgeCast. A separate working directory is optional if you want to
+   isolate [workspace settings](../reference/files-and-formats.md).
 2. Pan or zoom to the planning area.
 3. Set the network's shared frequency under **Settings → Network Frequency…**.
-   Then choose **Edit → Radio Systems Manager** and create its shared radio systems.
-   Enter transmit power, antenna parameters,
-   receiver bandwidth and noise figure, losses, and coverage defaults.
-4. Right-click the map and choose **Add Node Here**, or use
-   **Edit → Add Node at Coordinates** for a known latitude and longitude (in
-   decimal degrees or degrees-minutes-seconds format like `45°57'10.00"N 123°56'18.73"W`), or
-   **Edit → Bulk Add Nodes by Coordinates** to extract multiple nodes from
-   pasted text, logs, or coordinate lists using patterns or regular expressions.
+   Choose **Edit → Radio Systems Manager** to name a profile and set its
+   transmit power, antenna gain, and antenna height. Switch to **Advanced** at
+   the top right to set system loss, receiver sensitivity, height reference,
+   and antenna pattern. See [receiver assumptions](../concepts/link-budget-and-noise.md)
+   for bandwidth and noise figure. Set the project's **Default evaluation radius** in
+   **Coverage**.
+4. Right-click the map and choose **Add Node Here**. For a known latitude and
+   longitude, use **Add Node at Coordinates…** in the empty **Network** panel
+   or from **Edit**. Enter the coordinates in decimal degrees or
+   degrees-minutes-seconds format like `45°57'10.00"N 123°56'18.73"W`.
+   Use **Edit → Bulk Add Nodes by Coordinates…** to extract multiple nodes from
+   spreadsheets, coordinate lists, or logs using column mappings or patterns.
    Coordinate entry selects and centers the new node with nearby geographic
    context; bulk entry selects and fits the positions of all newly added nodes.
    Both retain enough surrounding terrain to orient yourself.
-5. Name the node, assign its system, set its height, and enter only the overrides
-   that differ from the shared system.
+5. Double-click the site on the map, or select it and click **Edit selected…**
+   in Network. In **Site Parameters**, name the node, assign its system, and
+   enter any site-specific overrides.
 6. Repeat for the remaining sites.
+7. Select two nodes and inspect the provisional or calculated path before
+   committing to long coverage or network-analysis runs.
+8. To run network-health analyses, switch to **Advanced** and mark one or
+   more central sites as **Backbone Hub** in **Site Parameters**. A hub is a
+   site or gateway the rest of the network is expected to reach.
+9. Choose **File → Save** and select a JSON or YAML destination.
 
 A **system** is the shared radio configuration; nodes inherit its values until
 you enter a site-specific override. All systems in a RidgeCast network use that
@@ -39,22 +49,12 @@ above ground in metres, and losses in dB. If you do not yet have real equipment
 values, use the tutorial's sample network to learn the workflow rather than
 treating defaults as a deployable design.
 
-If your sites already live in a spreadsheet, step 4 can do steps 4–6 at once.
-Most scalar settings in the node editor have a `$tag`, so a pattern such as
-`$name, $lat, $lon, $system, $antenna_height, $tx_power` imports configured
-nodes rather than bare coordinates. You do not have to write the pattern by
-hand: paste the rows, open the **Column Picker**, and it splits the data on its
-separator and matches a header row to tags for you — adjust any column from its
-dropdown and choose **Apply to Pattern**. The **Tag Picker** lists every tag
-with its unit and accepted values, and inserts one at the cursor when clicked.
-See [Bulk add tags](../reference/controls-and-shortcuts.md#bulk-add-tags) for
-the full vocabulary and for the few settings that have no tag.
-7. Select two nodes and inspect the provisional or calculated path before
-   committing to long coverage or network-analysis runs.
-8. Mark one or more central sites as **Backbone Hub** if you intend to use
-   network-health analyses. A hub is the site or gateway the rest of the
-   network is expected to reach.
-9. Choose **File → Save** and select a JSON or YAML destination.
+If your sites already live in a spreadsheet, paste the rows in **Bulk Add Nodes
+by Coordinates…** and choose **Table Columns**. RidgeCast suggests mappings
+for headers such as **Name**, **Latitude**, **Longitude**, and **System**. Set
+extra columns such as **Point of contact** to **Custom attribute**. Review the
+preview before choosing **Add Nodes**. See [Table columns and custom
+attributes](../reference/controls-and-shortcuts.md#table-columns-and-custom-attributes).
 
 Use multi-selection and **Edit N nodes** to apply the same change to several
 sites as one undoable operation. Use marker nodes for annotations that should
@@ -62,12 +62,16 @@ not participate in RF calculations. For a comprehensive walkthrough of antenna
 overrides, directivity, tilt, range circles, and bulk editing, see
 [Configure network nodes](configure-network-nodes.md).
 
-**Control+Z** walks back any of it — node edits, system changes, the network
+**Control+Z** walks back any of it - node edits, system changes, the network
 frequency, an import. See
 [Undo and redo](../reference/controls-and-shortcuts.md#undo-and-redo) for what
 the history covers and for the few operations that clear it.
 
 ## Save and recover your work
+
+For an invitation-based project, see
+[Share an online network](share-an-online-network.md) for **Save Online**,
+refreshing changes, and making a local copy.
 
 Choose **File → Save** (**Control+S**) to save to the current project file. The
 first Save of an untitled network asks for a location. **Save As…**
@@ -92,29 +96,40 @@ a different network.
 
 RidgeCast also writes separate per-document recovery snapshots in the
 [recovery directory](../reference/files-and-formats.md#recovery-snapshots).
-**Recovery saved** means a snapshot was written; the project still has unsaved
-changes until you choose Save. Background recovery does not overwrite your
-project file or create working-directory `network.json` and `network.yaml`.
+**Recovery saved** means a local snapshot was written. It can appear alongside
+**Saved** when RidgeCast checkpoints calculated link data. **Unsaved changes**
+indicates edits still waiting to be saved to the project file.
 
 After an interrupted session, **Recover Unsaved Work** lists retained snapshots
 with their original file path, if any, and capture time. Choose **Recover** to
 open a snapshot as unsaved work, inspect it, and Save or Save As to preserve it.
 Recovery itself leaves the original project file unchanged. **Discard Recovery**
-deletes that snapshot, and **Later** keeps it for another time. Reopen the list
+deletes that snapshot. If the deletion fails, use **Retry discard** on its entry.
+**Later** keeps snapshots for another time. Reopen the list
 with **File → Recover Unsaved Work…**. Recovery can lag the latest edit; check
 the recovered content before discarding backups.
 
-The same **Save / Don’t Save / Cancel** decision protects **Open Network…**,
+The same **Save / Discard Changes / Cancel** decision protects **Open Network…**,
 **Recent Networks**, **Quit**, the window close button, update installation,
 and imports that replace the document. Live node and system edits are included
-in the check. Changes arriving during a save are checked again before continuing.
-A failed load or canceled choice retains the current document. Closing waits
-for pending persistence writes to finish; the status shows **Finishing saves…**.
+in the check. Open checks for unsaved work after you choose a file. Bundle
+import checks when you choose **Open project** after extraction. Changes arriving
+during a save are checked again before continuing.
+A failed load or canceled choice retains the current document. **Closing RidgeCast…**
+appears while the app finishes background cleanup and writes pending preferences.
 
-Node-source imports download before replacing anything. In the result window,
-choose **Use Imported Network** to accept the fetched nodes, then decide what
-to do with the current document's unsaved work. Failed or empty imports keep
-the current network. Canceling replacement also keeps it.
+If the network runs out of internal node identifiers, choose **Compact Now** in
+the node ID warning and retry the add or import. Compaction renumbers internal
+identifiers to free space for new nodes.
+
+To use an online node source, switch to **Advanced** and choose **File → Import
+→ Nodes from Online Sources…**. The import downloads before replacing anything. You can pick existing groups or enter new semicolon-separated group names in **Node Sources** or in the **Importing Nodes** preview window before clicking **Use Imported Network**. Existing network groups carry over,
+and all imported nodes receive the selected groups. Check **Importing Nodes**
+for failed or skipped sources before accepting a partial import. After resolving
+unsaved work, the network switches to the accepted sites. Failed or empty
+imports keep the current network, as does canceling replacement.
+
+For file imports (**File → Import → Merge Network…**, **Radio Mobile Units (CSV)…**, and **Legacy Site List…**), you can pre-select target group(s) under **File → Import → Target Group for Imports** beforehand and/or pick existing groups, enter new group names, or click **Use File Name** in the post-import confirmation dialog.
 
 ## Merge another RidgeCast network into this one
 
@@ -134,6 +149,12 @@ A merge only ever adds:
 - System profiles the imported nodes use come along too. If the open network
   already has a different system under the same ID, the incoming one is added
   beside it as `<name> (imported)` and its nodes are pointed at that copy.
+- Node groups defined in the incoming file and node group memberships come along
+  too: incoming groups matching an existing name merge seamlessly, while
+  colliding IDs with different names receive a unique identifier. In the **Network
+  Import** report dialog (or beforehand under **File → Import → Target Group for
+  Imports**), you can also assign all newly merged nodes to an existing or newly
+  created group (including a one-click **Use File Name** suggestion).
 - The open network keeps its own operating frequency, color and Best Unit
   thresholds, and coverage defaults. The imported nodes are modeled on them,
   and the report says so when the incoming file planned on another frequency.

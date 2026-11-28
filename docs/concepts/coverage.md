@@ -1,7 +1,7 @@
 # Coverage maps: what the colors mean
 
 *An explanation of what RidgeCast is actually computing when it paints coverage
-on the map — what is at the far end of every one of those calculations, how
+on the map - what is at the far end of every one of those calculations, how
 several nodes' coverage is combined, why the cache behaves the way it does, and
 what makes a run slow. Written for someone who has never seen the code and does
 not need to.*
@@ -15,11 +15,12 @@ The short version, before any of the theory:
 1. **Place your nodes.** Coverage does not need ordinary node-to-node links to
    finish first; it evaluates each selected node against the Test Node described
    below.
-2. **Select the nodes** you want coverage for — click one on the map,
+2. **Select the nodes** you want coverage for - click one on the map,
    Control-click to add more.
 3. In **Coverage** in the right-hand panel, set the **coverage
-   direction** (TX or RX, §4), the **Coverage question** (§6), and check the **Edit test radio** (§3) —
-   the imaginary radio at the far end, which sets the scale of the whole map.
+   direction** (TX or RX, §4). With two or more eligible sites selected, choose
+   **Multi-site coverage** (§6). Check the test radio (§3) to see the radio
+   RidgeCast models at each map cell.
 4. In **Coverage**, pick the **⚡ Draft** preset for a first pass.
    The pre-flight estimate shows the cell count and an approximate calculation
    time before you commit.
@@ -58,7 +59,7 @@ transmit power, what antenna, and what receiver is standing there.
 
 Each cell is coloured by its **fade margin**: how many decibels the arriving
 signal sits above the receiver's effective noise floor. It is the same quantity
-RidgeCast elsewhere calls SNR — signal-to-noise ratio — and it is measured in
+RidgeCast elsewhere calls SNR - signal-to-noise ratio - and it is measured in
 decibels (dB), a logarithmic scale where every 10 dB is another factor of ten in
 power.
 
@@ -77,51 +78,61 @@ Site Finder uses its own Good/Fair/Marginal/None counts; see
 [Coverage modes](../reference/coverage-modes.md) for exact coverage boundaries.
 
 **Zero dB does not mean "works."** It means the signal exactly equals the noise
-the receiver has to hear it over. Everything the model does not know about — rain,
+the receiver has to hear it over. Everything the model does not know about - rain,
 foliage in leaf, a tree that grew, a vehicle in the way, an antenna a few degrees
-off — comes out of your margin. That is what the word *margin* is doing in the
+off - comes out of your margin. That is what the word *margin* is doing in the
 name, and it is why the Good band sits at 20 dB rather than at 1.
 
 Raising these thresholds makes the whole application more conservative at once:
 they color links on the map, grade Site Finder's results, and set the SNR bands
 in GIS exports too.
 
-Where the number itself comes from — transmit power, path loss, and the noise
-floor at the receiver — is the subject of **[From transmit power to fade
+Where the number itself comes from - transmit power, path loss, and the noise
+floor at the receiver - is the subject of **[From transmit power to fade
 margin](link-budget-and-noise.md)**.
 
 ## 3. The Test Node
 
-RidgeCast's answer is the **Test Node** — a hypothetical station representing
-"the thing you are trying to reach". Its assumptions are visible in the right-hand **Coverage** workbench.
-Expand **Edit test radio** to change them. They default to a
-handheld:
+RidgeCast's answer is the **Test Node** - a hypothetical station representing
+"the thing you are trying to reach". **Edit test radio** in the right-hand
+**Coverage** workbench shows a summary when collapsed and the test-radio
+controls when expanded. The panel calls it the test radio; this guide calls it
+the Test Node. These settings apply only to the hypothetical radio at each map
+cell, never to the selected site's radio. Which settings matter depends on the
+direction (§4): in **TX** coverage the Test Node listens, so its receive
+sensitivity matters; in **RX** coverage it transmits, so its transmit power
+matters. Antenna gain, height, and system loss apply in both.
+Choose **Reset to defaults** to restore the waist-height pocket-node profile.
 
 | Parameter | Default | In plain terms |
 | --- | --- | --- |
-| Transmit power | 22 dBm | About 160 mW — a low-power handheld, not a 5 W HT |
-| Receive sensitivity | −100 dBm | The weakest signal it can use. Typical; a good radio does better |
-| Antenna gain | 0 dBi | A plain whip. A decent mobile antenna is 3 dBi; a beam, 10 or more |
-| Antenna height above ground | 1.5 m | Held at chest height. Not on a roof, not on a mast |
-| System loss | 2 dB | Cable and connector losses between radio and antenna |
+| Transmit power | 22 dBm | About 160 mW of conducted power |
+| Receive sensitivity | −105 dBm | The weakest signal the radio can use |
+| Antenna gain | 0 dBi | A simple omnidirectional antenna |
+| Antenna height above ground | 3 ft (0.9 m) | A pocket node at waist height |
+| System loss | 0 dB | A directly attached antenna with no modeled feedline loss |
 
 Those five numbers set the scale of every coverage map you will ever draw. A
-coverage overlay computed against a 1.5 m handheld and one computed against a
-10 m mast on a vehicle are different maps of the same network, and neither is
-more correct — they answer different questions. **If your coverage looks
+coverage overlay computed against a waist-height pocket node and one computed
+against a 10 m mast on a vehicle are different maps of the same network, and neither is
+more correct - they answer different questions. **If your coverage looks
 pessimistic, check these before you change anything else.**
 
 The Test Node is part of the coverage cache key, so changing it recalculates. It
 is not part of your network and never appears as a node.
 
-## 4. Direction: TX or RX coverage
+## 4. Direction: TX, RX, or Two-way coverage
 
-Because links are asymmetric, "coverage" is two different maps.
+Because links are asymmetric, "coverage" is three different maps:
 
-- **TX** — where the selected nodes can be *heard*. The node transmits;
+- **TX** - where the selected nodes can be *heard*. The node transmits;
   the Test Node receives.
-- **RX** — where the selected nodes can *hear*. The Test Node transmits;
+- **RX** - where the selected nodes can *hear*. The Test Node transmits;
   the node receives.
+- **Two-way** - where *both* directions succeed through the **same** serving node
+  (scored by the weaker of TX and RX at each cell). If node A can reach your
+  handheld while only node B can hear it back, that cell does not count as
+  two-way coverage.
 
 These differ whenever power or antenna gain is asymmetric, which is most real
 networks. A repeater with a high-gain antenna and 40 W will paint a much larger
@@ -137,14 +148,13 @@ inside the range gets an answer, and adjacent cells cannot disagree because a ra
 happened to miss one.
 
 **Radial Sweep** casts rays outward from the node at a fixed angular spacing and
-evaluates points along each. It is faster — it reuses one profile for every point
-along a ray — but rays *diverge with distance*. At 1° spacing, two adjacent rays
+evaluates points along each. It is faster - it reuses one profile for every point
+along a ray - but rays *diverge with distance*. At 1° spacing, two adjacent rays
 are 17 m apart at 1 km and 175 m apart at 10 km, so at long range the sweep
-samples the ground more and more sparsely and can leave gaps between rays. The
-**coverage angular resolution** setting controls that spacing. Because it only
-affects this algorithm, it has no global slider: the intent presets in §9 set it,
-and a node that needs a specific spacing gets it from **Edit Node** or from bulk
-editing a selection.
+samples the ground more and more sparsely and can leave gaps between rays.
+In **Advanced**, **Angular step (°)** in **Calculation options** controls that spacing when
+**Radial Sweep** is selected: the presets in §9 set it, and you can also
+override it per selection via bulk editing (**Edit selected…**) or bulk-add tags.
 
 Vertex Grid is the one to trust for a final map; Radial Sweep is for a fast look.
 
@@ -152,10 +162,12 @@ Vertex Grid is the one to trust for a final map; Radial Sweep is for a fast look
 
 The unit RidgeCast evaluates on is a hexagon, informally called a **hexel**. Hex
 grids are used rather than squares because every neighbour of a hexagon is the
-same distance away, which makes a coverage boundary look like a boundary rather
-than like a staircase.
+same distance away on the grid. **Hex radius** measures from a cell's center to
+a corner. Centers of adjacent cells are √3 times that radius apart in the grid
+projection, about 86.6 m for a 50 m radius. Actual ground spacing varies with
+latitude and direction.
 
-The lattice is **global** — anchored once, worldwide, rather than laid out around
+The lattice is **global** - anchored once, worldwide, rather than laid out around
 whichever node you happen to be looking at. That is what lets one node's cached
 grid line up exactly with another's, so two overlapping nodes' coverage can be
 merged cell for cell instead of being resampled.
@@ -167,16 +179,15 @@ sample every 50 m because 200 is the cap.
 
 ## 6. Merging several nodes
 
-Select several nodes and the overlay has to combine them. **Which combination**
-is a real question with four different useful answers, and the choice changes
-what the map means:
+Select several nodes to choose how their coverage combines on the map.
+Advanced also lets you compare a selected radio with the rest of the network.
 
-| Mode | Each cell shows | Use it to |
-| --- | --- | --- |
-| **Max Fade Margin** | the strongest signal any selected node delivers there | answer "where does this network reach" |
-| **Best Unit** | *which* node serves it best | see service-area boundaries |
-| **Redundancy** | *how many* nodes cover it | find single-covered ground |
-| **Unique Coverage** | cells served by the one selected node with no qualifying backup in the rest of the enabled, visible network | see what would be lost with that site |
+| Coverage mode | Internal / glossary name | Each cell shows | Use it to |
+| --- | --- | --- | --- |
+| **Strongest signal / fade margin** | **Max Fade Margin** | the strongest signal any selected node delivers there | answer "where does this network reach" |
+| **Best serving site** | **Best Unit** | *which* node serves it best | see service-area boundaries |
+| **Coverage redundancy** | **Redundancy** | *how many* nodes cover it | find single-covered ground |
+| **Unique contribution of one site** | **Unique Coverage** | cells served by the one selected node with no qualifying backup in the rest of the enabled, visible network | see what would be lost with that site |
 
 **Max Fade Margin** is the default and the everyday view.
 
@@ -194,12 +205,11 @@ Margin** does not retain it, so those results can be *unavailable* rather than
 zero. The whole-image export stats card can still report area and, with loaded
 WorldPop data, population in any mode.
 
-For a multi-node service analysis, choose **Best serving site** in **Coverage
-question**. Best serving site and Coverage redundancy require multiple eligible
-selected sites. With exactly one selected network radio and no amateur
-locations, **Unique contribution of one site** becomes available. Strongest
-signal / fade margin is always available (the Max Fade Margin calculation). Unique Coverage compares that site with the rest of the
-network; it is not a substitute for that site's total coverage.
+For a multi-node service analysis, choose **Best serving site** in
+**Multi-site coverage**. The menu appears in Basic and Advanced with at least
+two eligible selected sites. With exactly one selected network radio and no
+amateur locations, Advanced offers a **Unique contribution of one site**
+checkbox to show the coverage that depends on that radio.
 
 A separate **Best Unit threshold** (default 10 dB) is the minimum absolute fade
 margin retained by Best Unit, Redundancy, and Unique Coverage. It is not a gap
@@ -214,8 +224,8 @@ application restarts. The design of that cache is worth understanding, because i
 explains behavior that would otherwise look arbitrary.
 
 **Each node's coverage is computed and cached as its own bounded part of the
-same global lattice**, sized from that node's range and the coverage resolution
-— and from nothing else. The shared lattice keeps independently calculated
+same global lattice**, sized from that node's range and the coverage resolution -
+and from nothing else. The shared lattice keeps independently calculated
 nodes aligned; the per-node cache means a selection does not redefine an
 existing node's calculation.
 
@@ -239,22 +249,22 @@ draws immediately rather than waiting on a survey of data it does not need.
 Anything that changes what was computed:
 
 - The node's position, transmit power, receive sensitivity, antenna gain, system
-  loss, antenna height, and **height reference** — whether that height is
+  loss, antenna height, and **height reference** - whether that height is
   measured from the ground or from the top of whatever is standing on it, which
   is the difference between a mast in a clearing and one in a forest.
 - The node's **directional pattern**: whether the antenna is omnidirectional or
   aimed, and if aimed, at what bearing and with what front-to-back ratio.
 - The network frequency.
-- The **coverage range** — how far out from each node to evaluate, set globally as
-  **Coverage → Default radius** (0.1–500 km) or overridden per node — and the
+- The **coverage range** - how far out from each node to evaluate, set globally as
+  **Coverage → Default evaluation radius** (0.1–500 km) or overridden per node - and the
   coverage and angular resolutions.
-- The algorithm (Vertex Grid / Radial Sweep) or the direction (TX / RX).
+- The algorithm (Vertex Grid / Radial Sweep) or the direction (TX, RX, or Two-way).
 - The Test Node's parameters.
 - The land-cover configuration.
 - The propagation model, and the measured-surface settings.
 - New terrain, land-cover, or surface data arriving for that area.
 
-Each of these is part of the cache's identity for that node — change any one and
+Each of these is part of the cache's identity for that node - change any one and
 the stored result no longer describes what you are asking for, so it is
 recomputed. Anything *not* on this list, notably which other nodes are selected,
 leaves the cache intact.
@@ -281,22 +291,21 @@ for saving and cache controls.
 Two separate limits are at work, and conflating them causes confusion.
 
 **Per node**, a node's own grid may hold at most about 120,000 cells for its
-range disc. Below that ceiling your requested resolution is honoured exactly;
-above it, the cell size is floored so the grid fits. This bound is a pure
-function of one node's range and resolution, which is what keeps it out of the
-selection's business.
+range disc. The requested radius has a 10 m minimum and increases as needed to
+stay within the cap. This depends on the node's range and requested radius.
+Interactive previews can use a coarser grid as well.
 
 **Per run**, the merged overlay that is actually drawn has its own cell budget
 across the whole selection's footprint. A wide selection can therefore be *drawn*
 on a coarser grid than its nodes were *computed* on. Nothing is cached against
-the merged resolution, so this never invalidates anything — it only affects what
+the merged resolution, so this never invalidates anything - it only affects what
 you see. The merged grid is never finer than the coarsest node grid feeding it,
 because a merged cell takes its value from the node cell its center falls in.
 
 ## 8. Population under coverage
 
 Coverage runs estimate the population covered, using **WorldPop 2020**
-UN-adjusted constrained population-count rasters at roughly 100 m resolution —
+UN-adjusted constrained population-count rasters at roughly 100 m resolution -
 people per pixel, downloaded per country and cached. Here **UN-adjusted** means
 adjusted to **United Nations** national population estimates, not unadjusted;
 the source filename identifies that product with `UNadj`. Counts are restricted to
@@ -312,13 +321,13 @@ For where those rasters come from and how to mirror them, see
 
 ## 9. Making it finish
 
-Runtime scales with **area × resolution⁻²**. Halving the cell size quadruples the
+Runtime scales with **area × hex radius⁻²**. Halving the hex radius quadruples the
 cells; doubling the range quadruples the area. Both at once is a factor of
 sixteen. This is the single most common reason a RidgeCast run appears to hang.
 
 Coverage therefore offers three intent presets:
 
-| Preset | Resolution | Angular resolution |
+| Preset | Hex radius | Angular step |
 | --- | --- | --- |
 | **⚡ Draft** | 200 m | 5.0° |
 | **🎯 Planning** | 50 m | 1.0° |
@@ -351,12 +360,11 @@ The global coverage range and hex size (resolution) configured in this panel are
 saved alongside the network (`network.json` / `network.yaml`), so opening or
 switching to a network automatically restores the coverage settings last used on it.
 
-**The presets do not choose an algorithm**, and the two columns do not both
-apply to both. **Resolution** — the cell size — governs either algorithm.
-**Angular resolution** sets the ray spacing and is used only by Radial Sweep; in
-Vertex Grid it has no effect on the result, which is why the panel offers no
-global slider for it — set it per node instead when a sweep needs a particular
-spacing. It is nonetheless part of the cache identity in both modes, so changing
+Presets keep the current algorithm. **Hex radius** governs the grid for either
+algorithm. **Angular step** sets the ray spacing for **Radial Sweep**. In
+**Advanced**, set **Angular step (°)** under **Calculation options** when Radial Sweep is active,
+or override it per node when one site needs a particular spacing.
+It is nonetheless part of the cache identity in both modes, so changing
 it will make a Vertex Grid node recalculate to the same answer. Pick the algorithm separately, and prefer Vertex Grid for
 anything you intend to show someone.
 
@@ -364,7 +372,7 @@ The working method is: **start coarse, verify the area and the radio parameters,
 then refine.** A Draft pass over a wide area tells you whether you are even
 looking at the right ground, and costs a fraction of what a Detailed pass over
 the same area does. Because each node's cache is independent, refining does not
-throw away the nodes you have not changed — but changing the resolution does
+throw away the nodes you have not changed - but changing the resolution does
 invalidate every node, because resolution is part of what was computed.
 
 A first run may also spend most of its time downloading rather than calculating.
@@ -377,37 +385,45 @@ can calculate while other sites' downloads continue.
 Each node draws a badge naming what it is waiting on, so a slow network can be
 told apart from a slow solve:
 
-- **Waiting for downloads** — waiting for planned terrain or land-cover data.
+- **Queued** - waiting for a local-data check, surface preparation, or a
+  calculation worker.
+- **Checking local data** - looking up and validating terrain and land-cover
+  inputs, including tiles already on disk.
+- **Waiting for downloads** - the check found missing terrain or land-cover data.
   Bare-earth ground heights are always needed to decide whether a hill blocks
   the path.
-- **Queued** — its data is ready; waiting for a calculation worker.
-- **Fetching LiDAR** — downloading measured surface data, which refines what is
+- **Fetching LiDAR** - downloading measured surface data, which refines what is
   *standing on* that ground (trees, buildings) rather than the ground itself.
   Optional, off unless you have enabled measured surfaces, and much larger.
-- **Building surface** — cropping measured surface data for this site.
-- **Preparing profiles** — reading terrain and land cover into the next batch
+- **Building surface** - cropping measured surface data for this site.
+- **Preparing profiles** - reading terrain and land cover into the next batch
   of paths. A site can return to this stage between propagation batches.
-- **Fetching terrain** — a profile pass is gathering ground heights and any
+- **Fetching terrain** - a profile pass is gathering ground heights and any
   missing tiles.
-- **Calculating** — actually solving.
+- **Calculating** - actually solving.
 
-The **Calculation Progress** window breaks a run into its real steps: Fetching
+Badges describe where one node is; the **Calculation Progress** window
+describes the run as a whole, so some names differ. A node's *Building surface*
+badge belongs to the run's *Building surfaces* step, and its *Calculating* badge
+to *Solving coverage*. *Fetching LiDAR* is the same in both places.
+
+The **Calculation Progress** window breaks a run into its real steps: Preparing
 terrain, Planning LiDAR, Fetching LiDAR, Building surfaces, Sampling terrain,
 Solving coverage, and Assembling map. Steps can overlap: ready sites can prepare
 profiles and solve while terrain or LiDAR downloads for other sites continue.
 A step that has nothing to do is greyed rather than filled.
-Click the link or coverage status text or progress bar in the status bar at the
-bottom of the window to open it; hovering shows the step currently running.
-The overall status can show concurrent work, for example **Calculating (CPU) ·
-3 waiting for downloads**. When every unfinished site is waiting for data, it
-says **Waiting for downloads**. The CPU or GPU engine is named only while
-propagation is being solved.
+Click **Coverage** or its meter in the status bar at the bottom of the application window to open
+**Calculation Progress**. Hover to see the active steps. The meter tracks
+completed nodes and shows **Assembling map** while the final map is being built.
+The window shows how many nodes are solving, preparing, waiting for downloads,
+or queued.
 
-Coverage work runs on background threads with cancellation, so the interface stays
-responsive and a run that is going the wrong way can be stopped.
-Changing the selection or calculation settings still cancels the old run. A
-failed download still allows a partial result from the data that is available;
-inspect source failures in **Downloads**.
+Choose **Stop Calculations** to stop active coverage, network link calculation
+between your nodes, and background ham-license link analysis together. Shared
+data downloads can continue. **Run in Background** closes the window while work continues. Changing the selection or
+calculation settings cancels the previous coverage run and starts a new one.
+Coverage can use the available data when a download fails. Inspect source
+failures in **Downloads**.
 
 **Purple cells with a `?` are unevaluated**: required terrain is missing, so no
 fade margin can be calculated there. This can happen online too when enabled
@@ -431,7 +447,7 @@ in the coverage calculation cache.
 - **It does not know about local obstructions.** The tree next to the handheld,
   the building you are standing inside, and the vehicle you are in are all
   invisible to it. Indoor coverage is not modeled at all.
-- **It does not model interference**, only noise — and the noise it models is a
+- **It does not model interference**, only noise - and the noise it models is a
   low-confidence prior. See **[From transmit power to fade
   margin](link-budget-and-noise.md)**.
 - **GPU-assisted coverage is a different, simpler model**, available in ITM mode
@@ -439,8 +455,8 @@ in the coverage calculation cache.
 - **Coverage is not service.** Ground covered by a site that has been cut off from
   the backbone is coverage, not service, and the network analyses are careful
   about the difference. **Population Service**, the **N-1 failure sweep**, and
-  **candidate-site ranking** — the three analyses that read the Best Unit
-  breakdown (§6) — all apply that distinction. See **[Network
+  **candidate-site ranking** - the three analyses that read the Best Unit
+  breakdown (§6) - all apply that distinction. See **[Network
   analysis](network-analysis.md)**.
 
 ---
@@ -448,9 +464,7 @@ in the coverage calculation cache.
 ## Run internals and cache identity (for maintainers)
 
 Source: `src/coverage_run.rs` (the run), `src/engine/coverage_cache.rs` (the
-on-disk cache). This section is the maintained description of the cache; the
-[implementation plan](../coverage-cache-implementation-plan.md) records only
-how the work was sequenced.
+on-disk cache).
 
 ### Shape of a run
 
@@ -560,13 +574,13 @@ for cache eviction. The Coverage cache category has its own capacity (default
 
 ## Where else to look
 
-- **[From transmit power to fade margin](link-budget-and-noise.md)** — what each
+- **[From transmit power to fade margin](link-budget-and-noise.md)** - what each
   cell's color is computed from, and what the SNR bands mean.
-- **[Choosing a propagation model](propagation-models.md)** — which physics is
+- **[Choosing a propagation model](propagation-models.md)** - which physics is
   being run tens of thousands of times.
-- **[Finding sites](site-finder.md)** — the inverse question: not "what does this
+- **[Finding sites](site-finder.md)** - the inverse question: not "what does this
   site reach" but "which site would reach best".
-- **[Network analysis](network-analysis.md)** — what reads the Best Unit serving
+- **[Network analysis](network-analysis.md)** - what reads the Best Unit serving
   breakdown, and why it needs it.
-- **[`docs/data-and-caching.md`](../data-and-caching.md)** — where terrain, land
+- **[`docs/data-and-caching.md`](../data-and-caching.md)** - where terrain, land
   cover, and population data come from, and how the caches are managed.

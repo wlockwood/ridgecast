@@ -1,0 +1,1126 @@
+{
+  "id": "geography-en",
+  "version": "1.0.0",
+  "schemaVersion": 1,
+  "language": "en",
+  "description": "Conventional English geographic feature, street-type and compass-direction forms. Conventions for labels, not postal normalization.",
+  "sourceRefs": [
+    "usps-pub28-c1",
+    "usps-pub28-b"
+  ],
+  "entries": [
+    {
+      "id": "geo.en.mountain",
+      "match": [
+        "mountain"
+      ],
+      "forms": [
+        "Mtn"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.mountains",
+      "match": [
+        "mountains"
+      ],
+      "forms": [
+        "Mtns"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.mount",
+      "match": [
+        "mount"
+      ],
+      "forms": [
+        "Mt"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.creek",
+      "match": [
+        "creek"
+      ],
+      "forms": [
+        "Crk"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.lake",
+      "match": [
+        "lake"
+      ],
+      "forms": [
+        "Lk"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.lakes",
+      "match": [
+        "lakes"
+      ],
+      "forms": [
+        "Lks"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.ridge",
+      "match": [
+        "ridge"
+      ],
+      "forms": [
+        "Rdg"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.ridges",
+      "match": [
+        "ridges"
+      ],
+      "forms": [
+        "Rdgs"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.river",
+      "match": [
+        "river"
+      ],
+      "forms": [
+        "Riv"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.valley",
+      "match": [
+        "valley"
+      ],
+      "forms": [
+        "Vly"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.valleys",
+      "match": [
+        "valleys"
+      ],
+      "forms": [
+        "Vlys"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.canyon",
+      "match": [
+        "canyon"
+      ],
+      "forms": [
+        "Cyn"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.heights",
+      "match": [
+        "heights"
+      ],
+      "forms": [
+        "Hts"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.point",
+      "match": [
+        "point"
+      ],
+      "forms": [
+        "Pt"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.summit",
+      "match": [
+        "summit"
+      ],
+      "forms": [
+        "Smt"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.spring",
+      "match": [
+        "spring"
+      ],
+      "forms": [
+        "Spg"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.springs",
+      "match": [
+        "springs"
+      ],
+      "forms": [
+        "Spgs"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.junction",
+      "match": [
+        "junction"
+      ],
+      "forms": [
+        "Jct"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.crossing",
+      "match": [
+        "crossing"
+      ],
+      "forms": [
+        "Xing"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.fort",
+      "match": [
+        "fort"
+      ],
+      "forms": [
+        "Ft"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.harbor",
+      "match": [
+        "harbor"
+      ],
+      "forms": [
+        "Hbr"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.falls",
+      "match": [
+        "falls"
+      ],
+      "forms": [
+        "Fls"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.forest",
+      "match": [
+        "forest"
+      ],
+      "forms": [
+        "Frst"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.cliff",
+      "match": [
+        "cliff"
+      ],
+      "forms": [
+        "Clf"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.cliffs",
+      "match": [
+        "cliffs"
+      ],
+      "forms": [
+        "Clfs"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.meadow",
+      "match": [
+        "meadow"
+      ],
+      "forms": [
+        "Mdw"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.meadows",
+      "match": [
+        "meadows"
+      ],
+      "forms": [
+        "Mdws"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.beach",
+      "match": [
+        "beach"
+      ],
+      "forms": [
+        "Bch"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.grove",
+      "match": [
+        "grove"
+      ],
+      "forms": [
+        "Grv"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.landing",
+      "match": [
+        "landing"
+      ],
+      "forms": [
+        "Lndg"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "geo.en.hollow",
+      "match": [
+        "hollow"
+      ],
+      "forms": [
+        "Holw"
+      ],
+      "kind": "feature",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.road",
+      "match": [
+        "road"
+      ],
+      "forms": [
+        "Rd"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.street",
+      "match": [
+        "street"
+      ],
+      "forms": [
+        "St"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.avenue",
+      "match": [
+        "avenue"
+      ],
+      "forms": [
+        "Ave"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.highway",
+      "match": [
+        "highway"
+      ],
+      "forms": [
+        "Hwy"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.boulevard",
+      "match": [
+        "boulevard"
+      ],
+      "forms": [
+        "Blvd"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.drive",
+      "match": [
+        "drive"
+      ],
+      "forms": [
+        "Dr"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.lane",
+      "match": [
+        "lane"
+      ],
+      "forms": [
+        "Ln"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.parkway",
+      "match": [
+        "parkway"
+      ],
+      "forms": [
+        "Pkwy"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.trail",
+      "match": [
+        "trail"
+      ],
+      "forms": [
+        "Trl"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.route",
+      "match": [
+        "route"
+      ],
+      "forms": [
+        "Rte"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.court",
+      "match": [
+        "court"
+      ],
+      "forms": [
+        "Ct"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.place",
+      "match": [
+        "place"
+      ],
+      "forms": [
+        "Pl"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.freeway",
+      "match": [
+        "freeway"
+      ],
+      "forms": [
+        "Fwy"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "street.en.expressway",
+      "match": [
+        "expressway"
+      ],
+      "forms": [
+        "Expy"
+      ],
+      "kind": "street",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "direction.en.north",
+      "match": [
+        "north"
+      ],
+      "forms": [
+        "N"
+      ],
+      "kind": "direction",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "direction.en.south",
+      "match": [
+        "south"
+      ],
+      "forms": [
+        "S"
+      ],
+      "kind": "direction",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "direction.en.east",
+      "match": [
+        "east"
+      ],
+      "forms": [
+        "E"
+      ],
+      "kind": "direction",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "direction.en.west",
+      "match": [
+        "west"
+      ],
+      "forms": [
+        "W"
+      ],
+      "kind": "direction",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "direction.en.northeast",
+      "match": [
+        "northeast"
+      ],
+      "forms": [
+        "NE"
+      ],
+      "kind": "direction",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "direction.en.northwest",
+      "match": [
+        "northwest"
+      ],
+      "forms": [
+        "NW"
+      ],
+      "kind": "direction",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "direction.en.southeast",
+      "match": [
+        "southeast"
+      ],
+      "forms": [
+        "SE"
+      ],
+      "kind": "direction",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "direction.en.southwest",
+      "match": [
+        "southwest"
+      ],
+      "forms": [
+        "SW"
+      ],
+      "kind": "direction",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    }
+  ]
+}

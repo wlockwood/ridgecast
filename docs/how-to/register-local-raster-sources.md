@@ -1,6 +1,7 @@
 # Register local terrain, surveys, and global land cover
 
-Open **Settings → Local Terrain and Surface Sources**. Select the actual
+Switch to **Advanced** at the right end of the menu bar. In **Custom**, set
+**Top Menu Bar** to **Advanced**. Open **Settings → Local Terrain and Surface Sources**. Select the actual
 source role before choosing a file. Import and decoding run on a cancelable
 worker; the source list changes after successful validation. Imported files are
 copied into a content-addressed local source directory. Keep the original survey
@@ -9,7 +10,7 @@ and its provenance separately.
 RidgeCast currently accepts one-channel, north-up, geographic **EPSG:4326 WGS84**
 GeoTIFFs with pixel-area registration. Rotated/sheared grids, projected CRSs and
 pixel-point registration require conversion outside RidgeCast. Each raster is
-limited to 128 MiB and 16 million pixels. The decoded local source budget is
+limited to 128 MiB and 16 million pixels (or 64 MiB per entry if you later share the project in a portable `.rcbundle`). The decoded local source budget is
 256 MiB with at most 16 decoded rasters; a large survey may need smaller crops.
 Missing/NoData pixels remain missing, including inside the raster footprint.
 
@@ -19,8 +20,9 @@ Choose **Bare-earth DEM**, declare its vertical datum, and select a GeoTIFF whos
 elevation samples are in **metres**. A DEM must represent bare earth; selecting a
 DSM here would declare building/canopy tops to be ground and invalidate planning.
 RidgeCast does not perform vertical-datum conversion. Declare the datum accurately
-and use the explicit metre offset when you have an independently established
-alignment to the other terrain sources.
+and use the vertical offset when you have an independently established
+alignment to the other terrain sources. Edit the offset in the selected display
+units, metres or feet.
 
 Enable **Prefer local DEM before built-in terrain** to use the first valid local
 sample before the usual provider cascade. **Earlier** changes the order of local
@@ -30,8 +32,9 @@ changes RF cache identity; it retains the imported content copy. Profile summari
 name local DEM samples separately from public providers and fallback elevation.
 
 The source manifest lives in `terrain_config.json`. Reopening checks the copied
-content and georeference. A replaced/corrupt copy produces an error and keeps
-normal missing-data fallback; re-import intentionally to accept changed data.
+content and georeference at the recorded path. Keep that copy and the original
+raster. If the copy is missing, corrupt or replaced, re-import the original or
+the intended replacement to register it again.
 
 ## Surveyed DSM/DTM pair
 
@@ -44,7 +47,7 @@ RidgeCast derives `max(DSM − DTM, 0)` at each valid paired pixel. If either in
 is NoData, the obstruction height stays unknown. The original sources and derived
 height raster have separate content identities. This height enters the existing
 ITM measured-surface composition when the corresponding blob/corridor treatment
-is enabled. The selected DEM still supplies the terrain profile. Categorical
+is enabled under **Settings → Terrain & Geodata Settings → LiDAR surface clutter**. The selected DEM still supplies the terrain profile. Categorical
 clutter remains the fallback for missing surveyed pixels, with the existing
 water/ice treatment. The import supplies no LiDAR return-density evidence, so
 categorical density remains authoritative for attenuation.
@@ -93,7 +96,10 @@ This mapping does not establish NLCD-equivalent accuracy, urban intensity,
 canopy height, foliage density or acquisition freshness. Inspect the original
 survey/classification and adjust RF assumptions to your planning context. The
 registered crop manifest and category settings live in `landcover_sources.json`.
-Sampling registered crops offline makes no provider requests.
+Sampling registered crops offline makes no provider requests. A land-cover cap
+can evict registered copies, and **Clear cache… → Land cover** or **Everything**
+can remove them even when limits are disabled. Keep the original crops outside
+managed cache paths so you can re-import them.
 
 WorldCover is available under **CC BY 4.0**. When publishing maps or products,
 retain the required acknowledgement and dataset citation from the official

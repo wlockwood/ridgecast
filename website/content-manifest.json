@@ -1,0 +1,576 @@
+{
+  "docsRoot": "docs",
+  "repository": "wlockwood/ridgecast",
+  "channel": "development",
+  "versionLabel": "Development snapshot (0.5.0-dev)",
+  "sourceRevision": "main",
+  "verifiedReleaseTag": null,
+  "legacyDocs": {
+    "README": "docs",
+    "visual-tour": "docs/visual-tour",
+    "tutorials/plan-your-first-network": "docs/tutorials/plan-your-first-network",
+    "releases/0.4.0": "docs/project/release-0-4-0"
+  },
+  "excludedPatterns": [
+    "docs/development/**",
+    "docs/superpowers/**",
+    "docs/review/mcp-limitations.md",
+    "amateur/**",
+    "worldpop_tiles/**",
+    "*.sqlite*",
+    "terrain_config.json",
+    "window_config.json",
+    "node_sources.json",
+    "network.json",
+    "network.yaml"
+  ],
+  "sourceLinks": {
+    "README.md": "current",
+    "LICENSE": "current",
+    "resources/sources/lidar_sources.json": "current",
+    "resources/sources/lidar_sources.schema.json": "current",
+    "resources/sources/us-lidar-dsm-sources-by-state.json": "current",
+    "tools/Download-WorldPop2020.ps1": "current",
+    "tools/Upload-CloudflareR2.ps1": "current",
+    "tools/Publish-WorldPopRelease.ps1": "current",
+    "tools/validate_worldpop_tiff.py": "current",
+    "tools/import-lidar-state-catalog.py": "current",
+    "example-rm-imports/seattlenet_Unit.csv": "current",
+    "example-rm-imports/seattlenet_System.csv": "current",
+    "example-rm-imports/seattlenet_NetData.csv": "current",
+    "example-rm-imports/seattlenet_Network.csv": "current"
+  },
+  "assets": [
+    {
+      "source": "docs/branding/logo-with-name.png",
+      "publicTarget": "generated-doc-assets/branding/logo-with-name.png"
+    },
+    {
+      "source": "docs/screenshots/planning-workspace.png",
+      "publicTarget": "generated-doc-assets/screenshots/planning-workspace.png"
+    },
+    {
+      "source": "docs/screenshots/map/layers-pinned.png",
+      "publicTarget": "generated-doc-assets/screenshots/map/layers-pinned.png"
+    },
+    {
+      "source": "docs/screenshots/tools/node-editor.png",
+      "publicTarget": "generated-doc-assets/screenshots/tools/node-editor.png"
+    },
+    {
+      "source": "docs/screenshots/tools/fade-margin-settings.png",
+      "publicTarget": "generated-doc-assets/screenshots/tools/fade-margin-settings.png"
+    },
+    {
+      "source": "docs/screenshots/tools/link-view-settings.png",
+      "publicTarget": "generated-doc-assets/screenshots/tools/link-view-settings.png"
+    },
+    {
+      "source": "docs/screenshots/tools/systems-manager.png",
+      "publicTarget": "generated-doc-assets/screenshots/tools/systems-manager.png"
+    },
+    {
+      "source": "docs/screenshots/guides/coverage.png",
+      "publicTarget": "generated-doc-assets/screenshots/guides/coverage.png"
+    }
+  ],
+  "pages": [
+    {
+      "source": "docs/README.md",
+      "slug": "docs",
+      "title": "RidgeCast documentation",
+      "section": "index",
+      "search": true
+    },
+    {
+      "source": "docs/visual-tour.md",
+      "slug": "docs/visual-tour",
+      "title": "A visual tour of RidgeCast",
+      "section": "learn",
+      "search": true
+    },
+    {
+      "source": "docs/tutorials/plan-your-first-network.md",
+      "slug": "docs/tutorials/plan-your-first-network",
+      "title": "Plan your first network",
+      "section": "learn",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/install-and-run.md",
+      "slug": "docs/how-to/install-and-run",
+      "title": "Install and run RidgeCast",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/create-and-configure-a-network.md",
+      "slug": "docs/how-to/create-and-configure-a-network",
+      "title": "Create and configure a network",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/navigate-and-edit-on-the-map.md",
+      "slug": "docs/how-to/navigate-and-edit-on-the-map",
+      "title": "Navigate and edit on the map",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/configure-network-nodes.md",
+      "slug": "docs/how-to/configure-network-nodes",
+      "title": "Configure network nodes",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/use-companion-guides.md",
+      "slug": "docs/how-to/use-companion-guides",
+      "title": "Use the in-app companion guides",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/plan-a-repeater-chain.md",
+      "slug": "docs/how-to/plan-a-repeater-chain",
+      "title": "Propose a repeater chain",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/import-radio-mobile-network.md",
+      "slug": "docs/how-to/import-radio-mobile-network",
+      "title": "Import a Radio Mobile network",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/evaluate-a-radio-link.md",
+      "slug": "docs/how-to/evaluate-a-radio-link",
+      "title": "Evaluate a radio link",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/generate-and-export-coverage.md",
+      "slug": "docs/how-to/generate-and-export-coverage",
+      "title": "Generate and export a coverage map",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/share-an-interactive-map.md",
+      "slug": "docs/how-to/share-an-interactive-map",
+      "title": "Share an interactive map",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/share-an-online-network.md",
+      "slug": "docs/how-to/share-an-online-network",
+      "title": "Share an online network",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/host-an-online-network.md",
+      "slug": "docs/how-to/host-an-online-network",
+      "title": "Host an online network on Cloudflare",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/find-and-validate-a-site.md",
+      "slug": "docs/how-to/find-and-validate-a-site",
+      "title": "Find and validate a candidate site",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/benchmark-this-computer.md",
+      "slug": "docs/how-to/benchmark-this-computer",
+      "title": "Benchmark this computer",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/create-coverage-reports.md",
+      "slug": "docs/how-to/create-coverage-reports",
+      "title": "Create a node coverage report",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/analyze-packet-delivery.md",
+      "slug": "docs/how-to/analyze-packet-delivery",
+      "title": "Estimate end-to-end packet delivery probability",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/analyze-network-resilience.md",
+      "slug": "docs/how-to/analyze-network-resilience",
+      "title": "Analyze network resilience",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/use-fcc-amateur-data.md",
+      "slug": "docs/how-to/use-fcc-amateur-data",
+      "title": "Use FCC amateur-license data",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/work-offline-and-manage-caches.md",
+      "slug": "docs/how-to/work-offline-and-manage-caches",
+      "title": "Work offline and manage cached data",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/register-local-raster-sources.md",
+      "slug": "docs/how-to/register-local-raster-sources",
+      "title": "Register local terrain, surveyed surfaces, and global land cover",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/publish-a-worldpop-mirror.md",
+      "slug": "docs/how-to/publish-a-worldpop-mirror",
+      "title": "Acquire constrained WorldPop tiles and publish a mirror",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/import-overlays-and-export-gis.md",
+      "slug": "docs/how-to/import-overlays-and-export-gis",
+      "title": "Import vector overlays and export GIS data",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/drive-ridgecast-from-an-ai-assistant.md",
+      "slug": "docs/how-to/drive-ridgecast-from-an-ai-assistant",
+      "title": "Drive RidgeCast from an AI assistant",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/troubleshoot.md",
+      "slug": "docs/how-to/troubleshoot",
+      "title": "Troubleshoot RidgeCast",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/glossary.md",
+      "slug": "docs/glossary",
+      "title": "Glossary",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/data-and-caching.md",
+      "slug": "docs/data-and-caching",
+      "title": "Data, caches, mirrors, and working offline",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/controls-and-shortcuts.md",
+      "slug": "docs/reference/controls-and-shortcuts",
+      "title": "Controls and shortcuts",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/display-units.md",
+      "slug": "docs/reference/display-units",
+      "title": "Display units",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/nodes-and-systems.md",
+      "slug": "docs/reference/nodes-and-systems",
+      "title": "Nodes and systems",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/map-views.md",
+      "slug": "docs/reference/map-views",
+      "title": "Map views",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/link-view-settings.md",
+      "slug": "docs/reference/link-view-settings",
+      "title": "Link View Settings",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/connectivity-priorities.md",
+      "slug": "docs/concepts/connectivity-priorities",
+      "title": "Connectivity and construction priorities",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/link-result-cache.md",
+      "slug": "docs/concepts/link-result-cache",
+      "title": "Partial link results in network files",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/shortnames.md",
+      "slug": "docs/reference/shortnames",
+      "title": "Shortnames",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/propagation-settings.md",
+      "slug": "docs/reference/propagation-settings",
+      "title": "Propagation settings",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/scientific-models.md",
+      "slug": "docs/reference/scientific-models",
+      "title": "Optional scientific CPU models",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/performance.md",
+      "slug": "docs/reference/performance",
+      "title": "Performance, optimizations and measured differences",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/mixed-device-benchmark.md",
+      "slug": "docs/reference/mixed-device-benchmark",
+      "title": "Mixed CPU and GPU benchmark experiment",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/mixed-device-qualification.md",
+      "slug": "docs/reference/mixed-device-qualification",
+      "title": "Mixed-device development-computer results",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/site-finder-fast-benchmark.md",
+      "slug": "docs/reference/site-finder-fast-benchmark",
+      "title": "Fast Site Finder compute benchmark",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/interference-scenarios.md",
+      "slug": "docs/reference/interference-scenarios",
+      "title": "Co-channel interference scenarios",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/coverage-modes.md",
+      "slug": "docs/reference/coverage-modes",
+      "title": "Coverage modes",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/network-analysis.md",
+      "slug": "docs/reference/network-analysis",
+      "title": "Network-analysis commands",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/files-and-formats.md",
+      "slug": "docs/reference/files-and-formats",
+      "title": "Files and interchange formats",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/import-formats.md",
+      "slug": "docs/reference/import-formats",
+      "title": "Import formats and limits",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/data-sources-and-caches.md",
+      "slug": "docs/reference/data-sources-and-caches",
+      "title": "Data sources and caches",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/lidar-source-catalog.md",
+      "slug": "docs/reference/lidar-source-catalog",
+      "title": "Editable LiDAR source catalog and JSON schema",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/terrain-subtile-access.md",
+      "slug": "docs/reference/terrain-subtile-access",
+      "title": "Terrain blocks, circles and profiles",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/water-mask-provenance.md",
+      "slug": "docs/reference/water-mask-provenance",
+      "title": "Water sources and mask provenance",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/model-limitations.md",
+      "slug": "docs/reference/model-limitations",
+      "title": "Model limitations",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/mcp-server.md",
+      "slug": "docs/reference/mcp-server",
+      "title": "MCP server",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/README.md",
+      "slug": "docs/concepts",
+      "title": "Concepts",
+      "section": "models",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/propagation-models.md",
+      "slug": "docs/concepts/propagation-models",
+      "title": "Choosing a propagation model",
+      "section": "models",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/clutter-and-lidar.md",
+      "slug": "docs/concepts/clutter-and-lidar",
+      "title": "Clutter, LiDAR, and canopy density",
+      "section": "models",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/link-budget-and-noise.md",
+      "slug": "docs/concepts/link-budget-and-noise",
+      "title": "From transmit power to fade margin",
+      "section": "models",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/coverage.md",
+      "slug": "docs/concepts/coverage",
+      "title": "Coverage maps",
+      "section": "models",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/site-finder.md",
+      "slug": "docs/concepts/site-finder",
+      "title": "Finding sites",
+      "section": "models",
+      "search": true
+    },
+    {
+      "source": "docs/concepts/network-analysis.md",
+      "slug": "docs/concepts/network-analysis",
+      "title": "Network analysis",
+      "section": "models",
+      "search": true
+    },
+    {
+      "source": "docs/releases/0.5.0.md",
+      "slug": "docs/project/release-0-5-0",
+      "title": "RidgeCast 0.5.0 — Basic Mode, Expanded Exports",
+      "section": "project",
+      "search": true
+    },
+    {
+      "source": "docs/releases/0.4.0.md",
+      "slug": "docs/project/release-0-4-0",
+      "title": "RidgeCast 0.4.0 release notes",
+      "section": "project",
+      "search": true
+    },
+    {
+      "source": "SECURITY.md",
+      "slug": "docs/project/security",
+      "title": "Security policy",
+      "section": "project",
+      "search": true
+    },
+    {
+      "source": "THIRD_PARTY_NOTICES.md",
+      "slug": "docs/project/third-party-notices",
+      "title": "Third-party notices",
+      "section": "project",
+      "search": true
+    },
+    {
+      "source": "docs/propagation-model-decisions.md",
+      "slug": "docs/project/propagation-model-decisions",
+      "title": "Propagation model decisions (Developer)",
+      "section": "project",
+      "search": false
+    },
+    {
+      "source": "docs/concepts/app-concurrency.md",
+      "slug": "docs/project/app-concurrency",
+      "title": "Application concurrency (Developer)",
+      "section": "project",
+      "search": false
+    },
+    {
+      "source": "CONTRIBUTING.md",
+      "slug": "docs/project/contributing",
+      "title": "Contributing to RidgeCast (Developer)",
+      "section": "project",
+      "search": false
+    },
+    {
+      "source": "docs/security/THREAT_MODEL.md",
+      "slug": "docs/project/threat-model",
+      "title": "Threat model (Developer)",
+      "section": "project",
+      "search": false
+    },
+    {
+      "source": "docs/review/REVIEW_PROTOCOL.md",
+      "slug": "docs/project/review-protocol",
+      "title": "Collaborative review protocol (Developer)",
+      "section": "project",
+      "search": false
+    },
+    {
+      "source": "docs/screenshots/README.md",
+      "slug": "docs/project/screenshots-checklist",
+      "title": "Screenshot capture checklist (Developer)",
+      "section": "project",
+      "search": false
+    }
+  ]
+}

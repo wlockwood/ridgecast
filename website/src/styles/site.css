@@ -1,0 +1,106 @@
+:root {
+  /* Contrast-checked (>= 6:1 on white) for small text and links in light mode */
+  --rc-link-light: #005fa3;
+  --rc-link-light-hover: #00477a;
+  /* Contrast-checked (>= 7:1 on charcoal) for dark mode */
+  --rc-link-dark: #52bcff;
+  --rc-link-dark-hover: #85d1ff;
+  --rc-surface-light: #f6f8fa;
+  --rc-surface-dark: #161a20;
+  --rc-border-light: #d0d7de;
+  --rc-border-dark: #2d333b;
+  --rc-focus-color: var(--rc-link-dark);
+
+  /* Starlight accent overrides */
+  --sl-color-accent-low: #0b2b45;
+  --sl-color-accent: #0098ff;
+  --sl-color-accent-high: #66c4ff;
+}
+
+:root[data-theme='light'] {
+  --rc-focus-color: var(--rc-link-light);
+  --sl-color-accent-low: #e3f2fd;
+  --sl-color-accent: #005fa3;
+  --sl-color-accent-high: #003e6b;
+  --sl-color-text-accent: var(--rc-link-light);
+}
+
+:root[data-theme='dark'] {
+  --sl-color-text-accent: var(--rc-link-dark);
+}
+
+/* Visible keyboard focus across both Starlight and custom pages */
+:focus-visible {
+  outline: 2px solid var(--rc-focus-color);
+  outline-offset: 2px;
+}
+
+/* Keep wide Markdown reference tables horizontally scrollable on small screens */
+.sl-markdown-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+/* Screenshots remain legible and clickable to expand */
+.sl-markdown-content img {
+  height: auto;
+  max-width: 100%;
+  border-radius: 0.375rem;
+}
+
+.rc-screenshot-link {
+  display: block;
+  text-decoration: none;
+}
+
+.rc-screenshot-hint {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8125rem;
+  color: var(--sl-color-gray-3);
+}
+
+.rc-snapshot-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  margin-top: 1.5rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  background: var(--sl-color-bg-nav);
+}
+
+.rc-header-nav {
+  display: none;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+@media (min-width: 50rem) {
+  .rc-header-nav {
+    display: flex;
+  }
+}
+
+.rc-header-nav a {
+  color: var(--sl-color-text);
+  text-decoration: none;
+  padding: 0.25rem 0.4rem;
+  border-radius: 0.25rem;
+}
+
+.rc-header-nav a:hover,
+.rc-header-nav a[data-active],
+.rc-header-nav a[aria-current='page'] {
+  color: var(--sl-color-text-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}

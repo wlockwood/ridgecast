@@ -1,0 +1,260 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import downloads from '../data/downloads.json';
+import { latestRelease } from '../../scripts/lib/latest-release.mjs';
+import { siteManifest, sourceBlobUrl, withBase } from '../lib/site-meta';
+
+const release = latestRelease(process.env.RIDGECAST_LATEST_RELEASE || '');
+---
+
+<MarketingLayout
+  title="Install RidgeCast - Downloads & Source Build Prerequisites"
+  description="Install RidgeCast on Windows with an installer or portable ZIP, or build it from source on macOS, Linux, or Windows."
+  currentPath="/download/"
+>
+  <div class="rc-container rc-download">
+    <header class="rc-page-header">
+      <span class="rc-badge">{siteManifest.versionLabel} · source {siteManifest.sourceRevisionShort}</span>
+      <h1>Install RidgeCast</h1>
+      <p class="rc-lead">
+        Choose a Windows x64 installer or portable ZIP. On macOS and Linux, build RidgeCast
+        from source. No account or API key is required for built-in public map data.
+      </p>
+      <div class="rc-actions">
+        <a class="rc-btn rc-btn-primary" href="#windows-heading">Windows installer or ZIP</a>
+        <a class="rc-btn rc-btn-secondary" href="#source-heading">Build from source</a>
+        <a class="rc-btn rc-btn-secondary" href={withBase('/docs/how-to/install-and-run/')}>
+          Full install &amp; troubleshooting guide
+        </a>
+      </div>
+    </header>
+
+    <section class="rc-section" aria-labelledby="requirements-heading">
+      <h2 id="requirements-heading">System requirements (all platforms)</h2>
+      <div class="rc-card">
+        <p>
+          RidgeCast is a graphical desktop application. Your computer needs a 64-bit OS (Windows
+          x64, macOS, or Linux) and a desktop graphics session with WebGPU-capable GPU drivers
+          (DirectX 12 or Vulkan on Windows, Metal on macOS, or Vulkan on Linux - standard integrated
+          graphics work; a text-only terminal session cannot open the window).
+        </p>
+      </div>
+    </section>
+
+    <section class="rc-section" aria-labelledby="windows-heading">
+      <h2 id="windows-heading">Windows x64 packages</h2>
+      <p class="rc-intro-note">
+        Open {release ? (
+          <a href={release.url}>the latest stable release ({release.tag})</a>
+        ) : (
+          <a href={downloads.releasesUrl}>GitHub Releases</a>
+        )} and look under <strong>Assets</strong> for one of the RidgeCast filenames below.
+        Both packages are ready to run. The <em>Source code</em> files are for compiling the app.
+      </p>
+
+      <div class="rc-grid-2">
+        <div class="rc-card">
+          <h3>Windows installer</h3>
+          <p>Run <code>RidgeCast-vVERSION-windows-x64-setup.exe</code> when the release offers it.</p>
+          <ul>
+            <li>Runs as your normal Windows account - <strong>no administrator rights required</strong>.</li>
+            <li>Installs under your user profile (<code>%LOCALAPPDATA%\Programs\RidgeCast</code>) and creates Start Menu and Uninstall entries.</li>
+            <li>Launches in a default workspace folder (<code>%LOCALAPPDATA%\RidgeCast\workspace</code>) and includes offline Help (<strong>Help → User Guide</strong>).</li>
+          </ul>
+        </div>
+
+        <div class="rc-card">
+          <h3>Portable Windows ZIP</h3>
+          <p>Download <code>RidgeCast-vVERSION-windows-x64.zip</code> (older releases may use a different name).</p>
+          <ul>
+            <li>Extract into any normal writable folder (such as <code>Documents</code> or <code>Desktop</code>, not <code>Program Files</code>) and double-click <code>ridgecast.exe</code>.</li>
+            <li>Makes no Start Menu or registry changes.</li>
+            <li>Includes offline Help (<strong>Help → User Guide</strong>) and the optional <code>ridgecast-mcp.exe</code> command-line server for AI assistants (desktop users can ignore it).</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="rc-note">
+        If a release includes a matching <code>.sha256</code> asset, compare it with the output of
+        PowerShell&apos;s <code>Get-FileHash</code> to verify the download.
+      </p>
+      <p class="rc-note">
+        {release && <>Browse <a href={downloads.releasesUrl}>all releases on GitHub</a>.{' '}</>}
+        Read the{' '}
+        <a href={withBase(downloads.releaseNotesSlug)}>{downloads.snapshot.releaseNotesTitle}</a>{' '}
+        release notes for this documentation snapshot.
+      </p>
+    </section>
+
+    <section class="rc-section" aria-labelledby="source-heading">
+      <h2 id="source-heading">Build from source on macOS, Linux, or Windows</h2>
+      <p class="rc-intro-note">
+        Follow these steps on macOS or Linux, or to try the latest development code on Windows.
+      </p>
+
+      <div class="rc-grid-2">
+        <div class="rc-card">
+          <h3>1. Common prerequisites</h3>
+          <ul>
+            {downloads.sourcePrerequisites.common.map((item) => <li>{item}</li>)}
+          </ul>
+          <p class="rc-note">
+            Confirm Rust meets 1.95+ with <code>rustc --version</code>. The first release compile
+            builds Rust plus bundled C++ components and takes several minutes.
+          </p>
+        </div>
+
+        <div class="rc-card">
+          <h3>2. OS-specific build tools</h3>
+          <ul>
+            {downloads.sourcePrerequisites.platforms.map((p) => (
+              <li>
+                <strong>{p.name}:</strong> <code>{p.requirement}</code>
+              </li>
+            ))}
+          </ul>
+          <p class="rc-note">
+            See <a href={withBase('/docs/how-to/install-and-run/#source-prerequisites')}>Source prerequisites</a>{' '}
+            for platform details, graphics packages, and <code>LIBCLANG_PATH</code> setup.
+          </p>
+        </div>
+      </div>
+
+      <div class="rc-card rc-mt">
+        <h3>3. Clone, compile, and launch in a project folder</h3>
+        <pre><code>git clone https://github.com/{siteManifest.repository}.git
+cd ridgecast
+cargo build --release
+cd ..</code></pre>
+        <p class="rc-note">
+          Launch from a separate project folder so RidgeCast reads and writes its default{' '}
+          <code>network.json</code> and project settings there.
+        </p>
+        <h4>macOS or Linux terminal</h4>
+        <pre><code>mkdir my-radio-project
+cd my-radio-project
+../ridgecast/target/release/ridgecast</code></pre>
+        <h4>Windows PowerShell</h4>
+        <pre><code>mkdir my-radio-project
+cd my-radio-project
+..\ridgecast\target\release\ridgecast.exe</code></pre>
+        <p class="rc-note">
+          To update later, run <code>git pull</code> inside <code>ridgecast/</code> and re-run{' '}
+          <code>cargo build --release</code>. For the optional command-line AI automation server (
+          <code>ridgecast-mcp</code>), see{' '}
+          <a href={withBase('/docs/how-to/drive-ridgecast-from-an-ai-assistant/')}>Drive RidgeCast from an AI assistant</a>.
+        </p>
+      </div>
+    </section>
+
+    <section class="rc-section" aria-labelledby="first-launch-heading">
+      <h2 id="first-launch-heading">First launch, offline data, and terms</h2>
+      <div class="rc-grid-2">
+        <div class="rc-card">
+          <h3>Before your first calculation</h3>
+          <ul>
+            <li>
+              <strong>Start in Basic.</strong> The version documented here opens in Basic with
+              fresh settings and remembers your choice after you switch modes. Use{' '}
+              <strong>Advanced</strong> at the top right for network analysis, LiDAR, or detailed
+              radio controls. Older releases may have different controls.{' '}
+              <a href={withBase('/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced')}>See the available controls</a>.
+            </li>
+            <li><strong>Download data for your area.</strong> Keep internet access on while panning the map and running your first link or coverage calculation. Once the inputs are cached, turn on <strong>Settings → Work Offline</strong> in either mode.</li>
+            <li><strong>Saving projects:</strong> Use <strong>File → Save As…</strong> to save named <code>.json</code> or <code>.yaml</code> network files (either format stores the same network data) in a project folder.</li>
+            <li><strong>Verify it works:</strong> Confirm the map opens, pans, and zooms, then follow <a href={withBase('/docs/tutorials/plan-your-first-network/')}>Plan your first network</a>.</li>
+          </ul>
+          <p>
+            <a href={withBase('/docs/how-to/work-offline-and-manage-caches/')}>Manage caches &amp; offline work</a> ·{' '}
+            <a href={withBase('/docs/how-to/troubleshoot/')}>Troubleshooting guide</a>
+          </p>
+        </div>
+
+        <div class="rc-card">
+          <h3>License &amp; updates</h3>
+          <p>
+            RidgeCast is copyright wlockwood and open source under the{' '}
+            <strong>GNU GPL version 3 only</strong> (see{' '}
+            <a href={sourceBlobUrl('LICENSE')} target="_blank" rel="noopener">LICENSE</a> in the
+            repository for exact terms). Bundled third-party components remain under their own
+            licenses in <a href={withBase('/docs/project/third-party-notices/')}>Third-party notices</a>.
+          </p>
+          <p>
+            Get updates from GitHub Releases. In-app installation requires a Windows build
+            with a trusted update key and a release that includes a signed update manifest.
+            RidgeCast checks for updates only when you click <strong>Check now</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+</MarketingLayout>
+
+<style>
+  .rc-page-header h1 {
+    margin: 0.65rem 0 0.85rem;
+    font-size: clamp(1.85rem, 3vw, 2.5rem);
+  }
+
+  .rc-lead,
+  .rc-intro-note {
+    color: var(--rc-text-muted);
+    max-width: 75ch;
+    margin: 0 0 1.15rem;
+  }
+
+  .rc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .rc-section {
+    margin-top: 2.5rem;
+  }
+
+  .rc-section h2 {
+    font-size: 1.4rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .rc-grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  @media (min-width: 820px) {
+    .rc-grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+
+  .rc-card h3 {
+    margin-top: 0;
+    font-size: 1.1rem;
+  }
+
+  .rc-card ul {
+    padding-left: 1.25rem;
+    margin: 0 0 0.85rem;
+  }
+
+  .rc-card li {
+    margin-bottom: 0.4rem;
+  }
+
+  .rc-note {
+    color: var(--rc-text-muted);
+    font-size: 0.92rem;
+    margin-top: 0.75rem;
+  }
+
+  .rc-mt {
+    margin-top: 1rem;
+  }
+</style>

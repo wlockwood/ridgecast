@@ -1,0 +1,330 @@
+<p align="center">
+  <img src="docs/branding/logo-with-name.png" alt="RidgeCast" width="220">
+</p>
+
+# RidgeCast
+
+RidgeCast is a native desktop application for planning radio and mesh networks
+on a real-world map. Use it to explore whether proposed sites can communicate,
+where a radio may provide usable coverage, and how failures affect the rest of
+a network. It combines interactive site editing, terrain-aware
+propagation, land-cover clutter, coverage maps, FCC amateur-license data,
+candidate-site search, network analysis, and GIS interchange in one Rust
+application.
+
+It is a planning tool for technically minded users, including people new to RF
+planning who are ready to learn the terminology in the tutorial and glossary.
+
+The project is under active development and has not reached a stable 1.0 file
+format or modeling API.
+
+Read the [0.5.0 release notes](docs/releases/0.5.0.md) for changes since 0.4.0.
+
+![RidgeCast Basic workspace showing seven proposed mountaintop sites along I-5 on a road map with shaded terrain, with Abernathy Mountain selected and Coverage on the right](docs/screenshots/planning-workspace.png)
+
+The Basic workspace shows seven proposed mountaintop sites along the I-5
+corridor between Olympia and the Columbia River Gorge. It uses the Road
+basemap with the terrain overlay set to Multiply and illustrative link values.
+Explore the workspace, Layers drawer, site editor, radio profiles, and
+fade-margin controls in the [visual tour](docs/visual-tour.md).
+
+## Highlights
+
+- Switch between **Basic** and **Advanced** interface modes with the segmented
+  toggle on the menu bar (or in **Settings → Application Preferences**); see
+  [Interface mode](docs/reference/controls-and-shortcuts.md#interface-mode-basic-and-advanced).
+  RidgeCast defaults to **Basic** so new projects focus on placing sites,
+  checking links, and mapping coverage without extra clutter; upgrading users
+  receive a one-time notice and can switch to **Advanced** at
+  any time for Network Analysis, Site Finder, FCC Amateur Licenses, LiDAR
+  surfaces, and full RF and geodata controls.
+
+- Keep sites and details in the left Network navigator, coverage assumptions and
+  results in the right Coverage workbench, and map styling in a pinnable Layers
+  drawer. See [planning workspace controls](docs/reference/controls-and-shortcuts.md#planning-workspace).
+  Floating dialogs fit their contents before scrolling; their width stays adjustable.
+
+- Open [companion guides](docs/how-to/use-companion-guides.md) from workspace
+  panels and substantial tools for workflow help and model limits. New tool
+  guides are on demand, with independent optional auto-show preferences.
+
+- Register checked WGS84 bare-earth DEMs, aligned DSM/DTM surveys, and bounded
+  ESA WorldCover categorical crops; prepare an explicit offline calculation task
+  with disk-backed source readiness. See [local sources](docs/how-to/register-local-raster-sources.md).
+- Save and reload retained numeric coverage through MCP as integrity-checked
+  `.rccov` artifacts, preserving per-node and directional margins with guarded
+  network/model/source identity.
+
+- Place, edit, import, and organize radio nodes with reusable system profiles,
+  multi-membership **node groups** (custom names, optional color badges, list
+  filtering and collapsible group sections, batch enable/disable and show/hide,
+  and group assignment across bulk imports and network merges),
+  site-specific RF and antenna overrides, target aiming, concentric range circles,
+  bulk editing, and an integrated [Node Editor Companion Guide](docs/how-to/configure-network-nodes.md).
+- Create or publish an operator-hosted [online network](docs/how-to/share-an-online-network.md).
+  Reopen your network with its private admin file, manage view and edit
+  invitations, and calculate coverage locally.
+- Save project files explicitly, see unsaved changes in the title and status
+  bar, and recover unsaved work from separate per-document snapshots. Protect
+  edits when opening, replacing, or closing a document; see
+  [saving and recovery](docs/how-to/create-and-configure-a-network.md#save-and-recover-your-work).
+- Save and resume [partial link calculations](docs/concepts/link-result-cache.md),
+  preserving below-margin results and pruning decisions separately from unknown pairs.
+- Preserve authored vector layers and undo coverage-control edits. Share
+  [portable project bundles](docs/reference/files-and-formats.md#portable-project-bundles)
+  with referenced overlays and explicit model assumptions.
+- Choose metric or US customary display units; planning controls show the
+  equivalent in parentheses. See [Display units](docs/reference/display-units.md).
+- [Interactive main viewport](docs/how-to/navigate-and-edit-on-the-map.md) with
+  Shift-drag node repositioning, freeform lasso and multi-selection, Multi-Point
+  Ruler with terrain elevation profiles, customizable Layers drawer, and a
+  dismissible nonmodal Companion Guide.
+- Keep selected-node links above other links and customize each link view's
+  colors and mode-specific filters in [Link View Settings](docs/reference/link-view-settings.md),
+  with an on-demand Guide, live examples, and documented scoring formulas.
+  Fortuity defaults to 1–500 miles with at least 0 dB fade margin.
+- Shortlist [connectivity opportunities](docs/concepts/connectivity-priorities.md)
+  with cycle-safe Connectivity Potential link colors and Harmonic Connectivity
+  node colors/list sorting, calculated in the background.
+- Inspect [Link Profile](docs/how-to/evaluate-a-radio-link.md) with persistent line/class legends, A/B mounting references, retained directional budgets and source details, sample selection, and previewed undoable finite-step height proposals.
+- Evaluate directional links with terrain profiles, Fresnel clearance,
+  persistent network results that reuse unchanged terrain/LiDAR evaluations,
+  automated antenna height solving (to achieve ≥60% Fresnel clearance or a
+  target fade margin), Longley–Rice/ITM or P.1812-inspired terrain-diffraction
+  path loss, link budgets, modeled noise floors, and optional measured LiDAR
+  surfaces, with cancellable background preparation and visible measured,
+  partial, or categorical status for individual profiles and height solves.
+  Default ITM network solves pre-screen candidate links using both endpoint
+  elevations and a 50 m allowance above each actual antenna mounting height.
+  LiDAR corridor downloads also pass bare-earth ITM screening in both directions
+  at the final solve's terrain spacing; uncertain terrain and surface mounts
+  retain their requests. See [LiDAR preparation](docs/concepts/clutter-and-lidar.md#4-getting-lidar-from-a-national-archive-onto-one-link).
+  [LiDAR ground policies](docs/concepts/clutter-and-lidar.md#choosing-how-much-ground-evidence-to-require)
+  retain observed/inferred support, offer conservative categorical fallback,
+  and preserve an explicit legacy minimum-return estimator.
+  Configure LiDAR scopes and extraction settings in **Terrain & Geodata Settings**.
+  Use state/province providers first with national fallback through the
+  [editable LiDAR catalog](docs/reference/lidar-source-catalog.md), or select one
+  provider explicitly. Named regional and national lists separate dataset choices
+  from advanced equivalent delivery endpoints for EPT/COPC/LAS point clouds and
+  numerical surface rasters.
+  STAC and state-service discovery preserve survey
+  identity and matching ground references; shared point payloads and prepared
+  clutter crops are cached across links and subsequent network loads.
+  Indexed local storage accounting, individual tile progress and bounded provider
+  retries keep [LiDAR retrieval observable](docs/data-and-caching.md#8-the-downloads-window).
+  [LiDAR preparation](docs/reference/performance.md#stream-and-overlap-lidar-builds-within-a-memory-budget)
+  shares all available CPU workers and sizes concurrent jobs and decode blocks to the configured RAM allowance.
+- Configure explicit ITM ground/climate/polarization and confidence/reliability
+  targets; apply optional vertical RF taper or import measured separable antenna
+  cuts. See [Antenna responses](docs/reference/nodes-and-systems.md#optional-vertical-response-and-measured-cuts).
+- Select the separately validated complete outdoor P.1812-7 CPU backend with
+  explicit environmental inputs; prepare offline P.372 atmospheric noise at
+  20–30 MHz and run named co-channel SINR scenarios through MCP. See
+  [scientific model contracts](docs/reference/scientific-models.md).
+- Estimate each site's noise floor from land cover and population: unintentional
+  man-made noise (ITU-R P.372), plus tunable in-band traffic seeds and adjacent-band
+  receiver desense on shared ISM bands. Override any of it with a measured noise floor.
+- Generate multi-node TX, RX, or same-site two-way coverage using CPU calculations or a GPU-assisted
+  interactive approximation, starting from Draft, Planning, or Detailed presets,
+  with configurable fade-margin thresholds and a
+  choice of smooth colors or distinct quality bands. Plan required data across
+  the evaluation footprint and calculate ready nodes while other downloads
+  continue, with progress that distinguishes data waits from calculations.
+  Group sites sharing terrain tiles and bound preparation ahead of calculations
+  to reduce cache churn on large selections.
+  [Decode terrain blocks as needed](docs/reference/terrain-subtile-access.md),
+  with bounded circle/corridor preparation and complete sampled path profiles.
+- Compare a transmitter's coverage at different antenna heights, show gained
+  and lost areas, chart area, population and link counts by height, or export an
+  animated GIF that tracks them.
+- Restore saved coverage selections across sessions and reuse completed per-node
+  calculations from a configurable disk cache.
+- [Find candidate radio sites](docs/how-to/find-and-validate-a-site.md), optionally
+  skipping ground your network already covers so sites rank by the coverage they
+  would add; refine promising cells, compare added coverage, check and load
+  population data, freeze explicit transmitter/receiver assumptions, inspect
+  sampled origins, and export ranked CSV/GeoJSON with original scan provenance.
+  The responsive workbench includes live jealousy/distance controls, score math
+  hovers, cached regional water eligibility and a dismissible Companion Guide.
+  Scans reuse decoded source caches and retain frozen inputs for refinement.
+- [Benchmark CPU and GPU work](docs/how-to/benchmark-this-computer.md) with
+  persistent application-wide calibration shared by Coverage and Site Finder.
+  Separately measure complete LiDAR preparation, including support, cache writes
+  and validation, with per-machine CPU/GPU comparisons and bounded storage tests.
+  See [performance and optimization](docs/reference/performance.md) for measured
+  differences and how caching, CPU concurrency and GPU compute improve throughput.
+  New systems start at 62.5 kHz; Pocket Node provides a common 0 dBi,
+  1 m AGL, 22 dBm reference receiver.
+- [Propose a bounded repeater chain](docs/how-to/plan-a-repeater-chain.md) between two selected nodes using a generated corridor or supplied sites/markers, explicit placement exclusions, and bidirectional RF checks; preview sites before adding them.
+- Analyze backbone reachability, critical nodes, N-1 failures, best and
+  [independent routes](docs/concepts/network-analysis.md#8-is-the-redundancy-real),
+  service impact, and multi-hop throughput scenarios.
+- Estimate three-stage [end-to-end packet delivery probability](docs/how-to/analyze-packet-delivery.md)
+  from any map point (with configurable TX radio hardware) or existing node across
+  all repeater hexels, to a specific target point, or across a drawn map circle.
+- Save named analysis assumption profiles, channel/radio plans, directed PHY
+  rates and explicit delays; report named critical-facility service and rank
+  proposed nodes by independently evaluated resilience, route and facility gains.
+  See [network-analysis inputs](docs/reference/network-analysis.md#assumptions).
+- Download and query the FCC ULS amateur catalog locally, geocode nearby records,
+  and create planning nodes from license entries or single coordinates.
+- Bulk-add fully configured nodes from pasted spreadsheets, logs, JSON, or coordinate
+  lists using **Table Columns**, `$tag` templates, or full regular expressions with
+  named or positional capture groups.
+  See [bulk-add tags, regex, and table columns](docs/reference/controls-and-shortcuts.md#bulk-add-tags).
+- Merge one saved RidgeCast network into another, or import Radio Mobile
+  networks and coverage, configured JSON node sources, and KML, KMZ, GeoJSON, or
+  GPX vector overlays.
+- [Share an interactive HTML map](docs/how-to/share-an-interactive-map.md)
+  with coverage, clickable sites, and link profiles. A browser loads the
+  public basemap as readers pan and zoom.
+- Export nodes, calculated links, coverage, and overlays as CSV, KML/KMZ,
+  GeoJSON, GeoTIFF, PNG, or JSON as appropriate. Share a small browser map with
+  a [geojson.io link](docs/how-to/import-overlays-and-export-gis.md#share-a-geojsonio-link),
+  with optional shortening through `go.ridgecast.org`.
+  A coverage image can be
+  framed with one click using Fit to Selection Range or Fit to Visible Coverage, saved to disk or
+  copied directly to the clipboard, and can carry a legend captioning each site
+  with the radio and antenna parameters you choose, laid out as one box or as
+  per-site callouts and placed automatically where it hides the least coverage.
+  The legend can also report how much land area and population the coverage
+  reaches, as a whole-image stats card, per site, or both.
+- [Drive the engine from an AI assistant](docs/how-to/drive-ridgecast-from-an-ai-assistant.md)
+  through the MCP executable included beside the desktop in Windows release packages: query terrain, evaluate links, check the signal at an
+  address, search for candidate sites, and propose repeater chains without a window.
+- Cache terrain, land cover, LiDAR, population, FCC, geocoding, basemap, and
+  calculation data for reuse and offline work. Select a geographic region to
+  prefetch terrain and land cover and inspect its cache availability before
+  disconnecting.
+  Automatically size decoded terrain and surface retention from system RAM,
+  or choose a manual budget in Terrain & Geodata Settings.
+  Network link workers honor that allowance and share validated decoded terrain
+  with the map to avoid decoding the same cached raster again.
+  Test individual terrain and population sources in Mirror Preferences with
+  fresh sample downloads that stop after the first valid raster.
+- Show the basemap through oceans and lakes in the terrain overlay, using
+  regional OpenStreetMap water polygons cached for offline reuse, with a bundled
+  worldwide display fallback while preserving land below sea level.
+  See [Terrain overlay and water](docs/reference/controls-and-shortcuts.md#terrain-overlay-and-water).
+- Estimate population using WorldPop 2020 UN-adjusted constrained country tiles.
+  [Acquire tiles and publish a mirror](docs/how-to/publish-a-worldpop-mirror.md)
+  with `tools/Download-WorldPop2020.ps1`, `tools/Upload-CloudflareR2.ps1`, or
+  `tools/Publish-WorldPopRelease.ps1`, or let RidgeCast download them on demand.
+- [Create coverage reports](docs/how-to/create-coverage-reports.md) that rank
+  nodes by area or estimated population, with editable headings and printable
+  HTML export.
+
+## Documentation
+
+- **New user:** [Plan your first network](docs/tutorials/plan-your-first-network.md)
+  with the sample data in the source checkout.
+- **Find radio sites:** [Find and validate candidate sites](docs/how-to/find-and-validate-a-site.md)
+  with Site Finder's full-quality CPU scan or its approximate fast scan across
+  CPU workers and available GPUs, or read
+  [how Site Finder scores ground](docs/concepts/site-finder.md).
+- **Complete a task:** Browse the [how-to guides](docs/README.md#complete-a-task).
+- **Look up a control or format:** Browse the
+  [reference pages](docs/README.md#look-something-up).
+- **Understand the models:** Read the
+  [conceptual guides](docs/concepts/README.md).
+- **All documentation:** Start at the [documentation home](docs/README.md).
+
+## Build and run
+
+Windows release tooling supports portable ZIPs and per-user installers containing
+desktop, MCP and offline documentation. Use **Help → Check for Updates** to
+look for releases on demand. In-app installation requires a signed update and
+a trusted key pinned into the build. See [package installation and updates](docs/how-to/install-and-run.md).
+
+Building from source requires Rust 1.95 or
+newer, Git, a C++17 compiler, libclang for generating the bundled LERC decoder
+bindings, and a desktop graphics environment with WebGPU
+support.
+
+First download or clone this repository, then open a terminal in its top-level
+directory (the directory containing `Cargo.toml`). Run:
+
+```bash
+cargo run --release
+```
+
+This command launches the desktop application. To build and run the MCP server
+from source, follow [the assistant setup guide](docs/how-to/drive-ridgecast-from-an-ai-assistant.md).
+The first build compiles the Rust application and bundled C++ propagation and
+decoding code. No API keys are required for the built-in public data sources.
+Internet access is needed when required data is not already cached.
+
+See [Install and run RidgeCast](docs/how-to/install-and-run.md) for
+platform prerequisites and troubleshooting.
+
+## Project status and safety
+
+RidgeCast is best suited to technical users who are comfortable validating RF
+assumptions and managing downloaded geospatial data. Its output is a planning
+aid, not a substitute for a field survey, regulatory review, safety analysis, or
+coordinated frequency plan.
+
+Terrain, land cover, public records, propagation models, antenna approximations,
+and environmental-noise estimates all have important limitations. Read the
+[model limitations](docs/reference/model-limitations.md) before relying on a
+plan, and validate regulatory or safety-critical predictions independently.
+
+Downloaded or queried data may disclose the geographic area being studied to
+the selected public providers. **Work Offline** prevents new data requests,
+including address geocoding, and keeps cached data available. Requests already
+sent can finish. Links and exported maps opened in a browser follow the
+browser's settings. Review the data in shared maps before distributing them.
+See [Data sources and caches](docs/reference/data-sources-and-caches.md)
+for providers, storage locations, privacy behavior, and cache policy, and the
+[security policy](SECURITY.md) for shared maps and private reporting.
+
+## Development
+
+Run the standard checks before submitting a change:
+
+```bash
+cargo check --workspace --locked
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo test --workspace --locked
+pwsh -File tools/check-doc-links.ps1
+```
+
+Some tests download public terrain data and may be skipped in offline or
+restricted environments as described in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Repository layout:
+
+```text
+src/app/             Application state, actions, persistence, and egui windows
+src/engine/          Propagation, terrain, land cover, LiDAR, and Site Finder
+src/graph/           Network models, routing, and Radio Mobile import
+src/map/             Basemap and raster-overlay rendering
+cpp/                 Bundled C++ ITM implementation and CXX wrapper
+crates/ridgecast-mcp/  MCP server and transport
+docs/                User, model, security, and project documentation
+example-rm-imports/  Small Radio Mobile import examples
+packaging/           Release scripts and Windows installer configuration
+resources/sources/   Source catalogs, schemas, and provenance
+website/             Public documentation and download site
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution expectations,
+[SECURITY.md](SECURITY.md) for vulnerability reporting, and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for bundled component provenance
+and terms.
+
+## License
+
+Copyright (c) 2026 wlockwood. RidgeCast is free and open-source software under
+the **GNU General Public License, version 3 only** (`GPL-3.0-only`); see
+[LICENSE](LICENSE). You may use, modify, and redistribute it, including
+commercially, under those terms. Distributed derivative applications must
+remain under GPLv3 and provide their corresponding source. RidgeCast comes
+without warranty.
+
+Source: [wlockwood/ridgecast](https://github.com/wlockwood/ridgecast).
+Bundled third-party components and data retain their own licenses and notices;
+see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Downloaded datasets are
+governed by their providers' terms.

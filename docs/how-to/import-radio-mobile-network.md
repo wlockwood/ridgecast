@@ -1,7 +1,7 @@
 # Import a Radio Mobile network
 
 Use this guide to turn a Radio Mobile CSV export into a RidgeCast network.
-If you want an independent project, choose **File → New** first; otherwise, this
+If you want an independent project, choose **File → New Network** first; otherwise, this
 import merges the imported nodes and system profiles into the open network,
 retaining any existing unrelated nodes while updating matching system profiles
 and reporting any node-name collisions (this merge can be undone via **Edit → Undo**).
@@ -14,16 +14,20 @@ including when a source name already contains a disambiguating suffix.
 
 1. Keep the matching `_Unit.csv`, `_System.csv`, and `_NetData.csv` files in the
    same directory. Their text before the suffix must match: for example,
-   `maplenet_Unit.csv`, `maplenet_System.csv`, and `maplenet_NetData.csv` form
+   `seattlenet_Unit.csv`, `seattlenet_System.csv`, and `seattlenet_NetData.csv` form
    one valid set.
-2. Choose **File → Import → Radio Mobile Units (CSV)…**.
-3. Select the `_Unit.csv` file. RidgeCast locates the other two files beside it.
-4. Review any collision or validation messages before continuing. A successful
-   import leaves the expected named nodes on the map; correct the reported file
-   or value and repeat the import if RidgeCast rejects it or the result is not
-   the network you expected.
-5. Choose **View → Fit to Active Nodes** and inspect the imported sites.
-6. Save the result with **File → Save As…** before making extensive edits.
+2. Optionally choose **File → Import → Target Group for Imports** to pre-select
+   group(s) for the imported units.
+3. Choose **File → Import → Radio Mobile Units (CSV)…**.
+4. Select the `_Unit.csv` file. RidgeCast locates the two required companions
+   beside it. If `_Network.csv` shares the prefix, RidgeCast also uses it for
+   visible network membership and to choose a system when a site is in more
+   than one network.
+5. After the import finishes, review any collision or validation messages and
+   optionally assign the newly added nodes to an existing or new node group
+   (including **Use File Name**) in the **Radio Mobile Import** dialog.
+6. Choose **View → Fit to Active Nodes** and inspect the imported sites.
+7. Save the result with **File → Save As…** before making extensive edits.
 
 Select two nodes to confirm that their system assignments and link parameters
 produce a plausible result. Compare frequency, antenna height, transmit power,
@@ -31,9 +35,10 @@ and the resulting fade margin with the original design; imported data is
 planning input, so validate RF assumptions independently.
 
 If RidgeCast reports missing files, compare the complete filename prefix and
-extension of all three files. The source checkout's `example-rm-imports/`
-directory contains a known-good `maplenet_*` sample you can import unchanged to
-check the workflow.
+extension of all three required files. The [first-network tutorial](../tutorials/plan-your-first-network.md)
+provides the four SeattleNet sample files and works from a packaged app or a
+source build. SeattleNet uses fictional radio sites and settings in northwest
+Seattle.
 
 For the exact columns read, how a unit's system and nets are chosen, and what
 happens when a node already exists, see

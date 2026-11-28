@@ -1,19 +1,33 @@
 # Benchmark this computer
 
-Open **Settings → Performance & Calibration**, or **Benchmark this computer…**
-under **Tools**, Coverage or Site Finder. This application-wide service shares
-computation estimates between both tools and saves successful measurements across restarts.
-Closing a tool or the benchmark window does not cancel benchmarking.
+Switch to **Advanced** at the right end of the menu bar to see all three
+benchmark entry points. In **Custom**, their visibility follows the surface you
+use.
+
+- **Settings → Performance & Calibration…** or **Tools → Benchmark this
+  computer…** with an Advanced **Top Menu Bar**.
+- **Benchmark…** in the estimate row of the Advanced **Coverage Panel**, when
+  the estimate row is displayed.
+- **Benchmark this computer…** in the footer of the Site Finder window. Open
+  Site Finder from **Analysis → Planning → Site Finder** with an Advanced
+  **Top Menu Bar**.
+
+The benchmark shares computation estimates between Coverage and Site Finder.
+**Performance & Calibration** confirms when successful measurements are saved
+to disk. A running benchmark continues after you close its window, Coverage or
+Site Finder. RidgeCast keeps a bounded set of measurements across restarts and
+reports when saved results belong to a different build or hardware setup. Older
+results can be reused if you reopen the same executable on the same hardware.
 
 Select **Propagation**, **LiDAR preparation**, or both, then choose **CPU**,
 **GPU**, or both and **Quick · ~30s** or **Extended · ~2min**.
 Finish other calculations first, then press **Start benchmark**.
-The window names any running network link, Coverage or Site Finder calculation
+The window names any running network link, amateur candidate link, Coverage or Site Finder calculation
 that prevents benchmarking. **Show calculation progress** or **Show Site Finder**
 opens its progress without closing the benchmark window. Start becomes available
 when those calculations finish; **Cancel benchmark** appears only while a
 benchmark is running. A completed Coverage run's additional-terrain offer does
-not count as running computation, but its **try again** action waits until the
+not count as running computation, but its **Enable dataset `<name>` and try again** action waits until the
 benchmark finishes or is canceled.
 
 Workload families and backends run sequentially, with setup and warmup excluded
@@ -22,8 +36,9 @@ A selected family receives the whole budget; selecting both splits it between
 them. Setup and an admitted batch can extend the approximate duration.
 **Cancel benchmark** preserves the
 previous successful calibration. Canceled/failed runs do not replace it. New
-network calculation requests cancel calibration to avoid publishing results
-distorted by competing application work.
+network link requests cancel calibration to avoid publishing results distorted
+by competing application work. Amateur candidate links wait for a running
+benchmark to finish. The benchmark's options stay fixed during its run.
 
 Real engine jobs evaluate local synthetic hills, without terrain downloads.
 CPU workloads include normal Vertex Grid and Radial Sweep Coverage and supported
@@ -39,11 +54,14 @@ completed work units and measured time, excluding warmup. Work units differ by
 family, so displayed rates are not direct speed comparisons. Batch spread is
 observed variation, not a statistical confidence interval.
 
-Benchmark calibration requires matching hardware, executable build, model
-settings, workload and supported geometry inside the measured scope. Other
-objectives, clutter or extrapolated geometry can use measured rates as a **rough
-baseline**. Measured surfaces or missing calibration use fallback estimates.
-Site Finder's Full quality CPU action uses its compatible CPU range. Fast uses
+Benchmark calibration requires matching hardware, executable build, active
+model settings, workload and supported geometry inside the measured scope.
+Changes to link-only LiDAR corridors or inactive LiDAR settings don't invalidate
+bare-earth estimates. Other objectives, clutter or extrapolated geometry can
+use measured rates as a **rough baseline**. Coverage using measured surfaces
+and workloads without matching calibration use fallback estimates.
+Site Finder's Full quality CPU action uses its compatible CPU range even when
+LiDAR surfaces are enabled for Coverage. Fast uses
 a separate approximation across CPU workers and available GPUs; the existing
 single-device calibration does not qualify that mixed workload.
 Developers can compare the matching approximation using the offline
@@ -75,10 +93,12 @@ are separate from warm samples. **Stages and storage details** shows the adapter
 volume scope, unavailable reasons and individual stages. Stages may overlap and
 must not be added to complete wall time.
 
-Automatic GPU selection needs at least five complete paired trials and a
-conservative improvement of 15%, comparing the fastest measured CPU time with
-the slowest GPU time. It also requires matching build, hardware, worker allowance,
-grid, return density, execution slots and storage scope. A strong CPU or a smaller
+Automatic GPU selection needs a qualifying CPU baseline and at least five
+matching complete paired trials. The fastest matching warm CPU time divided by
+the slowest GPU time in those trials must be at least 1.15, corresponding to
+about 13% lower GPU wall time at the threshold. Selection also requires matching
+build, hardware, worker allowance, grid, return density, execution slots and
+storage scope. A strong CPU or a smaller
 GPU may therefore favor CPU. Missing, noisy or unmatched measurements stay CPU.
 A first build with unknown return density uses the captured CPU allowance for
 decoding. Its finishing step can use GPU after identifying the class if that

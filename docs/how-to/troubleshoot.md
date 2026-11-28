@@ -1,5 +1,23 @@
 # Troubleshoot RidgeCast
 
+For a shared network save conflict, see
+[Edit and save](share-an-online-network.md#edit-and-save). For a denied
+link or outage, see
+[When a shared network is unavailable](share-an-online-network.md#when-a-shared-network-is-unavailable).
+
+## A shared network will not open
+
+In RidgeCast, turn off **Settings → Work Offline**, then paste the full
+invitation into **File → Open Shared Network…**. A browser can show the
+host's instructions for opening the link in the app. RidgeCast connects
+directly over HTTPS, so a required workplace or school proxy can block
+the connection even when the browser can reach the host. Ask your network
+administrator about direct access or try another connection.
+
+If RidgeCast says the server blocked the request, ask the host operator to
+check its Cloudflare settings. If RidgeCast reports that the invitation is
+invalid, expired or revoked, ask the publisher for a fresh link.
+
 ## The application cannot open a window
 
 Confirm that current graphics drivers and a desktop session are available.
@@ -7,15 +25,18 @@ RidgeCast cannot display its native UI directly in a headless shell or container
 
 ## The map or an overlay is blank
 
-Open **Downloads** and check whether **Work Offline** is enabled. Offline mode
-also blocks uncached basemap tiles. Otherwise, try another basemap or overlay and
-inspect failed downloads.
+Click the bottom-right downloads indicator, which reads **Downloads: idle**
+when idle, to open **Downloads**. Check **Settings → Work Offline**, also
+available in Downloads. With it enabled, RidgeCast uses cached basemap tiles.
+If you're online, try another basemap or overlay and inspect failed downloads.
 
 ## A calculation appears to be waiting
 
-Open **Calculation Progress**. Terrain, land cover, and optional LiDAR may need
-to finish before propagation can run. The current phase distinguishes downloads
-from profile preparation and solving.
+Click the active **Links** or **Coverage** progress meter in the bottom bar to
+open **Calculation Progress**. Idle and finished readouts are informational.
+Check **Downloads** for data transfers. If you need to retry a stopped or
+incomplete run in Basic, choose **Settings → Recalculate All Links & Coverage**.
+Terrain, land cover, and optional LiDAR can affect when propagation can begin.
 
 A run whose LiDAR is already cached still has work to do before it can solve:
 **Building surfaces** crops a surface model out of those cached tiles, one per
@@ -27,7 +48,7 @@ this step can run for several minutes.
 ## Coverage or Site Finder takes too long
 
 Reduce the visible area or range, then choose a coarser resolution. Confirm the
-area with **Draft** or **Fast Scout** before refining it.
+area with **Draft** coverage (or **Fast** scan quality in Site Finder) before refining it.
 
 ## The cache is too large or on the wrong disk
 
@@ -35,8 +56,10 @@ Follow [Work offline and manage cached data](work-offline-and-manage-caches.md).
 
 If RidgeCast shows **Cache limits are disabled**, it could not read or parse
 `cache_budget_config.json`. The warning names the file and the error. Choose
-**Open cache settings**, or open **Settings → Terrain & Geodata Settings →
-Geodata Disk Cache**; the failure stays visible there after dismissal. Back up
+**Open cache settings**. You can also switch to **Advanced** at the top right
+or set the **Top Menu Bar** to Advanced in Custom, then open **Settings →
+Terrain & Geodata Settings → Geodata Disk Cache**. The failure stays visible
+there after dismissal. Back up
 the file at the shown location, choose the wanted category limits, then finish
 editing a limit or choose **Save current budgets**. Enforcement stays disabled
 until that save succeeds. If **Settings were not saved** appears, check disk
@@ -107,7 +130,7 @@ document transition leaves the current document open.
 
 **Unsaved changes** after a successful save can mean you edited the document
 while its snapshot was being written. Save again to include those newer edits.
-**Finishing saves…** during close means RidgeCast is waiting for pending writes.
+**Closing RidgeCast…** appears while RidgeCast finishes shutdown cleanup.
 If shutdown reports an error, the document remains open so you can retry.
 
 ## Unsaved work needs recovery
@@ -134,8 +157,9 @@ background recovery does not update those legacy defaults.
 
 ## An import did not replace the network
 
-Node-source downloads are staged. Choose **Use Imported Network** after the
-download, then answer the unsaved-work prompt. A failed, canceled, or empty
+Switch to **Advanced** and use **File → Import → Nodes from Online Sources…**.
+After downloading and previewing the data, choose **Use Imported Network**
+and answer the unsaved-work prompt. A failed, canceled, or empty
 import keeps the current document; inspect the source errors and filters before
 retrying. If you edited the network while a merge was being prepared, its
 result is rejected to preserve your edits. Retry against the current document.

@@ -95,7 +95,7 @@ boundaries as fractional pixel coverage without changing the source geometry.
 
 The source version is pinned to Natural Earth repository revision
 `ca96624a56bd078437bca8184e78163e5039ad19`. These SHA-256 hashes are recorded
-in the RidgeCast source checkout's `resources/water/sources.json`:
+in the RidgeCast source checkout's `resources/sources/water_mask_sources.json`:
 
 | File | SHA-256 |
 | --- | --- |
@@ -108,7 +108,7 @@ in the RidgeCast source checkout's `resources/water/sources.json`:
 From the root of a RidgeCast source checkout, run
 `python tools/build_water_mask.py`. The script downloads its pinned inputs
 only when explicitly run and records the source and output hashes in
-`resources/water/sources.json`. Released application and documentation packages
+`resources/sources/water_mask_sources.json`. Released application and documentation packages
 contain the finished provenance; rebuilding requires the source checkout.
 
 The gzip payload starts with `RCWATER1`, then a little-endian `u32` polygon

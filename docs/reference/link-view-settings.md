@@ -1,6 +1,6 @@
 # Link View Settings
 
-Open **View → Links → Link View Settings…** to choose what calculated link
+In Advanced, open **View → Links → Link View Settings…** to choose what calculated link
 colors mean and which results to display. Only the active view starts expanded.
 Expand other sections to edit them, then press **Use this view** to switch the
 map. **Using this view** identifies the active section.
@@ -8,6 +8,11 @@ map. **Using this view** identifies the active section.
 The **Guide** button opens nonmodal help beside this window. Like other tool
 guides, it opens on request and has its own saved **Show guide when this tool
 opens** preference. The view settings themselves last for the application session.
+
+![Advanced Link View Settings with Connectivity Potential active, showing relative colors, hop retention, the minimum-potential filter, and example scores.](../screenshots/tools/link-view-settings.png)
+
+The demonstration places proposed sites at real mountaintops along the I-5
+corridor. The saved link values and their colors are illustrative.
 
 ## Choose the question
 
@@ -62,6 +67,21 @@ color meaning across groups. Color examples use the same scale as the map;
 their drawn lengths are swatches, not geographic distances. With no qualifying
 real links, relative-color samples use Low. **Reset this mode** restores only that section.
 Selected-node links keep their view color and draw wider, above unrelated links.
+
+Fortuity and Connectivity Potential use a seat-shaped cubic color scale for
+both fixed and relative coloring. Before the Low-Middle-High palette is applied,
+the position `t` on the scale (0 to 1) is reshaped:
+
+```text
+t' = 0.5 + 0.5 × (t − 0.5) + 2 × (t − 0.5)³
+```
+
+`t = 0`, `0.5`, and `1` are unchanged, so Low, Middle, and High still mark the
+bottom, midpoint, and top of the scale. The curve is shallowest at Middle and
+steepest at Low and High, where colors change four times as fast as at Middle
+(slope 2 versus 0.5, against 1 for a straight line). Small differences between
+scores therefore show up most near the two ends. For example, `t = 0.25` takes its color from the palette at
+`t' = 0.344`, and `t = 0.75` from `t' = 0.656`.
 
 ## Fade Margin
 
@@ -135,7 +155,8 @@ F               = distance_credit × margin_credit
 ```
 
 Use the same distance units for `d` and `D`; use dB for `m` and `M`. Fixed colors
-use `t = F`. Relative colors stretch the displayed scores instead.
+feed `F` into the color curve directly. Relative colors first normalize `F` across
+the displayed score range.
 
 These are raw scores; display filters can hide a row. In particular, the
 zero-margin example is visible only when the global minimum also allows 0 dB.

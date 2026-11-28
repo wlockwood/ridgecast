@@ -80,9 +80,9 @@ Recent sampled tile colors survive panning and zooming within the existing
 tiles recolors them without sampling again. Source/style changes still invalidate
 content, and viewport changes still cancel obsolete jobs. See [Map views](map-views.md).
 
-The **2026-10-13 release-build** probe used 36 adjacent zoom-15 tiles near
-47.37°N, 122.03°W, a synthetic decoded local DEM and land-cover data, and five
-warm trials per worker count. Medians on this computer were:
+The **2026-10-13 release-build** probe used 36 adjacent zoom-15 tiles, a
+synthetic decoded local DEM, land-cover data, and five warm trials per worker
+count. Medians on this computer were:
 
 | Scope | Original two-worker path | Updated ten-worker path |
 | --- | ---: | ---: |
@@ -336,18 +336,20 @@ elevation tolerance. Encoded obstacle heights used for clutter must also remain
 consistent. Failed or unsupported device work falls back to CPU. On this machine
 the finishing stage was too small to offset transfers and required CPU replay.
 
-To supply calibration, open **Settings → Performance & Calibration**, select
-**LiDAR preparation**, keep **CPU** selected, include **GPU** when available,
+To supply calibration, open **Settings → Performance & Calibration…** from an
+Advanced **Top Menu Bar**, select **LiDAR preparation**, keep **CPU** selected,
+include **GPU** when available,
 and start the benchmark after other calculations finish. Successful benchmark
 records feed automatic selection for matching production builds; ordinary
 calculations do not automatically run this comparison experiment. **Stages and
 storage details** shows measured scopes and unavailable reasons, while LiDAR
 build progress identifies the active backend/stage when available.
 
-Automatic GPU use requires at least five matching complete paired trials and a
-15% conservative advantage, comparing the fastest CPU time with the slowest GPU
-time. Hardware, build, worker allowance, grid, return density, execution slots
-and storage scope must match. RidgeCast checks these scopes automatically: build
+Automatic GPU use requires a qualifying CPU baseline and at least five
+matching complete paired trials. The fastest matching warm CPU time divided by
+the slowest GPU time in those trials must be at least 1.15. Hardware, build,
+worker allowance, grid, return density, execution slots and storage scope must
+match. RidgeCast checks these scopes automatically: build
 means executable identity; grid includes dimensions and cell spacing; return
 density uses supported sparse/dense classes based on accepted return counts.
 The current probes cover square 256/1024/2048 grids at 0.9144 m spacing. Other
@@ -399,8 +401,10 @@ additional measured propagation speedups.
 
 ### Calibrate complete workloads and explain benchmark blockers
 
-**Settings → Performance & Calibration** is also reachable through the benchmark
-actions in Tools, Coverage and Site Finder. Active link, Coverage or Site Finder
+An Advanced **Top Menu Bar** provides **Settings → Performance & Calibration…**
+and **Tools → Benchmark this computer…**. The Advanced **Coverage Panel** has
+**Benchmark…** in the estimate row, and the open Site Finder window has
+**Benchmark this computer…** in its footer. Active link, Coverage or Site Finder
 calculations block calibration; the dialog names the blocker and offers enabled
 navigation to its progress. This avoids timing competing application work while
 leaving the user a useful action.
@@ -424,12 +428,12 @@ Saved benchmark results live in `performance-calibration.json` in the per-user
 configuration directory, written atomically. It is a version 1 envelope around
 two lists:
 
-- `measurements` — propagation calibrations, one per (machine, backend, work
+- `measurements` - propagation calibrations, one per (machine, backend, work
   family, fixture version, propagation settings). A work family is Coverage ·
   Vertex Grid, Coverage · Radial Sweep, or Site Finder (complete 360-ray,
   64-point candidates). Coverage units and Site Finder candidates are never
   interchangeable.
-- `lidar_measurements` — LiDAR probes (below).
+- `lidar_measurements` - LiDAR probes (below).
 
 Limits: the file must be 1 MiB or smaller, with at most 128 propagation
 measurements and 64 LiDAR probes; a larger or newer-version file is rejected with
@@ -459,7 +463,7 @@ between the selected workloads.
 A probe is one measured workload class: grid side (256, 1024 or 2048 cells),
 spacing, sparse or dense returns, cohort of 1 or 6 jobs, one or two pipeline
 slots, worker count (1 to 64), GPU adapter name, storage identity, warm or
-first-use, compiler version (currently 1) and fixture version (currently 3). It
+first-use, compiler version (currently 2) and fixture version (currently 3). It
 holds up to 15 trials; each must have been correctness-verified against the CPU
 reference and have finite, positive times. Quick runs gather 5 warm trials per
 probe and Extended runs 7.
@@ -479,8 +483,8 @@ utilisation heuristic:
    it, the decision is `InsufficientEvidence` and the allowance is used.
 3. The **GPU choice** also needs the work's adapter to match, the probe's warm
    state to match whether the device is ready, at least 5 trials that all have a
-   GPU time, and **fastest CPU time over slowest GPU time of at least 1.15** (a
-   15% margin). The fastest CPU time is taken from every matching warm probe,
+   GPU time, and **fastest CPU time over slowest GPU time of at least 1.15**.
+   The fastest CPU time is taken from every matching warm probe,
    even one with fewer than 5 trials, so partial observations can veto a GPU
    gain. If several GPU probes qualify, the one with the lowest median GPU time
    wins. No adapter gives `DeviceUnavailable`.

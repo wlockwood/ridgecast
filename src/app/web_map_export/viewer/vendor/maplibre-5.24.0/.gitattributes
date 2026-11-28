@@ -1,0 +1,4 @@
+# Preserve the upstream artifact checksums on Windows and Unix.
+maplibre-gl.js -text
+maplibre-gl.css -text
+LICENSE.txt -text

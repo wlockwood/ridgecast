@@ -1,0 +1,60 @@
+{
+  "id": "places-us-pnw",
+  "version": "1.0.0",
+  "schemaVersion": 1,
+  "language": "en",
+  "description": "Pacific Northwest place aliases. Each applies only when the label's region is declared to match; no alias is inferred from airport codes.",
+  "sourceRefs": [
+    "maintainer-approved-pnw-aliases"
+  ],
+  "entries": [
+    {
+      "id": "place.us-or.portland",
+      "match": [
+        "portland"
+      ],
+      "forms": [
+        "PDX"
+      ],
+      "kind": "place",
+      "tier": 3,
+      "priority": 100,
+      "requires": {
+        "language": "en",
+        "country": "US",
+        "admin1": "OR"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Portland, Oregon",
+      "sourceRefs": [
+        "maintainer-approved-pnw-aliases"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "place.us-wa.olympia",
+      "match": [
+        "olympia"
+      ],
+      "forms": [
+        "Oly"
+      ],
+      "kind": "place",
+      "tier": 3,
+      "priority": 100,
+      "requires": {
+        "language": "en",
+        "country": "US",
+        "admin1": "WA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Olympia, Washington",
+      "sourceRefs": [
+        "maintainer-approved-pnw-aliases"
+      ],
+      "status": "approved"
+    }
+  ]
+}

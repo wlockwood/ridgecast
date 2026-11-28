@@ -1,0 +1,20 @@
+{
+  "name": "ridgecast-online-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test",
+    "dev": "wrangler dev",
+    "migrate:local": "wrangler d1 migrations apply DB --local"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261123.1-beta",
+    "typescript": "5.9.3",
+    "wrangler": "4.168.0"
+  }
+}

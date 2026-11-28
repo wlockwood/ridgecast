@@ -1,0 +1,73 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ridgecast-online",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-23",
+  "workers_dev": false,
+  "preview_urls": false,
+  "dev": { "ip": "127.0.0.1", "port": 8787 },
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "vars": {
+    "RIDGECAST_PUBLIC_ORIGIN": "http://127.0.0.1:8787",
+    "RIDGECAST_MAINTENANCE": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ridgecast-online-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "env": {
+    "staging": {
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "RIDGECAST_PUBLIC_ORIGIN": "https://ridgecast-online-staging.example.workers.dev",
+        "RIDGECAST_MAINTENANCE": "false"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "ridgecast-online-staging",
+          // Replace with the staging database UUID.
+          "database_id": "00000000-0000-0000-0000-000000000001",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "secrets": {
+        "required": ["RIDGECAST_PUBLISHER_TOKEN_SHA256", "RIDGECAST_INVITE_HMAC_KEY"]
+      },
+      "ratelimits": [
+        { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }
+      ],
+      "triggers": { "crons": ["15 * * * *"] }
+    },
+    "production": {
+      "workers_dev": false,
+      "preview_urls": false,
+      // Add the chosen Custom Domain to routes, or enable workers_dev.
+      "vars": {
+        "RIDGECAST_PUBLIC_ORIGIN": "https://networks.example.org",
+        "RIDGECAST_MAINTENANCE": "false"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "ridgecast-online-production",
+          // Replace with the production database UUID.
+          "database_id": "00000000-0000-0000-0000-000000000002",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "secrets": {
+        "required": ["RIDGECAST_PUBLISHER_TOKEN_SHA256", "RIDGECAST_INVITE_HMAC_KEY"]
+      },
+      "ratelimits": [
+        { "name": "RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }
+      ],
+      "triggers": { "crons": ["15 * * * *"] }
+    }
+  }
+}

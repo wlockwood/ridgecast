@@ -1,0 +1,206 @@
+{
+  "id": "radio-en",
+  "version": "1.0.0",
+  "schemaVersion": 1,
+  "language": "en",
+  "description": "Radio and facility conventions. 'Alt' is preserved exactly. 'Station' is Stn (RidgeCast's existing convention), not the postal STA.",
+  "sourceRefs": [
+    "maintainer-requirements",
+    "ridgecast-legacy-shortname"
+  ],
+  "entries": [
+    {
+      "id": "radio.en.alt",
+      "match": [
+        "alt"
+      ],
+      "forms": [],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": true,
+      "allowMechanical": false,
+      "exact": true,
+      "sourceRefs": [
+        "maintainer-requirements"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "radio.en.repeater",
+      "match": [
+        "repeater"
+      ],
+      "forms": [
+        "Rpt"
+      ],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "removableWhen": [
+        "device-type:repeater"
+      ],
+      "sourceRefs": [
+        "maintainer-requirements",
+        "ridgecast-legacy-shortname"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "radio.en.tower",
+      "match": [
+        "tower"
+      ],
+      "forms": [
+        "Twr"
+      ],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "ridgecast-legacy-shortname"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "radio.en.station",
+      "match": [
+        "station"
+      ],
+      "forms": [
+        "Stn"
+      ],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "ridgecast-legacy-shortname"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "radio.en.headquarters",
+      "match": [
+        "headquarters"
+      ],
+      "forms": [
+        "HQ"
+      ],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "ridgecast-legacy-shortname"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "radio.en.command",
+      "match": [
+        "command"
+      ],
+      "forms": [
+        "Cmd"
+      ],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "ridgecast-legacy-shortname"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "radio.en.center",
+      "match": [
+        "center"
+      ],
+      "forms": [
+        "Ctr"
+      ],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "ridgecast-legacy-shortname",
+        "usps-pub28-c1"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "radio.en.communication",
+      "match": [
+        "communication"
+      ],
+      "forms": [
+        "Comm"
+      ],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "ridgecast-legacy-shortname"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "radio.en.building",
+      "match": [
+        "building"
+      ],
+      "forms": [
+        "Bldg"
+      ],
+      "kind": "radio",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "language": "en"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "sourceRefs": [
+        "ridgecast-legacy-shortname"
+      ],
+      "status": "approved"
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+name: Release v2
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable version tag already pushed to main
+        required: true
+        type: string
+      title:
+        description: Descriptive release title (3–6 words)
+        required: true
+        type: string
+      commit:
+        description: Exact commit SHA targeted by the tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ridgecast-release-v2
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+  RELEASE_COMMIT: ${{ inputs.commit }}
+  RELEASE_TITLE: ${{ inputs.title }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  build:
+    if: github.repository == 'wlockwood/ridgecast' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      manifest-sha256: ${{ steps.bundle.outputs.manifest-sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate source identity
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '^v\d+\.\d+\.\d+$' -or $env:RELEASE_COMMIT -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid release input.' }
+          if ($env:RELEASE_TITLE.Length -gt 120 -or $env:RELEASE_TITLE -match '[\p{C}]' -or $env:RELEASE_TITLE -notmatch '^\S+(?: +\S+){2,5}$') { throw 'Release title must contain 3–6 words on one line, at most 120 characters.' }
+          $headSha = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the checkout commit.' }
+          $tagSha = git rev-parse "refs/tags/$env:RELEASE_TAG"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the stable release tag.' }
+          if ($headSha -cne $env:RELEASE_COMMIT -or $tagSha -cne $headSha) { throw 'Workflow commit, release tag, and requested commit must match.' }
+      - name: Install Rust linting and formatting tools
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default stable
+      - name: Verify the committed candidate and release guards
+        shell: pwsh
+        run: |
+          ./packaging/windows/Test-RidgeCastReleaseCandidate.ps1 -Commit $env:RELEASE_COMMIT -Tag $env:RELEASE_TAG -RequireReleaseNotes -CheckoutDirectory "$env:RUNNER_TEMP/ridgecast-source"
+          ./packaging/windows/tests/Test-PipelineV2.ps1
+          ./packaging/windows/tests/Test-PublishRidgeCastRelease.ps1
+          ./packaging/windows/tests/Test-SourcePublication.ps1
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --version=6.7.3 --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and package release
+        shell: pwsh
+        run: |
+          $source = "$env:RUNNER_TEMP/ridgecast-source"
+          $env:CARGO_TARGET_DIR = "$source/target"
+          & "$source/packaging/windows/Publish-RidgeCastRelease.ps1" -Tag $env:RELEASE_TAG -SkipPublish -IncludeInstaller -OutputDirectory "$env:RUNNER_TEMP/package"
+          $changes = @(git -C $source status --porcelain --untracked-files=all --ignore-submodules=none)
+          if ($LASTEXITCODE -ne 0 -or $changes.Count) { throw 'Release checkout changed during packaging.' }
+      - name: Prepare verified release bundle
+        id: bundle
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP/package"
+          $bundle = "$env:RUNNER_TEMP/release-bundle"
+          New-Item -ItemType Directory -Path $bundle | Out-Null
+          $windows = "RidgeCast-$env:RELEASE_TAG-windows-x64"
+          $packageAssets = @(
+            'RidgeCast/ridgecast.exe', 'RidgeCast/ridgecast-mcp.exe',
+            "$windows.zip", "$windows.zip.sha256", "RidgeCast-$env:RELEASE_TAG-documentation.zip",
+            "$windows-setup.exe", "$windows-setup.exe.sha256"
+          )
+          foreach ($asset in $packageAssets) {
+            $file = Get-Item -LiteralPath "$dir/$asset"
+            if ($file.PSIsContainer -or $file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Expected a release asset file: $asset" }
+            Copy-Item -LiteralPath $file.FullName -Destination $bundle
+          }
+          $version = $env:RELEASE_TAG.Substring(1)
+          $canonicalNotes = "$env:RUNNER_TEMP/ridgecast-source/docs/releases/$version.md"
+          $docsUrl = "https://github.com/$env:GH_REPO/blob/$env:RELEASE_COMMIT/docs/"
+          $body = (Get-Content -LiteralPath $canonicalNotes -Raw) -replace '(?m)\A# [^\r\n]+\r?\n\r?\n', ''
+          Set-Content -LiteralPath "$bundle/release-notes.md" -Value ($body -replace '\]\(\.\./', "]($docsUrl") -Encoding utf8NoBOM
+          $hashes = [ordered]@{}
+          foreach ($file in Get-ChildItem -LiteralPath $bundle -File) {
+            $hashes[$file.Name] = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash
+          }
+          $manifest = "$bundle/release-bundle.json"
+          @{ tag = $env:RELEASE_TAG; commit = $env:RELEASE_COMMIT; sha256 = $hashes } | ConvertTo-Json | Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
+          "manifest-sha256=$((Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash)" >> $env:GITHUB_OUTPUT
+      - name: Preserve release bundle
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-${{ inputs.tag }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-bundle
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Require the exact artifact ID
+        shell: pwsh
+        env:
+          RELEASE_ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+        run: |
+          if ($env:RELEASE_ARTIFACT_ID -cnotmatch '^[1-9][0-9]*$') { throw 'Missing release bundle artifact ID.' }
+      - name: Download this run's release bundle
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          path: ${{ runner.temp }}/release-bundle
+      - name: Verify bundle and publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest-sha256 }}
+        run: |
+          $dir = "$env:RUNNER_TEMP/release-bundle"
+          $windows = "RidgeCast-$env:RELEASE_TAG-windows-x64"
+          $assets = @('ridgecast.exe', 'ridgecast-mcp.exe', "$windows.zip", "$windows.zip.sha256", "RidgeCast-$env:RELEASE_TAG-documentation.zip", "$windows-setup.exe", "$windows-setup.exe.sha256")
+          $expected = $assets + 'release-notes.md'
+          $files = @(Get-ChildItem -LiteralPath $dir -Force)
+          if (Compare-Object ($expected + 'release-bundle.json') @($files | ForEach-Object Name) -CaseSensitive) { throw 'Unexpected release bundle contents.' }
+          foreach ($file in $files) {
+            if ($file.PSIsContainer -or $file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Release bundle contains a directory or link.' }
+          }
+          $manifestPath = "$dir/release-bundle.json"
+          if ($env:MANIFEST_SHA256 -cnotmatch '^[A-F0-9]{64}$' -or (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash -cne $env:MANIFEST_SHA256) { throw 'Release bundle manifest did not match the build.' }
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
+          if ($manifest.tag -cne $env:RELEASE_TAG -or $manifest.commit -cne $env:RELEASE_COMMIT) { throw 'Release bundle is for another tag or commit.' }
+          if (Compare-Object $expected @($manifest.sha256.Keys) -CaseSensitive) { throw 'Unexpected release bundle checksums.' }
+          foreach ($file in $files) {
+            if ($file.Name -cne 'release-bundle.json' -and (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -cne $manifest.sha256[$file.Name]) { throw "Release bundle digest mismatch: $($file.Name)" }
+          }
+          $tagCommit = gh api "repos/$env:GH_REPO/git/ref/tags/$env:RELEASE_TAG" --jq '.object.sha'
+          if ($LASTEXITCODE -ne 0 -or $tagCommit -cne $env:RELEASE_COMMIT) { throw 'The live release tag changed after validation.' }
+          $assetPaths = @($assets | ForEach-Object { Join-Path $dir $_ })
+          gh release create $env:RELEASE_TAG @assetPaths --verify-tag --draft --title "$env:RELEASE_TAG — $env:RELEASE_TITLE" --notes-file "$dir/release-notes.md"
+          if ($LASTEXITCODE -ne 0) { throw 'Release draft creation failed; inspect GitHub before retrying.' }
+          $tagCommit = gh api "repos/$env:GH_REPO/git/ref/tags/$env:RELEASE_TAG" --jq '.object.sha'
+          if ($LASTEXITCODE -ne 0 -or $tagCommit -cne $env:RELEASE_COMMIT) { throw 'The live release tag changed during upload. Inspect the draft before promoting it.' }
+          gh release edit $env:RELEASE_TAG --verify-tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed; inspect the draft and retained artifact.' }
+
+  website:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch website rebuild
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run website.yml --ref main
+          if ($LASTEXITCODE -ne 0) { throw 'Release is published, but website dispatch failed. Run the Website workflow manually on main.' }
+          Write-Host 'Website workflow dispatched; inspect its result in Actions.'

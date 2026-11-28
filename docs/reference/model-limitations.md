@@ -9,7 +9,8 @@ review, frequency coordination, or safety analysis.
 - ITM defaults to the historical typical-ground, continental-temperate,
   vertical, 50/50 preset. Advanced settings change environment and statistical
   loss percentiles, not observed availability. Nonlegacy inputs use CPU and
-  bypass unproven optimistic pruning.
+  bypass fast free-space reachability pruning (the optimization that skips
+  obviously unreachable links from free-space path loss alone when its bounds are verified).
 - The native terrain-diffraction path is P.1812-inspired, not a complete P.1812
   implementation. It omits clutter loss, complete delta-Bullington diffraction,
   troposcatter, anomalous propagation, and variability.
@@ -40,7 +41,10 @@ review, frequency coordination, or safety analysis.
   Missing settlement footprints can omit residents; national adjustments and
   ~100 m cells do not establish local accuracy or reflect changes since 2020.
 - NLCD and population are proxies for how built up a site is, not measurements of
-  what is transmitting there. They drive all three noise mechanisms.
+  what is transmitting there. They drive all three modeled ambient-noise
+  mechanisms: incidental man-made noise (ITU-R P.372 / Hagn), shared-band
+  traffic occupancy on shared frequencies, and adjacent-band receiver
+  desensitization (blocking).
 - On shared bands (902–928, 863–870, 433 MHz), the in-band traffic term is the
   largest contributor and the least defensible: it is a seed level scaled by
   development density, with no survey behind it. It cannot see one busy gateway
@@ -49,11 +53,13 @@ review, frequency coordination, or safety analysis.
   unfiltered receiver front end. RidgeCast cannot see your hardware; a filtered
   module deserves far less. Set it to 0 in **Settings → Ambient Noise Settings** if that is your case.
 - Named co-channel sources can be evaluated in an explicit bounded
-  [interference scenario](interference-scenarios.md), with selected-background
-  policy to avoid double counting measurements. Adjacent-channel interference,
+  [interference scenario](interference-scenarios.md), using a background-accounting
+  policy (choosing whether the baseline noise floor already includes those transmitters,
+  explicitly excludes them, or drops the shared-band traffic prior to avoid
+  double-counting measurements). Adjacent-channel interference,
   receiver capture, overload and intermodulation remain unmodeled.
-- Below 30 MHz, the displayed man-made-noise term is incomplete until
-  atmospheric noise is modeled. The optional pinned P.372 component covers
+- Below 30 MHz, the total ambient noise figure is incomplete because the default
+  view shows only man-made noise without atmospheric noise. The optional pinned P.372 component covers
   20–30 MHz, requires month/time/location and omits galactic noise and ionospheric
   propagation. Prefer compatible field measurements where they
   are available.

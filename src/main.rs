@@ -1,0 +1,85 @@
+//! Native application entry point.
+//!
+//! The application itself lives in the `ridgecast` library so that automation
+//! clients can link the engine without the event loop; see `src/lib.rs`.
+
+fn main() {
+    // The `--rollback-verified-update` and `--apply-verified-update` modes are internal: the
+    // updater launches a copy of the executable from outside the install directory (Windows
+    // locks a running exe) to replace the installed files. They are absent from `--help`, and
+    // they run before `startup_guard` because they must work while an update is half-applied.
+    if std::env::args().nth(1).as_deref() == Some("--rollback-update") {
+        if let Err(error) = ridgecast::update::launch_rollback() {
+            eprintln!("Cannot start rollback: {error}");
+            std::process::exit(1)
+        }
+        return;
+    }
+    if std::env::args().nth(1).as_deref() == Some("--rollback-verified-update") {
+        let path = std::env::args_os().nth(2);
+        let outcome = path
+            .as_ref()
+            .ok_or("Missing installation directory.".to_string())
+            .and_then(|path| ridgecast::update::rollback_helper(std::path::Path::new(path)));
+        if let Some(path) = &path {
+            ridgecast::update::record_helper_outcome(std::path::Path::new(path), &outcome);
+        }
+        if let Err(error) = outcome {
+            eprintln!("Rollback failed: {error}");
+            std::process::exit(1)
+        }
+        return;
+    }
+    if std::env::args().nth(1).as_deref() == Some("--apply-verified-update") {
+        let arguments: Vec<_> = std::env::args_os().skip(2).collect();
+        let outcome = match arguments.as_slice() {
+            [installation, staging] => ridgecast::update::apply_helper(
+                std::path::Path::new(installation),
+                std::path::Path::new(staging),
+            ),
+            _ => Err("Update helper requires installation and staging directories.".into()),
+        };
+        if let Some(installation) = arguments.first() {
+            ridgecast::update::record_helper_outcome(std::path::Path::new(installation), &outcome);
+        }
+        if let Err(error) = outcome {
+            eprintln!("Update failed: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    match std::env::args().nth(1).as_deref() {
+        Some("--version" | "-V") => {
+            println!("RidgeCast {}", ridgecast::version::short());
+            return;
+        }
+        Some("--help" | "-h") => {
+            println!(
+                "RidgeCast desktop radio network planner\n\nUsage: ridgecast [--help | --version | --rollback-update]\n\nLaunch without arguments to open the desktop. Use ridgecast-mcp for headless automation. --rollback-update waits for desktop/MCP shutdown then restores the last journaled update."
+            );
+            return;
+        }
+        _ => {}
+    }
+    if let Err(error) = ridgecast::update::startup_guard() {
+        eprintln!("Cannot start RidgeCast: {error}");
+        std::process::exit(1);
+    }
+    if let Err(error) = ridgecast::installed_layout::prepare_workspace() {
+        eprintln!("Cannot prepare the installed workspace: {error}");
+        std::process::exit(1);
+    }
+    if let Err(error) = ridgecast::run_desktop() {
+        eprintln!(
+            "Failed to initialize the graphical user interface: {}",
+            error
+        );
+        eprintln!(
+            "This application requires a desktop environment (X11 or Wayland on Linux, Windows, or macOS)."
+        );
+        eprintln!(
+            "If you are running in a headless environment (like a remote dev container or SSH session), a GUI cannot be displayed."
+        );
+        std::process::exit(1);
+    }
+}

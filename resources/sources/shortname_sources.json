@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "usps-pub28-c1",
+      "title": "USPS Publication 28, Appendix C1: Street Suffix Abbreviations",
+      "url": "https://pe.usps.com/text/pub28/28apc_002.htm",
+      "retrieved": "2026-10-04",
+      "license": "U.S. Postal Service publication. Only the factual word-to-abbreviation pairs are used, restated in label casing; no text or table layout is copied.",
+      "redistribution": "Facts-only restatement. Maintainer to confirm USPS reuse terms before a release.",
+      "linguisticApproval": "Draft selection by Claude on 2026-10-04: recognizable natural-feature and street forms only; ambiguous forms (Is, Pr, Hl, Cv) left out. Pending maintainer review.",
+      "notes": "Station is deliberately not taken from this table (postal STA); radio-en keeps RidgeCast's Stn."
+    },
+    {
+      "id": "usps-pub28-b",
+      "title": "USPS Publication 28, Appendix B: State and Possession Abbreviations; Geographic Directionals",
+      "url": "https://pe.usps.com/text/pub28/28apb.htm",
+      "retrieved": "2026-10-04",
+      "license": "U.S. Postal Service publication. Only factual name-to-code pairs are used.",
+      "redistribution": "Facts-only restatement. Maintainer to confirm USPS reuse terms before a release.",
+      "linguisticApproval": "Complete state, DC and possession list plus the eight directionals, transcribed on 2026-10-04 and checked by test. Military 'state' codes are omitted.",
+      "notes": "State codes apply only to caller-qualified administrative spans."
+    },
+    {
+      "id": "ridgecast-legacy-shortname",
+      "title": "RidgeCast built-in shortname abbreviations before October 2026",
+      "license": "GPL-3.0-only",
+      "redistribution": "First-party.",
+      "linguisticApproval": "Existing product convention carried forward.",
+      "notes": "Formerly the lookup_abbrev table in src/graph/models.rs."
+    },
+    {
+      "id": "maintainer-requirements",
+      "title": "RidgeCast shortname requirements",
+      "license": "GPL-3.0-only",
+      "redistribution": "First-party.",
+      "linguisticApproval": "Specified by the maintainer: Repeater is Rpt; Alt is preserved exactly."
+    },
+    {
+      "id": "maintainer-approved-pnw-aliases",
+      "title": "Maintainer-approved Pacific Northwest place aliases",
+      "license": "GPL-3.0-only",
+      "redistribution": "First-party.",
+      "linguisticApproval": "Approved by the maintainer in the shortener plan: Portland is PDX (Oregon only), Olympia is Oly (Washington only).",
+      "notes": "Not derived from airport records."
+    },
+    {
+      "id": "ridgecast-user-override",
+      "title": "A user's own dictionary override",
+      "license": "Supplied by the user at run time.",
+      "redistribution": "Not shipped.",
+      "linguisticApproval": "The user's choice."
+    }
+  ]
+}

@@ -14,7 +14,7 @@ Finder inverts that: it takes an area and asks **which location in it would make
 the best site**.
 
 That inversion is expensive. Coverage evaluates one node against many points.
-Site Finder evaluates *many candidate nodes* against many points each — every
+Site Finder evaluates *many candidate nodes* against many points each - every
 hexagonal cell in the visible map becomes a hypothetical transmitter, and each
 one gets a full radial scan of its own.
 
@@ -34,7 +34,8 @@ replace either endpoint. Geographic antenna bearings stay fixed during the
 sweep, and vertical response uses each modeled ray's geometric elevation.
 Height, EIRP, receive gain/loss, operating threshold, noise figure, bandwidth,
 and propagation settings are captured at scan start and reused by refinements.
-New settings use a Basic transmitter and the built-in Pocket Node receiver at
+New settings use **Basic - Single-Story** as the transmitter and the built-in
+**Pocket Node** as the receiver (**Basic TX / Pocket RX**) at
 62.5 kHz; legacy saved inputs retain their original values. Unsupported inputs
 disable Fast with an explanation. **Full quality (CPU)** retains the selected
 propagation model, including full ITM, for every candidate. **Fast (CPU + GPUs)**
@@ -48,7 +49,7 @@ For every candidate cell, Site Finder:
 
 1. Places a hypothetical transmitter somewhere in that cell (§3 decides where).
 2. Casts **360 rays** outward, one per degree, out to the configured range.
-3. Generates a terrain profile along each ray — **64 points**, so 63 evaluated
+3. Generates a terrain profile along each ray - **64 points**, so 63 evaluated
    sample points per ray, evenly spaced from the site out to the range limit.
    Each of those sample points is treated as a hypothetical **receiver**.
 4. Computes path loss to each sample point, adds any clutter penalty, and turns
@@ -58,8 +59,8 @@ For every candidate cell, Site Finder:
    candidate site's environmental noise (§2 below).
 5. Grades every sample point against the fade-margin bands and accumulates.
 
-> **SNR and fade margin are the same number.** RidgeCast uses both names — "SNR"
-> for what it is, "fade margin" for what it is for — and the bands in **Settings
+> **SNR and fade margin are the same number.** RidgeCast uses both names - "SNR"
+> for what it is, "fade margin" for what it is for - and the bands in **Settings
 > → Fade Margin Settings** are thresholds on it, in dB. See **[From transmit
 > power to fade margin](link-budget-and-noise.md)** for where the number comes
 > from.
@@ -79,7 +80,7 @@ and coverage.
 - **Water coverage is discounted by default.** To keep large bodies of water
   (oceans, lakes) from artificially dominating terrestrial candidate rankings,
   water cells contribute a fraction (default 10% / 0.1×) of normal points. This
-  weight is adjustable via the **Water Area Value** slider in the Site Finder
+  weight is adjustable via the **Water coverage value** slider in the Site Finder
   window. Water is detected via NLCD `Open Water` (class 11), with a sea-level
   elevation fallback (≤ 0 m) when land cover is unavailable.
   This NLCD source covers the contiguous United States; registered WorldCover
@@ -88,11 +89,11 @@ and coverage.
   above sea level. Regional polygon outlines used for display and placement
   eligibility do not replace this RF scoring classification; review water-heavy
   rankings accordingly.
-- **Grade by Population.** When enabled in Site Finder, scores use sampled
+- **Population objective.** When **Population** is selected in Site Finder, scores use sampled
   WorldPop population values. These are ranking values, not counts of distinct
   people served. Site Finder reports raster availability and offers
   **Load / Retry Population Data** by country code. Missing data is not evidence
-  of zero population; see the [loading workflow](../how-to/find-and-validate-a-site.md#grade-by-population).
+  of zero population; see the [loading workflow](../how-to/find-and-validate-a-site.md#population-objective).
   **View → Node Colors → Site Score (Population Weighted)** separately colors existing nodes.
 
 Fully water placement is excluded by default for new scans, independently of
@@ -121,7 +122,7 @@ around:
 
 - **The score is bounded.** 360 rays × 63 points = 22,680 sample points, so the
   maximum possible score is 22,680 (everything Good) and the minimum is −2,268
-  (everything None). These bounds apply only with **Grade by Population** off.
+  (everything None). These bounds apply only with the **Geographic coverage** objective.
   Population-graded scores use sampled people-per-pixel values and cannot be
   compared numerically with ungraded scores; neither is a count of distinct
   people served.
@@ -133,8 +134,8 @@ around:
   worth one "good" one.** The weights are a stated editorial choice about what
   makes a site valuable, not a physical quantity.
 
-The result is also reported as four raw counts — Good / Fair / Marginal / None
-sample points — alongside the composite. Those counts are what to read when you
+The result is also reported as four raw counts - Good / Fair / Marginal / None
+sample points - alongside the composite. Those counts are what to read when you
 want to know *why* one site beat another.
 
 ### Water bodies and coastline attenuation
@@ -143,10 +144,10 @@ Sites overlooking large bodies of water (oceans, large lakes) can score deceptiv
 high due to unobstructed line of sight, even when no users exist out on open water.
 Site Finder addresses this in two ways:
 
-- **Water Area Value floor** (default 10%): Covered water samples receive a fractional
+- **Water coverage value floor** (default 10%): Covered water samples receive a fractional
   weight instead of the full 1.0 land weight. At 0%, water contributes no positive score;
   at 100%, water is treated identically to land.
-- **Coastline Distance Attenuation** (default enabled, 3.0 km falloff): Rather than a
+- **Shoreline weighting** (default enabled, 3.0 km falloff): Rather than a
   flat discount across all water, nearshore waters (harbors, bays, coastal waterways)
   retain near-full value, while open ocean coverage decays exponentially toward the
   floor:
@@ -181,24 +182,24 @@ However, candidate site locations themselves often differ wildly in ambient RF n
 a rooftop in a noisy downtown commercial district faces a much higher noise floor
 than an equivalent tower on a quiet forested ridgeline.
 
-To account for this, Site Finder provides the **Factor in Environmental Noise** toggle:
+To account for this, Site Finder provides the **Environmental noise** toggle under **Advanced scan options**:
 
 - **Off (default)**: every candidate is scored against the selected receiver
   threshold, −100 dBm in the legacy preset.
-- **On**: each candidate cell is sampled once — land cover (NLCD) over the
+- **On**: each candidate cell is sampled once - land cover (NLCD) over the
   configured local circle and context ring, population density (WorldPop) over the
-  local circle — and the site's external man-made noise power ($F_{am}$) is computed
+  local circle - and the site's external man-made noise power ($F_{am}$) is computed
   from ITU-R P.372 / Hagn/NTIA. The **penalty** that noise imposes on a real
   receiver, using the selected bandwidth and noise figure, is then added to that
   baseline. Candidates in noisy or densely
   populated areas end up with a higher floor, so signals must be stronger to reach
   the Good/Fair/Marginal thresholds, and quiet terrain is favoured.
 
-Both the sweep and the per-node scores in the node inspector use the same noise
-sampler. Their scores can differ because node-specific radio settings and
+Both the sweep and per-node scores in the map's Site Score tooltips use the
+same noise sampler. Their scores can differ because node-specific radio settings and
 sampling geometry differ from the candidate scan. The settings
-under **Ambient Noise** in the network configuration — sampling radii, land-cover
-weights, the population blend and reference density — apply here too.
+under **Ambient Noise** in the network configuration - sampling radii, land-cover
+weights, the population blend and reference density - apply here too.
 
 The optional [P.372 atmospheric component](../reference/scientific-models.md)
 changes this sampling policy: noise is evaluated at each actual receiving point
@@ -208,20 +209,20 @@ coverage; the verified atmospheric range is 20–30 MHz. Leaving it disabled ret
 the candidate-origin proxy and historical defaults.
 
 **Three mechanisms, not one.** Unintentional noise (ignition, power lines,
-switching supplies) fades to near-nothing by 900 MHz. On a shared band —
-902–928 MHz, 863–870 MHz, 433 MHz — two others take over: the in-band traffic of
+switching supplies) fades to near-nothing by 900 MHz. On a shared band -
+902–928 MHz, 863–870 MHz, 433 MHz - two others take over: the in-band traffic of
 every other radio around, and desensitization of a poorly filtered receiver by
 the high-power licensed services next door. Both track development density the
 same way land cover does, so one sampling pass drives all three.
 
 **The spread stays useful across bands.** Between a dense-urban and a forested
 candidate, the reference receiver's floor moves about 10.6 dB at 146 MHz and about
-9.0 dB at 915 MHz — different mechanisms doing the work, comparable result.
+9.0 dB at 915 MHz - different mechanisms doing the work, comparable result.
 Expect it to reorder a shortlist, not merely break ties. Turning it on makes a
 scan slower and may download land-cover and population tiles.
 
 **Ranking is sounder than the absolute number.** The in-band traffic figure is a
-seed calibrated to put dense urban near —111 dBm, not a measurement. Candidates
+seed calibrated to put dense urban near -111 dBm, not a measurement. Candidates
 are compared on equal terms, but do not read a candidate's floor as what a
 receiver there would actually measure without checking it against one.
 
@@ -243,7 +244,7 @@ inside the cell the hypothetical antenna stands on:
 | **Highest Point on Land Cover** | the top of the tallest ground-plus-clutter in the cell |
 
 The last two model *"put the tower on the best spot in this cell"* rather than on
-an arbitrary point in it, which is usually the honest question — you are not
+an arbitrary point in it, which is usually the honest question - you are not
 going to build on the exact centroid.
 
 The non-center strategies sample a 5×5 grid across the cell, keeping only the
@@ -271,7 +272,7 @@ that mounting height is plausible.
 
 **Existing-coverage filtering** takes the coverage your network already provides
 and **skips every sample point already served** at or above a cutoff SNR. Skipped
-points contribute nothing at all — not the positive of being covered, not the
+points contribute nothing at all - not the positive of being covered, not the
 negative of being missed.
 
 The scan therefore ranks candidate sites by **what they would add**, not by their
@@ -308,7 +309,7 @@ size quadruples the cell count. **Recursive refinement** avoids paying it
 everywhere.
 
 After a pass, the **top ten cells by post-suppression score** are subdivided and
-rescanned at **half** the resolution. Ten, not a percentile and not a threshold —
+rescanned at **half** the resolution. Ten, not a percentile and not a threshold -
 and *post*-suppression deliberately, so the seeds are ten distinct local peaks
 rather than ten near-identical neighbours from the same plateau (§6).
 
@@ -317,7 +318,7 @@ six immediate neighbours. Together they cover the parent hexagon and extend
 slightly beyond its boundary.
 Adjacent parents overlap at their shared boundary children, which are
 deduplicated by grid coordinate. So each recursion level adds at most 70 cells,
-usually fewer — a bounded, cheap step regardless of how large the original scan
+usually fewer - a bounded, cheap step regardless of how large the original scan
 was.
 
 A coarse pass therefore finds the *region* and a fine pass finds the *knoll*
@@ -332,7 +333,7 @@ high-scoring cells that all see the same thing, and a top-ten list made of ten
 points along one ridge tells you nothing you did not already know.
 
 **Cluster suppression** fixes that. Every site keeps its raw score unless a
-higher-scoring site sits within the **cluster radius** — counted in hex steps at
+higher-scoring site sits within the **cluster radius** - counted in hex steps at
 that scan's own resolution, default 3. (Because recursion halves the resolution,
 "3 cells" is a different physical distance at each tier, which is why tiers are
 suppressed independently: hex adjacency only means something within one
@@ -354,7 +355,7 @@ final score = s · (1 − suppression)
 Three things fall out of that, and they are what you actually need:
 
 **Distance** eases the effect smoothly, from full strength at an adjacent cell to
-zero just past the radius. The smoothness matters — a hard cutoff would draw
+zero just past the radius. The smoothness matters - a hard cutoff would draw
 visible rings. Only the *strongest single* suppressor applies, which keeps the
 result continuous where two peaks' neighbourhoods meet.
 
@@ -369,7 +370,7 @@ interpolating linearly between the two ends:
   small the gap. Only each neighbourhood's single best cell keeps its score, so
   true peaks pop out of an otherwise uniform "goodish" plateau.
 - **At 0.75**, the default, a cell with a negligible gap is still suppressed to
-  about three-quarters of the winner-take-all amount — closer to the aggressive
+  about three-quarters of the winner-take-all amount - closer to the aggressive
   end than the number suggests.
 
 **Exact ties survive together** at any jealousy: neither is strictly better than
@@ -391,7 +392,7 @@ adjacency only means something within a single resolution.
 
 Site Finder offers two explicit quality modes:
 
-RidgeCast has an application-wide **propagation model** setting — **ITM**
+RidgeCast has an application-wide **propagation model** setting - **ITM**
 (Longley–Rice, the default) or **terrain diffraction (P.1812-inspired)**. That is
 the physics used to turn terrain into a path-loss number. Separately, Site Finder
 offers **Full quality (CPU)** and **Fast (CPU + GPUs)**.
@@ -415,13 +416,13 @@ available when that matters.
 ## 8. Making a scan finish
 
 Cost is driven almost entirely by **how many cells there are**, which grows
-linearly with the area scanned and quadratically as the resolution becomes finer
-— halving the cell size quadruples the count.
+linearly with the area scanned and quadratically as the resolution becomes finer -
+halving the cell size quadruples the count.
 
 Range behaves differently, and counter-intuitively. Because each ray always uses
 the same 64-point profile however far it reaches (§2), **doubling the range does
 not double the work per cell**. What it does do is spread the same 22,680 samples
-over four times the ground, and require terrain data over four times the area —
+over four times the ground, and require terrain data over four times the area -
 so a longer range costs mostly in *downloads* on a cold cache, and in accuracy,
 rather than in computation.
 
@@ -457,7 +458,7 @@ missing inputs still add work.
   by the square of the cell's average ground elevation in meters, where that
   average is the mean of the cell's center and its six corners, floored at 1 m so
   a sea-level cell cannot divide by zero. Dividing by height *squared* penalises
-  tall ground hard, which is the point — it surfaces modest hills that a raw
+  tall ground hard, which is the point - it surfaces modest hills that a raw
   ranking, which naturally favours mountains, would bury. It is shown on hover
   alongside the raw score and the average elevation it was computed from.
 - **Population grading** (optional) uses area-weighted density sums under Good
@@ -481,8 +482,8 @@ missing inputs still add work.
   actually reaches.
 - **It is comparative, not absolute.** A score of 8,000 means something relative
   to the other cells in the same scan and very little on its own.
-- **It ignores ambient noise unless you ask it not to** (§2). With **Factor in
-  Environmental Noise** off, urban and rural candidates of identical geometry score
+- **It ignores ambient noise unless you ask it not to** (§2). With **Environmental
+  noise** (under **Advanced scan options**) off, urban and rural candidates of identical geometry score
   identically; with it on, the candidate-local penalty can materially reorder
   shared-band UHF results. Unintentional man-made noise alone is smaller there;
   shared-band traffic and receiver desense add separate terms (§2).
@@ -492,7 +493,7 @@ missing inputs still add work.
   investigate.
 - **It does not predict links.** A high-scoring cell has not been evaluated
   against your existing nodes. To answer that, model it as a node and calculate
-  links — and see **[Network analysis](network-analysis.md)** for ranking
+  links - and see **[Network analysis](network-analysis.md)** for ranking
   candidates once you have.
 - **The weights are an editorial choice** (§2), as is fortuity's division by the
   square of elevation. They are defensible, not derived.
@@ -511,7 +512,7 @@ penalty is *not* scaled by the water weight, so open water that cannot be
 reached still costs a full `0.1`. `SITE_SCORE_MAX` is 22,680 and
 `SITE_SCORE_MIN` is −2,268.
 
-**Population blend and tie-break.** With **Grade by Population** on and a
+**Population blend and tie-break.** With the **Population** objective selected and a
 population raster loaded, each graded sample also records its location and its
 annular area (radius × radial step × one degree). The three grade groups are
 summed with area weighting, and the stored score is
@@ -578,12 +579,12 @@ cannot change a grade.
 
 ## Where else to look
 
-- **[Coverage maps](coverage.md)** — confirming a shortlisted site properly.
-- **[From transmit power to fade margin](link-budget-and-noise.md)** — the bands
+- **[Coverage maps](coverage.md)** - confirming a shortlisted site properly.
+- **[From transmit power to fade margin](link-budget-and-noise.md)** - the bands
   Site Finder grades against, and the environmental noise model it can include.
-- **[Choosing a propagation model](propagation-models.md)** — including the GPU
+- **[Choosing a propagation model](propagation-models.md)** - including the GPU
   approximation the fast path uses.
-- **[Clutter, LiDAR, and canopy density](clutter-and-lidar.md)** — what the
+- **[Clutter, LiDAR, and canopy density](clutter-and-lidar.md)** - what the
   land-cover clutter option is charging for.
-- **[Network analysis](network-analysis.md)** — ranking candidate sites that are
+- **[Network analysis](network-analysis.md)** - ranking candidate sites that are
   already modeled as nodes.

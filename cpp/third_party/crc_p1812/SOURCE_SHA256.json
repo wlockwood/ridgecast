@@ -1,0 +1,34 @@
+{
+  "ITURP_1812.cpp": {
+    "upstream_sha256": "0d114320c37f705d95aadc1714a89c64baebddd08b34774309d960f4b33d4afd",
+    "shipped_sha256": "0d114320c37f705d95aadc1714a89c64baebddd08b34774309d960f4b33d4afd"
+  },
+  "ITURP_1812.h": {
+    "upstream_sha256": "86d88a4458f853eabcfb07d892cfd14c5d62495f7eff998a5800888eb4ec5dd8",
+    "shipped_sha256": "86d88a4458f853eabcfb07d892cfd14c5d62495f7eff998a5800888eb4ec5dd8"
+  },
+  "ITURP_2001.cpp": {
+    "upstream_sha256": "609a3bc281e7b36aeb424ec7f4717cfd92d4e77a51ee36836043b7a6f3d9f911",
+    "shipped_sha256": "609a3bc281e7b36aeb424ec7f4717cfd92d4e77a51ee36836043b7a6f3d9f911"
+  },
+  "ITURP_2001.h": {
+    "upstream_sha256": "20307e8d965b2bf7e3ced3ad67563455878c35556f8b20fa2d7e187e50ea9238",
+    "shipped_sha256": "20307e8d965b2bf7e3ced3ad67563455878c35556f8b20fa2d7e187e50ea9238"
+  },
+  "ITURP_452_1812_common.cpp": {
+    "upstream_sha256": "de6fb94d7d7f35bb52bd781cb874d9fe05f1571d7e3a4333a41747454406eb51",
+    "shipped_sha256": "2886bfaeedc9bedadbe6a04d0ded55966d0770c546b0b6e3f3e933905b5e3092"
+  },
+  "ITURP_452_1812_common.h": {
+    "upstream_sha256": "a079e514154e0384aee993330055aeb0bedf83a9e76868fc5984e13455fb98d8",
+    "shipped_sha256": "a079e514154e0384aee993330055aeb0bedf83a9e76868fc5984e13455fb98d8"
+  },
+  "ITURP_DigitalMaps.cpp": {
+    "upstream_sha256": "e7e69427c0ac324f651ef6f79777e3c00dd022bc8fa2ca26e8283590fee2ecd6",
+    "shipped_sha256": "f72c3126a27fd779226ff78ff24ad693963fc6ceba903bc597174e52e3b52cd7"
+  },
+  "ITURP_DigitalMaps.h": {
+    "upstream_sha256": "f672141994b595910f9decccc60c00022672d3cea50a860d80e9e3f52f82da4c",
+    "shipped_sha256": "f672141994b595910f9decccc60c00022672d3cea50a860d80e9e3f52f82da4c"
+  }
+}

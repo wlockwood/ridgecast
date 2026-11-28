@@ -1,0 +1,9 @@
+"Radio Mobile"
+"$Unit"
+"Unit ID","Unit name","Enabled","Latitude","Longitude","Elevation","Icon","Forecolor","Style","Backcolor","Text","Locked"
+1,"Phinney Hub",1,47.676,-122.355,95,0,16777215,0,0,"",0
+2,"Crown Hill Relay",1,47.694,-122.375,100,0,16777215,0,0,"",0
+3,"Ballard Relay",1,47.669,-122.384,18,0,16777215,0,0,"",0
+4,"Fremont Relay",1,47.657,-122.347,20,0,16777215,0,0,"",0
+5,"Greenwood Relay",1,47.692,-122.34,85,0,16777215,0,0,"",0
+6,"Spare Site",0,47.704,-122.35,105,0,16777215,0,0,"",0

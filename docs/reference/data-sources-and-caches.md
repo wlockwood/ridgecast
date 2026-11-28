@@ -5,11 +5,11 @@ sources require no API keys.
 
 ## Data providers
 
-| Data | Default providers |
+| Data | Available sources |
 | --- | --- |
 | Basemaps | OpenStreetMap, OpenTopoMap, Esri World Imagery |
-| Elevation | USGS 3DEP, Copernicus GLO-30, legacy Skadi/SRTM HGT |
-| Land cover | MRLC/NLCD; registered ESA WorldCover crops |
+| Elevation | Static USGS 3DEP 10 m and Copernicus GLO-30 by default. Dynamic USGS 3DEP and legacy Skadi/SRTM HGT are optional. Local DEMs require registration. |
+| Land cover | MRLC/NLCD by default, with explicitly registered ESA WorldCover crops as fallback |
 | Water outlines and candidate placement | Regional OpenFreeMap / OpenMapTiles water polygons from OpenStreetMap; cached land cover and bundled Natural Earth provide fallback |
 | LiDAR | Registered national and state point clouds and numerical clutter rasters in the [source catalog](lidar-source-catalog.md) |
 | Population | WorldPop 2020 UN-adjusted constrained rasters via the RidgeCast mirror and WFP / Source Cooperative |
@@ -19,7 +19,7 @@ sources require no API keys.
 
 Downloaded or queried data can disclose the geographic area being studied to
 the selected provider. RidgeCast has no telemetry, analytics, crash reporting,
-or update check.
+or automatic update check. The in-app update check is user-initiated.
 
 ## Missing terrain and disabled datasets
 
@@ -36,20 +36,22 @@ are not saved in the coverage calculation cache.
 
 When a disabled dataset may fill those gaps, a completed calculation offers:
 
-- **Enable dataset _dataset name_ and try again** — saves that dataset's enabled
+- **Enable dataset _dataset name_ and try again** - saves that dataset's enabled
   setting and recalculates the same coverage. It can use cached tiles and
   download additional tiles while online. It is unavailable while the
   application benchmark runs; the offer stays open until the benchmark ends.
-- **Continue without _dataset name_** — keeps the available coverage and leaves
+- **Continue without _dataset name_** - keeps the available coverage and leaves
   the dataset disabled.
-- **Don't ask again** — disables these prompts for all terrain datasets and
+- **Don't ask again** - disables these prompts for all terrain datasets and
   saves that preference, whichever action you choose.
 
 The prompt is enabled by default. Restore or disable it with **Ask to enable
 missing terrain datasets** under **Settings → Terrain & Geodata Settings →
 Terrain Data Sources**, where you can also enable datasets yourself. The dialog
-shows this location. Enabling a dataset does not override **Work Offline**;
-only cached tiles can be used until you return online. A suggested dataset may
+shows this location. Switch to **Advanced** at the right end of the menu bar
+to open it, or set **Top Menu Bar** to **Advanced** in **Custom**. Enabling a
+dataset leaves **Work Offline** enabled.
+Only cached tiles can be used until you return online. A suggested dataset may
 provide missing terrain, but its availability is not guaranteed.
 
 The prompt also considers missing paths where another node supplies coverage.
@@ -59,17 +61,18 @@ result may be incomplete until all selected nodes can be evaluated.
 ## Elevation source cascade
 
 Every elevation lookup (a profile point, a coverage sample, a map readout) walks
-the same ordered list of sources and returns the first one that answers. The
-order is fixed; only which sources are *enabled* is configurable.
+the same ordered list of sources and returns the first one that answers. You control
+which sources are enabled and whether local bare-earth DEMs are checked first
+(default) or after built-in sources. A new installation has no registered DEMs.
 
 | Order | Source | Enabled by default | Used when |
 | --- | --- | --- | --- |
-| 1 | Registered local bare-earth DEM | yes, if **Prefer local DEM before built-in terrain** is on (default) | the point lies inside a valid, non-NoData pixel of an enabled local DEM. With the preference off, local DEMs are tried *last* instead (step 6) |
+| 1 | Registered local bare-earth DEM | local preference on, sources added manually | the point lies inside a valid, non-NoData pixel of an enabled local DEM. With **Prefer local DEM before built-in terrain** off, local DEMs are tried after the built-ins (step 6) |
 | 2 | USGS 3DEP dynamic service (`Us3dep`), at the target resolution (3 m default) | **no** (opt-in) | only inside the 3DEP coverage rectangles below |
 | 3 | 3DEP static 10 m tiles from the ordered S3 mirror list (`Us3depS3`) | yes | only inside the 3DEP rectangles; this is the normal United States source |
 | 4 | Copernicus GLO-30 (`Glo30`) | yes | anywhere |
 | 5 | Legacy Skadi/SRTM `.hgt` | no | anywhere |
-| 6 | Local DEMs, when they were not preferred | | |
+| 6 | Local DEMs (when **Prefer local DEM before built-in terrain** is off) | when enabled | the point lies inside an enabled local DEM not overridden by built-in sources |
 | 7 | The constant **fallback elevation** (100 m default) | always | nothing above answered |
 
 The 3DEP rectangles (`is_probably_3dep_coverage`) are the contiguous United
@@ -80,15 +83,16 @@ American Samoa (-172 to -168, -15 to -10). They are deliberately generous
 rectangles, not national borders, which is why a 3DEP tile can still contain
 NoData (for example, the Canadian side of a border tile).
 
-The elevation each source returns has its own configurable vertical offset
-(3DEP and GLO-30; local DEMs carry their own per-source offset).
+3DEP and GLO-30 have configurable vertical offsets. Each local DEM also has
+its own offset, edited in the selected display units. The imported GeoTIFF
+elevations must be in metres.
 
 ### NoData gap-fill chain
 
 NoData is handled per *pixel*, not per tile. A source that has the tile but a
 NoData pixel at the point does not answer, and the lookup continues down the
-list. The chain therefore reads: dynamic 3DEP, then the 3DEP S3 mirror, then
-GLO-30, then SRTM, then the fallback constant. Elevation values are also
+configured cascade above, including registered local DEMs in the configured
+position. Elevation values are also
 sanitised on decode: the SRTM void value (-32768) and anything below -1,000,000
 or above 10,000,000 m (and any non-finite value) become NoData, and bilinear
 sampling drops NoData neighbours and re-weights the rest, so a hole shrinks
@@ -196,6 +200,9 @@ wait for missing water. See [water provenance](water-mask-provenance.md) and
 
 ## Testing mirrors and sources
 
+Switch to **Advanced** at the right end of the menu bar. In **Custom**, set
+**Top Menu Bar** to **Advanced**.
+
 Open **Settings → Terrain & Geodata Settings → Mirror Preferences** and click
 **Test** beside a source, including a disabled source. Reorder sources with the
 up/down buttons. Tests bypass cached files and contact only the selected source;
@@ -231,7 +238,8 @@ sample's error. A successful test confirms that sample, not the entire dataset.
 ## Default locations
 
 Treat **Settings → Terrain & Geodata Settings** as authoritative because it shows a
-custom or migrated cache root.
+custom or migrated cache root. Switch to **Advanced** at the right end of the
+menu bar, or set **Top Menu Bar** to **Advanced** in **Custom**.
 
 | Platform | Large cache root | Configuration directory |
 | --- | --- | --- |
@@ -239,10 +247,17 @@ custom or migrated cache root.
 | macOS | `~/Library/Caches/com.ridgecast.ridgecast` | `~/Library/Application Support/com.ridgecast.ridgecast` |
 | Linux | `~/.cache/ridgecast` or `$XDG_CACHE_HOME` | `~/.config/ridgecast` or `$XDG_CONFIG_HOME` |
 
-The cache contains replaceable downloaded or derived data. Back up the project
-working directory; the cache can be rebuilt.
+Cache directories hold downloaded data and may also contain the backing copies
+for registered DEMs, surveys and WorldCover crops. Back up the authored network,
+registration settings, external originals and registered copies. See [Moving the
+cache](../data-and-caching.md#moving-the-cache) before clearing or relocating
+those files.
 
 ## Cache behavior
+
+Use the Advanced **Top Menu Bar** for the Settings paths in this section. The
+**Cache limits are disabled** warning also opens the budget controls through
+**Open cache settings**.
 
 Supported tiled terrain TIFFs decode native blocks on demand. Prepared circle,
 corridor and profile requests share those blocks and retain active data through
@@ -252,6 +267,9 @@ for request shapes, sampling, memory allowances and full-raster fallback behavio
 
 - Terrain, land-cover, surface, FCC, geocoding, node-source, and coverage data
   have separate storage. Basemaps and regional water share **Map tiles**.
+- **Land cover** includes registered WorldCover copies. Eviction under a
+  land-cover cap or clearing **Land cover** or **Everything** can remove those
+  copies. Keep the original crops outside managed cache paths for re-import.
 - Configured budgets are applied per category, so one category does not evict
   another.
 - In-memory decoded terrain tile retention (used by propagation and coverage)
@@ -282,9 +300,12 @@ for request shapes, sampling, memory allowances and full-raster fallback behavio
 - Population cache loading requires `*_ppp_2020_UNadj_constrained.tif`; legacy
   unconstrained files are ignored. See [Acquire tiles and publish a mirror](../how-to/publish-a-worldpop-mirror.md)
   for the download/upload scripts and offline installation.
-- **Compact** rewrites compatible raster caches in compressed form without
-  deleting their contents.
-- Changing the cache root redirects new work but does not migrate the old tree.
+- **Compact** tests cached terrain and LiDAR surface TIFFs for savings and
+  replaces a qualifying raster with a compressed version. Terrain compression
+  requires at least 10% savings.
+- Changing the cache root redirects new work. Registered sources keep their
+  recorded paths. Verify each registered input after the move and again after
+  restart. Keep the backing files at those paths or re-import them explicitly.
 - Concurrent use of one cache root by several installations is unsupported.
 
 ### LiDAR cache reuse
@@ -336,7 +357,7 @@ their existing budgets, and terrain's eviction grace period still applies.
 
 Completed per-node grids live in `coverage/` beneath the active cache root.
 They use versioned, checksummed, losslessly compressed numeric values. Legacy
-coverage `.bin` files are ignored and can be removed using **Clear Coverage**.
+coverage `.bin` files are ignored and can be removed using **Clear cache… → Coverage** in **Settings → Terrain & Geodata Settings**.
 GPU previews are not cached.
 
 Reuse requires matching radio settings, calculation/grid versions, and local
@@ -350,6 +371,16 @@ Adding, replacing, deleting, or compacting relevant cached tiles can invalidate
 it. Validation does not contact providers to check for remote dataset updates;
 manually editing cache files while preserving their size and modification time
 is unsupported.
+
+When measured LiDAR node surfaces are enabled, sites outside NLCD/WorldCover
+coverage with no surface request, sites confirmed outside LiDAR coverage
+(persisted on disk for up to 7 days and invalidated when a covering surface is
+built, catalog settings change, or on explicit recalculation), and cached
+fallback grids in **Work Offline** mode reuse their cached grids immediately
+without re-running preparation, including after restarting the app. If a site's
+measured LiDAR surface failed transiently while online, RidgeCast re-checks for
+LiDAR during preparation before reusing the cached fallback grid; a newly
+available measured surface or an explicit recalculation triggers a fresh solve.
 
 If data changes during a solve, RidgeCast retries the node once. A second changing
 pass is displayed but not cached. Canceled or incomplete writes are not published.
@@ -418,14 +449,20 @@ configurations default to 256 MiB; older configurations without a Links field
 retain unlimited link storage. Clearing Links leaves downloaded terrain/LiDAR,
 coverage caches, and saved network files intact.
 
-**Work Offline** blocks terrain, land cover, LiDAR, FCC, geocoding, population,
-node-source, basemap, and regional water requests. Cached content remains usable.
+## Working offline and benchmark storage
 
+**Settings → Work Offline** (or **Work offline** in **Downloads**) is available
+in Basic. It blocks new terrain, land cover, LiDAR, FCC, geocoding, population,
+node-source, basemap and regional water requests. A request already inside an
+HTTP call can finish. Supported transfers pause at their next checkpoint, and
+cached content remains usable.
 For operational steps, see [Work offline and manage cached data](../how-to/work-offline-and-manage-caches.md).
+
 LiDAR preparation calibration uses bounded, temporary files on the active cache
 volume and preserves production cache entries. It scopes filesystem timings to
 the actual volume identity when available; unknown identity is session-only.
 See [Benchmark this computer](../how-to/benchmark-this-computer.md#lidar-preparation)
 for CPU/GPU selection, complete pipeline timings and warm-cache storage limits.
+
 For mirror layouts, egress hostnames, budget semantics, and administration, see
 [Data, caches, mirrors, and working offline](../data-and-caching.md).

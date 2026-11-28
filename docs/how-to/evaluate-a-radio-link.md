@@ -2,22 +2,26 @@
 
 Use Link Profile to inspect the path, compare the two radio directions, and review
 antenna-height proposals before changing your network. A positive modeled margin
-or clear Fresnel zone does not guarantee a working field link.
+or clear Fresnel zone (the ellipsoid around the direct line of sight that carries most of the radio wave) does not guarantee a working field link.
 
 ## Open and check the endpoints
 
 1. Configure the intended radios, frequency, gains, losses, receiver bandwidth,
    noise figure and antenna mounting heights.
-2. Select the first site, then **Shift-click** the second to preview a path.
-3. Right-click the link or provisional path and choose **Show Link Profile**.
+2. Click the first site on the map, then **Control-click** the second (**Command-click** on macOS) to select both and preview a path if they are not already linked.
+3. Right-click the link or an available provisional path and choose **Show Link Profile**.
 4. Wait for the background terrain and optional LiDAR preparation. **Cancel
-   preparation** stops the request; **Refresh profile** retries it.
+   preparation** stops the request. Use **Refresh profile** once preparation is idle.
+
+With a profile ready, both **Basic** and **Advanced** offer **Path**, **Heights**,
+**View…** and **Fit path**.
 
 The initially selected source is **A**, at distance zero. The target is **B**, at
 the path end. Cyan **A** and magenta **B** endpoint cards identify each site,
-even when names match. Cards show mounting height in the preferred unit; hover a
-card for its equivalent unit and ground, surface and antenna elevations. The
-plot labels keep each endpoint identity beside its marker when it is in view.
+even when names match. Hover a card to see mounting height, ground elevation
+and antenna elevation. The card shows the mounting reference in both modes.
+The **Advanced** hover details also include surface elevation. The plot labels keep each endpoint identity
+beside its marker when it is in view.
 
 Mounting heights are **above ground** or **above surface**, according to each
 site's configured reference. For example, a 3 m Surface mounting height on a
@@ -57,13 +61,16 @@ control. Point-level measurement provenance is not retained in the profile.
 
 ## Compare both radio directions
 
-Use the separate **A → B** and **B → A** buttons to inspect received level, the
-labeled receiver reference and predicted margin for each direction. Radios,
-alignment, model terminal behavior and receiver noise can make one direction
-weaker. The receiver reference distinguishes modeled noise, measured noise,
-receiver baseline and an explicit rated-sensitivity comparison. Environmental
-noise penalties explain the retained floor and are not subtracted again from its
-margin.
+The top summary cards show the predicted margin and active receiver reference
+for **A → B** and **B → A** (highlighting the weaker direction); hover a card for
+its received level and reference floor. In the **Path** inspector, use the
+**A → B** and **B → A** buttons under **Radio budget** and expand **Budget
+breakdown** to inspect EIRP, path loss, receive gain, received level, and the
+labeled receiver reference for each direction. Radios, alignment, model terminal
+behavior and receiver noise can make one direction weaker. The receiver reference
+distinguishes modeled noise, measured noise, receiver baseline and an explicit
+rated-sensitivity comparison. Environmental noise penalties explain the retained
+floor and are not subtracted again from its margin.
 
 **Unknown** margin means a required receiver or propagation input is unavailable.
 One direction can be Unknown while the other direction and the plot remain
@@ -73,16 +80,19 @@ there is no universal positive-margin pass rule.
 
 ## Inspect frozen data and refresh
 
-The bordered **Path**, **Heights** and **Inputs** tabs organize inspection and
-actions. **Budget breakdown** and **Endpoint installation** are separate detail
+The bordered **Path** and **Heights** tabs organize inspection and actions.
+**Budget breakdown** and **Endpoint installation** are separate detail
 disclosures; **Compare antenna heights** opens the Heights tab.
 
-Open **Inputs**, or choose **Details**, to inspect the retained DEM source summary,
-LiDAR ground policy, structured availability counts, preparation failures, source
-reports, radios, model and receiver-noise explanations. Bare-ground DEM coverage
+Switch to **Advanced**. Open **Inputs** or choose **Details** beside the
+provenance and LiDAR badges to inspect the retained DEM source summary,
+prediction model, and surface status, along with disclosures for **Endpoint radios & mounting**,
+**Receiver references & ambient noise**, and **Surface & DEM preparation
+diagnostics**. Bare-ground DEM coverage
 and LiDAR obstacle-surface availability are separate. Usable probe counts describe
 sample availability, not survey confidence or an exact percentage of path length.
-Unavailable LiDAR cells use categorical land-cover clutter estimates.
+Unavailable LiDAR cells use categorical land-cover clutter estimates. Basic
+shows a compact notice when the profile reports a LiDAR limitation.
 
 Geometry, budgets, heights, beams and CSV export share one accepted profile and
 its frozen inputs. Background cache arrivals do not change that displayed result.
@@ -98,7 +108,7 @@ The search may lower an existing mounting height; raise-only and separate endpoi
 limits are not included in this release.
 
 1. Select **60% Fresnel clearance** for the geometry target, or **Forward margin:
-   A → B** for the captured forward receiver reference. Margin solving is
+   A → B** and enter a target fade margin in dB (`-30.0` to `60.0 dB`) for the captured forward receiver reference. Margin solving is
    unavailable when its required budget is Unknown; clearance solving remains
    available. Forward-margin solving does not guarantee the reverse direction.
 2. Set the maximum mounting height relative to each site's Ground or Surface
@@ -106,15 +116,17 @@ limits are not included in this release.
 3. Review current/proposed/change values, resolved antenna elevations, both
    proposed margins and **Preview proposed geometry**. The current geometry
    remains faintly visible behind the proposed ray and 60% boundary.
-4. Choose **Apply heights to network** as a separate action. Only the endpoints
-   owned by that reviewed request change. Undo with **Control+Z**.
+4. With a current, editable profile and a valid proposal, choose **Apply
+   heights to network**. This updates the endpoints in the proposal. Undo
+   with **Control+Z**.
 
 The finite search reports the lowest satisfying **tested candidate** in its search
 order, not an exact continuous optimum. Single/equal modes use 0.5 m steps through
 a maximum of 60 m, and 1 m above that. Independent mode uses 1 m through 40 m and
 2 m above that, testing minimum total height first. The actual step is shown.
 **Target not reached within these limits** reports the best tested proposal.
-Changing goals, endpoint choice, limits, inputs or refresh invalidates the proposal.
+The Heights tab also reports canceled searches and worker errors. Changing
+goals, endpoint choice, limits, inputs or refresh invalidates the proposal.
 
 ## View, export and guide
 
@@ -123,19 +135,23 @@ elevations / curved ray**, or enables **Equal horizontal and vertical scale**.
 The elevation y-axis labels display stacked units without decimals, with your
 currently selected units on top and the equivalent units below.
 These display changes do not rerun propagation. **Fit path** and double-click
-restore framing. Wide windows place the Path/Heights/Inputs inspector beside the
+restore framing. Wide windows place the inspector beside the
 plot; narrow windows place a scrolling drawer below it.
 
-**Export… → Copy profile CSV** copies the accepted profile on a background worker.
+In Basic or Advanced, choose **Export… → Copy profile CSV** when a profile is
+available and no export is running. RidgeCast copies the accepted profile on a
+background worker.
 Its columns are `distance_m,ground_elevation_m,clutter_height_m,surface_elevation_m,land_cover_class,drawn_ground_m`.
 Physical ground/surface values are invariant across projections; only
-`drawn_ground_m` follows the view. Image/report exports and comparisons are not
-included in this release.
+`drawn_ground_m` follows the view. **Export… → Copy frozen inputs** copies the
+accepted profile's model, sources, radios, and receiver references as plain text
+for use alongside the CSV.
 
-**Guide** opens the nonmodal Link Profile Guide alongside the window, in the
-largest free space that leaves Link Profile uncovered, and keeps it there as you
-move Link Profile. Drag the guide to place it yourself; reopening it returns it
-beside the window. **Show guide when Link Profile
+**Guide** opens the floating Link Profile Guide alongside the window, in the
+available space beside the window and follows it as you move or resize it. On
+small screens the guide favors placements that keep the Profile toolbar
+reachable. Drag the guide to place it yourself. Reopening returns it beside the
+window. **Show guide when Link Profile
 opens** is a separate saved preference. Dismissal lasts for that opening,
 including pair changes and refresh. Closing Link Profile closes its guide.
 

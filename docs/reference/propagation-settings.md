@@ -1,19 +1,9 @@
 # Propagation settings
 
-## Advanced ITM inputs
-
-**Advanced ITM environment and statistics** sets relative permittivity (>1),
-conductivity (positive S/m), sea-level surface refractivity (250–400 N-units),
-one of seven climates, vertical/horizontal polarization, and independent
-statistical confidence/reliability (1–99%). **Restore legacy ITM preset** sets
-15, 0.005, 301, continental temperate, vertical, and 50/50 exactly. Older files
-use this preset. RF jobs snapshot the inputs; coverage identity includes them.
-Nonlegacy inputs use CPU and bypass pruning checked only against the old
-preset. See [statistical conventions](../concepts/propagation-models.md).
-MCP **change_settings** accepts an optional complete `itm` object; settings
-reports expose exact inputs and requested percentages.
-
-Choose the application-wide propagation model under **Settings → Application Preferences → Propagation**.
+Both interface modes offer **Settings → Application Preferences**, **Network
+Frequency…**, and **Fade Margin Settings**. In **Advanced**, choose the
+application-wide propagation model under **Settings → Application Preferences →
+Propagation**.
 The selection applies consistently to calculated network links, coverage, Site
 Finder, previews, amateur links, and diagnostics. Changing it invalidates
 affected results; persistent coverage cache entries remain separated by model.
@@ -28,38 +18,62 @@ affected results; persistent coverage cache entries remain separated by model.
 
 The inspired model's stored P.1812 time percentage remains normalized to 50%.
 The complete model has independent genuine time/location settings. Expand
-**Complete P.1812 outdoor assumptions** to enter DN, N0, uniform radio-climatic zone,
+**Complete P.1812 outdoor assumptions** to enter `DN`, `N0`, uniform radio-climatic zone,
 time/location percentages, polarization, prediction resolution and optional
 coast distances. Prediction resolution and coast distances follow your chosen
 [display units](display-units.md); coast distances are still stored in
-kilometers. Its selector remains disabled until required inputs validate.
+kilometers. Its selector becomes available once the required inputs validate.
+While you edit an incomplete draft, a selected Complete P.1812 model continues
+to use its last valid assumptions. Use **Restore applied assumptions** to
+resume editing those values. If RidgeCast opens a saved configuration with
+incomplete inputs for that model, it uses ITM and keeps the draft for repair in
+Application Preferences.
 Missing terrain or required clutter makes a prediction unavailable. MCP
 `change_settings` accepts `propagation_model: "p1812_complete"` and a complete
 `p1812_complete` object; `describe_settings` reports the revision and inputs.
 
+## Advanced ITM inputs
+
+**Advanced ITM environment and statistics** sets relative permittivity (>1),
+conductivity (positive S/m), sea-level surface refractivity (250–400 N-units),
+one of seven climates, vertical/horizontal polarization, and independent
+statistical confidence/reliability (1–99%). **Restore legacy ITM preset** sets
+15, 0.005, 301, continental temperate, vertical, and 50/50 exactly. Older files
+use this preset. RF jobs snapshot the inputs; coverage identity includes them.
+Nonlegacy inputs use CPU and bypass free-space reachability pruning checked only against the old
+preset. See [statistical conventions](../concepts/propagation-models.md).
+MCP **change_settings** accepts an optional complete `itm` object; settings
+reports expose exact inputs and requested percentages.
+
 ## Optional ITM measured surfaces
 
-Open **Settings → Terrain & Geodata Settings → LiDAR** for the LiDAR scopes,
+In **Advanced**, open **Settings → Terrain & Geodata Settings** and find
+**LiDAR surface clutter** for the LiDAR scopes,
 source, ground policy, grid spacing, node-area context, corridor width, and
 surface-cache status. These controls apply to ITM / Longley-Rice; select the
 propagation model and its environment inputs in **Application Preferences**.
 Moving the controls does not change saved settings or existing cache identities.
 
-**LiDAR clutter source** chooses a registered point-cloud or numerical raster route.
-**Browse LiDAR clutter sources** includes point clouds, regional programs and
-compiled surface/height products; standalone DEM/DTM products are hidden.
+**Source selection → Automatic — state/province first** tries applicable regional
+providers before national providers, filling missing coverage and recovering
+from provider failures while retaining usable regional samples. New settings
+use Automatic; older saved source choices remain unchanged until you opt in.
+Automatic mode hides the provider browser. In **Use one source only** mode,
+expand **Browse other sources** to see the regional and national lists.
+The browser lists providers with surface-clutter products and their availability.
 The configured terrain provider supplies the bare-earth propagation profile;
 paired ground metadata is retained only where needed to derive clutter height.
-Filter by **State**, optionally including shared national feeds, or choose
-**National sources only** to hide state and regional collections. State entries
-can describe individual surveys or partial coverage. Each source shows its
+**Browse region** filters the regional list. In Automatic mode, calculation
+geometry chooses providers, including all applicable regions across a border.
+State entries can describe individual surveys or partial coverage. Each source shows its
 access, licensing, ground-pairing and integration requirements. Selecting a
-catalog entry for inspection does not change calculation inputs; **Use this
-source** applies an available route. Unavailable entries state the access or
+provider row for inspection does not change calculation inputs; **Use only this
+source** selects a manual override and disables provider fallback. Return to
+Automatic to restore fallback. Unavailable entries state the access or
 data requirement that remains. Prepared local surface/ground pairs can also be
 imported through the local-data window.
 
-**LiDAR delivery mirrors** distributes independent objects among healthy enabled
+Each provider's **Advanced delivery settings** distributes independent objects among healthy enabled
 endpoints for the selected dataset. Native EPT tiles prefer the least-busy backend
 and rotate equally busy backends. Other asset readers use stable object affinity,
 so callers sharing an object still share its transfer. It does not select a
@@ -90,7 +104,7 @@ Both scopes are disabled by default.
 | LiDAR inside node land-cover blobs | Off | On/off | Replaces categorical height inside the bounded connected NLCD component containing each node. |
 | LiDAR along eligible links | Off | On/off | Replaces categorical height in a narrow corridor after free-space and bare-earth ITM screening; see below. |
 | LiDAR ground policy | Conservative v1 for new settings | Conservative v1 / Legacy minimum return v1 | Requires bounded classified-ground support, or explicitly allows the earlier unclassified minimum-return estimator. |
-| LiDAR clutter source | USGS 3DEP | Registered national/state point-cloud and numerical surface routes | Chooses clutter acquisition; the configured terrain source remains authoritative. |
+| Source selection | Automatic for new settings | Regional-first automatic routing or one provider only | Chooses clutter acquisition and fallback; the configured terrain source remains authoritative. |
 | Blob maximum range | 1,000 m | 30–1,000 m | Bounds a node's connected land-cover component. |
 | Link half-width | 3 m | 1–25 m | Sets the corridor width on each side of the link centerline. |
 | Surface context | 250 m | 25–500 m | Adds context around a node-blob envelope. |
@@ -162,8 +176,7 @@ with the captured ground policy, usable/total centerline-probe counts,
 observed/inferred/estimated ground counts, surface support and rejected/missing
 counts, plus preparation/cache state. The older `measured_probes` field is
 retained as an alias for `policy_usable_probes`; neither is a survey-confidence
-score. Their
-cancellable worker APIs accept a caller-owned cancellation flag. Point hover
+score. Their cancellable worker APIs accept a caller-owned cancellation flag. Point hover
 and broad candidate searches stay cache-only for LiDAR; coverage previews use
 categorical clutter. The headless signal-at-point diagnostic also stays
 cache-only and includes `surface_status` for each evaluated serving or rejected
@@ -172,8 +185,8 @@ range, has no surface status. P.1812 does not acquire these ITM overlays.
 
 ## Ambient noise settings
 
-Ambient noise floor terms are configured per-network under **Settings → Ambient
-Noise Settings** (or via **Configure Ambient Noise…** under Propagation in
+In **Advanced**, configure the network's ambient noise floor under **Settings →
+Ambient Noise Settings** (or via **Configure Ambient Noise…** under Propagation in
 Application Preferences). Changes are fully undoable (`Ctrl+Z`) and invalidate
 affected link evaluations and coverage cache entries:
 
@@ -194,10 +207,6 @@ that branch too. Outside those ranges, the P.372 man-made-noise term remains
 separate, but the shared-band terms are absent. Occupancy seeds are assumptions,
 not measured traffic; see [In-band traffic on shared bands](../concepts/link-budget-and-noise.md#mechanism-2-in-band-traffic-on-shared-bands).
 
-See [Choosing a propagation model](../concepts/propagation-models.md),
-[From transmit power to fade margin](../concepts/link-budget-and-noise.md), and
-[Clutter, LiDAR, and canopy density](../concepts/clutter-and-lidar.md).
-
 In **Ambient Noise Settings**, expand **Atmospheric noise (20–30 MHz)** and
 choose **Prepare bundled P.372 atmospheric data**. Set calendar month and UTC
 hour; receiver coordinates come from each evaluated location. **Disable
@@ -206,3 +215,7 @@ are verified on the worker. Compatible measured floors retain precedence.
 
 MCP `configure_atmospheric_noise` accepts `session_id`, `enabled`, `month` and
 `utc_hour`. See [atmospheric assumptions](scientific-models.md#p372-atmospheric-noise-at-2030-mhz).
+
+See [Choosing a propagation model](../concepts/propagation-models.md),
+[From transmit power to fade margin](../concepts/link-budget-and-noise.md), and
+[Clutter, LiDAR, and canopy density](../concepts/clutter-and-lidar.md).

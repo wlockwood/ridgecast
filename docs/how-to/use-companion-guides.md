@@ -18,21 +18,27 @@ it opens help on subsequent openings of that tool. Turning it off leaves the
 an opening means application startup. The original Main Viewport, Node Editor,
 Site Finder and Link Profile guides retain their existing saved preferences.
 
+Guides explain the controls available in Basic and Advanced. In Custom mode,
+map guidance checks both the **Map Viewport** and **Layers Drawer** levels.
+Node guidance follows the active **Node Editor** or **Bulk Node Editor** level.
+
 Guide buttons are available in these places:
 
 | Workspace or tool | What the guide covers |
 | --- | --- |
-| Main map toolbar | Navigation, selection, movement, provisional links and ruler |
+| Main map toolbar | Mouse and keyboard navigation, selection, provisional links and ruler |
 | Network | Site selection, editing and directional viable links |
-| Coverage | Test radio, TX/RX/two-way, coverage questions, radius and sampling |
-| Layers, floating or pinned | Display versus calculation inputs, data preparation and docking |
-| Single and Bulk Node Editors | Profile inheritance, overrides, height references and undo |
+| Coverage | TX, RX, two-way, the active test radio, multi-site coverage, radius, and results. Advanced adds test radio editing and single-site unique coverage. |
+| Layers, floating or pinned | Display and docking. Advanced adds data preparation and extended layers. |
+| Single and Bulk Node Editors | Profile inheritance, overrides and undo. Advanced adds height references and detailed antenna settings. |
 | Radio Systems Manager | Shared equipment defaults and their effect on sites |
-| Link Profile | Directional budgets, clearance, data sources and height proposals |
+| Link Profile | Directional budgets, clearance and height proposals. Advanced adds retained input and data source details. |
 | Site Finder | Candidate area, scoring, radio baseline, compute modes and shortlist validation |
 | Analysis Results | Network snapshots, assumptions, freshness and result limitations |
+| Reports | Coverage rankings, population data gaps, custom headings and printable HTML |
+| Packet Delivery | Origin radio, three-stage reachability, map/point/circle scopes and circle averages |
 | Propose Repeater Chain | Candidate constraints, both-direction margins and reviewing a proposal |
-| Transmitter Height Impact | Two-height comparison, GIF steps and TX coverage assumptions |
+| Transmitter Height Impact | Two-height comparison, GIF steps, trackers, links and TX coverage assumptions |
 | Performance & Calibration | Workload choices, competing jobs and calibration scope |
 | Terrain & Geodata Settings | Terrain sources, LiDAR scopes and extraction settings, resolution, caches and recalculation |
 | Land Cover Settings | Categorical clutter assumptions and missing data |

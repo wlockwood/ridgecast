@@ -6,18 +6,20 @@ and installation/access information.
 
 ## Quick start
 
-1. Frame the map and open **Analysis → Planning → Site Finder**.
+1. Frame the map and open **File → Export → Analysis Results → Site Finder
+   Results…**. In Advanced you can also choose **Analysis → Planning → Site
+   Finder**.
 2. Read the **Companion Guide**, then dismiss it. **Guide** reopens it.
 3. **Lock current area** keeps the footprint while you pan. **Show boundary**
    fits the map to it; an unlocked scan uses the current view.
-4. Choose **Scan tile radius** and **Geographic coverage / Population**.
-5. Keep the **Basic transmitter / Pocket Node receiver** comparison baseline.
-6. Choose **Full quality (CPU)** for the captured propagation model, or
-   **Fast (CPU + GPUs)** for an approximate scan across CPU workers and available GPUs.
+4. Choose **Scan tile radius** and the objective (**Geographic coverage** or **Population**, which uses **WorldPop** population density data).
+5. Keep the **Basic TX / Pocket RX** comparison baseline.
+6. Under the panes, click **Full quality · …** for the captured CPU propagation model, or
+   **Fast · …** for an approximate scan across CPU workers and available GPUs.
 7. Select candidates to center the map on their evaluated origins, hover scores
    for the calculation and pin useful sites with the star.
 8. Adjust **Neighborhood / Jealousy** to spread the shortlist without repeating
-   propagation. Validate the selected locations with CPU Coverage.
+   propagation. Validate promising sites with ordinary CPU Coverage (`Strongest signal / fade margin`).
 
 Wide windows have controls and results side by side; narrow windows use
 **Controls / Results** tabs. The window fits its visible content up to the
@@ -46,9 +48,9 @@ live diversity and appearance.
 unserved samples. **Population** rewards area-weighted WorldPop density with a
 geographic tie-breaker. Objective changes affect the next scan.
 
-### Grade by Population
+### Population objective
 
-Population exposes country readiness and **Load / Retry Population Data**.
+Choosing **Population** exposes country readiness and **Load / Retry Population Data**.
 Use a three-letter country code covering the receiver footprint, including the
 evaluation range beyond the search boundary. Large country rasters take time
 to download and decode. Missing data is not evidence of zero population;
@@ -57,8 +59,10 @@ and score hover. Population scores are ranking values, not distinct people
 served: ray sectors overlap. See [data sources](../reference/data-sources-and-caches.md).
 
 **Skip Existing Coverage** excludes receiver samples already served at the
-selected fade-margin level by coverage on the map. Calculate existing nodes
-first. The scan captures the coverage and cutoff as a fixed comparison baseline.
+selected fade-margin level by the current, completed RF coverage calculation.
+Calculate coverage for the existing nodes first. A filtered scan waits for the
+current RF result and captures its usable cells and cutoff. Changing the visible
+overlay does not change the scan inputs.
 
 ## Water
 
@@ -79,9 +83,9 @@ water detail, inspect the area while online and verify the intended viewport
 before switching offline. Newly arriving polygons affect a new scan, preserving
 the inputs of retained results.
 
-Placement eligibility is independent of **Water area value**, under **Advanced
-search options**. Covered water normally receives 10% positive score weight;
-unserved samples keep their penalty. **Coastline attenuation** restores more
+Placement eligibility is independent of **Water coverage value**, under **Advanced
+scan options**. Covered water normally receives 10% positive score weight;
+unserved samples keep their penalty. **Shoreline weighting** restores more
 nearshore value, decaying toward the floor over **Shore falloff distance**,
 normally 3 km:
 
@@ -109,7 +113,7 @@ without changing the network profile. **Legacy radios** restores historical
 10 m TX / 2 m RX, 33 dBm EIRP and 125 kHz receive inputs. Evaluation range is
 shared with Coverage; frequency and model buttons open application settings.
 
-**Advanced search options** contains refinement, clutter, environmental noise,
+**Advanced scan options** contains refinement, clutter, environmental noise,
 placement sampling and water options. Placement supports center, average terrain,
 highest point and canopy top. Average/canopy origins are model inputs, not surveyed
 tower locations. Environmental noise uses a candidate-local proxy; requested
@@ -170,11 +174,11 @@ deduplicating overlapping children.
 Legacy imports without original inputs cannot be refined comparably. JSON saves
 a coverage-filter fingerprint, not the full original Coverage array; filtered
 imports need a fresh scan before refinement. A JSON file recording a water
-identity does not contain its polygon snapshot; if that original geometry cannot
-be reconstructed, start a new scan before refining.
+identity also needs a fresh scan to refine, because the original water geometry
+is kept only in the session that calculated it. You can still inspect and export
+imported results.
 
-The inspector copies the evaluated coordinates or creates an undoable node after
-confirmation of its frozen transmitter. Legacy candidates expose their hex center
+The inspector (**Controls** or **Selected site**) offers **Copy evaluated coordinates** (or **Copy hex center coordinates** on legacy results without an evaluated origin) and **Create node at evaluated origin…**, which opens a **Confirm frozen radio and create node** step to add an undoable node using the scan's frozen transmitter. Legacy candidates expose their hex center
 when the evaluated origin is unknown. Confirm surveyed elevation, mounting,
 access and permission, then calculate ordinary CPU Coverage and links.
 
@@ -222,9 +226,12 @@ retained candidates, so save first. JSON retains base/refinement grids, raw and
 adjusted scores, recorded calculations and original inputs. Older files remain
 readable with unknown data identified honestly.
 
-CSV/GeoJSON offer **Full results / Top 10 / Selected site** and preserve original
-ranking. Selected-site identity includes resolution, so a refinement at the same
-center remains a separate candidate. GeoJSON uses longitude before latitude.
+Below the ranked candidates in the results panel, choose **Full results**,
+**Top 10**, or **Selected site**,
+then click **Export CSV…** for a spreadsheet or **Export GeoJSON…** for a GIS.
+For **Selected site**, highlight the candidate in the list first. A refined
+result at the same location is a separate candidate. Both formats preserve
+the ranking. GeoJSON lists longitude before latitude.
 PNG uses current appearance/map zoom; large images reduce zoom to fit 8192 pixels.
 File dialogs and exports run on workers. Status and cancellation stay visible
 below the workbench.

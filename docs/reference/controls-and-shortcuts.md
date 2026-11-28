@@ -1,32 +1,84 @@
 # Controls and shortcuts
 
+## Interface mode (Basic and Advanced)
+
+Use the **Basic | Advanced** toggle on the right side of the menu bar or pick
+a mode in **Settings → Application Preferences**.
+
+- **Basic** (default until changed, with a one-time notice dialog for upgrading
+  users) streamlines the interface around placing and grouping sites, adding
+  nodes by coordinates, measuring paths with the Multi-Point Ruler, inspecting
+  Link Profiles, and running TX, RX, or two-way coverage maps with
+  **Draft**, **Planning**, or **Detailed** presets. Node details and editors
+  show site identity, coordinates, groups, system profile, **TX Power**,
+  **Antenna Gain**, and **Antenna Height**, while LiDAR controls, test-radio
+  editing, and advanced analysis menus stay hidden. **File → Export** includes
+  document and map exports and shortcuts to tools that export analysis results.
+- **Advanced** exposes every control and menu, including **Edit test radio**,
+  the **Analysis** and **Tools** menus, Site Finder, FCC
+  Amateur Licenses, vector and land-cover layers, LiDAR surface settings,
+  hillshade and height references, custom attributes, directional patterns and
+  tilt, range circles, propagation models, ambient noise, and Terrain & Geodata
+  settings.
+- **Custom** is available in **Application Preferences → Interface mode**.
+  Open **Window and panel levels** to select **Basic** or **Advanced** for each
+  surface. Surfaces without a saved level use Basic. Your choices are restored
+  when you return to Custom.
+
+Both modes restore saved coverage settings, including test radio, direction,
+algorithm, and the selected comparison. A fresh project starts with
+**TX**, a waist-height test radio (3 ft / 0.9144 m), and **Vertex Grid** as the
+saved algorithm. With ITM, an eligible GPU drag preview uses **Radial Sweep**.
+Full calculations use the saved algorithm.
+
+The in-app guides for **Coverage**, **Layers**, the map, and the node editors
+account for the controls visible in their panels or windows. If coverage offers an additional terrain dataset, the button to enable
+it and try again is available in either mode. Switch to Advanced to manage
+terrain sources and restore missing-dataset prompts under **Settings → Terrain &
+Geodata Settings → Terrain Data Sources**.
+
 ## Planning workspace
 
 **Network** on the left keeps the site list above selected-site details and
-directional viable links. Choose an explicit sort order (including Harmonic connectivity), Ctrl-click to select
+directional viable links. Sort by name, good links, or terrain elevation. Advanced adds Harmonic connectivity and the area and population Site score sorts. Filter by group (**All Groups**, **Ungrouped**, or a specific group), toggle **By Group** for collapsible group sections with batch **Select**, **Enable**/**Disable**, and **Hide**/**Show** actions, or open **Groups…** (**Edit → Node Groups Manager…**). Ctrl-click to select
 several sites, double-click a list row to center the map, or right-click a row
-for its actions. **Edit selected…** supports single-site and bulk editing.
+for its actions (including the **Groups** submenu). **Edit selected…** supports single-site and bulk editing.
 The list and details scroll separately.
 
-**Coverage** on the right shows the eligible selected-site count, TX/RX/two-way
-direction, and the hypothetical test radio used at every map cell. Expand
-**Edit test radio** to adjust power, sensitivity, gain, height, or system loss.
-**Coverage question** chooses strongest fade margin, best serving site,
-redundancy, or one site's unique contribution. Multi-site comparisons require
-two eligible sites; Unique requires exactly one selected network radio and no
-amateur-license locations. Unavailable choices explain those requirements.
-Hidden, disabled, and marker nodes do not inflate the eligible-site count.
+In **By Group**, each shared site appears in all its groups and counts once in
+the selection. Click a group's **Select** button to select its members. Hold
+**Shift** to add them to the current selection. Right-click a group name under
+**Details** for group selection, filtering, and membership actions.
 
-Use **Draft**, **Planning**, or **Detailed**, then set **Default radius** and
-check the workload/time estimate. **Calculation options** contains exact hex
-spacing, the algorithm, an angular-step control for Radial Sweep, and
-**Reset all N range overrides**, which applies to the entire network.
+On a narrow window, use the **Map**, **Network**, and **Coverage** tabs to keep
+the map usable. Click the map or Tab to it to focus it. Use the arrow keys to pan and
+plus or minus to zoom. Enter opens actions for the center of the map.
+
+**Coverage** on the right shows the eligible selected-site count and TX, RX,
+or Two-way direction. Both modes identify the hypothetical radio used at each
+cell. Advanced lets you edit it.
+Expand **Edit test radio** to adjust power, sensitivity, gain, height, or system
+loss. In both modes, **Multi-site coverage** appears with at least two eligible
+selected sites and offers strongest fade margin, best serving site, and
+redundancy. Advanced offers a **Unique contribution of one site** checkbox
+when exactly one eligible network radio is selected without amateur-license
+locations. The site count includes enabled, visible radios and selected
+amateur-license locations.
+
+Use **Draft**, **Planning**, or **Detailed**, then set **Default evaluation radius** and
+check the workload/time estimate. Advanced **Calculation options** includes hex
+radius, algorithm, the Radial Sweep angular step, and **Reset all N range
+overrides** for the entire network. The requested hex radius runs from center
+to corner. A radius of 50 m gives about 87 m between adjacent centers in the
+nominal projected grid. The calculation may use larger cells for large jobs.
 Population and calculation results follow the inputs. Coverage scrolls
 independently from Network.
 
-Open **Layers** on the map for basemap, coverage appearance (blur, small-cluster
-filtering, patterns, blend, opacity), terrain, land cover, amateur locations,
-vector layers, and available cached LiDAR display. **Pin** reserves space beside
+Open **Layers** on the map for basemap, terrain overlay, and coverage appearance.
+Basic offers **Use Patterns (Colorblind)** and **Opacity**. Advanced adds
+**Blur Radius (Heatmap)**, **Min Cluster Size**, **Blend**, detailed terrain
+appearance, land cover, amateur locations, vector layers, and cached LiDAR
+when enabled. **Pin** reserves space beside
 the map; **Unpin** floats the drawer; **Close** gives the space back. Visibility
 and pinning are remembered. A pinned drawer floats temporarily on smaller
 windows to preserve map space, then returns when the window is widened.
@@ -34,8 +86,8 @@ The floating drawer grows and shrinks as sections open and close. Drag its
 side edges to adjust its width; scrolling begins only when its contents exceed
 the available window height.
 
-**Layers → Data preparation** remains available with overlays hidden. It
-contains **Terrain & Geodata Settings…**, visible-area terrain/land-cover
+In Advanced, **Layers → Data preparation** remains available with overlays
+hidden. It contains **Terrain & Geodata Settings…**, visible-area terrain/land-cover
 downloads, and **Prepare Offline Area…**. Provider selection and terrain source
 resolution belong in Terrain & Geodata Settings, separate from display style.
 Use the map's **Fit** menu to fit nodes, evaluation range, or visible coverage;
@@ -43,15 +95,42 @@ the same commands remain in **View**.
 
 ## Floating windows
 
-Workspace panels and substantial tools offer a **Guide** button for nonmodal
+Workspace panels and substantial tools offer a **Guide** button for floating
 workflow help. New tool guides are on demand, with independent saved auto-show
 preferences; closing the tool also closes its guide. See
 [Use the in-app guides](../how-to/use-companion-guides.md) for the full list.
 
-**Settings → Performance & Calibration…** and **Tools → Benchmark this computer…**
+In Advanced, **Settings → Performance & Calibration…** and **Tools → Benchmark this computer…**
 open the [computer benchmark](../how-to/benchmark-this-computer.md). If calculations
 are running, it names the blocking work and offers **Show calculation progress**
 or **Show Site Finder**. Start becomes available when that work finishes.
+
+The status bar at the bottom of the window shows **Links**, **Coverage**, and,
+only while it runs in Advanced, **Ham links**. Each readout keeps a fixed width, so the others
+do not shift as its text changes.
+
+- **Links** shows a progress meter with the percentage and estimated time left
+  while links calculate. Otherwise it shows **Calculated (N)**, where N is the
+  number of links, or **Incomplete (N)** when a calculation was stopped or
+  interrupted before every link was recomputed.
+- **Coverage** shows node progress with an estimate, then **Assembling map**
+  while the final map is built. Afterward it shows **Ready** when the current
+  coverage is complete, or **Idle** when there is none.
+- **Ham links** tracks the background analysis of links between selected
+  amateur-license locations. These are not links in your network.
+
+The document save status (for example **Saved**) appears after these readouts.
+Click the bottom-right download status, which reads **Downloads: idle** when
+idle, for **Downloads** and **Work offline**.
+
+Click **Links**, **Coverage**, or **Ham links** while its progress meter is
+visible to open **Calculation Progress**. The finished readouts (**Calculated**,
+**Ready**, **Idle**) are not clickable. To see the window again, start a
+recalculation from **Analysis → Recalculate** (Advanced) or **Settings →
+Recalculate All Links & Coverage** (Basic), which opens it. **Stop Calculations** stops all
+three kinds of work that are currently active. **Run in Background** closes the
+window and lets the calculations continue. Use **Previous nodes** and
+**Next nodes** to see other coverage work on large networks.
 
 Floating windows grow and shrink vertically as sections open, results appear,
 or controls are hidden. Drag their side edges to adjust width. Scrolling begins
@@ -70,7 +149,8 @@ own viewports.
 | Lasso-select | Hold **Control** and drag a freeform region |
 | Append with the lasso | Hold **Control+Shift** and drag |
 | Move a node | **Shift-drag** the node |
-| Edit a node or nodes | Double-click the node, choose **Edit selected…**, or pick **Edit → Node Editor Guide**; see [Configure network nodes](../how-to/configure-network-nodes.md) |
+| Edit a node or nodes | Double-click the node or choose **Edit selected…**. See [Configure network nodes](../how-to/configure-network-nodes.md) |
+| Open Node Editor Guide | **Edit → Node Editor Guide** or **Help → Node Editor Guide**. Shows help beside an open editor, opens one node if the editor is closed, or opens the documentation if the network is empty. |
 | Clear the selection | Click empty map space |
 | Replace selection with all non-hidden nodes, including offscreen nodes | **Control+A** |
 | Replace selection with non-hidden nodes inside the map view | **Control+Shift+A** |
@@ -78,11 +158,12 @@ own viewports.
 | Preview an unlinked pair | **Control-click** to select two radio nodes without an established link |
 | Open a link profile | Right-click a link or provisional path → **Show Link Profile** |
 | Open a context menu | Right-click the map, a node, a link, or a Site Finder result |
-| Open advanced search | **Control+F** |
+| Open Search | **Edit → Search…** or **Control+F** (**Command+F** on macOS) |
 | Undo the last network edit | **Control+Z** |
 | Redo the last undone edit | **Control+Y** or **Control+Shift+Z** |
 
-Menu shortcuts use **Command** on macOS instead of Control. Text fields keep
+Menu shortcuts use **Command** on macOS. Pointer gestures for selection and
+lasso use the physical **Control** key. Text fields keep
 Delete, Select All, Undo, and Redo for text editing while focused. Search always
 opens and focuses its input, including when the Search window is already open.
 The menu bar does not provide native **Alt+letter** access keys; use the listed
@@ -98,8 +179,16 @@ when another network replaces the document. Node deletion is undoable.
 | --- | --- |
 | Create an empty network | **File → New Network**, **Control+N** |
 | Open a network, replacing the current document | **File → Open Network…**, **Control+O** |
+| Create an empty shared network and save its private admin file | **File → New Online Network…** |
+| Open an invitation in Basic or Advanced | **File → Open Shared Network…** |
 | Save the current project; choose a location for an untitled document | **File → Save**, **Control+S** |
 | Save to a different project file | **File → Save As…**, **Control+Shift+S** |
+| Save changed nodes to an editable shared network | **File → Save Online**, **Control+S** |
+| Save a standalone file from a shared network | **File → Save Local Copy…**, **Control+Shift+S** |
+| Fetch current shared data | **File → Refresh Shared Network** |
+| Upload a separate shared copy of a local network | **File → Publish Shared Copy…** |
+| Reopen a published network with its publisher credential | **File → Manage Published Networks…** |
+| Name, create, or revoke invitations as administrator or publisher | **File → Manage Invitations…** |
 | Reopen the retained recovery-snapshot list | **File → Recover Unsaved Work…** |
 
 The title's `*` and the persistent **Unsaved changes** status identify edits
@@ -110,10 +199,10 @@ when it fails. A new empty document shows **Untitled**. **Recovery saved** and
 make the project file current. Hover the status for the destination or error.
 
 Before replacing or closing unsaved work, **Save** writes it and continues only
-after success, **Don’t Save** continues without saving it, and **Cancel** keeps
-it open. A canceled save-file chooser also keeps the document open. During
-shutdown, **Finishing saves…** means pending persistence writes are being
-drained. See [saving and recovery](../how-to/create-and-configure-a-network.md#save-and-recover-your-work).
+after success, **Discard Changes** continues without saving it, and **Cancel** keeps
+it open. A canceled save-file chooser also keeps the document open.
+**Closing RidgeCast…** appears during shutdown cleanup.
+See [saving and recovery](../how-to/create-and-configure-a-network.md#save-and-recover-your-work).
 
 Selecting two nodes that do not have a calculated network link draws a dashed,
 terrain-aware provisional preview. It is visual guidance, not a persisted link
@@ -136,18 +225,27 @@ result.
 | Tool | Location | Purpose |
 | --- | --- | --- |
 | Add Node at Coordinates | **Edit → Add Node at Coordinates…** | Create a single node at specific latitude and longitude coordinates in decimal degrees or degrees-minutes-seconds (DMS) markup (e.g. `45°57'10.00"N 123°56'18.73"W`), with or without hemisphere indicators. |
-| Bulk Add Nodes | **Edit → Bulk Add Nodes by Coordinates…** | Extract multiple fully configured nodes from pasted text, spreadsheets, or logs using [tag patterns](#bulk-add-tags) (e.g. `$lat, $long`) or regex. |
-| Multi-Point Ruler | Empty map right-click context menu | Measure multi-point distances and view an interactive terrain elevation profile along the measured line (**Start Ruler Here**, **Add Ruler Point Here**, **Show Ruler Profile**, and **Clear Ruler**). Drag anchor points to adjust or double-click empty map space to extend. |
-| Independent Paths | **View → Independent Paths for Two Selected Nodes**, or right-click two selected nodes → **Show Independent Paths** | Draw up to three routes between two nodes that share no intermediate node; see [Independent paths](map-views.md#independent-paths). Clear a pinned pair from the map's right-click menu. |
-| Main Viewport Guide | Map header **Guide** button, **Help → Main Viewport Guide**, or **View → Main Viewport Guide** | Open secondary, nonmodal help explaining map navigation, multi-selection, Shift-dragging, lasso, and shortcuts. See [Navigate and edit on the map](../how-to/navigate-and-edit-on-the-map.md). |
-| Tile Manager Mode | **Tools → Tile Manager Mode** | Inspect, select, and remove cached terrain, land-cover, and surface tiles on the map. |
-| Site Finder | **Analysis → Planning → Site Finder** | Rank candidate radio locations in the visible area. |
-| Advanced Search | **Control+F** | Search locations, FCC records, coordinates, or RidgeCast nodes. |
+| Bulk Add Nodes | **Edit → Bulk Add Nodes by Coordinates…** | Import spreadsheet rows with [Table Columns](#table-columns-and-custom-attributes), or extract nodes from text and logs using [Tag Pattern](#bulk-add-tags) or [Regex](#regex-mode), and assign target group(s). |
+| Node Groups Manager | **Edit → Node Groups Manager…** or **Groups…** in **Network** | Create, rename, recolor, select, batch-toggle enable/visibility, filter, or delete user node groups. |
+| Multi-Point Ruler | Empty map right-click context menu | **Start Ruler Here**, **Add Ruler Point Here**, **Show Ruler Profile**, and **Clear Ruler**. Click empty map space to extend the ruler, click a section to insert a point, or click an anchor to delete it. Drag anchors to move them. Each section shows its own distance. The second point opens the terrain profile. |
+| Independent Paths (Advanced) | **View → Independent Paths for Two Selected Nodes**, or right-click two selected nodes → **Show Independent Paths** | Draw up to three routes between two nodes that share no intermediate node. See [Independent paths](map-views.md#independent-paths). Clear a pinned pair from the map's right-click menu. |
+| Main Viewport Guide | Map header **Guide** button, **Help → Main Viewport Guide**, or **View → Main Viewport Guide** | Open a floating help window explaining map navigation, multi-selection, Shift-dragging, lasso, and shortcuts. See [Navigate and edit on the map](../how-to/navigate-and-edit-on-the-map.md). |
+| Tile Manager Mode (Advanced) | **Tools → Tile Manager Mode** | Inspect, select, and remove cached terrain, land-cover, and surface tiles on the map. |
+| Packet Delivery | **File → Export → Analysis Results → Packet Delivery Results…**. Advanced also offers **Analysis → Packet Delivery…** and shortcuts in the map's right-click menu. | Estimate the probability that a packet from an origin reaches a target point, a drawn target circle, or the whole network. See [Analyze packet delivery](../how-to/analyze-packet-delivery.md). |
+| Reports | **File → Export → Analysis Results → Coverage Reports…** | Rank radios by modeled area or estimated population covered and save a standalone HTML report. See [Create coverage reports](../how-to/create-coverage-reports.md). |
+| Find Best 5 Routes (Advanced) | Select exactly two nodes, then right-click the map → **Find Best 5 Routes** | Compare routes by **Fewer links** or **Most reliable**. Both sites must qualify and links must be calculated. |
+| Site Finder | **File → Export → Analysis Results → Site Finder Results…**. Advanced also offers **Analysis → Planning → Site Finder**. | Rank candidate radio locations in the visible area. |
+| Search (both modes) | **Edit → Search…** or **Control+F** (**Command+F** on macOS) | Search locations, FCC records, coordinates, or RidgeCast nodes. |
 
-Advanced Search separates **Location** fields from the **Node** field. Textual
+**Search** separates **Location** fields from the **Node** field. Textual
 location criteria and latitude/longitude are mutually exclusive. Callsign and
-name searches use the local FCC amateur database; location-only searches use
-the internal cache and U.S. Census geocoder.
+name search the local FCC catalog, with location fields as filters. With both
+blank, an online street address or city lookup can send the entered street,
+city, state, and ZIP to the U.S. Census geocoder. Coordinates and state- or
+ZIP-only lookups use local data. Enter part of a node name or shortname to see
+suggestions, or run the search and use **Previous results** and **Next results**
+to page through all matches. Advanced adds FCC catalog management and the map
+overlay.
 
 The checked **Tile Manager Mode** command enters or leaves that mode. The map
 header also provides an exit. Selected tile details appear in pages of 25; use
@@ -160,15 +258,15 @@ states refresh in the background while the map remains available.
 **Analysis → Recalculate** offers **All Links**,
 **Coverage for All Active Radio Nodes**, and **All Links and Coverage**. These
 commands ignore selection; coverage includes enabled, non-hidden radio nodes.
-Running calculations disable these commands with an explanation.
+Running calculations disable these commands with an explanation. Basic has no
+Analysis menu; use **Settings → Recalculate All Links & Coverage**, which runs
+both calculations for every enabled, non-hidden radio node.
 
-Settings groups distinguish scope. **Application Preferences** contains the
-application-wide propagation model and display units. **Terrain & Geodata
-Settings** contains the cache directory, terrain sources, LiDAR scopes and
-extraction controls, and memory and disk budgets.
-**Current Network** groups frequency, fade-margin thresholds, and ambient noise;
-these parameters are saved with the network and their edits can be undone.
-**Data Sources**, owner colors, and **Work Offline** configure the application.
+Both modes offer **Application Preferences** for display units, **Network
+Frequency…**, **Fade Margin Settings**, and **Work Offline**. The **Best Unit
+Threshold (dB)** in Fade Margin Settings requires Advanced. Switch to Advanced
+for **Propagation** in Application Preferences, **Ambient Noise Settings**,
+and **Terrain & Geodata Settings** for cache and source configuration.
 
 **Help → User Guide**, **Getting Started**, and **Glossary** open local bundled
 documentation (or checkout documentation during development) in the default
@@ -247,14 +345,23 @@ to place a node at an unintended location.
 
 ## Bulk add tags
 
-**Edit → Bulk Add Nodes by Coordinates…** matches pasted text against a
-pattern. A pattern is written with `$tag` placeholders, and most scalar settings
-in the node editor have a tag, so one row of a spreadsheet can carry the main
-site rather than only its coordinates.
+**Edit → Bulk Add Nodes by Coordinates…** organizes bulk imports into four
+collapsible sections—**Input Data**, **Parsing**, **Preview**, and **Node
+Groups**—and supports three parsing modes: **Table Columns**, **Tag Pattern**,
+and **Regex**.
 
-`$lat` and `$long` (or `$lon`) are required. Each tag may be used **once** per
-pattern; `$skip` is the exception and steps over columns you do not want.
-Values that a row leaves out simply keep the node default.
+- **Large pastes**: When pasted text exceeds 16 KB, 200 lines, or 2,000
+  characters on a single line, **Input Data** automatically switches to a
+  bounded read-only preview of the first 20 lines so the interface stays
+  responsive. The background worker still parses every line in full.
+- **Tag Pattern**: Write a template using `$tag` placeholders for coordinates
+  and most scalar node settings. Open the **Tag Picker** section (collapsed by
+  default) to filter tags and insert one at the cursor, or click **Edit as
+  Regex** to expand the current template into **Regex** mode for direct edits.
+
+`$lat` and `$long` (or `$lon` / `$lng`) are required. Each tag may be used
+**once** per pattern; `$skip` is the exception and steps over columns you do
+not want. Values that a row leaves out simply keep the node default.
 
 Pattern compilation and input text scanning occur asynchronously on a background
 worker with exact revision caching. A brief "Parsing coordinates…" status is displayed
@@ -269,7 +376,7 @@ affect this automatic framing. A batch containing one node centers it on the map
 | Group | Tags |
 | --- | --- |
 | Position | `$lat`, `$long` |
-| Identity | `$name`, `$shortname` |
+| Identity | `$name`, `$shortname`, `$group` |
 | Classification | `$node_type`, `$marker_icon`, `$system`, `$enabled`, `$hidden`, `$backbone`, `$risk_group` |
 | Radio | `$tx_power`, `$rx_sensitivity`, `$noise_figure`, `$noise_bandwidth`, `$noise_floor_mode`, `$equipment_id`, `$system_loss` |
 | Antenna | `$antenna_gain`, `$antenna_height`, `$antenna_height_ft`, `$height_ref`, `$directional`, `$azimuth`, `$azimuth_target`, `$front_to_back`, `$tilt` |
@@ -277,9 +384,9 @@ affect this automatic framing. A batch containing one node centers it on the map
 | Structure | `$skip` |
 
 Most tags accept aliases, so a pattern can be written with your own column
-headings — `$latitude`, `$power`, `$gain`, `$height_ft`, and
-`$antenna_height_agl` all work. Hover any tag in the picker for its unit, its
-accepted values, and its aliases.
+headings - `$latitude`, `$lng`, `$site_name`, `$power`, `$gain`, `$height_ft`,
+and `$antenna_height_agl` all work. Hover any tag in the picker for its unit,
+its accepted values, and its aliases.
 
 Notes on particular tags:
 
@@ -291,6 +398,7 @@ Notes on particular tags:
 - `$antenna_height_ft` and `$range_mi` convert on import. Use them *instead of*
   their metric counterparts, not alongside them.
 - `$risk_group` takes several failure domains separated by semicolons.
+- `$group` (or `$groups`) assigns the node to one or more node groups separated by semicolons; missing groups are created automatically.
 - Yes/no tags accept `true`/`false`, `yes`/`no`, `on`/`off`, `y`/`n`, `1`/`0`.
 
 Three node settings have no tag, because they are structured rather than a
@@ -298,23 +406,70 @@ single value: **range circles**, **measured noise floors**, and the
 **azimuth lock by node ID** (use `$azimuth_target` and name the node instead).
 Set those with the node editor or with **Edit N nodes** after importing.
 
-### Tag Picker and Column Picker
+In the tag and manual table-column pickers, **Height reference** requires
+Advanced. Existing patterns containing `$height_ref` still parse in Basic.
 
-Two tools in the dialog build patterns for you:
+### Regex mode
 
-- **Tag Picker** lists every tag, grouped and filterable, with a tooltip
-  explaining the field, its unit, its accepted values, and its aliases.
-  Clicking a tag inserts it at the cursor in the pattern box, adding a
-  separator when appending. Tags already in the pattern are highlighted.
-- **Column Picker** splits your pasted data on its separator — detected
-  automatically, and overridable — and gives each column a dropdown of tags.
-  A header row is recognized and its headings are matched to tags for you.
-  **Apply to Pattern** writes the resulting pattern, using `$skip` for the
-  columns you left unassigned. A header row is never imported, because it has
-  no coordinates to match.
+Choose **Regex** to match records with a verbatim Rust regular expression
+without automatic whitespace or wildcard rewriting:
 
-The dialog previews the nodes it will create, along with the values captured
-for each one, before anything is added. The whole import is a single undo step.
+- Enter the expression directly without outer `/.../` delimiters; `^` and `$`
+  match line boundaries (multiline mode is always enabled).
+- Toggle **Case-insensitive (?i)** and **Dot matches newline (?s)** to match
+  across multi-line objects or mixed-case labels.
+- Use named capture groups `(?<lat>...)` and `(?<lon>...)` (or `(?P<lat>...)`,
+  plus any optional tag name or alias such as `(?<name>...)` or
+  `(?<tx_power>...)`), or omit named groups and use positional capture groups
+  (group `1` = latitude, group `2` = longitude, optional group `3` = name).
+  Named capture groups also accept DMS and hemisphere coordinate text.
+- Open **Named Capture Groups** (collapsed by default) to insert a
+  `(?<tag>...)` snippet at the cursor; a live capture summary lists the active
+  bindings and flags any unrecognized named capture groups.
+
+### Table columns and custom attributes
+
+Paste a spreadsheet or delimited text and choose **Table Columns** (or click
+**Switch to Table Columns** when RidgeCast detects a delimited table with
+latitude and longitude headers). For example, paste this CSV to add two sites
+with contacts and site codes.
+
+```csv
+Name,Latitude,Longitude,Point of contact,Site code
+Capitol Peak,45.8383,-120.333,"Morgan Lee, Facilities",0012
+Beacon Ridge,46.1000,-121.5000,Sam Rivera,0042
+```
+
+1. Check **Separator** and **First row contains headers**. RidgeCast suggests
+   both and maps recognized headings—including common variants (`lng`,
+   `site_name`, `height_agl_ft`) and parenthetical units such as `Latitude (deg)`,
+   `TX Power (dBm)`, and `Antenna Height (ft)`—to node fields. For a table
+   without headers, map **Latitude** and **Longitude** using the column
+   dropdowns.
+2. Choose **Custom attribute** for a column to keep its values as text. The
+   header supplies the attribute name, which you can edit. Enter a name for
+   each attribute if the table has no headers. **Keep Unmapped Headers as
+   Attributes** assigns all remaining named columns at once.
+3. Review the names, coordinates, captured settings, and attributes inside the
+   **Preview** section, then choose **Add Nodes**. The import is one undo step.
+   Find the imported values in **Custom Attributes** in each node's editor, in
+   **Network → Details**, and, in Advanced, in map hover tooltips (up to four
+   attributes, each shortened to 48 characters).
+
+Attribute names must be unique within the mapping (clicking **Keep Unmapped
+Headers as Attributes** automatically numbers any duplicate headings). Blank
+attribute cells are omitted and codes such as `0012` are kept as text. Comma,
+tab, semicolon, and pipe separators handle spaces around double-quoted cells,
+escaped `""` quotes, multiline quoted cells, `\r\n`/`\n`/`\r` line endings,
+literal quotes inside unquoted fields (such as `45°57'10"N`), leading UTF-8
+byte-order marks (BOMs), and trailing blank cells. **Whitespace** splits on runs
+of spaces or tabs while keeping double-quoted fields intact. Latitude and
+longitude columns accept both decimal degrees and DMS/hemisphere coordinates.
+The **Preview** section counts skipped rows with line-numbered diagnostics (such
+as missing/invalid coordinates, unclosed quotes, or extra non-empty columns),
+and invalid numeric values in built-in node setting columns are reported after
+import rather than silently dropped. **Apply to Tag Pattern** converts a mapping
+of standard node fields into an editable `$tag` template.
 
 ## Undo and redo
 
@@ -325,15 +480,20 @@ Undo covers:
 
 - Adding, duplicating, moving, editing, and deleting nodes, including bulk adds,
   bulk edits, bulk deletes, and hide/enable changes made from a context menu.
-  Everything typed into one node's edit window is one step, however the window
-  is closed.
-- Nodes created from Advanced Search results and from selected FCC amateur
+  Adding, renaming, removing, or finishing a custom attribute value records an
+  undo step while the node editor is open. Other node edits are grouped as you
+  work and recorded when the editor closes.
+- Nodes created from Search results and from selected FCC amateur
   licences. A whole licence selection is one step.
 - Radio Systems Manager changes: adding, duplicating, deleting, and editing a system.
   One gesture is one step; the change is recorded when the pointer is released
   and no field has keyboard focus, which is also when the network is re-solved.
   Dirty status and recovery capture include live field edits before that gesture
   settles.
+- Node Groups Manager and group membership edits: creating, renaming,
+  recoloring, or deleting node groups (including unlinking deleted groups from
+  member nodes), toggling group membership from node editors or context menus,
+  and assigning groups during bulk imports or network merges.
 - **Network Frequency**, **Fade Margin Settings** thresholds (including the Best Unit threshold), and **Ambient Noise Settings** (in-band traffic seeds, adjacent-band desense, and population density blending).
 - Importing Radio Mobile units or networks, and the choices made in the import
   collision dialog.
@@ -355,13 +515,13 @@ the history:
 
 - **File → New Network** and opening a network file.
   New, Load, Recent, Quit, native window close, and update installation share
-  **Save / Don’t Save / Cancel** protection, including text still being edited.
+  **Save / Discard Changes / Cancel** protection, including text still being edited.
 - Accepting a downloaded node-source network with **Use Imported Network**.
   **Import (Use Cache)** / **Import (Force Fresh)** fetch first and leave the
   current document intact until acceptance; failed or empty imports retain it.
 - **Compact Now** in the node ID limit warning, which renumbers every node.
 
-Analysis output — coverage overlays, Site Finder results, routes, exports — is
+Analysis output - coverage overlays, Site Finder results, routes, exports - is
 not part of the network file and is not undoable. Re-run the analysis instead.
 
 ## Appendix: Why the menus are arranged this way
@@ -380,11 +540,11 @@ RidgeCast uses the following order:
 | Menu | The question it answers | Examples |
 | --- | --- | --- |
 | **File** | What document or external file am I working with? | New Network, Open Network…, Save, Import, Export |
-| **Edit** | What network content or selection do I want to change? | Undo, Add Node at Coordinates…, Radio Systems Manager, Delete Selected Nodes |
+| **Edit** | What network content or selection do I want to change? | Undo, Add Node at Coordinates…, Radio Systems Manager, Node Groups Manager…, Delete Selected Nodes |
 | **View** | How do I want to see or frame the network? | Link coloring, node labels, Connection Weakness Overlay, Fit to Visible Coverage |
-| **Analysis** | What calculation or planning study do I want to run? | Recalculate, Network Health, Routes, Failure & Service Impact, Planning |
-| **Settings** | What assumptions, sources, or preferences should apply? | Network Frequency…, Ambient Noise Settings, Application Preferences, Work Offline |
-| **Tools** | What supporting data operation or working mode do I need? | Prepare Data for Offline Calculations…, FCC Amateur Licenses, Tile Manager Mode |
+| **Analysis** (Advanced) | What calculation or planning study do I want to run? | Recalculate, Network Health, Routes, Failure & Service Impact, Packet Delivery, Reports, Planning |
+| **Settings** | What assumptions, sources, or preferences should apply? | Network Frequency…, Ambient Noise Settings, Terrain & Geodata Settings, Fade Margin Settings, Application Preferences, Performance & Calibration…, Work Offline |
+| **Tools** (Advanced) | What supporting data operation or working mode do I need? | Prepare Data for Offline Calculations…, FCC Amateur Licenses, Tile Manager Mode |
 | **Help** | Where can I learn more or identify this installation? | User Guide, Getting Started, Glossary, About RidgeCast |
 
 File, Edit, View, and Help provide familiar anchors; Analysis gives radio
@@ -420,6 +580,13 @@ failure impact. Separators distinguish groups without adding another menu level.
 These choices apply Microsoft's recommendations to group related commands and
 keep frequent commands out of unnecessary submenus. See
 [Microsoft's menu guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus#guidelines).
+
+Both modes offer **File → Export → Interactive Map (HTML)…**, **Links to CSV…**,
+**geojson.io Link…**, **GIS Data…**, **Project Bundle…**, and **Coverage Image…**. **Analysis
+Results** under the Export menu opens the tools that produce coverage reports,
+Site Finder exports, height-study GIFs, Packet Delivery results, and analysis
+tables. Link Profile also has an **Export…** menu in both modes. See
+[Share an interactive map](../how-to/share-an-interactive-map.md).
 
 For example, **File → Open Network…** replaces the current document after
 handling unsaved work; **File → Import → Merge Network…** adds content to it.
@@ -469,7 +636,7 @@ Weakness Overlay** are mutually exclusive choices. These follow
 [Microsoft's guidance on menu states](https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-menus#guidelines).
 
 Actions that could lose authored work have an escape route: document replacement
-offers **Save / Don't Save / Cancel**, multiple-node deletion offers confirmation,
+offers **Save / Discard Changes / Cancel**, multiple-node deletion offers confirmation,
 and network edits can be undone. These protections apply Nielsen's user-control
 and error-prevention principles; see [the usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/),
 [save and recovery](#save-and-recovery-controls), and [undo and redo](#undo-and-redo).
@@ -483,8 +650,8 @@ the controls documented above describe the behavior you can rely on.
 
 ## Link Profile workbench
 
-Open **Show Link Profile** from a link's context menu. A remains left and B remains right when selecting either direction's budget. The persistent legend toggles drawing layers; **View…** changes Earth projection and equal scale, and **Fit path** resets pan/zoom. **Inspector** exposes **Path**, **Heights**, and **Inputs**, with scrolling below the plot on narrow windows.
+Open **Show Link Profile** from a link's context menu. A remains left and B remains right when selecting either direction's budget. The persistent legend toggles drawing layers. **View…** changes Earth projection and equal scale, and **Fit path** resets pan/zoom. **Inspector** exposes **Path** and **Heights**, with scrolling below the plot on narrow windows. Both modes label each configured height as **above ground** or **above surface** and show ground and antenna elevations on endpoint hover. Advanced adds **Inputs**, detailed data-source information, surface elevation on hover, and the **Details** shortcut.
 
-Click the plot or edit **Sample** to inspect physical elevations and clearance; **Go to limiting obstruction** selects the smallest signed gap below the 60% boundary. **Heights** searches the retained path in finite steps, previews a proposal, and applies the request-owned nodes only. **Control+Z** undoes application. Missing noise leaves margin Unknown and clearance solving available. **Refresh profile** creates new retained inputs; prior results are read-only while refreshing. **Cancel preparation**, **Cancel search**, and **Close** reject their late worker results. **Export… → Copy profile CSV** preserves physical elevations and separately names the projection-dependent `drawn_ground_m`. **Guide** opens help; its auto-show setting persists.
+Click the plot or edit **Sample** to inspect physical elevations and clearance. **Go to limiting obstruction** selects the smallest signed gap below the 60% boundary. **Heights** searches the retained path in finite steps, previews a proposal, and applies the request-owned nodes only. **Control+Z** undoes application. Missing noise leaves margin Unknown and clearance solving available. **Refresh profile** creates new retained inputs. Prior results are read-only while refreshing. **Cancel preparation**, **Cancel search**, and **Close** reject their late worker results. **Export… → Copy profile CSV** preserves physical elevations and separately names the projection-dependent `drawn_ground_m`. **Guide** opens help and remembers its auto-show setting.
 
 See [Evaluate a radio link](../how-to/evaluate-a-radio-link.md) for references, model limitations, and the complete workflow.

@@ -35,7 +35,8 @@ result. Changing a display filter does not change the stored calculation.
 Changed RF/model inputs invalidate reuse. As with previously saved passing
 links, the portable network identity deliberately omits the local terrain/data
 inventory: opening the same project after unrelated downloads can retain its
-results. Use **Analysis → Recalculate → All Links** to refresh against newly
+results. Use **Analysis → Recalculate → All Links** (in Basic, **Settings →
+Recalculate All Links & Coverage**) to refresh against newly
 downloaded or replaced terrain, land cover, or LiDAR. Explicit recalculation
 starts new evidence rather than treating the old ledger as authoritative.
 
@@ -46,7 +47,7 @@ valid authored nodes and settings remain loadable.
 
 ## Saving, interruption, and recovery
 
-**File → Save Network** captures the results received so far. Later worker results
+**File → Save** captures the results received so far. Later worker results
 belong to a later save. Both positive links and outcome records use bounded
 publication batches; a worker interruption flushes its completed outcome tail
 when its receiver is still available. Unpublished or omitted pairs remain unknown.

@@ -1,0 +1,6 @@
+{"id":"cedar","input":"Cedar Mountain","acceptable":["CedarMtn"],"synthetic":true}
+{"id":"lookout","input":"Cougar Lookout","synthetic":true}
+{"id":"alt","input":"Rpt Alt 12","acceptable":["RptAlt12"],"forbidden":["Alt "],"synthetic":true}
+{"id":"short","input":"Oak","synthetic":true}
+{"id":"dup-a","input":"Cedar Mtn","familyId":"cedar","synthetic":true}
+{"id":"numbers","input":"Station 1 2","acceptable":["Stn1 2"],"forbidden":["12"],"synthetic":true}

@@ -1,0 +1,79 @@
+<header class="page-header">
+  <div class="brand" aria-label="RidgeCast"><i aria-hidden="true"></i>RidgeCast</div>
+  <div class="network-heading">
+    <h1 id="network-title">Network map</h1>
+    <p id="network-count"></p>
+  </div>
+  <button id="open-google-preview" type="button" hidden title="Show a fixed road or satellite image with the shared network. Open the HTML on the approved website to load the Google image.">Google Maps preview</button>
+</header>
+<dialog id="google-preview" aria-labelledby="google-preview-title">
+  <div class="google-preview-heading">
+    <h2 id="google-preview-title">Google Maps preview</h2>
+    <button id="close-google-preview" type="button" title="Return to the interactive network map">Close</button>
+  </div>
+  <p id="google-preview-status" role="status"></p>
+  <div class="google-preview-map">
+    <img id="google-preview-image" alt="Google basemap" referrerpolicy="origin" hidden>
+    <canvas id="google-preview-overlay" aria-label="Exported radio sites, calculated links, and any included RF coverage"></canvas>
+  </div>
+  <p>Solid lines have at least 0 dB of margin in all stored directions. Dashed lines indicate a negative or unavailable stored margin.</p>
+  <div id="google-preview-legend"></div>
+  <p class="google-preview-terms"><a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener noreferrer" title="Read the terms for using Google Maps in a new tab">Google Maps terms</a> · <a href="https://www.google.com/policies/privacy/" target="_blank" rel="noopener noreferrer" title="Read how Google handles data in a new tab">Google privacy policy</a></p>
+</dialog>
+<main class="workspace">
+  <section class="map-panel" aria-label="Network map">
+    <div id="basemap" aria-hidden="true"></div>
+    <canvas id="network-map" tabindex="0" aria-label="Interactive network map. Use the arrow keys to pan, plus and minus to zoom, Home to fit, or Escape to clear selection." title="Drag to pan. Scroll or pinch to zoom. Click a site for its details and coverage, or click empty space to clear the selection."></canvas>
+    <div class="map-tools">
+      <div class="layer-bar card" role="group" aria-label="Map layers">
+        <label class="tip"><input id="basemap-toggle" type="checkbox" checked aria-describedby="basemap-help"> Basemap<span id="basemap-help" role="tooltip">Show the OpenFreeMap background when online. The exported sites, links, coverage, and charts work on a plain background too.</span></label>
+        <label class="tip"><input id="coverage-toggle" type="checkbox" checked aria-describedby="coverage-help"> RF coverage<span id="coverage-help" role="tooltip">Show the selected site’s fade margin or, with no site selected, which site serves each area best.</span></label>
+        <label class="opacity tip"><span id="opacity-label">Opacity</span><input id="coverage-opacity" type="range" min="0" max="100" value="70" aria-labelledby="opacity-label" aria-describedby="opacity-help"><output id="opacity-value" for="coverage-opacity">70%</output><span id="opacity-help" role="tooltip">Lower the percentage to see more of the map beneath the coverage colors.</span></label>
+        <label class="tip"><input id="site-toggle" type="checkbox" checked aria-describedby="sites-help"> Sites<span id="sites-help" role="tooltip">Show exported radio sites and markers on the map.</span></label>
+        <label class="tip"><input id="link-toggle" type="checkbox" checked aria-describedby="links-help"> Links<span id="links-help" role="tooltip">Show calculated links. Each line can have results for one or both directions.</span></label>
+      </div>
+      <div class="view-buttons card" role="group" aria-label="Map view">
+        <span class="tip"><button id="zoom-in" type="button" aria-label="Zoom in" aria-describedby="zoom-in-help">+</button><span id="zoom-in-help" role="tooltip">Zoom in around the center of the map.</span></span>
+        <span class="tip"><button id="zoom-out" type="button" aria-label="Zoom out" aria-describedby="zoom-out-help">−</button><span id="zoom-out-help" role="tooltip">Zoom out around the center of the map.</span></span>
+        <span class="tip"><button id="reset-view" type="button" aria-describedby="reset-help">Fit</button><span id="reset-help" role="tooltip">Fit the map to the exported sites and coverage.</span></span>
+        <span class="tip" id="serving-control" hidden><button id="serving-view" type="button" aria-pressed="true" aria-describedby="serving-help">Best serving site</button><span id="serving-help" role="tooltip">Clear the selection and color each area by the radio site that serves it best.</span></span>
+      </div>
+    </div>
+    <div id="map-hover" hidden aria-hidden="true"></div>
+    <footer class="map-footer" id="basemap-footer">
+      <p id="basemap-status" role="status">Loading basemap…</p>
+      <p class="attribution" aria-label="Basemap attribution">
+        <a target="_blank" rel="noopener noreferrer" href="https://openfreemap.org/" title="Visit the OpenFreeMap service">OpenFreeMap</a> ·
+        <a target="_blank" rel="noopener noreferrer" href="https://openmaptiles.org/" title="See the OpenMapTiles project">© OpenMapTiles</a> ·
+        Data © <a target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/copyright" title="Read the OpenStreetMap data and license credits">OpenStreetMap contributors</a>
+      </p>
+    </footer>
+  </section>
+  <aside class="sidebar" aria-label="Network information">
+    <section id="details" aria-labelledby="details-title">
+      <p class="section-label" id="details-kind" hidden></p>
+      <h2 id="details-title" tabindex="-1">Select a site or link</h2>
+      <div id="detail-content"><p>Select a marker or line on the map, or choose one from the network list.</p></div>
+    </section>
+    <section class="network-list" aria-labelledby="list-title">
+      <h2 id="list-title">Network list</h2>
+      <details open>
+        <summary title="Expand or collapse the exported sites">Sites <span id="sites-count" class="count"></span></summary>
+        <ul class="feature-list" id="site-list"></ul>
+      </details>
+      <details open>
+        <summary title="Expand or collapse the calculated links">Links <span id="links-count" class="count"></span></summary>
+        <ul class="feature-list" id="link-list"></ul>
+      </details>
+    </section>
+    <section class="coverage-info" aria-labelledby="coverage-title">
+      <h2 id="coverage-title" aria-live="polite">RF coverage</h2>
+      <div id="coverage-summary"><p>No coverage was included.</p></div>
+    </section>
+    <section id="export-notices" hidden aria-labelledby="notice-title">
+      <h2 id="notice-title">Export notes</h2>
+      <ul id="notice-list"></ul>
+    </section>
+  </aside>
+</main>
+<noscript><p class="fatal">Enable JavaScript to inspect the embedded RidgeCast network.</p></noscript>

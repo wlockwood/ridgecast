@@ -1,136 +1,123 @@
 # Plan your first network
 
-This tutorial requires a running source build and the sample Radio Mobile files
-in the RidgeCast source checkout; the sample is not built into the application.
-We will import those files, inspect a terrain-aware link, draw a coverage map,
-and run a basic network-health analysis.
-The result is a small working project that introduces the main RidgeCast
-workflow without requiring you to design a network first.
+Import a sample network, inspect a radio path, and map where one site can reach
+a portable radio. Then check which sites can reach a hub.
 
-Allow about 20 minutes after the application is built and running. The source
-build itself can take longer and needs the prerequisites in the install guide.
-Downloads can make the first
-propagation calculation longer; repeating it is normally much faster because the
-data is cached.
+## Before you start
 
-## Before we begin
+Open RidgeCast from the Windows installer, portable ZIP, or a source build.
+See [Install and run RidgeCast](../how-to/install-and-run.md).
 
-You need a desktop graphics session and a RidgeCast build. If the application is
-not running yet, follow [Install and run RidgeCast from source](../how-to/install-and-run.md),
-then return here.
+SeattleNet is a fictional six-site network set in northwest Seattle. Its sites
+and radio settings were made up for this exercise. Five sites are active, and
+**Spare Site** is disabled.
 
-If `example-rm-imports/` is missing, download the source checkout before
-continuing. Keep its three `maplenet_*.csv` files together.
+Keep all four SeattleNet files in the same folder. Current Windows packages and
+the documentation ZIP include them in `example-rm-imports/` under the
+documentation root. You can also get the
+[Units](../../example-rm-imports/seattlenet_Unit.csv),
+[Systems](../../example-rm-imports/seattlenet_System.csv),
+[NetData](../../example-rm-imports/seattlenet_NetData.csv), and
+[Network](../../example-rm-imports/seattlenet_Network.csv) files here. Keep the
+original filenames. The Network file identifies the visible sample network
+and influences which radio settings are selected.
 
-Keep internet access enabled for this first run. RidgeCast may need terrain,
-land-cover, basemap, or LiDAR data for the sample area.
+Select **Basic** at the top right of the menu bar. RidgeCast remembers your
+previous choice. Leave **Settings → Work Offline** off if you need RidgeCast to
+download terrain. Allow about 20 minutes after launch, plus any download time.
 
 ## 1. Import the sample network
 
-1. Choose **File → Import → Radio Mobile Units (CSV)…**.
-2. Open `example-rm-imports/maplenet_Unit.csv` from the RidgeCast repository.
-3. Choose **View → Fit to Active Nodes**.
+1. Choose **File → New Network**. If another project is open, save changes you
+   want to keep. The CSV import adds sites to the open network.
+2. Choose **File → Import → Radio Mobile Units (CSV)…** and open
+   `seattlenet_Unit.csv`. RidgeCast reads the companion files from the same folder.
+3. Acknowledge **Radio Mobile Import** and **Import Warnings** with **OK**.
+   **Phinney Hub** has two system assignments. RidgeCast uses the assignment from
+   the visible network.
+4. Choose **View → Fit to Active Nodes**. The five active sites should appear
+   on the map and in the **Network** list.
 
-You should now see several named nodes on the map. If none appear, check that you
-selected `maplenet_Unit.csv` and that the three sample files are together.
-RidgeCast found the matching
-`_System.csv` and `_NetData.csv` files beside the selected file and imported them
-as one network. It also starts calculating the imported network's directed links
-in the background; the later network-health step uses those saved calculations.
-
-If RidgeCast reports missing files, confirm that the three `maplenet_*.csv`
-files remain together in `example-rm-imports/`.
+If the import reports missing files, check that Units, Systems, and NetData
+share a filename prefix and folder. RidgeCast calculates directed links for
+the imported network in the background.
 
 ## 2. Inspect a link
 
-1. Click one node.
-2. Hold **Shift** and click a second node.
-3. Open the link profile from the map or its context menu if it is not already
-   visible.
+1. Double-click **Phinney Hub** in the **Network** list to center the map. With it
+   selected, **Control-click** **Crown Hill Relay** in the list to select the pair.
+   Zoom in until the two sites and the line between them are clearly separated.
+2. Right-click their link or dashed provisional path and choose **Show Link
+   Profile**. A provisional path can stay dashed after the profile is ready.
+3. Wait for the terrain plot and **Path clearance** summary. If preparation
+   reports missing data, open **Downloads** from the bottom-right status bar.
+   When downloads finish, choose **Refresh profile**. See
+   [Troubleshoot RidgeCast](../how-to/troubleshoot.md) for failed downloads.
+4. Compare **Predicted margin · A → B** and **Predicted margin · B → A**.
+   Fade margin is signal headroom above the receiving radio's effective noise
+   floor. The directions can differ with the radios, antennas, or noise floors.
 
-The profile should show the ground between the two sites, the radio path, and
-Fresnel clearance. The map may temporarily label work as **Queued**,
-**Fetching terrain**, **Fetching LiDAR**, or **Calculating**.
-
-Open the **Downloads** or **Calculation Progress** window if you want to see
-which stage is active. Wait until the link result replaces the provisional
-dashed preview.
-
-If the link stays queued or reports a failure, check **Calculation Progress**
-and [Troubleshoot RidgeCast](../how-to/troubleshoot.md) before continuing.
-Measured LiDAR surfaces are optional; the **Fetching LiDAR** stage appears only
-when they are enabled and data is needed.
-
-Notice that a link is directional: the two directions can have different fade
-margins when the radios, antennas, or noise floors differ.
+The 60% **Fresnel clearance** zone is a football-shaped volume around the direct
+radio path. Terrain can enter it even when the straight line clears the ground.
+Open **Inspector → Path → Radio budget** for the selected direction when
+available. See [Evaluate a radio link](../how-to/evaluate-a-radio-link.md).
 
 ## 3. Draw coverage
 
-1. Click empty map space to clear the selection, then select one radio node.
-2. In the right-hand settings panel, open **Coverage** and choose the **Draft** preset.
-3. Leave the algorithm at **Vertex Grid**, the direction at **TX**, and
-   the display mode at **Strongest signal / fade margin**. The default **Test Node** represents
-   a low-power handheld: this TX map asks where that hypothetical handheld can
-   hear the selected site. For a different receiver, change **Coverage → Edit test radio** before judging the result.
-4. Wait for the coverage overlay to appear.
+1. Close Link Profile, then click **Phinney Hub** in Network to select just that site.
+2. In **Coverage** on the right, select **TX** and choose **Draft**. RidgeCast
+   requests coverage automatically when you select sites or change settings.
+3. Check **Default evaluation radius around a site** below the presets. A fresh project uses 5 km for
+   sites that follow the default. It bounds the area RidgeCast evaluates.
+4. Check **Results** for the calculation's progress and outcome. When it
+   finishes, expand **Coverage map key** to read the fade-margin colors and
+   distinguish cells from the evaluation ring and directional link arrows.
+   A completed run can still report missing terrain or no usable paths.
 
-You should see colored cells around the selected site. If none appear, check
-**Calculation Progress** for unfinished or failed work, then check the selected
-node, coverage range, and **Edit test radio** in the right-hand panel.
-The completion summary
-reports the elapsed time and number of evaluated cells. Selecting the same node
-again with unchanged settings should reuse its persistent coverage cache.
-
-The colors grade fade margin, not raw signal power. See
-[Coverage maps](../concepts/coverage.md) when you are ready to understand the
-Test Node, merge modes, and algorithms in detail.
+TX asks where the test radio could hear Phinney Hub. A fresh project starts with a
+waist-height test radio (3 ft / 0.9144 m above ground) and saves **Vertex Grid**
+as its default algorithm. Expand the test-radio summary in Basic to check the
+radio modeled in each cell. A reopened project restores its saved coverage
+controls. Full calculations use the saved algorithm.
+With one site selected, Basic shows its fade margin. Select at least two
+eligible sites to see **Multi-site coverage**. After the exercise, switch to
+**Advanced** to inspect **Edit test radio** or **Calculation options** in
+Coverage. **Reset to defaults** restores the default test radio.
+See [Coverage maps](../concepts/coverage.md).
 
 ## 4. Check network health
 
-1. Double-click a node that should act as the network center.
-2. Enable **Backbone Hub**, then save the edit.
-3. Make sure at least two radio nodes are enabled and their background link
-   calculations have finished. Open **Downloads** or **Calculation Progress**
-   to check; after importing the sample, the application calculates links for
-   the whole imported network, not just the pair from step 2.
+1. Switch to **Advanced** at the top right to expose the **Analysis** menu and
+   the node analysis fields.
+2. Select **Phinney Hub** and click **Edit selected…** in Network to open **Site
+   Parameters**. Tick **Backbone Hub** and close the editor. The change applies
+   immediately to the open project. Step 5 writes it to your file.
+3. Wait for **Links** in the bottom bar to show **Calculated (N)** with a
+   positive link count.
+   **Incomplete (N)** means the whole run did not finish. Click the active
+   **Links** meter for **Calculation Progress** or open **Downloads** for input
+   transfers. To rerun links, choose **Analysis → Recalculate → All Links**.
 4. Choose **Analysis → Network Health → Backbone Connectivity**.
 
-The **Analysis Results** window should classify nodes as two-way,
-downlink-only, uplink-only, or disconnected and show their hop distance from a
-backbone hub. The result also records the assumptions used for the analysis.
+In **Analysis Results**, **Two-way** means a site and an eligible hub can reach
+each other under the link policy. **Downlink only** means hub to site,
+**Uplink only** means site to hub, and **Disconnected** means neither path
+qualified. One hop is one qualifying directed link. **Hops** counts the fewest
+uplink hops to an eligible hub, with zero for a hub and a dash when no uplink
+reaches one. Check the assumptions in the result before interpreting it.
 
 ## 5. Save the project
 
-Choose **File → Save As…** and save the network in a dedicated project
-directory. **Save As…** writes the chosen file but does not change the
-application's working directory, where its default `network.json` and other
-project settings are also saved. For later sessions, open a terminal in that
-project directory and run
-`cargo run --release --manifest-path /path/to/ridgecast/Cargo.toml`, replacing
-the path with the source checkout's `Cargo.toml`. This starts RidgeCast with the
-project directory as its working directory, so its default `network.json` and
-project configuration files stay with this project. The chosen network file
-contains nodes, systems, links, and the coverage selection and settings; local
-download and calculation caches remain in this installation. Use **File → Open Network…**
-to reopen the saved file; loading it alone does not move the working directory.
-
-For example, save `first-network.yaml` in a folder named `Radio Projects/First
-Network`. That file can be reopened by name; it does not have to be called
-`network.json`. The saved network contains the coverage settings used here.
-Keep adjacent configuration files as well when preserving data-source settings
-or window layout; see [Files and interchange formats](../reference/files-and-formats.md).
-
-You have now completed RidgeCast's basic working loop: load or place sites,
-calculate links, inspect coverage, analyze the network, and save the result.
+Choose **File → Save As…**, name the project (for example `first-network.yaml`),
+and wait for **Saved** in the status bar. Use **File → Open Network…** to reopen
+it later. The file includes nodes, systems, calculated links, and coverage
+settings. Numeric coverage results and downloads use the local cache. See
+[Files and interchange formats](../reference/files-and-formats.md).
 
 ## Continue from here
 
-- [Generate and export a coverage map](../how-to/generate-and-export-coverage.md)
-- [Find and validate a candidate site](../how-to/find-and-validate-a-site.md)
-- [Analyze network resilience](../how-to/analyze-network-resilience.md)
-- For coverage-weighted failure-impact analyses, select multiple radio nodes
-  and recalculate in **Best Unit** mode so each cell records its serving sites.
-  A one-node coverage image can show population in its whole-image stats card
-  without Best Unit; see [Coverage modes](../reference/coverage-modes.md).
 - [Create and configure your own network](../how-to/create-and-configure-a-network.md)
+- [Generate and export a coverage map](../how-to/generate-and-export-coverage.md)
+- [Find and validate a candidate site in Advanced](../how-to/find-and-validate-a-site.md)
+- [Measure how much coverage depends on a site in Advanced](../how-to/analyze-network-resilience.md)
 - [Controls and shortcuts](../reference/controls-and-shortcuts.md)

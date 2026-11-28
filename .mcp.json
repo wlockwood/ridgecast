@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "ridgecast": {
+      "command": "cargo",
+      "args": [
+        "run",
+        "--quiet",
+        "--release",
+        "--locked",
+        "--package",
+        "ridgecast-mcp",
+        "--"
+      ],
+      "env": {}
+    }
+  }
+}

@@ -9,7 +9,29 @@ task guides: [Import a Radio Mobile network](../how-to/import-radio-mobile-netwo
 saved formats are in [Files and interchange formats](files-and-formats.md).
 
 All imports run on background workers and can be canceled or fail without
-changing the open network, except where noted.
+changing the open network, except where noted. The basic network merge, Radio
+Mobile CSV, and legacy site list options are available in both modes. Switch
+to **Advanced** for online node sources, vector overlays, legacy terrain (BIL),
+and project bundles.
+
+## Pasted node tables and coordinate patterns
+
+**Edit → Bulk Add Nodes by Coordinates…** organizes imports into collapsible **Input Data**, **Parsing**, **Preview**, and **Node Groups** sections. Choose **Table Columns** for pasted spreadsheets or delimited text (with tolerant CSV quoting, multiline quoted cells, decimal or DMS/hemisphere coordinates, and **Custom attribute** columns), **Tag Pattern** for `$tag` templates, or **Regex** for verbatim Rust regular expressions. Large pastes (>16 KB, >200 lines, or >2,000-character lines) display a bounded read-only preview so the UI stays responsive while the background worker still parses every line.
+See [Bulk add tags](controls-and-shortcuts.md#bulk-add-tags) and
+[Table columns and custom attributes](controls-and-shortcuts.md#table-columns-and-custom-attributes)
+for supported separators, regex capture groups, and examples.
+
+## File and merge group assignment
+
+Every file and online node import (**Merge Network**, **Radio Mobile Units CSV**, **Legacy Site List**, and **Nodes from Online Sources**) lets you assign the resulting nodes into one or more existing or newly created [node groups](nodes-and-systems.md#node-groups):
+
+- **Merge Network**: Preserves incoming group definitions and node memberships (merging matching group names and disambiguating colliding IDs), honors any target groups pre-selected in **File → Import → Target Group for Imports**, and offers a group picker (with **Use File Name**) in the **Network Import** report dialog.
+- **Radio Mobile CSV & Legacy Site List**: Honors **File → Import → Target Group for Imports** during the import and displays a post-import confirmation dialog with a group picker (and **Use File Name**) for newly imported nodes.
+- **Nodes from Online Sources**: Offers an **Assign Group(s)** picker directly in **Node Sources** and **Importing Nodes** before clicking **Use Imported Network**.
+
+File imports use the target groups selected when the import starts. In the
+result dialog, choose **Assign Groups & OK** to apply additional groups.
+Closing the dialog discards its pending group assignment.
 
 ## Radio Mobile CSV
 
@@ -126,7 +148,7 @@ layers store only the path and reload from disk.
 
 ## Node-source JSON
 
-The **Node Sources** window (**File → Import → Nodes from Online Sources…**) fetches a JSON document
+The **Node Sources** window (**File → Import → Nodes from Online Sources…**, available in Advanced) fetches a JSON document
 from each enabled source URL. The two source types, `LetsMeshApi` and
 `CoreScopeApi`, are parsed identically, so the type only labels the source.
 

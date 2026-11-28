@@ -1,0 +1,77 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { siteManifest, withBase } from '../lib/site-meta';
+---
+
+<MarketingLayout
+  title="Page not found - RidgeCast"
+  description="The requested RidgeCast website page could not be found."
+  currentPath="/404"
+>
+  <div class="rc-container rc-not-found">
+    <div class="rc-card rc-nf-card">
+      <h1>Page not found</h1>
+      <p>
+        This address may have changed. Open the documentation to browse by topic or use Search
+        in the docs header.
+      </p>
+      <div class="rc-actions">
+        <a class="rc-btn rc-btn-primary" href={withBase('/docs/')}>Browse documentation</a>
+        <a class="rc-btn rc-btn-secondary" href={withBase('/download/')}>Install RidgeCast</a>
+      </div>
+
+      <h2>Common RidgeCast tasks</h2>
+      <ul>
+        <li><a href={withBase('/docs/tutorials/plan-your-first-network/')}>Plan your first network</a></li>
+        <li><a href={withBase('/docs/how-to/troubleshoot/')}>Troubleshoot RidgeCast</a></li>
+      </ul>
+
+      <p class="rc-nf-report">
+        Reached this page from a broken link on the site? Please report it on{' '}
+        <a href={`https://github.com/${siteManifest.repository}/issues`} target="_blank" rel="noopener">
+          GitHub Issues
+        </a>.
+      </p>
+    </div>
+  </div>
+</MarketingLayout>
+
+<style>
+  .rc-nf-card {
+    max-width: 44rem;
+    margin-inline: auto;
+    padding: 2rem;
+  }
+
+  .rc-nf-card h1 {
+    margin: 0 0 0.75rem;
+  }
+
+  .rc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 1.25rem 0 1.5rem;
+  }
+
+  .rc-nf-card h2 {
+    font-size: 1.125rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .rc-nf-card ul {
+    padding-left: 1.25rem;
+    margin: 0;
+  }
+
+  .rc-nf-card li {
+    margin-bottom: 0.35rem;
+  }
+
+  .rc-nf-report {
+    margin-top: 1.25rem;
+    margin-bottom: 0;
+    font-size: 0.9rem;
+    color: var(--rc-text-muted);
+  }
+</style>

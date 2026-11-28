@@ -1,0 +1,8 @@
+.dev.vars*
+.env*
+.npm-cache/
+.wrangler/
+dist/
+node_modules/
+*.sql-export
+wrangler.jsonc

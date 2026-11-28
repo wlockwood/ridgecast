@@ -1,0 +1,135 @@
+name: Website
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'website/**'
+      - '.github/workflows/website.yml'
+      - 'docs/**'
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'LICENSE'
+      - 'branding/**'
+      - 'example-rm-imports/**'
+      - 'resources/sources/**'
+      - 'tools/check-doc-links.ps1'
+      - 'tools/Download-WorldPop2020.ps1'
+      - 'tools/Publish-WorldPopRelease.ps1'
+      - 'tools/Upload-CloudflareR2.ps1'
+      - 'tools/validate_worldpop_tiff.py'
+      - 'tools/import-lidar-state-catalog.py'
+  pull_request:
+    paths:
+      - 'website/**'
+      - '.github/workflows/website.yml'
+      - 'docs/**'
+      - 'README.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'LICENSE'
+      - 'branding/**'
+      - 'example-rm-imports/**'
+      - 'resources/sources/**'
+      - 'tools/check-doc-links.ps1'
+      - 'tools/Download-WorldPop2020.ps1'
+      - 'tools/Publish-WorldPopRelease.ps1'
+      - 'tools/Upload-CloudflareR2.ps1'
+      - 'tools/validate_worldpop_tiff.py'
+      - 'tools/import-lidar-state-catalog.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      ASTRO_SITE: ${{ vars.WEBSITE_SITE || 'https://wlockwood.github.io' }}
+      ASTRO_BASE: ${{ vars.WEBSITE_BASE || '/ridgecast' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve latest stable release for deployment
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $release = gh api repos/$env:GH_REPO/releases/latest | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the latest stable release.' }
+          $minimal = @{tag_name=$release.tag_name; draft=$release.draft; prerelease=$release.prerelease; html_url=$release.html_url} | ConvertTo-Json -Compress
+          "RIDGECAST_LATEST_RELEASE=$minimal" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Check canonical Markdown links
+        shell: pwsh
+        run: ./tools/check-doc-links.ps1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: website/.node-version
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Install website dependencies
+        working-directory: website
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        working-directory: website
+        run: npx playwright install --with-deps chromium
+
+      - name: Run documentation pipeline tests
+        working-directory: website
+        run: npm run test:content
+
+      - name: Build and test root-domain deployment
+        working-directory: website
+        env:
+          ASTRO_SITE: https://ridgecast.org
+          ASTRO_BASE: /
+        run: |
+          npm run build
+          npm run check:links
+          npm run test:smoke
+
+      - name: Check, build, and test target deployment
+        working-directory: website
+        run: |
+          npm run check
+          npm run build
+          npm run check:links
+          npm run test:smoke
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: website/dist
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

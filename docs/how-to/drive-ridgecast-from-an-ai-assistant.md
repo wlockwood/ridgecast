@@ -5,9 +5,10 @@ that exposes the terrain, propagation and network-planning engine to an AI
 assistant. The assistant can then answer questions such as where to put a node,
 whether two sites can communicate, or what signal an address would receive.
 
-The server runs headless: no window, no map, and no event loop. It shares the
-same terrain, land-cover and population caches as the desktop application, so
-data downloaded in one is reused by the other.
+The server runs without a desktop window or map and shares the application's
+terrain, land-cover and population caches. **Basic** and **Advanced** control
+the desktop interface. The server exposes the same tools regardless of the
+selected desktop mode.
 
 This guide assumes you are comfortable with RidgeCast's own concepts. If a term
 here is unfamiliar, start with the [glossary](../glossary.md). For the complete
@@ -45,13 +46,14 @@ Create the writable log and network directories first and substitute your
 actual paths. Repeat `--allow-dir` for each directory the assistant should be
 permitted to access for networks, exports, or coverage artifacts (if omitted, the
 server only permits paths inside its working directory).
+
+> **Important:** The example above includes `"--offline"`, which locks downloads off so the assistant can only read already-cached data. **Remove `"--offline"` from `"args"`** if you want the assistant to fetch missing terrain, land cover, or population data.
 JSON uses doubled backslashes; paths with spaces remain a single string and do
-not need embedded quotes. Omit `--offline` to permit normal downloads; with it,
-the assistant cannot turn downloads back on. `--workspace` points the server at
+not need embedded quotes. `--workspace` points the server at
 the folder the installed desktop keeps its terrain and land-cover source settings
 in, so both use the same sources whatever folder your client starts the server
 in. The default cache root is shared with the desktop; supply `--cache-dir` and an
-absolute writable path to choose a separate root. No source checkout or running
+absolute writable path to choose a separate root (see [Options](#options) below for all flags including `--gpu`). No source checkout or running
 desktop session is needed. Check available options with:
 
 ```powershell
@@ -69,7 +71,8 @@ The server covers a deliberate subset of the application:
 | --- | --- |
 | Open, create, merge and save networks | Image export to PNG or animated GIF |
 | Add, edit and remove nodes | LiDAR tile staging and selection |
-| Terrain, land cover and population at a point | Geocoding anything but a US street address |
+| Terrain, land cover and population at a point | Desktop Packet Delivery analysis |
+| Online US street-address lookup and offline US state-center lookup for orientation | Place-name searches for cities, businesses, parks and landmarks |
 | Terrain profiles between two points | |
 | Full link budgets, both directions | |
 | Signal strength at an arbitrary point | |
@@ -84,10 +87,13 @@ The server covers a deliberate subset of the application:
 | Shared system profile creation and editing | |
 | Radio Mobile network import | |
 
-Ask the assistant to call `server_capabilities`; it reports the current lists
-rather than these, which may age.
+Ask the assistant to call `server_capabilities` for the tools available in your
+installed server.
 
-For a question that needs an unavailable capability, use the desktop application.
+For [Packet Delivery analysis](analyze-packet-delivery.md), switch the desktop
+to **Advanced** and open **Analysis → Packet Delivery…**. The workbench offers
+a network-wide probability map, a single-target estimate, and a target-circle
+probability map.
 
 Two things are worth knowing before you start:
 
@@ -112,7 +118,7 @@ The repository includes an `.mcp.json` that registers the server for MCP clients
 started in the project directory, so a client launched there finds it with no
 further configuration.
 
-To register it manually with Claude Code:
+To register it manually with Claude Code (the trailing `--` separates Claude's options from the Cargo command):
 
 ```bash
 claude mcp add ridgecast -- cargo run --quiet --release --locked --package ridgecast-mcp --
@@ -141,11 +147,13 @@ standard error.
 ## Ask for something
 
 With the server registered, ask in plain language. The bundled `ridgecast`
-skill teaches the assistant how to sequence the tools, so these work directly:
+skill teaches the assistant how to sequence the tools. To follow these examples,
+save `first-network.yaml` from the [first-network tutorial](../tutorials/plan-your-first-network.md)
+in an allowed directory and give the assistant the full path to your file.
 
-- *"How much coverage can someone expect at 123 Brick Road with MapleMesh.json?"*
-- *"Find the best spot for a node within 3 km of 47.3915, -122.0357."*
-- *"Can my site at 47.48, -121.99 reach 47.39, -122.04?"*
+- *"How much coverage can someone expect at 915 NW 45th St, Seattle, WA 98107 with first-network.yaml?"*
+- *"Find the best spot for a node within 3 km of 47.669, -122.384."*
+- *"Can my site at 47.676, -122.355 reach 47.669, -122.384?"*
 - *"Excluding forest, propose a repeater chain between these two nodes."*
 
 ### Name a file, always
@@ -153,8 +161,8 @@ skill teaches the assistant how to sequence the tools, so these work directly:
 The server never loads a network on its own. A request about "our network" fails
 until you name a file. Give a path the first time:
 
-> Looking at `networks/MapleMesh network.json`, how should we extend coverage
-> toward Maple Valley?
+> Looking at `C:\Users\you\Documents\RidgeCast\first-network.yaml`, how should we
+> extend coverage toward Ballard?
 
 All file paths must reside inside a directory specified by `--allow-dir` (or
 the server's working directory if none was configured). Network and device
@@ -164,13 +172,13 @@ rejected, and tools only accept appropriate file extensions (`.json`, `.yaml`,
 
 ### Locations
 
-RidgeCast geocodes US street addresses. Everything else — a city, a business, a
-park, a landmark — the assistant resolves itself, from its own sources.
+`resolve_place` looks up US street addresses through the US Census geocoder
+when the server is online. A two-letter US state code such as `WA` resolves
+offline to the state's approximate center. Use that center to orient an area of
+interest and supply actual site coordinates for a radio prediction.
 
-That split is deliberate. A point-of-interest geocoder inside RidgeCast would be
-another outbound service to cache and document, doing a job the assistant is better
-placed to do: it can show you the coordinates it picked and ask whether they are
-right, which a library call cannot.
+For cities, businesses, parks and landmarks, the assistant finds coordinates
+from its own sources and asks you to confirm them before a long run.
 
 What you should expect, and can hold it to:
 
@@ -190,7 +198,7 @@ Predictions depend on the antenna height, transmit power and gain assumed. The
 defaults are a modest 1.5 m handheld, chosen because an optimistic default would
 overstate coverage. If you are planning around a mast, say so:
 
-> …at 47.39, -122.04 with a 20 m antenna.
+> …at 47.669, -122.384 with a 20 m antenna.
 
 Every result states the assumptions it used. Read them.
 
@@ -207,7 +215,7 @@ hundreds of tiles, so ask the assistant to check readiness before committing:
 Scan cost is dominated by candidate spacing: halving it roughly quadruples the
 work. Start at 200 m or coarser, then refine the promising part.
 
-You can stop a running job at any time — ask the assistant to cancel it.
+You can stop a running job at any time - ask the assistant to cancel it.
 
 ## Editing and saving
 
@@ -240,8 +248,8 @@ agreed work.
 
 ## Related pages
 
-- [MCP server reference](../reference/mcp-server.md) — every tool and argument
-- [Evaluate a radio link](evaluate-a-radio-link.md) — the same analysis in the application
-- [Find and validate a candidate site](find-and-validate-a-site.md) — the interactive Site Finder
-- [Model limitations](../reference/model-limitations.md) — what the predictions do and do not mean
-- [Work offline and manage cached data](work-offline-and-manage-caches.md) — the caches the server shares
+- [MCP server reference](../reference/mcp-server.md) - every tool and argument
+- [Evaluate a radio link](evaluate-a-radio-link.md) - the same analysis in the application
+- [Find and validate a candidate site](find-and-validate-a-site.md) - the interactive Site Finder
+- [Model limitations](../reference/model-limitations.md) - what the predictions do and do not mean
+- [Work offline and manage cached data](work-offline-and-manage-caches.md) - the caches the server shares

@@ -1,0 +1,31 @@
+{
+  "name": "ridgecast-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/prepare-docs.mjs && node scripts/run-astro.mjs dev",
+    "prepare:docs": "node scripts/prepare-docs.mjs",
+    "check:content": "node scripts/check-content.mjs",
+    "check:links": "node scripts/check-links.mjs",
+    "test:content": "node --test tests/prepare-docs.test.mjs tests/latest-release.test.mjs",
+    "check": "node scripts/prepare-docs.mjs && node scripts/check-content.mjs && node scripts/run-astro.mjs check",
+    "build": "node scripts/prepare-docs.mjs && node scripts/check-content.mjs && node scripts/run-astro.mjs build",
+    "preview": "node scripts/run-astro.mjs preview",
+    "test:smoke": "playwright test"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.1",
+    "astro": "7.4.12"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.59.1",
+    "node-html-parser": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "typescript": "^5.8.3",
+    "unified": "^11.0.5",
+    "unist-util-visit": "^5.0.0"
+  }
+}

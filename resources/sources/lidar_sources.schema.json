@@ -1,0 +1,776 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ridgecast.local/schemas/lidar_sources.schema.json",
+  "title": "RidgeCast LiDAR source catalog",
+  "description": "Version 1 editable source registry. Registered discovery bindings select bounded numerical point-cloud and surface-clutter readers. Sources have explicit national or regional tiers and optional automatic-routing priority. Runtime validates source/ground/region references, adapter bindings, unsigned URLs and file size. Unknown catalog, source and region properties are retained.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "catalog_id",
+    "updated_on",
+    "default_source_id",
+    "sources"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "catalog_id": {
+      "$ref": "#/$defs/id"
+    },
+    "updated_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "default_source_id": {
+      "$ref": "#/$defs/id"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "states": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/state"
+      },
+      "description": "Optional country-scoped state/province inventory. Legacy records omit country and default to US. Geographic envelopes support conservative automatic source routing; inventory membership is not proof of full coverage."
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
+      "description": "Stable lowercase identifier used for references. Must be unique within its scope."
+    },
+    "url": {
+      "type": "string",
+      "format": "uri-reference",
+      "pattern": "^(https|ftp)://",
+      "description": "Unsigned HTTPS URL or template. FTP is allowed only for explicitly documented non-native catalog references, never native delivery. Embedded credentials and signed/token query parameters are rejected at runtime."
+    },
+    "https": {
+      "type": "string",
+      "format": "uri-reference",
+      "pattern": "^https://",
+      "description": "Unsigned HTTPS URL or template; no credentials or expiring signature query."
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "countries",
+        "regions",
+        "bbox",
+        "notes"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "countries": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "ISO country code when known."
+          }
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              ],
+              "items": false,
+              "minItems": 4,
+              "maxItems": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "description": "WGS84 [west,south,east,north]. Null means no verified bounding box; scope labels are not proof of complete coverage. West greater than east describes antimeridian crossing."
+    },
+    "discovery": {
+      "type": "object",
+      "required": [
+        "type",
+        "url",
+        "collections",
+        "asset_keys",
+        "parameters"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "usgs_boundaries_geojson",
+            "s3_prefix",
+            "http_directory",
+            "stac_api",
+            "stac_catalog",
+            "static_stac",
+            "web_catalog",
+            "rest_api",
+            "custom_json",
+            "direct_raster",
+            "arcgis_image_server",
+            "portal",
+            "s3_compatible",
+            "arcgis_map_server",
+            "ftp_directory"
+          ]
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "collections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "asset_keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Provider-specific catalog parameters and canonical endpoint templates. Metadata only; arbitrary values do not execute code. URL values are checked for transport and credentials."
+        }
+      },
+      "description": "Unsigned acquisition root and provider binding. Registered adapters consume documented collections, asset keys and provider parameters; changing metadata cannot implement a new protocol."
+    },
+    "mirror": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "url_template",
+        "enabled"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "url_template": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/https"
+            },
+            {
+              "const": "{url}"
+            }
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "description": "Equivalent-object delivery template: generic readers accept {url} (canonical URL) or {path} (full object path). Legacy USGS uses {dataset}/{path}; legacy NOAA uses bucket-relative {path}. Changing providers or formats requires a separate source."
+    },
+    "delivery": {
+      "type": "object",
+      "required": [
+        "host_group",
+        "independence",
+        "spatial_reads",
+        "mirrors",
+        "notes"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "host_group": {
+          "type": "string",
+          "description": "Actual delivery failure-domain grouping, when known."
+        },
+        "independence": {
+          "type": "string",
+          "enum": [
+            "independent_host",
+            "same_backend",
+            "unknown"
+          ]
+        },
+        "spatial_reads": {
+          "type": "string",
+          "enum": [
+            "range_verified",
+            "format_capable",
+            "service_crop",
+            "unknown"
+          ]
+        },
+        "mirrors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mirror"
+          },
+          "maxItems": 16
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "description": "Independence describes storage relative to the referenced alternative, not an uptime or survey-independence guarantee. format_capable does not mean range reads were tested."
+    },
+    "access": {
+      "type": "object",
+      "required": [
+        "cost",
+        "authentication",
+        "licensing",
+        "documentation_url",
+        "token_url"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "cost": {
+          "type": "string",
+          "enum": [
+            "free",
+            "requester_pays",
+            "mixed"
+          ]
+        },
+        "authentication": {
+          "type": "string",
+          "enum": [
+            "none",
+            "anonymous_sas",
+            "free_account",
+            "api_key",
+            "mixed",
+            "unknown"
+          ]
+        },
+        "licensing": {
+          "type": "string",
+          "description": "Record actual terms and unresolved qualifications; free downloading is not a redistribution license."
+        },
+        "documentation_url": {
+          "$ref": "#/$defs/url"
+        },
+        "token_url": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/https"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "description": "token_url identifies an unsigned signing service endpoint. Never put the resulting token or a signed asset URL in this file."
+    },
+    "quality": {
+      "type": "object",
+      "required": [
+        "resolution_m",
+        "horizontal_crs",
+        "vertical_units",
+        "vertical_datum",
+        "acquisition_years",
+        "surface_semantics"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "resolution_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "horizontal_crs": {
+          "type": "string"
+        },
+        "vertical_units": {
+          "type": "string"
+        },
+        "vertical_datum": {
+          "type": "string"
+        },
+        "acquisition_years": {
+          "anyOf": [
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "surface_semantics": {
+          "type": "string"
+        }
+      },
+      "description": "Keep DSM interpolation/maxima, ground classification, noise handling, resolution and datum differences explicit. Null years/resolution indicate unknown or variable values."
+    },
+    "ground": {
+      "type": "object",
+      "required": [
+        "requirement",
+        "matching_source_id",
+        "notes"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "requirement": {
+          "type": "string",
+          "enum": [
+            "point_classification",
+            "paired_dtm",
+            "already_normalized",
+            "not_applicable"
+          ]
+        },
+        "matching_source_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "description": "Companion references must resolve to another source. paired_dtm references must point to dtm or mixed. Null permits a documented per-dataset companion not represented separately in the catalog."
+    },
+    "integration": {
+      "type": "object",
+      "required": [
+        "status",
+        "adapter",
+        "reason"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "native",
+            "manual_import",
+            "adapter_required",
+            "discovery_only",
+            "excluded"
+          ]
+        },
+        "adapter": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "usgs_ept",
+                "noaa_ept",
+                "stac",
+                "raster",
+                "arcgis_index",
+                "s3",
+                "inventory",
+                "direct_asset",
+                "washington",
+                "alaska",
+                "neon",
+                "colorado",
+                "texas",
+                "noaa_mission",
+                "opentopography",
+                "portal_item",
+                "usgs_staged",
+                "minnesota",
+                "ohio",
+                "north_dakota",
+                "louisiana",
+                "montana",
+                "wisconsin",
+                "vermont",
+                "south_dakota",
+                "indiana"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "Native means a registered acquisition reader is bound to this source, subject to actual coverage, numerical metadata and access. Verification separately records endpoint evidence; adapter registration is not a complete national inventory or uptime claim."
+    },
+    "verification": {
+      "type": "object",
+      "required": [
+        "checked_on",
+        "level",
+        "notes",
+        "evidence_urls"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "checked_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "range_read",
+            "metadata",
+            "documentation",
+            "unverified"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "evidence_urls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/url"
+          }
+        }
+      },
+      "description": "Evidence scope must distinguish live metadata, prior handoff checks and actual data reads. A header range read does not prove complete-file integrity, coverage or throughput."
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "provider",
+        "product",
+        "description",
+        "formats",
+        "coverage",
+        "discovery",
+        "delivery",
+        "access",
+        "quality",
+        "ground",
+        "integration",
+        "verification",
+        "cautions"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string",
+          "enum": [
+            "point_cloud",
+            "dsm",
+            "dtm",
+            "height_above_ground",
+            "mixed"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "formats": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Free-text format names. An empty list means exact format has not been verified."
+          }
+        },
+        "coverage": {
+          "$ref": "#/$defs/coverage"
+        },
+        "discovery": {
+          "$ref": "#/$defs/discovery"
+        },
+        "delivery": {
+          "$ref": "#/$defs/delivery"
+        },
+        "access": {
+          "$ref": "#/$defs/access"
+        },
+        "quality": {
+          "$ref": "#/$defs/quality"
+        },
+        "ground": {
+          "$ref": "#/$defs/ground"
+        },
+        "integration": {
+          "$ref": "#/$defs/integration"
+        },
+        "verification": {
+          "$ref": "#/$defs/verification"
+        },
+        "cautions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tier": {
+          "enum": [
+            "regional",
+            "national"
+          ],
+          "type": "string",
+          "description": "Automatic acquisition tier. Regional sources run before national fallback. When absent, runtime infers legacy tier from national_source_ids first, then coverage region labels."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether this source participates in automatic acquisition. Manual selection remains available."
+        },
+        "routing_order": {
+          "description": "Lower priority numbers run first within a tier. Equal values preserve catalog order.",
+          "minimum": 0,
+          "type": "integer",
+          "default": 0,
+          "maximum": 4294967295
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "integration": {
+                "properties": {
+                  "status": {
+                    "const": "native"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            },
+            "required": [
+              "integration"
+            ]
+          },
+          "then": {
+            "properties": {
+              "product": {
+                "enum": [
+                  "point_cloud",
+                  "dsm",
+                  "height_above_ground",
+                  "mixed"
+                ]
+              },
+              "integration": {
+                "properties": {
+                  "adapter": {
+                    "type": "string",
+                    "enum": [
+                      "usgs_ept",
+                      "noaa_ept",
+                      "stac",
+                      "raster",
+                      "arcgis_index",
+                      "s3",
+                      "inventory",
+                      "direct_asset",
+                      "washington",
+                      "alaska",
+                      "neon",
+                      "colorado",
+                      "texas",
+                      "noaa_mission",
+                      "opentopography",
+                      "portal_item",
+                      "usgs_staged",
+                      "minnesota",
+                      "ohio",
+                      "north_dakota",
+                      "louisiana",
+                      "montana",
+                      "wisconsin",
+                      "vermont",
+                      "south_dakota",
+                      "indiana"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "integration": {
+                "properties": {
+                  "adapter": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "state": {
+      "type": "object",
+      "required": [
+        "code",
+        "name",
+        "source_ids",
+        "national_source_ids",
+        "usgs_ept_example"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{1,3}$",
+          "description": "Uppercase state/province subdivision code, unique within its country. Selectors use country-code (for example US-WA or CA-BC); legacy bare codes refer to US."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true,
+          "description": "Regional and state-specific source references; relevance does not establish statewide coverage."
+        },
+        "national_source_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "uniqueItems": true,
+          "description": "National-source references shown when the national visibility toggle is enabled. Must not overlap source_ids."
+        },
+        "usgs_ept_example": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Preserved research example metadata. Not an automatically selected acquisition or proof of statewide coverage."
+        },
+        "country": {
+          "default": "US",
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO alpha-2 country namespace. Defaults to US for backward compatibility."
+        },
+        "bbox": {
+          "anyOf": [
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              ],
+              "items": false,
+              "minItems": 4,
+              "maxItems": 4
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional conservative WGS84 [west,south,east,north] envelope of the full administrative region. Never derive this from an example survey footprint. West greater than east crosses the antimeridian. Missing or null geography leaves eligible sources available."
+        }
+      },
+      "description": "Country-scoped state/province references must resolve to catalog sources. Runtime validates country/code uniqueness, geographic envelopes and duplicate references across both lists. Unknown state fields are preserved."
+    }
+  }
+}

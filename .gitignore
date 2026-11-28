@@ -1,0 +1,87 @@
+/target/
+/.feature-work/
+/.superpowers/
+**/*.exe
+**/*.pdb
+network.json
+network.yaml
+test.rs
+/coverage/
+/coverage.png
+/networks/
+/output/
+# FCC ULS bulk downloads, extracted records, and the local catalog cache.
+# These files are large, reproducible, and may contain licensee address data.
+/amateur/
+**/l_amat.zip
+**/l_amat.download
+**/amateur.sqlite
+**/amateur.sqlite-shm
+**/amateur.sqlite-wal
+chatgpt-tunnel-client/
+
+# Machine-local application state and downloaded node-source caches. The config
+# patterns match at any depth, not just the root: anchoring them to the root let
+# copies of both get committed under tools/ before anyone noticed.
+# Contents rather than the directory itself: git never descends into an excluded
+# directory, so a negation inside one has no effect. Skills are shared project
+# configuration rather than machine-local state — they describe how to drive this
+# project's MCP server and are useless sitting on one person's disk.
+/.claude/*
+!/.claude/skills/
+/node_sources.json
+**/terrain_config.json
+**/window_config.json
+/links.csv
+/*network.json
+/*network.yaml
+/*_[0-9]*.json
+/ridgecast_export_*
+/*.7z
+/*.zip
+
+# Root-level diagnostic artifacts.
+/test_*.rs
+/test_*.tif
+__pycache__/
+
+# Local credential files and release signing material.
+.aws/
+.ssh/
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.pfx
+*.p12
+*.pkcs8
+*.ppk
+*.der
+*.key
+
+# Legacy local WorldPop uploader. Use the tracked environment-based helpers.
+/tools/worldpop.py
+
+# Staging area for constrained WorldPop country TIFFs and legacy archives.
+# Downloaded source data, reproducible with tools/Download-WorldPop2020.ps1.
+/worldpop_tiles/
+
+# Local review records and developer container settings.
+/.review/
+/.devcontainer/
+/docs/review/mcp-limitations.md
+/docs/review/mcp-limitations.md
+
+# Affinity Designer/Photo lock files. Written beside a document only while it is
+# open in the editor, and meaningless on anyone else's machine.
+**/*~lock~
+
+# RidgeCast website dependencies, generated Starlight docs/assets, and build output
+/website/node_modules/
+/website/.astro/
+/website/dist/
+/website/src/content/docs/docs/
+/website/public/generated-doc-assets/
+/website/test-results/
+/website/playwright-report/

@@ -6,7 +6,8 @@ it does not say which sites are built, what they cost, or where service is missi
 
 ## Link Connectivity Potential
 
-Choose **View → Links → Connectivity Potential**. Links are colored by recursive
+Switch to **Advanced**, then choose **View → Links → Connectivity Potential**.
+Links are colored by recursive
 connectivity on both sides. Pending links are neutral gray while the worker runs;
 hover a scored link to see its score and the two side totals.
 
@@ -49,7 +50,7 @@ This favors substantial support on **both** sides, keeping a leaf from inheritin
 a large region's full value. Shared cyclic neighborhoods are partitioned by
 shortest distance; ties split credit independently of import order.
 
-In **View → Links → Link View Settings… → Connectivity Potential**, adjust hop
+In **Advanced**, open **View → Links → Link View Settings… → Connectivity Potential** to adjust hop
 retention, minimum potential, palette, or fixed/relative coloring. Fixed coloring
 defaults to a high-end reference of 100; samples illustrate scores 1 and 100.
 Relative coloring stretches over scored links passing display filters; equal
@@ -70,11 +71,13 @@ neighborhood richness. See the [NetworkX edge betweenness definition](https://ne
 
 Choose **View → Node Colors → Harmonic Connectivity**, or **Harmonic connectivity**
 in the Network list sort control for highest scores first. The map uses relative
-colors over eligible radios; hover to see the raw score. Selection does not alter
+colors over eligible radios. Hover to see the raw score and each hop band's
+reachable-radio count and contribution. Selection does not alter
 it. Coverage's **Best serving site** (Best Unit) and **Unique contribution of one
 site** (Unique Coverage) questions override node-icon colors, so the Node Colors
 choices are disabled with an explanatory tooltip. To use Harmonic Connectivity,
-choose **Strongest signal / fade margin** in the Coverage panel's question selector,
+choose **Strongest signal / fade margin** under **Multi-site coverage** or
+clear **Unique contribution of one site** in the Coverage panel,
 then **View → Node Colors → Harmonic Connectivity**.
 
 For node `v`, the score is `Σ 1 / d(v,u)` over all other reachable radios `u`.

@@ -1,0 +1,255 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { siteManifest, withBase } from '../lib/site-meta';
+
+const screenshotUrl = withBase('/generated-doc-assets/screenshots/planning-workspace.png');
+---
+
+<MarketingLayout
+  title="RidgeCast - Terrain-Aware Radio Network Planning"
+  description="Plan radio and mesh networks on your desktop. Predict which sites can communicate, map repeater coverage, and compare candidate relay sites using real terrain."
+  currentPath="/"
+>
+  <div class="rc-container rc-home">
+    <section class="rc-hero">
+      <div class="rc-hero-copy">
+        <span class="rc-badge">{siteManifest.versionLabel}</span>
+        <h1>Plan radio links and coverage across real terrain</h1>
+        <p class="rc-lead">
+          Use RidgeCast on your desktop to see which sites can hear each other, where a handheld
+          may reach a repeater, and where a new relay could fill a coverage gap.
+        </p>
+
+        <div class="rc-actions">
+          <a class="rc-btn rc-btn-primary" href={withBase('/download/')}>Install RidgeCast</a>
+          <a class="rc-btn rc-btn-secondary" href={withBase('/docs/tutorials/plan-your-first-network/')}>
+            Plan your first network
+          </a>
+          <a class="rc-btn rc-btn-secondary" href={withBase('/examples/')}>Explore examples</a>
+        </div>
+
+        <p class="rc-subnote">
+          Windows x64 installer and portable ZIP. Build from source on macOS or Linux.
+        </p>
+      </div>
+
+      <figure class="rc-screenshot-frame">
+        <a href={screenshotUrl} target="_blank" rel="noopener" title="Open full-size planning workspace screenshot">
+          <img
+            src={screenshotUrl}
+            alt="RidgeCast in Basic mode with Abernathy Mountain selected, directional links between seven mountaintop sites on an I-5 road map with shaded terrain, and the Coverage panel."
+            width="1440"
+            height="900"
+          />
+        </a>
+        <figcaption>
+          <strong>Basic workspace.</strong> Seven proposed mountaintop sites line the I-5 corridor
+          from Olympia to the Columbia River Gorge. The arrows show illustrative directional
+          links over the Road basemap with the terrain overlay set to Multiply. The ring marks
+          the area a coverage calculation would sample.{' '}
+          <a href={screenshotUrl} target="_blank" rel="noopener">Open full-size image (1440×900)</a>.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section class="rc-section" aria-labelledby="questions-heading">
+      <h2 id="questions-heading">From one radio link to a whole network</h2>
+      <p class="rc-section-intro">
+        Start in <strong>Basic</strong> to place sites, inspect links, and map coverage. Switch to{' '}
+        <strong>Advanced</strong> at the top right of the app for detailed radio settings, LiDAR,
+        and network analysis.{' '}
+        <a href={withBase('/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced')}>
+          Compare Basic and Advanced controls
+        </a>.
+      </p>
+      <div class="rc-grid-3">
+        <article class="rc-card">
+          <h3>Which sites can hear each other?</h3>
+          <p>
+            Calculate links across dozens or hundreds of sites and compare A-to-B with B-to-A.
+            A path can work in just one direction when transmit power, antenna height, or local
+            noise differ. Open a link profile to see how terrain, trees, and buildings affect it.
+          </p>
+          <p><a href={withBase('/docs/how-to/evaluate-a-radio-link/')}>Evaluate a radio link</a></p>
+        </article>
+
+        <article class="rc-card">
+          <h3>Where does a radio provide coverage?</h3>
+          <p>
+            Map where a test radio can hear a selected site (TX), where the site can hear the test
+            radio (RX), or where both directions work with the same site. Choose Draft, Planning,
+            or Detailed to set map detail. In Advanced, edit the test radio and compare which
+            sites serve an area.
+          </p>
+          <p><a href={withBase('/docs/how-to/generate-and-export-coverage/')}>Generate a coverage map</a></p>
+        </article>
+
+        <article class="rc-card">
+          <h3>Where should you add a site?</h3>
+          <p>
+            In Advanced, use <strong>Site Finder</strong> to rank candidate sites by geographic
+            coverage or a population-weighted score. You can skip areas your network already
+            covers. Check what happens when a relay fails, or use <strong>Packet Delivery</strong>{' '}
+            to estimate the chance a one-way message reaches a destination through your repeaters.
+          </p>
+          <p>
+            <a href={withBase('/docs/how-to/find-and-validate-a-site/')}>Find &amp; validate a site</a> ·{' '}
+            <a href={withBase('/docs/how-to/analyze-network-resilience/')}>Network resilience</a> ·{' '}
+            <a href={withBase('/docs/how-to/analyze-packet-delivery/')}>Packet Delivery</a>
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="rc-section" aria-labelledby="inputs-heading">
+      <h2 id="inputs-heading">Built on terrain, land cover, and optional measured surfaces</h2>
+      <div class="rc-grid-2">
+        <div class="rc-card">
+          <h3>Geospatial inputs &amp; propagation models</h3>
+          <p>
+            Predictions combine global bare-earth elevation (automatic U.S. and worldwide sources),
+            land-cover maps for tree and building loss (automatic in the U.S.; outside the U.S.,
+            terrain works globally and you can import local land-cover GeoTIFFs), and optional
+            laser-scanned LiDAR heights fetched where public surveys exist or loaded from local
+            files. Automatic LiDAR selection tries eligible state or provincial sources before
+            national sources. Country population data downloads on demand when enabled.
+          </p>
+          <p>
+            The default <strong>Irregular Terrain Model (ITM / Longley–Rice)</strong> covers 20 MHz
+            to 20 GHz.
+            You can also compare against a simpler terrain-only P.1812-inspired approximation (not a
+            complete P.1812 implementation, fixed to 50% median time conditions) or an optional
+            complete outdoor P.1812-7 model. All results are planning estimates, not field
+            validation or guaranteed reception.
+          </p>
+          <p>
+            <a href={withBase('/docs/reference/model-limitations/')}>Read model limitations</a> ·{' '}
+            <a href={withBase('/docs/concepts/propagation-models/')}>Understand the models</a>
+          </p>
+        </div>
+
+        <div class="rc-card">
+          <h3>Data downloads, offline work, and privacy</h3>
+          <p>
+            Built-in public data sources require no API keys. RidgeCast caches downloaded map and
+            terrain data locally. Wide-area terrain and raw LiDAR can take tens of gigabytes.
+            Cache limits apply by data category, and country population files have no automatic eviction.
+          </p>
+          <p>
+            Once an area is cached, <strong>Work Offline</strong> blocks new data requests so you can
+            plan without internet access. RidgeCast includes no telemetry, analytics, crash
+            reporting, or automatic update checks, though public data queries can reveal which
+            geographic region you are studying to those providers.
+          </p>
+          <p>
+            <a href={withBase('/docs/how-to/work-offline-and-manage-caches/')}>Work offline &amp; manage caches</a> ·{' '}
+            <a href={withBase('/docs/data-and-caching/')}>Data &amp; cache reference</a>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="rc-section" aria-labelledby="workflows-heading">
+      <h2 id="workflows-heading">More planning workflows</h2>
+      <ul class="rc-workflow-links">
+        <li><a href={withBase('/docs/how-to/create-coverage-reports/')}>Compare sites with coverage reports</a></li>
+        <li><a href={withBase('/docs/how-to/use-fcc-amateur-data/')}>Find operator sites in U.S. amateur-license records</a></li>
+        <li><a href={withBase('/docs/how-to/import-radio-mobile-network/')}>Import a Radio Mobile network</a></li>
+        <li><a href={withBase('/docs/how-to/import-overlays-and-export-gis/')}>Export maps for GIS or Google Earth</a></li>
+        <li><a href={withBase('/docs/how-to/generate-and-export-coverage/#export-a-coverage-image-pngjpeg')}>Save a PNG or JPEG coverage map</a></li>
+        <li><a href={withBase('/docs/how-to/drive-ridgecast-from-an-ai-assistant/')}>Use RidgeCast with an AI assistant (MCP)</a></li>
+      </ul>
+    </section>
+  </div>
+</MarketingLayout>
+
+<style>
+  .rc-hero {
+    display: grid;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  @media (min-width: 900px) {
+    .rc-hero {
+      grid-template-columns: 1fr 1.15fr;
+    }
+  }
+
+  .rc-hero h1 {
+    font-size: clamp(1.9rem, 3.2vw, 2.75rem);
+    line-height: 1.15;
+    margin: 0.75rem 0 1rem;
+  }
+
+  .rc-lead {
+    font-size: 1.0625rem;
+    color: var(--rc-text-muted);
+    margin: 0 0 0.85rem;
+  }
+
+  .rc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .rc-subnote {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--rc-text-muted);
+  }
+
+  .rc-section {
+    margin-top: 3rem;
+  }
+
+  .rc-section h2 {
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+  }
+
+  .rc-section-intro {
+    max-width: 75ch;
+    margin: 0 0 1rem;
+  }
+
+  .rc-workflow-links {
+    padding-left: 1.25rem;
+    margin: 0;
+  }
+
+  .rc-workflow-links li + li {
+    margin-top: 0.4rem;
+  }
+
+  .rc-grid-3 {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .rc-grid-2 {
+    display: grid;
+    gap: 1rem;
+  }
+
+  @media (min-width: 820px) {
+    .rc-grid-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .rc-grid-2 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .rc-card h3 {
+    margin-top: 0;
+    margin-bottom: 0.6rem;
+    font-size: 1.125rem;
+  }
+
+  .rc-card p:last-child {
+    margin-bottom: 0;
+  }
+</style>

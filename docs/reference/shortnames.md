@@ -41,11 +41,13 @@ so a name that already fits is never changed.
 When more than one abbreviation could apply, the one that saves the most
 characters goes first. Ties go to the word nearer the start.
 
-For example, with the Shortname Region set to Washington,
+For example, with the **Shortname Region** set to Washington,
 `Olympia North Mountain Repeater Alt 12` passes through
-`OlympiaNorthMountainRepeaterAlt12`, `OlympiaNorthMtnRptAlt12` and
-`OlympiaNMtnRptAlt12`, and reaches `OlyNMtnRptAlt12`. That is 15 characters,
-so it fits a target of 15.
+`OlympiaNorthMountainRepeaterAlt12`, `OlympiaNorthMtnRepeaterAlt12`,
+`OlympiaNorthMtnRptAlt12`, and `OlympiaNMtnRptAlt12`, reaching
+`OlyNMtnRptAlt12` (15 characters). (RidgeCast tracks the original word
+boundaries internally, so removing spaces never turns `Northgate` into a
+false match for `North`.)
 
 A smaller target only ever continues the same sequence. Lowering the target
 never makes RidgeCast undo an abbreviation or choose a different one.
@@ -103,7 +105,7 @@ shortname, raise the target, or choose a fallback.
 | --- | --- |
 | **None (show longer name)** | The default. Only approved abbreviations are used. |
 | **Clip Word Endings** | Trims the last letter off the longest ordinary word, one letter at a time. `Cougar Lookout` at a target of 8 becomes `CougLook`. |
-| **Drop Vowels, Then Clip** | Removes inner vowels from the longest ordinary word first, then trims its end. `Cougar Lookout` at a target of 8 becomes `CogrLokt`. |
+| **Drop Vowels, Then Clip** | Removes one inner vowel at a time from the longest ordinary word (scanning right-to-left while keeping its first two letters and last letter intact), then trims trailing letters when no inner vowels remain. `Cougar Lookout` at a target of 8 becomes `CogrLokt`. |
 
 Both fallbacks are experimental: they have not yet been tested for whether
 readers still recognize the names. They never shorten a word below three
@@ -131,7 +133,7 @@ capitalization (`Mtn`, not `MTN`). Only forms that read clearly in a label
 are included: for example, `Hill` and `Island` are left alone. `Station`
 becomes `Stn`, as in earlier RidgeCast versions, rather than the postal `STA`.
 
-Each entry's source is recorded in `src/shortname/dictionaries/sources.json`.
+Each entry's source is recorded in `resources/sources/shortname_sources.json`.
 
 US state names are only replaced with codes, such as `North Carolina` → `NC`,
 when a program using RidgeCast's shortname library marks that text as the

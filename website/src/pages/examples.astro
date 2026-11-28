@@ -1,0 +1,343 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { siteManifest, withBase } from '../lib/site-meta';
+
+const imgWorkspace = withBase('/generated-doc-assets/screenshots/planning-workspace.png');
+const imgLayers = withBase('/generated-doc-assets/screenshots/map/layers-pinned.png');
+const imgNodeEditor = withBase('/generated-doc-assets/screenshots/tools/node-editor.png');
+const imgFadeSettings = withBase('/generated-doc-assets/screenshots/tools/fade-margin-settings.png');
+const imgSystems = withBase('/generated-doc-assets/screenshots/tools/systems-manager.png');
+const imgGuide = withBase('/generated-doc-assets/screenshots/guides/coverage.png');
+---
+
+<MarketingLayout
+  title="Examples & Workflows - RidgeCast"
+  description="Explore Basic workflows for sites, links, and coverage, then use Advanced for site search, coverage reports, and packet delivery."
+  currentPath="/examples/"
+>
+  <div class="rc-container rc-examples">
+    <header class="rc-page-header">
+      <span class="rc-badge">{siteManifest.versionLabel}</span>
+      <h1>Explore RidgeCast workflows</h1>
+      <p class="rc-lead">
+        Follow <a href={withBase('/docs/tutorials/plan-your-first-network/')}>Plan your first network</a>{' '}
+        to import a sample network and calculate coverage, or jump straight to the task you want to try.
+      </p>
+      <nav aria-label="Example workflows">
+        <ul class="rc-workflow-nav">
+          <li><a class="rc-btn rc-btn-secondary" href="#wf-sample">Inspect links</a></li>
+          <li><a class="rc-btn rc-btn-secondary" href="#wf-sites">Configure radios</a></li>
+          <li><a class="rc-btn rc-btn-secondary" href="#wf-coverage">Map coverage</a></li>
+          <li><a class="rc-btn rc-btn-secondary" href="#wf-more">Analyze a network</a></li>
+        </ul>
+      </nav>
+      <div class="rc-callout" role="note">
+        These screenshots show seven proposed mountaintop sites along the I-5 corridor with
+        illustrative link values. The example uses the Road basemap and a Multiply terrain overlay.
+        See the <a href={withBase('/docs/visual-tour/')}>Visual Tour</a>{' '}
+        to locate controls in Basic and Advanced.
+      </div>
+    </header>
+
+    <section class="rc-section" aria-labelledby="wf-sample">
+      <h2 id="wf-sample">Add or import sites and inspect links</h2>
+      <div class="rc-split">
+        <div>
+          <p>
+            In Basic, place sites on the map or add several by coordinates. To start with existing
+            sites, use the SeattleNet sample files linked from the tutorial. They describe a fictional
+            network in northwest Seattle. Windows packages and the documentation ZIP also include them
+            in <code>example-rm-imports/</code> under the documentation folder.
+          </p>
+          <ul>
+            <li>
+              <strong>Directional links</strong> appear separately under <strong>Viable Links</strong>{' '}
+              in the Network panel. Because radio settings and local noise can differ at each end,
+              A-to-B can succeed while B-to-A fails.
+            </li>
+            <li>
+              <strong>Evaluation radius</strong> sets the area a coverage calculation samples.
+              The workspace shows a 35 km evaluation radius around Abernathy Mountain before the calculation.
+            </li>
+          </ul>
+          <p>
+            <a href={withBase('/docs/how-to/evaluate-a-radio-link/')}>Evaluate a radio link</a>
+          </p>
+        </div>
+
+        <figure class="rc-screenshot-frame">
+          <a href={imgWorkspace} target="_blank" rel="noopener">
+            <img
+              src={imgWorkspace}
+              alt="Basic workspace with Abernathy Mountain selected, directional links between seven mountaintop sites on an I-5 road map with shaded terrain, and a Coverage panel with a 35 km evaluation radius."
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+          </a>
+          <figcaption>
+            <strong>Basic workspace</strong> with illustrative link grades before calculating coverage.{' '}
+            <a href={imgWorkspace} target="_blank" rel="noopener">Open full-size (1440×900)</a>.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="rc-section" aria-labelledby="wf-sites">
+      <h2 id="wf-sites">Configure radios with starter profiles and site overrides</h2>
+      <div class="rc-split">
+        <figure class="rc-screenshot-frame">
+          <a href={imgSystems} target="_blank" rel="noopener">
+            <img
+              src={imgSystems}
+              alt="Advanced Radio Systems Manager showing the four starter profiles: Basic - Single-Story, Moderate - Second Story, Tower, and Pocket Node."
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+          </a>
+          <figcaption>
+            <strong>Radio Systems Manager in Advanced</strong> with the four starter profiles.{' '}
+            <a href={imgSystems} target="_blank" rel="noopener">Open full-size (1440×900)</a>.
+          </figcaption>
+        </figure>
+
+        <div>
+          <p>
+            A shared <strong>system profile</strong> supplies default radio settings to each site
+            that uses it. In Basic, choose a starter profile and override a site&apos;s transmit
+            power, antenna gain, or antenna height as needed. Use the <strong>Radio Systems Manager</strong>{' '}
+            to edit shared settings. Advanced adds controls such as receiver sensitivity and
+            cable losses.
+          </p>
+          <p>
+            The Advanced site editor can designate <strong>Backbone Hubs</strong> for reachability
+            and outage checks, record <strong>Custom Attributes</strong> such as a site code or
+            access note, and set a directional antenna&apos;s compass bearing.
+          </p>
+          <p>
+            <a href={withBase('/docs/how-to/configure-network-nodes/')}>Configure network nodes →</a> ·{' '}
+            <a href={withBase('/docs/reference/nodes-and-systems/')}>Nodes &amp; systems reference →</a>
+          </p>
+          <figure class="rc-screenshot-frame rc-mt">
+            <a href={imgNodeEditor} target="_blank" rel="noopener">
+              <img
+                src={imgNodeEditor}
+                alt="Advanced Site Parameters window for Abernathy Mountain showing Enabled, Hidden, Backbone Hub, coordinates, and radio system selection."
+                width="1440"
+                height="900"
+                loading="lazy"
+              />
+            </a>
+            <figcaption>
+              <strong>Site Parameters in Advanced</strong> for Abernathy Mountain.{' '}
+              <a href={imgNodeEditor} target="_blank" rel="noopener">Open full-size (1440×900)</a>.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="rc-section" aria-labelledby="wf-coverage">
+      <h2 id="wf-coverage">Map coverage and choose what to display</h2>
+      <p class="rc-section-intro">
+        In Basic, select a site, choose <strong>TX</strong> and <strong>Draft</strong> in Coverage,
+        then look for colored cells showing where a test radio can hear that site. The{' '}
+        <a href={withBase('/docs/tutorials/plan-your-first-network/#3-draw-coverage')}>Basic coverage exercise</a>{' '}
+        walks through the steps. For detailed settings or map exports, see{' '}
+        <a href={withBase('/docs/how-to/generate-and-export-coverage/')}>Generate and export a coverage map</a>.
+      </p>
+      <div class="rc-grid-3">
+        <figure class="rc-screenshot-frame">
+          <a href={imgFadeSettings} target="_blank" rel="noopener">
+            <img
+              src={imgFadeSettings}
+              alt="Advanced Fade Margin Settings dialog with Visible Link Threshold, Smooth coverage colors, Good, Fair, Marginal thresholds, and Best Unit Threshold."
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+          </a>
+          <figcaption>
+            <strong>Fade Margin Settings in Advanced.</strong> Set the minimum decibels (dB) to
+            draw links (<em>Visible Link Threshold</em>), the <em>Good / Fair / Marginal</em> color
+            bands (smoothly blended or solid), and the <em>Best Unit Threshold</em> (minimum dB for
+            a site to compete when coloring map cells by best serving site). In RidgeCast, Fade
+            Margin and SNR display the same number: predicted signal minus modeled noise floor (0 dB
+            means signal equals noise). Because this does not subtract your radio&apos;s required
+            decode SNR, match thresholds to your own hardware.{' '}
+            <a href={imgFadeSettings} target="_blank" rel="noopener">Open full-size (1440×900)</a>.
+          </figcaption>
+        </figure>
+
+        <figure class="rc-screenshot-frame">
+          <a href={imgLayers} target="_blank" rel="noopener">
+            <img
+              src={imgLayers}
+              alt="Advanced Layers drawer pinned beside the map, with the Road basemap selected and the Terrain overlay set to Multiply."
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+          </a>
+          <figcaption>
+            <strong>Pinned Layers drawer in Advanced.</strong> The Road basemap keeps the highway
+            visible while the Multiply terrain overlay shades the ridges and valleys. The drawer
+            also controls land cover, amateur-license locations, and imported map shapes.{' '}
+            <a href={imgLayers} target="_blank" rel="noopener">Open full-size (1440×900)</a>.
+          </figcaption>
+        </figure>
+
+        <figure class="rc-screenshot-frame">
+          <a href={imgGuide} target="_blank" rel="noopener">
+            <img
+              src={imgGuide}
+              alt="Basic Coverage companion guide beside the Coverage panel with steps for site selection, direction, map detail, and radius."
+              width="1440"
+              height="900"
+              loading="lazy"
+            />
+          </a>
+          <figcaption>
+            <strong>Coverage companion guide in Basic.</strong> Click <strong>Guide</strong> on the
+            Coverage panel to see how to select sites, choose a direction, and set map detail and
+            radius.{' '}
+            <a href={imgGuide} target="_blank" rel="noopener">Open full-size (1440×900)</a>.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="rc-section" aria-labelledby="wf-more">
+      <h2 id="wf-more">Analyze and organize a network</h2>
+      <div class="rc-grid-2">
+        <div class="rc-card">
+          <h3>Site search &amp; repeater chains in Advanced</h3>
+          <p>
+            Scan a map region to rank candidate hilltops or rooftops (optionally skipping ground
+            your existing sites already cover), or propose a repeater chain between two unreachable
+            sites within your hop, distance, and placement constraints using two-way RF checks.
+          </p>
+          <p>
+            <a href={withBase('/docs/how-to/find-and-validate-a-site/')}>Find &amp; validate a site →</a> ·{' '}
+            <a href={withBase('/docs/how-to/plan-a-repeater-chain/')}>Propose a repeater chain →</a>
+          </p>
+        </div>
+
+        <div class="rc-card">
+          <h3>Packet delivery &amp; resilience in Advanced</h3>
+          <p>
+            Estimate the chance a one-way packet reaches a point or target area through your
+            repeaters, or map delivery chance across the network. Trace a route from a point or
+            circle analysis, or test which sites lose access to a Backbone Hub when a relay fails.
+          </p>
+          <p>
+            <a href={withBase('/docs/how-to/analyze-packet-delivery/')}>Analyze packet delivery →</a> ·{' '}
+            <a href={withBase('/docs/how-to/analyze-network-resilience/')}>Analyze resilience →</a>
+          </p>
+        </div>
+
+        <div class="rc-card">
+          <h3>Coverage reports &amp; map exports</h3>
+          <p>
+            In Advanced, rank sites by modeled coverage area or estimated population served and
+            save a shareable HTML report. Export maps or link tables for GIS, Google Earth, or a
+            spreadsheet.
+          </p>
+          <p>
+            <a href={withBase('/docs/how-to/create-coverage-reports/')}>Create a coverage report →</a> ·{' '}
+            <a href={withBase('/docs/how-to/import-overlays-and-export-gis/')}>Export GIS data →</a>
+          </p>
+        </div>
+
+        <div class="rc-card">
+          <h3>Spreadsheet imports &amp; site groups</h3>
+          <p>
+            Match spreadsheet columns to node fields and save extra columns as custom attributes.
+            Place a site in several color-coded groups, then filter the Network list or edit a group
+            of sites together.
+          </p>
+          <p>
+            <a href={withBase('/docs/reference/controls-and-shortcuts/#table-columns-and-custom-attributes')}>Import spreadsheet columns →</a> ·{' '}
+            <a href={withBase('/docs/how-to/configure-network-nodes/#node-groups')}>Organize node groups →</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+</MarketingLayout>
+
+<style>
+  .rc-page-header h1 {
+    margin: 0.65rem 0 0.85rem;
+    font-size: clamp(1.85rem, 3vw, 2.5rem);
+  }
+
+  .rc-lead,
+  .rc-section-intro {
+    color: var(--rc-text-muted);
+    max-width: 75ch;
+    margin: 0 0 1rem;
+  }
+
+  .rc-callout {
+    padding: 0.9rem 1.1rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--rc-border);
+    background: var(--rc-bg-elev);
+    font-size: 0.95rem;
+  }
+
+  .rc-workflow-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+  }
+
+  .rc-section {
+    margin-top: 2.75rem;
+  }
+
+  .rc-section h2 {
+    font-size: 1.4rem;
+    margin-bottom: 1rem;
+  }
+
+  .rc-split {
+    display: grid;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  @media (min-width: 860px) {
+    .rc-split {
+      grid-template-columns: 1fr 1.15fr;
+    }
+  }
+
+  .rc-grid-3,
+  .rc-grid-2 {
+    display: grid;
+    gap: 1rem;
+  }
+
+  @media (min-width: 860px) {
+    .rc-grid-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .rc-grid-2 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .rc-card h3 {
+    margin-top: 0;
+  }
+
+  .rc-mt {
+    margin-top: 1rem;
+  }
+</style>

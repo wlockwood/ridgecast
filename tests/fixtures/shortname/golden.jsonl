@@ -1,0 +1,32 @@
+{"id":"olympia-wa-15","input":"Olympia North Mountain Repeater Alt 12","limit":15,"region":["US","WA"],"expect":"OlyNMtnRptAlt12"}
+{"id":"olympia-no-region","input":"Olympia North Mountain Repeater Alt 12","limit":15,"expectNoFit":"OlympiaNMtnRptAlt12"}
+{"id":"already-fits","input":"Cedar Creek","limit":11,"expect":"Cedar Creek"}
+{"id":"spaces-before-forms","input":"Cedar Creek","limit":10,"expect":"CedarCreek"}
+{"id":"creek-form","input":"Cedar Creek","limit":9,"expect":"CedarCrk"}
+{"id":"tidy-whitespace","input":"  Cedar   Creek  ","limit":12,"expect":"Cedar Creek"}
+{"id":"emoji-prefix","input":"📡 Mountain Tower","limit":9,"expect":"📡MtnTower"}
+{"id":"word-number-suffix","input":"Repeater 12","limit":10,"expect":"Repeater12"}
+{"id":"qualified-state","input":"North Carolina Relay","limit":7,"entity":["North Carolina","admin1","US-NC"],"expect":"NCRelay"}
+{"id":"portland-oregon","input":"Portland Heights Tower","limit":10,"region":["US","OR"],"expect":"PDXHtsTwr"}
+{"id":"portland-washington","input":"Portland Heights Tower","limit":10,"region":["US","WA"],"expectNoFit":"PortlandHtsTwr"}
+{"id":"mount-washington","input":"Mount Washington Lookout","limit":12,"region":["US","WA"],"expectNoFit":"MtWashingtonLookout"}
+{"id":"redundant-repeater","input":"Phinney Ridge Repeater","limit":10,"redundantTags":["device-type:repeater"],"expect":"PhinneyRdg"}
+{"id":"fallback-prefix","input":"Cougar Lookout","limit":8,"fallback":"prefix","expect":"CougLook"}
+{"id":"fallback-vowels","input":"Cougar Lookout","limit":8,"fallback":"internal-vowels-then-prefix","expect":"CogrLokt"}
+{"id":"alt-no-fit","input":"Alt 12","limit":3,"expectNoFit":"Alt12"}
+{"id":"independent-directions","input":"North East Ridge","limit":5,"expectNoFit":"N ERdg"}
+{"id":"other-script","input":"東京 タワー","limit":4,"expectNoFit":"東京タワー"}
+{"id":"separate-flags","input":"🇺 🇸 Ridge","limit":4,"expectNoFit":"🇺 🇸Rdg"}
+{"id":"whitespace-only","input":"   ","limit":0,"expect":""}
+{"id":"leading-zeros","input":"Station 007","limit":10,"expect":"Station007"}
+{"id":"leading-zeros-form","input":"Station 007","limit":6,"expect":"Stn007"}
+{"id":"pre-abbreviated","input":"PDX Mtn Rpt","limit":9,"expect":"PDXMtnRpt"}
+{"id":"camel-case-opaque","input":"CedarCreek Lookout","limit":10,"expectNoFit":"CedarCreekLookout"}
+{"id":"all-caps","input":"MOUNTAIN VIEW","limit":7,"expect":"MtnVIEW"}
+{"id":"identifier-boundaries","input":"W7ABC 12 Ridge","limit":8,"expectNoFit":"W7ABC 12 Rdg"}
+{"id":"northeast","input":"Northeast Ridge","limit":5,"expect":"NERdg"}
+{"id":"facility-words","input":"Command Headquarters","limit":6,"expect":"CmdHQ"}
+{"id":"forms-not-mangled","input":"Comm Bldg Pkwy","limit":4,"fallback":"prefix","expectNoFit":"CommBldgPkwy"}
+{"id":"punctuation-kept","input":"Mt. Si (North)","limit":8,"expect":"Mt.Si(N)"}
+{"id":"callsign-slashed-zero","input":"Ridge KØABC Repeater","limit":10,"expectNoFit":"Rdg KØABC Rpt"}
+{"id":"callsign-portable-ssid","input":"Summit VE7/W7ABC-9 Station","limit":12,"fallback":"prefix","expectNoFit":"Smt VE7/W7ABC-9 Stn"}

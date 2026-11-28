@@ -1,0 +1,17 @@
+title = "RidgeCast release scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic Google Maps signing fixture used to test signature generation"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''(?:^|[/\\])src[/\\]app[/\\]web_map_export[/\\](?:google_static\.rs|html[/\\]tests\.rs)$''']
+regexes = ['''^Zml4dHVyZS1zZWNyZXQ=$''']
+
+[[rules]]
+id = "ridgecast-r2-credential-default"
+description = "Embedded Cloudflare R2 access key or secret used as an environment fallback"
+regex = '''(?i)(?:R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY)["']\s*,\s*["']([a-f0-9]{32,64})["']'''
+secretGroup = 1

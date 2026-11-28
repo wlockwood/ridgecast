@@ -16,7 +16,7 @@ PowerShell in its `docs/` directory to run the examples below. From a source
 checkout, use the repository root.
 
 The
-[`tools/Download-WorldPop2020.ps1`](../tools/Download-WorldPop2020.ps1) script
+[`tools/Download-WorldPop2020.ps1`](../../tools/Download-WorldPop2020.ps1) script
 downloads the constrained Cloud-Optimized GeoTIFFs from the
 [WFP / Source Cooperative collection](https://source.coop/wfp/wp-pop-icunadj).
 Specify three-letter ISO country codes:
@@ -44,7 +44,7 @@ anything in `archive-unconstrained/`, out of the upload set.
 
 ## Upload to Cloudflare R2 or another flat-file host
 
-The [`tools/Upload-CloudflareR2.ps1`](../tools/Upload-CloudflareR2.ps1) script
+The [`tools/Upload-CloudflareR2.ps1`](../../tools/Upload-CloudflareR2.ps1) script
 uploads files to R2 using its S3 API. It streams the file and signs the request
 with credentials supplied through parameters or environment variables. Set
 `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET` in
@@ -83,6 +83,9 @@ RidgeCast needs a public download URL. Preserve WorldPop attribution and
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) terms with the mirror,
 including the constrained dataset citations listed by Source Cooperative.
 
+Switch to **Advanced** at the right end of the menu bar for the mirror and
+cache settings below. In **Custom**, set **Top Menu Bar** to **Advanced**.
+
 For R2, S3, or another static host, add a **Flat GeoTIFF** population source in
 **Settings → Terrain & Geodata Settings → Mirror Preferences**. Its base URL
 must produce `{base}/{iso3}_ppp_2020_UNadj_constrained.tif`.
@@ -95,11 +98,13 @@ through automatically. To configure Source Cooperative yourself, use
 **Source Cooperative country directory**, with base URL
 `https://data.source.coop/wfp/wp-pop-icunadj`.
 
-For offline use, close RidgeCast and copy the finished constrained TIFFs into
-the `population/` directory beneath the active cache root shown in
-**Settings → Application Preferences**, then restart. RidgeCast preloads these
+For offline use, find the active root in **Settings → Terrain & Geodata Settings**.
+Switch to **Advanced** at the right end of the menu bar to reveal it, or set
+**Top Menu Bar** to **Advanced** in **Custom**. Close RidgeCast, copy the finished
+constrained TIFFs into the `population/` directory beneath that root, then
+restart. RidgeCast preloads these
 files in the background. Old `*_ppp_2020.tif` files are ignored and can be removed
-manually or through **Clear Population**. Do not rename them into the new format.
+manually or through **Clear cache… → Population**. Do not rename them into the new format.
 
 ## Publish optional GitHub Release assets
 
@@ -110,7 +115,7 @@ Python 3.9+ (no Python packages are required), install
 repository. Create that repository first; it must be public for RidgeCast to
 download its assets without authentication.
 
-The [`tools/Publish-WorldPopRelease.ps1`](../tools/Publish-WorldPopRelease.ps1)
+The [`tools/Publish-WorldPopRelease.ps1`](../../tools/Publish-WorldPopRelease.ps1)
 script selects finished constrained TIFFs directly from `worldpop_tiles/`,
 packages each country into numbered 7z volumes, and uploads them to `v2020`:
 
@@ -126,7 +131,7 @@ Omit `-Countries` to publish all matching TIFFs in the input directory. Use
 `-WhatIf` validates the local selection and prints the plan without invoking
 GitHub or 7-Zip. The script does not download missing tiles or search
 subdirectories, so legacy archives and unconstrained filenames are excluded.
-It runs the adjacent [`validate_worldpop_tiff.py`](../tools/validate_worldpop_tiff.py)
+It runs the adjacent [`validate_worldpop_tiff.py`](../../tools/validate_worldpop_tiff.py)
 helper before contacting GitHub, including during `-WhatIf`. Use `-PythonPath`
 if Python is not available as `python` on your PATH.
 

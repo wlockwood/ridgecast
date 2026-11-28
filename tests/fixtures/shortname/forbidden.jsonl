@@ -1,0 +1,13 @@
+{"id":"independent-numbers","input":"Repeater 1 2","limit":0,"forbid":["12"]}
+{"id":"independent-numbers-fallback","input":"Station 1 2","limit":0,"fallback":"internal-vowels-then-prefix","forbid":["12"]}
+{"id":"independent-directions","input":"Ridge N E","limit":0,"forbid":["NE"]}
+{"id":"identifier-and-number","input":"W7ABC 12","limit":0,"forbid":["W7ABC12"]}
+{"id":"decimal","input":"Hill 1.2","limit":0,"fallback":"prefix","forbid":["12","1 2"]}
+{"id":"sign-not-created","input":"Rpt - 12","limit":0,"forbid":["-12"]}
+{"id":"mount-washington","input":"Mount Washington","limit":0,"region":["US","WA"],"forbid":["WA"]}
+{"id":"unqualified-washington","input":"Washington Ridge","limit":0,"region":["US","WA"],"forbid":["WA"]}
+{"id":"portland-maine","input":"Portland Tower","limit":0,"region":["US","ME"],"forbid":["PDX"]}
+{"id":"no-expansion","input":"PDX Tower","limit":0,"region":["US","OR"],"forbid":["Portland"]}
+{"id":"northgate","input":"Northgate","limit":0,"forbid":["Ngate"]}
+{"id":"flag-fusion","input":"🇺 🇸","limit":0,"forbid":["🇺🇸"]}
+{"id":"no-mangled-forms","input":"Comm Bldg Pkwy","limit":0,"fallback":"prefix","forbid":["ComB","BldP"]}

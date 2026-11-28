@@ -1,6 +1,9 @@
 # Co-channel interference scenarios
 
-Use MCP `start_interference_scenario` to evaluate a desired link with up to 64 named co-channel transmitters. The job uses the selected CPU propagation model, receiver configuration, feed losses, and horizontal/elevation antenna gains for every path. It snapshots those inputs before starting; poll `job_status` and cancel with `cancel_job`. The ordinary `evaluate_link` response and default coverage/analysis results retain their existing SNR meaning.
+Use the Model Context Protocol (**MCP**, `ridgecast-mcp`) tool `start_interference_scenario` to evaluate a desired link with up to 64 named co-channel transmitters. This MCP tool works independently of the desktop interface mode. The job captures the selected CPU propagation model, receiver configuration, feed losses, and horizontal/elevation antenna gains before starting. Poll `job_status` and cancel with `cancel_job`. The standard `evaluate_link` response and default coverage and analysis results still report SNR.
+
+For aggregate noise assumptions in the desktop application, switch to
+**Advanced** and open **Settings → Ambient Noise Settings**.
 
 Example request:
 
@@ -17,7 +20,15 @@ Example request:
 }
 ```
 
-Endpoint syntax follows [MCP endpoint parameters](mcp-server.md). Each interferer names an authored network node and supplies a simultaneous overlap fraction from 0 to 1. This fraction multiplies received linear power; it is an explicit scenario assumption, not a prediction of traffic or a spectral adjacent-channel rejection model. A zero fraction contributes zero power and requires no propagation work. Positive-overlap paths with missing terrain produce unknown contributions and an unavailable aggregate SINR when the background excludes those sources.
+If you omit `frequency_mhz`, the scenario uses the required network session's
+frequency. Each resolved network node may appear once in `interferers`, even
+if several names resolve to it. See [MCP endpoint parameters](mcp-server.md).
+
+Each interferer supplies a simultaneous overlap fraction from 0 to 1. This
+scenario assumption multiplies received linear power. A zero fraction
+contributes zero power and requires no propagation work. Positive-overlap
+paths with missing terrain produce unknown contributions and an unavailable
+aggregate SINR when the background excludes those sources.
 
 Choose one explicit background policy:
 
@@ -27,7 +38,7 @@ Choose one explicit background policy:
 | `selected_floor_excludes_interferers` | Use the normally selected floor and add named sources. You attest that the selected measurement or modeled floor excludes them. |
 | `selected_floor_includes_interferers` | Use a selected floor that already contains these sources. Report their individual powers without adding them again. |
 
-The result separates the desired received level, selected background, each source's received and overlap-adjusted power, original link SNR, and scenario SINR. For the first two policies, `SINR = desired − 10 log10(background_linear + sum(overlap × interferer_linear))`. For the third policy, SINR uses the selected background directly to avoid counting a measured interferer twice. Unknown source paths remain visible even when a measured floor already includes them.
+The result separates the desired received level, selected background, each source's received and overlap-adjusted power, original link SNR, and scenario SINR. For the first two policies, with powers in dBm converted to linear milliwatts (`10^(dBm/10)`), `SINR (dB) = desired (dBm) − 10 log10(background_mW + sum(overlap × interferer_mW))`. For the third policy, SINR uses the selected background directly to avoid counting a measured interferer twice. Unknown source paths remain visible even when a measured floor already includes them.
 
 An interfering transmitter does not need a noise measurement for its predicted power at the receiver. Its propagation path and antenna response determine that power; the scenario receiver's selected background supplies the noise term. Requested unavailable atmospheric inputs still prevent a modeled desired background from being reported as complete, while compatible measured totals retain precedence.
 

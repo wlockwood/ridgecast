@@ -1,0 +1,21 @@
+* text=auto
+
+*.rs text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.wgsl text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+
+# Pinned scientific reference artifacts must retain their recorded SHA-256.
+tests/fixtures/p1812_complete/*.csv text eol=lf
+tests/fixtures/p1812_complete/itu-mechanisms-b2iseac-1.txt text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tif binary
+*.zip binary

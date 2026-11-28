@@ -1,0 +1,84 @@
+[
+  {
+    "file": "b2iseac_dense_urban_land_eqdist.csv",
+    "sha256": "b7791ccaed5c887e068b19c5fe1d33676431f9b96d60c07902cf7728e75d4cc9"
+  },
+  {
+    "file": "b2iseac_dense_urban_land.csv",
+    "sha256": "770129f403b25753028932a6af2b59dd648718706256928ca4f2839d769c0f8a"
+  },
+  {
+    "file": "b2iseac_eqdist_vertical.csv",
+    "sha256": "97f6819d1619dfaa7017c071672a84c977b3c566e474d847da22072efbcd291d"
+  },
+  {
+    "file": "b2iseac_eqdist.csv",
+    "sha256": "61f47eb516b5a816391b379fb17bcdfdd9474237d2faebbc801c8d068a06dbb9"
+  },
+  {
+    "file": "b2iseac_rural_land_100km_eqdist.csv",
+    "sha256": "c33d7e6c54244cc3ce00277eecc10bf6e986b3a54160913a464eb0a6e4a5433d"
+  },
+  {
+    "file": "b2iseac_rural_land_100km.csv",
+    "sha256": "8f31ade80515b810ed6d282f5e6c02fc20ed9840a56e2bcc402461bda8d539a8"
+  },
+  {
+    "file": "b2iseac_rural_land_10km_eqdist.csv",
+    "sha256": "d957d438625b06d6815dced2aebd6e727c3ed792703e973cca9f75f927608219"
+  },
+  {
+    "file": "b2iseac_rural_land_10km.csv",
+    "sha256": "00be4975d5cb5318cdffc1a6b6a78ae006a2de882a1cbe7aed44df5bb6869a13"
+  },
+  {
+    "file": "b2iseac_rural_land_1km_eqdist.csv",
+    "sha256": "2aedc55bde96c0e764dd75e9739e479f899a037e9bb2860f422fc90e88149707"
+  },
+  {
+    "file": "b2iseac_rural_land_1km.csv",
+    "sha256": "bc97ceff6aff1aed04249e10f86b080fd8930b25fb6cde05e341c3be333240d5"
+  },
+  {
+    "file": "b2iseac_vertical.csv",
+    "sha256": "b4ee095e671da6da059465f1122266d043b3efdcb5a07064b31ac0856e504d68"
+  },
+  {
+    "file": "b2iseac.csv",
+    "sha256": "3f3e970c05fc2df7cba9b6cdea810f192a7d34dfa913d4c49686e8995811b4f3"
+  },
+  {
+    "file": "rburg_rural_noclutter_los_subpath_diffraction.csv",
+    "sha256": "3667c04c26ab56594647261edeb7ca9f704d00a388e8916e332bf6bad065c90f"
+  },
+  {
+    "file": "rburg_rural_noclutter_los.csv",
+    "sha256": "6a39e627da1c514f928a1d8a3823619896e2e6acc3e3196a1c091e029875b18d"
+  },
+  {
+    "file": "rburg_rural_noclutter.csv",
+    "sha256": "8de9efa3e65730b01cc214e8c42897d9255ff194e364224988da38b9286b1c55"
+  },
+  {
+    "file": "rburg_rural_with_clutter.csv",
+    "sha256": "c8f8338da496ce29e57c67476fcc2b2693768519a1cf069ea135a2b0cbed0ff8"
+  },
+  {
+    "file": "rburg_urban_with_clutter_vertical.csv",
+    "sha256": "aba632e8470b3d62e93faaa3f9ea460985993157fb73637e4f4c42ef2e751f9a"
+  },
+  {
+    "file": "rburg_urban_with_clutter.csv",
+    "sha256": "456033a82529b8a0584a6e9825cf605c4f3531e3925d671e876c4e4f8de7dc50"
+  },
+  {
+    "file": "rburg.csv",
+    "sha256": "5d4d04c9cfc512073703b518629a97000b20055256c90d2216b677ebae5ff6fb"
+  },
+  {
+    "file": "itu-mechanisms-b2iseac-1.txt",
+    "sha256": "26706749194883522107a061a812dbc9ceed70aeb3f5a8a2adba824ac824b449",
+    "upstream_path": "matlab/validation_results/b2iseac_1.csv",
+    "upstream_commit": "6e2f00b662544a4320e6ba7c93e4f8b09c7a4c62"
+  }
+]

@@ -1,23 +1,24 @@
 # RidgeCast screenshot checklist
 
-**Status:** Six actual desktop captures, refreshed November 2, 2026, are
-included in [the visual tour](../visual-tour.md): the planning workspace,
-pinned Layers drawer, site editor, Fade Margin Settings, and Radio Systems
-Manager, plus the Coverage companion guide. Unchecked items below are future gallery suggestions, not existing
-illustrations.
+The seven desktop captures in [the visual tour](../visual-tour.md) were
+refreshed on November 26, 2026. They show the planning workspace, pinned Layers
+drawer, site editor, Fade Margin Settings, Radio Systems Manager, Link View
+Settings, and the Coverage companion guide. Unchecked items below are future
+gallery suggestions.
 
 The network overview now uses `planning-workspace.png`, a native capture of the
 Network/Coverage workspace with the drawer closed so the map has more space.
-`map/layers-pinned.png` shows the same workspace with Layers pinned.
+The workspace and Coverage guide use Basic. The pinned Layers drawer and four
+other tool windows use Advanced.
 `overview.png` retains the earlier sidebar layout for historical reference;
 use `planning-workspace.png` for current documentation.
 
-The included captures use one synthetic six-site demonstration network with
-illustrative saved link values, offline mode, and a plain basemap. They contain
-no personal network data, amateur-license records, or calculated coverage
-overlay. The images show the real interface with isolated configuration;
-their link colors do not validate an RF prediction. All six are 1440 × 900
-lossless PNGs in the dark theme.
+The captures use seven proposed mountaintop sites along the I-5 corridor from
+Olympia to the Columbia River Gorge. The radio settings and saved link values
+are illustrative. The captures show the workspace before coverage is calculated.
+All seven are 1440 × 900 lossless PNGs in the dark theme. The OpenStreetMap
+Road basemap uses the Multiply terrain overlay with U.S. Geological Survey
+elevation data via Mapzen. [Terrain data credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
 
 The root README should open with one strong overview image and a short visual tour. A detailed gallery can show every mode and tool without making the project landing page slow or difficult to scan.
 
@@ -30,7 +31,10 @@ The root README should open with one strong overview image and a short visual to
 - Do not expose private node-source URLs, local paths, or personal network data.
 - Avoid displaying FCC street addresses. Callsigns and approximate map locations should only be included when appropriate for the example.
 - Crop empty desktop space, but retain enough application chrome to make the active mode or tool obvious.
-- Provide useful alt text when each image is embedded in Markdown.
+- Walk the affected controls in Basic and Advanced before replacing a capture.
+  Label the mode when it affects what the scene shows.
+- Check dates, captions, and alt text wherever an image is reused in the
+  README, documentation, packages, or website.
 
 ## Root README set
 
@@ -84,17 +88,31 @@ The six terrain draw styles can be presented as one labeled comparison rather th
 - [x] `guides/coverage.png` — nonmodal Coverage workflow guide beside its owner
 
 - [ ] `tools/add-node.png`
+
 - [x] `tools/node-editor.png`
+
 - [x] `tools/systems-manager.png`
+
+- [x] `tools/link-view-settings.png` — Connectivity Potential controls and examples
+
 - [ ] `tools/link-details.png`
+
 - [ ] `tools/link-profile.png`
+
 - [ ] `tools/site-finder.png`
+
 - [ ] `tools/node-sources.png`
+
 - [ ] `tools/downloads.png`
+
 - [ ] `tools/map-settings.png`
+
 - [ ] `tools/land-cover-settings.png`
+
 - [x] `tools/fade-margin-settings.png`
+
 - [ ] `tools/global-frequency.png`
+
 - [ ] `tools/application-preferences.png`
 
 ### Amateur-radio workflow

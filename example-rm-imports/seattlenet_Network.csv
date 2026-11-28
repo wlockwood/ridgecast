@@ -1,0 +1,13 @@
+"Radio Mobile"
+"$Style"
+"Prop mode","Color 1","Color 2","Color 3"
+0,65280,65535,255
+"$Coverage"
+"AntAzt","Area","Color area","Contour","Color contour","D min","D max","Azt min","Azt max","Azt inc","Threshold mode","Visual color","Sensor h","Target h"
+0,1,65280,1,255,0,5,0,360,1,0,65535,18,2
+"$Net"
+"Nbr nets","Nbr units","Nbr systems"
+2,6,2
+"Net ID","Net name","Visible","Minimum fx","Max Fx","Refractivity","Conductivity","Permittivity","Polarization","Climate","Stat. mode","%Time","%Location","%Situation","Topology","Max Rebro","%Urban or Tree"
+1,"Training Alternate",0,915,915,301,0.005,15,1,5,0,50,50,50,0,0,0
+2,"SeattleNet Tutorial",1,915,915,301,0.005,15,1,5,0,50,50,50,0,0,0

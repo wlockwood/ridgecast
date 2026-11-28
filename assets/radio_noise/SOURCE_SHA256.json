@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/ITU-R-Study-Group-3/ITU-R-HF",
+  "commit": "82017594a1c6cacfaa7e86954c4ae7b3a5825a3d",
+  "original_algorithm_source_sha256": {
+    "Common.h": "556f5ef59dd15f8f942590808a1cb506bbdb0f837fd453d6de6f0f2ba56375ba",
+    "InitializeNoise.c": "592beffbaba5252fa7d86ed65b1adbb83245d1d8cd85cac0010fb135157da29c",
+    "MakeNoise.c": "a4dd22736cb0e824d540f9d274ec4d4e445bdc51d8735f3165438b6d828b2c28",
+    "Noise.c": "e41452975befc1c83def94ce8e0ca08b81d35efbe4864de4679b48dbd871e6d5",
+    "Noise.h": "3f9e939ad366f8f7ecc6f7a79b3a7e8f11420c6040f774cd87141af31829c8e7",
+    "NoiseMemory.c": "a79001d71fbf377e044b91ad0d48328c38511774183abcfa733452733e67c5ba"
+  }
+}

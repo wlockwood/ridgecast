@@ -5,7 +5,12 @@ On the first launch of a new RidgeCast installation, choose **Metric** or
 Distance and height units**.
 
 Distance, height, area, and density readouts put the selected system first and
-show the equivalent in parentheses. Distance and height sliders use convenient
+show the equivalent in parentheses:
+
+- **Metric**: `m` (heights and distances below 1 km), `km` (distances ≥ 1 km and long distances), `km²` (area), `dB/m`, and `people/km²`.
+- **US customary**: `ft` (heights and distances below 1 mi), `mi` (distances ≥ 1 mi and long distances), `mi²` (area), `dB/ft`, and `people/mi²`.
+
+Distance and height sliders use convenient
 steps in the selected system. A slider rounds to its step only when you move
 it, so opening a network never changes its stored values. Geodata source titles such as **3m** and **10m**
 retain their names because those numbers identify the source data.
@@ -14,9 +19,7 @@ Radio and terrain controls follow the same choice:
 
 - In **Complete P.1812 outdoor assumptions**, the prediction resolution and the
   TX and RX coast distance fields are shown and edited in your chosen unit
-  (meters or feet for resolution, kilometers or miles for coast distance). The
-  coast distances are still stored in kilometers, and a value changes only when
-  you edit it.
+  (meters or feet for resolution, kilometers or miles for coast distance). Prediction resolution stays stored in meters and coast distances stay stored in kilometers; a value changes only when you edit it.
 - A terrain source's vertical offset, the Task Readiness profile spacing, and
   the Site Finder quality tooltips show your chosen unit.
 - The Height Study range message ("Enter a lower height of at least ...") names
@@ -29,14 +32,10 @@ Radio and terrain controls follow the same choice:
   amateur-radio RF system selector, plus the Systems Manager headings and its
   **Add Built-in System…** menu.
 
-RidgeCast stores network and calculation values in metric units regardless of
-the display choice. When a network contains data, switching units asks for
-confirmation. The switch rounds the global coverage range, hex resolution,
-Site Finder resolution, and Test Node antenna height to convenient values in
-the selected system. These
-small changes can affect calculated results, so review those settings after
-switching. Existing installations without a saved unit choice continue in
-metric until you choose otherwise.
+RidgeCast stores network and calculation values in metric units. Choosing a
+display unit preserves the saved coverage radius, coverage and Site Finder
+resolution, and Test Radio antenna height. These values change when you edit
+their controls.
 
 Network files and interchange fields with unit names in their format, such as
 `coverage_range_m` or `$range_km`, retain those units. The display preference

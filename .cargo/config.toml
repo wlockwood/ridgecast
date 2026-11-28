@@ -1,0 +1,4 @@
+[env]
+# lerc-sys builds a static C++ library. Its Windows headers otherwise declare
+# their own definitions as dllimport. cc accepts -D on MSVC, GCC and Clang.
+CXXFLAGS = { value = "-DLERC_STATIC", force = false }

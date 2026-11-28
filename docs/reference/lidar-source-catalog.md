@@ -1,6 +1,6 @@
 # LiDAR source catalog
 
-RidgeCast's [`lidar_sources.json`](../../lidar_sources.json) records point-cloud,
+RidgeCast's [`lidar_sources.json`](../../resources/sources/lidar_sources.json) records point-cloud,
 surface and companion ground data with their coverage, access requirements,
 delivery hosts and evidence. The source picker offers surface-clutter inputs:
 point clouds, surface/height rasters and mixed collections that include them.
@@ -12,7 +12,54 @@ profile. Ground records remain available as internal companion metadata where
 a supplied DSM needs a matching ground reference to calculate clutter height.
 That dependency does not make the LiDAR ground raster a terrain-source choice.
 
-The **LiDAR clutter source** dropdown selects registered acquisition routes.
+## Automatic source selection
+
+Switch to **Advanced** at the right end of the menu bar to open the geodata
+settings. In **Custom**, set **Top Menu Bar** to **Advanced**.
+
+Choose **Source selection → Automatic — state/province first** in **Settings →
+Terrain & Geodata Settings → LiDAR surface clutter**. Applicable regional
+providers are tried before national providers. Missing coverage, unreachable
+catalogs and unusable provider data can lead to another regional provider and
+then a national fallback. Valid regional samples retain priority where a
+fallback is needed elsewhere. Cancellation, Work Offline and resource limits
+remain explicit stops rather than reasons to start another download.
+
+Automatic mode hides the provider browser. The calculation's geography
+determines which providers it queries, including both sides of a border.
+For USGS and NOAA discovery, RidgeCast remembers confirmed gaps for up to seven
+days to avoid repeating the same empty catalog request. An incomplete catalog
+response or a failed request is eligible for another attempt. Recomputing
+coverage with measured LiDAR enabled clears the saved gap records.
+
+For a manual override, choose **Source selection → Use one source only**.
+Expand the active provider's name to see its details. **Browse other sources**
+starts collapsed. Expand it to see **State / province sources** and **National
+sources**.
+**Browse region** filters the regional list. Select a provider row to inspect
+its coverage, access and ground requirements, then choose **Use only this
+source** to make it active. Manual mode disables provider fallback until you
+choose Automatic again. New settings use Automatic. Older saved source
+choices are retained.
+
+**Available** means RidgeCast has a reader for the provider. Live availability
+and coverage depend on the provider and location. **Requires setup**
+identifies routes that cannot participate as configured. Disabled catalog entries
+remain visible in the manual browser and are omitted from automatic routing.
+
+The selection is saved with the other propagation settings and applies to new
+calculations. Recalculate the links or coverage you want to inspect. A running
+calculation retains its captured sources rather than changing halfway through.
+
+**Latest LiDAR activity**, below the cache figures in the same settings panel,
+shows the most recent provider attempt, fallback, build or reuse event across
+jobs. It is a current activity message, not a per-location provider map. The
+stored surface manifest retains the actual source/survey identities and order.
+If a memory or storage limit stops preparation, reduce the requested area or
+increase the corresponding cache allowance before retrying; changing providers
+does not bypass these limits.
+
+Readers use registered acquisition routes.
 Readers support EPT, spatial COPC ranges, bounded LAS/LAZ files and archives,
 numeric GeoTIFF/COG crops, and paired ArcGIS ImageServer exports. Discovery
 includes STAC APIs and static catalogs, ArcGIS tile indexes, S3 and HTTP
@@ -23,7 +70,8 @@ delivery inventory, or a missing matching ground product.
 A registered reader does not guarantee coverage at a particular location.
 Unknown CRS or vertical units, changing remote objects, incomplete inventories,
 unsupported raster encodings and oversized non-spatial downloads produce
-explicit errors. RidgeCast does not substitute a different source silently.
+explicit errors. Automatic mode reports provider attempts and fallback; a
+single-source override does not substitute another dataset.
 
 | Integration status | Meaning |
 | --- | --- |
@@ -33,21 +81,30 @@ explicit errors. RidgeCast does not substitute a different source silently.
 | `discovery_only` | A catalog, frontend or processing service is a research route rather than an automatic RF data source. |
 | `excluded` | The route is intentionally outside the automatic source set, for the stated reason. |
 
-## Browse by state
+These integration codes describe catalog-file metadata. The desktop lists use
+the simpler **Available**, **Requires setup** and **Disabled in catalog** labels.
+For a prepared local dataset, use **Import local surfaces…** in source details;
+an unavailable remote reader does not become available by importing its files.
 
-Choose a state to show its listed regional sources. The national-source
-visibility toggle adds the national routes associated with that state. Source
-order remains the catalog order. With no state selected, the browser shows all
-clutter-source entries regardless of the national toggle.
+## Dataset sources and delivery endpoints
 
-Choose **National sources only** in the same dropdown to hide state and
-regional collections. This includes shared national feeds and catalog entries
-without a regional restriction. State-specific research examples do not remove
-a shared feed from this list. The **Include national sources** checkbox applies
-only when a specific state is selected.
+A provider is a dataset choice. A delivery endpoint is another location serving
+the **same data**. Select a provider and open **Advanced delivery settings** only
+to configure equivalent download endpoints. Endpoint labels and URL templates
+are advanced transport settings, not a way to add regional or national datasets.
+**Use provider delivery defaults** removes that provider's endpoint overrides
+without changing source selection or clearing downloaded data.
 
-The supplied state inventory covers the **50 states**, excluding Washington,
-DC and US territories. It combines statewide programs, partial county or
+Within each tier, enabled providers are tried by `routing_order`, with catalog
+order breaking ties. All applicable regional providers precede national
+providers. National feeds remain national even when their records include
+state-specific research examples. Standalone ground products are internal
+companions rather than clutter choices.
+
+The supplied inventory covers the **50 US states**, excluding Washington,
+DC and US territories. Country-scoped region records also support provinces
+and other subdivisions; this does not add unlisted Canadian providers. The
+inventory combines statewide programs, partial county or
 research footprints, and national services with state examples. A state entry
 does not establish statewide coverage, two independent full-state copies, or
 native RidgeCast support. Read each record's coverage and verification notes.
@@ -60,14 +117,20 @@ The application starts with an embedded copy of the catalog. In a background
 worker it looks for an override in this order:
 
 1. `lidar_sources.json` next to the running executable.
-2. In a debug build, `lidar_sources.json` in the build's source checkout.
+2. In a debug build, `resources/sources/lidar_sources.json` in the build's source checkout.
 3. The embedded catalog when neither override exists.
 
-The source browser's reload action rereads the override. Files are limited to
+**Source catalog settings → Reload source definitions** rereads the override. Files are limited to
 **2 MiB** and must be UTF-8 JSON. An invalid or unreadable override produces a
 visible warning and keeps the last valid catalog. A newer reload takes
 precedence over an older worker that finishes later. Source browsing reads an
 in-memory snapshot; it does not read the disk on the UI thread.
+
+Conservative state envelopes are padded from [Natural Earth administrative
+boundaries](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_1_states_provinces.geojson),
+with source details and the input digest recorded in `administrative_bounds`.
+They only prune unrelated provider queries. Actual measured coverage comes
+from provider inventories; unknown administrative geography remains eligible.
 
 The catalog controls acquisition discovery endpoints and default delivery mirrors.
 Saved user mirror preferences (`ItmDsmSettings.source_mirrors`) override the
@@ -90,7 +153,7 @@ an explicit reload is required to reread an edited catalog.
 
 ## Catalog fields
 
-The companion [`lidar_sources.schema.json`](../../lidar_sources.schema.json)
+The companion [`lidar_sources.schema.json`](../../resources/sources/lidar_sources.schema.json)
 documents the complete version 1 structure. An editor can use the top-level
 `$schema` reference for validation. The application also checks identifiers,
 references, supported native bindings, URL transport and saved credentials.
@@ -99,7 +162,8 @@ references, supported native bindings, URL transport and saved credentials.
 | --- | --- |
 | `schema_version`, `catalog_id`, `updated_on` | File version, stable catalog identity and metadata revision date. Version 1 is currently supported. |
 | `default_source_id` | A reference to a supported native source. It does not override the provider saved in an existing document. |
-| `states` | Optional state records with a two-letter uppercase `code`, readable `name`, regional `source_ids`, optional-display `national_source_ids`, and preserved `usgs_ept_example` metadata. References must resolve to catalog source IDs. |
+| `states` | Optional region records: `country` (defaults to US), subdivision `code`, readable `name`, optional conservative WGS84 `bbox`, regional `source_ids`, `national_source_ids`, and research metadata. Selectors are country-scoped (US-WA or CA-BC); legacy WA selects US-WA. References must resolve. |
+| `tier`, `enabled`, `routing_order` | Explicit `regional` or `national` source tier; enablement defaults to true and order to zero. Lower order is tried first within each tier. Older catalogs infer tiers from national memberships and geographic labels. |
 | `id`, `name`, `provider`, `description` | Stable source identity and readable labels. IDs use lowercase ASCII letters, digits and hyphens and must be unique. |
 | `product`, `formats` | Point cloud, DSM, DTM, height above ground or mixed products, with known formats. Empty formats mean the exact format remains unverified. |
 | `coverage` | Countries, regions, optional WGS84 `[west,south,east,north]` bounds and qualifications. A national label is not a completeness claim. |
@@ -208,9 +272,10 @@ When a surface needs a separately listed terrain product, set
 `paired_dtm` reference must identify a DTM or mixed-product entry.
 
 To associate a source with a state, add its ID to that state's `source_ids`, or
-to `national_source_ids` when it should follow the national visibility toggle.
-Use each ID once across the two lists. New state records need a unique
-two-letter uppercase code, name, both reference lists and an example object
+to `national_source_ids` for a national feed. Set the source's `tier` explicitly
+when adding a dataset, and use each ID once across the two reference lists.
+New region records need a `country` and subdivision `code` unique as a pair,
+a name, both reference lists and an example object
 (which may be empty when no example is verified). The `states` field is
 optional so older catalogs remain usable. The schema does not require exactly
 50 records or claim that every listed source covers an entire state.
@@ -221,7 +286,7 @@ use `{dataset}` and `{path}`. Legacy NOAA mirrors use
 `{path}`, the relative object path within its bucket. Preserve these
 placeholders. A mirror must serve the same format and compatible object
 layout; a different provider's catalog URL is not a replacement tile URL.
-Edit these overrides under **LiDAR delivery mirrors** for the selected source.
+Edit these overrides under the selected provider's **Advanced delivery settings**.
 Independent objects share healthy equivalent backends; byte-range readers keep
 their successful delivery endpoint and source validator. AWS aliases for the
 same bucket share admission limits and do not add independent capacity. List
@@ -239,8 +304,8 @@ in an authentication mechanism, not in source metadata.
 
 ## Reproduce the state import
 
-The original [`us-lidar-dsm-sources-by-state.json`](../../us-lidar-dsm-sources-by-state.json)
-is a research input. [`tools/import-lidar-state-catalog.py`](../tools/import-lidar-state-catalog.py)
+The original [`us-lidar-dsm-sources-by-state.json`](../../resources/sources/us-lidar-dsm-sources-by-state.json)
+is a research input. [`tools/import-lidar-state-catalog.py`](../../tools/import-lidar-state-catalog.py)
 converts it into the runtime schema and merges it with an existing catalog.
 The conversion runs offline and preserves attributed research evidence in
 additive metadata; it does not repeat the original HTTP checks or promote
@@ -249,15 +314,16 @@ research entries to native adapters.
 From the repository root, write a reviewable merged file:
 
 ```powershell
-python tools/import-lidar-state-catalog.py us-lidar-dsm-sources-by-state.json --catalog lidar_sources.json --output lidar_sources.review.json
+python tools/import-lidar-state-catalog.py resources/sources/us-lidar-dsm-sources-by-state.json --output lidar_sources.review.json
 ```
 
-`--catalog` chooses the baseline catalog and `--output` chooses the destination.
+The importer uses the bundled `resources/sources/lidar_sources.json` by default.
+Use `--catalog` to select a different baseline and `--output` to choose the destination.
 Use `--check` to run the conversion and verify that repeated import adds no
 further records, without writing a catalog:
 
 ```powershell
-python tools/import-lidar-state-catalog.py us-lidar-dsm-sources-by-state.json --catalog lidar_sources.json --check
+python tools/import-lidar-state-catalog.py resources/sources/us-lidar-dsm-sources-by-state.json --check
 ```
 
 Keep the original research input intact. Review the merged source records,

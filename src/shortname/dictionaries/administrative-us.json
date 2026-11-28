@@ -1,0 +1,1390 @@
+{
+  "id": "administrative-us",
+  "version": "1.0.0",
+  "schemaVersion": 1,
+  "language": "en",
+  "description": "USPS state, district and possession codes. Each applies only to a phrase the caller identifies as that administrative entity, so 'Mount Washington' and an unqualified 'Washington' are left alone.",
+  "sourceRefs": [
+    "usps-pub28-b"
+  ],
+  "entries": [
+    {
+      "id": "admin.us.state.al",
+      "match": [
+        "alabama"
+      ],
+      "forms": [
+        "AL"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-AL"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Alabama",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ak",
+      "match": [
+        "alaska"
+      ],
+      "forms": [
+        "AK"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-AK"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Alaska",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.az",
+      "match": [
+        "arizona"
+      ],
+      "forms": [
+        "AZ"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-AZ"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Arizona",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ar",
+      "match": [
+        "arkansas"
+      ],
+      "forms": [
+        "AR"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-AR"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Arkansas",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ca",
+      "match": [
+        "california"
+      ],
+      "forms": [
+        "CA"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-CA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "California",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.co",
+      "match": [
+        "colorado"
+      ],
+      "forms": [
+        "CO"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-CO"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Colorado",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ct",
+      "match": [
+        "connecticut"
+      ],
+      "forms": [
+        "CT"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-CT"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Connecticut",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.de",
+      "match": [
+        "delaware"
+      ],
+      "forms": [
+        "DE"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-DE"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Delaware",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.fl",
+      "match": [
+        "florida"
+      ],
+      "forms": [
+        "FL"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-FL"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Florida",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ga",
+      "match": [
+        "georgia"
+      ],
+      "forms": [
+        "GA"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-GA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Georgia",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.hi",
+      "match": [
+        "hawaii"
+      ],
+      "forms": [
+        "HI"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-HI"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Hawaii",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.id",
+      "match": [
+        "idaho"
+      ],
+      "forms": [
+        "ID"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-ID"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Idaho",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.il",
+      "match": [
+        "illinois"
+      ],
+      "forms": [
+        "IL"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-IL"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Illinois",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.in",
+      "match": [
+        "indiana"
+      ],
+      "forms": [
+        "IN"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-IN"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Indiana",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ia",
+      "match": [
+        "iowa"
+      ],
+      "forms": [
+        "IA"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-IA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Iowa",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ks",
+      "match": [
+        "kansas"
+      ],
+      "forms": [
+        "KS"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-KS"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Kansas",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ky",
+      "match": [
+        "kentucky"
+      ],
+      "forms": [
+        "KY"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-KY"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Kentucky",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.la",
+      "match": [
+        "louisiana"
+      ],
+      "forms": [
+        "LA"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-LA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Louisiana",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.me",
+      "match": [
+        "maine"
+      ],
+      "forms": [
+        "ME"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-ME"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Maine",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.md",
+      "match": [
+        "maryland"
+      ],
+      "forms": [
+        "MD"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MD"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Maryland",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ma",
+      "match": [
+        "massachusetts"
+      ],
+      "forms": [
+        "MA"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Massachusetts",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.mi",
+      "match": [
+        "michigan"
+      ],
+      "forms": [
+        "MI"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MI"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Michigan",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.mn",
+      "match": [
+        "minnesota"
+      ],
+      "forms": [
+        "MN"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MN"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Minnesota",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ms",
+      "match": [
+        "mississippi"
+      ],
+      "forms": [
+        "MS"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MS"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Mississippi",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.mo",
+      "match": [
+        "missouri"
+      ],
+      "forms": [
+        "MO"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MO"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Missouri",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.mt",
+      "match": [
+        "montana"
+      ],
+      "forms": [
+        "MT"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MT"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Montana",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ne",
+      "match": [
+        "nebraska"
+      ],
+      "forms": [
+        "NE"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-NE"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Nebraska",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.nv",
+      "match": [
+        "nevada"
+      ],
+      "forms": [
+        "NV"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-NV"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Nevada",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.nh",
+      "match": [
+        "new",
+        "hampshire"
+      ],
+      "forms": [
+        "NH"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-NH"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "New Hampshire",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.nj",
+      "match": [
+        "new",
+        "jersey"
+      ],
+      "forms": [
+        "NJ"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-NJ"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "New Jersey",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.nm",
+      "match": [
+        "new",
+        "mexico"
+      ],
+      "forms": [
+        "NM"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-NM"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "New Mexico",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ny",
+      "match": [
+        "new",
+        "york"
+      ],
+      "forms": [
+        "NY"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-NY"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "New York",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.nc",
+      "match": [
+        "north",
+        "carolina"
+      ],
+      "forms": [
+        "NC"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-NC"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "North Carolina",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.nd",
+      "match": [
+        "north",
+        "dakota"
+      ],
+      "forms": [
+        "ND"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-ND"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "North Dakota",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.oh",
+      "match": [
+        "ohio"
+      ],
+      "forms": [
+        "OH"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-OH"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Ohio",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ok",
+      "match": [
+        "oklahoma"
+      ],
+      "forms": [
+        "OK"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-OK"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Oklahoma",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.or",
+      "match": [
+        "oregon"
+      ],
+      "forms": [
+        "OR"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-OR"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Oregon",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.pa",
+      "match": [
+        "pennsylvania"
+      ],
+      "forms": [
+        "PA"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-PA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Pennsylvania",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ri",
+      "match": [
+        "rhode",
+        "island"
+      ],
+      "forms": [
+        "RI"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-RI"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Rhode Island",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.sc",
+      "match": [
+        "south",
+        "carolina"
+      ],
+      "forms": [
+        "SC"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-SC"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "South Carolina",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.sd",
+      "match": [
+        "south",
+        "dakota"
+      ],
+      "forms": [
+        "SD"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-SD"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "South Dakota",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.tn",
+      "match": [
+        "tennessee"
+      ],
+      "forms": [
+        "TN"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-TN"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Tennessee",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.tx",
+      "match": [
+        "texas"
+      ],
+      "forms": [
+        "TX"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-TX"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Texas",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.ut",
+      "match": [
+        "utah"
+      ],
+      "forms": [
+        "UT"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-UT"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Utah",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.vt",
+      "match": [
+        "vermont"
+      ],
+      "forms": [
+        "VT"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-VT"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Vermont",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.va",
+      "match": [
+        "virginia"
+      ],
+      "forms": [
+        "VA"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-VA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Virginia",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.wa",
+      "match": [
+        "washington"
+      ],
+      "forms": [
+        "WA"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-WA"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Washington",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.wv",
+      "match": [
+        "west",
+        "virginia"
+      ],
+      "forms": [
+        "WV"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-WV"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "West Virginia",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.wi",
+      "match": [
+        "wisconsin"
+      ],
+      "forms": [
+        "WI"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-WI"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Wisconsin",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.state.wy",
+      "match": [
+        "wyoming"
+      ],
+      "forms": [
+        "WY"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-WY"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Wyoming",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.district.dc",
+      "match": [
+        "district",
+        "of",
+        "columbia"
+      ],
+      "forms": [
+        "DC"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-DC"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "District of Columbia",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.possession.as",
+      "match": [
+        "american",
+        "samoa"
+      ],
+      "forms": [
+        "AS"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-AS"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "American Samoa",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.possession.fm",
+      "match": [
+        "federated",
+        "states",
+        "of",
+        "micronesia"
+      ],
+      "forms": [
+        "FM"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-FM"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Federated States of Micronesia",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.possession.gu",
+      "match": [
+        "guam"
+      ],
+      "forms": [
+        "GU"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-GU"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Guam",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.possession.mh",
+      "match": [
+        "marshall",
+        "islands"
+      ],
+      "forms": [
+        "MH"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MH"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Marshall Islands",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.possession.mp",
+      "match": [
+        "northern",
+        "mariana",
+        "islands"
+      ],
+      "forms": [
+        "MP"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-MP"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Northern Mariana Islands",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.possession.pw",
+      "match": [
+        "palau"
+      ],
+      "forms": [
+        "PW"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-PW"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Palau",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.possession.pr",
+      "match": [
+        "puerto",
+        "rico"
+      ],
+      "forms": [
+        "PR"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-PR"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Puerto Rico",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    },
+    {
+      "id": "admin.us.possession.vi",
+      "match": [
+        "virgin",
+        "islands"
+      ],
+      "forms": [
+        "VI"
+      ],
+      "kind": "admin",
+      "tier": 2,
+      "priority": 100,
+      "requires": {
+        "entityKind": "admin1",
+        "entityId": "US-VI"
+      },
+      "mustRepresent": false,
+      "allowMechanical": false,
+      "label": "Virgin Islands",
+      "sourceRefs": [
+        "usps-pub28-b"
+      ],
+      "status": "approved"
+    }
+  ]
+}

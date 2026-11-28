@@ -88,7 +88,7 @@ A session is one network held in memory, addressed by an opaque handle.
 - **Nothing is opened implicitly.** There is no equivalent of the application's
   startup behaviour, which reopens the network the previous run had open.
 - **Nothing is written implicitly.** Edits change memory only.
-- Handles are strings such as `maplemesh-network-1`. Do not parse them.
+- Handles are strings such as `first-network-1`. Do not parse them.
 - At most 32 networks can be open at once. Opening or creating another fails
   until one is closed with `close_session`.
 
@@ -151,7 +151,7 @@ report `links_invalidated`. Label and visibility changes do not.
 | `query_point` | `lat`, `lon`, `population_radius_m?` | Elevation and its source, land-cover class with clutter, cached measured surface, population density |
 | `terrain_profile` | `from_lat`, `from_lon`, `to_lat`, `to_lon`, `samples?` | Per-step elevation, class and clutter, plus the highest point and source shares |
 | `terrain_readiness` | area | Tiles still needed by resolution, and whether the area is ready offline |
-| `resolve_place` | `query` | Candidates for a US street address, or an explicit unresolved result |
+| `resolve_place` | `query` | Online US street-address candidates, an offline state center for orientation, or an explicit unresolved result |
 
 `population_radius_m` defaults to 1000; a point sample of a population raster is
 noisy, so density is averaged over a circle.
@@ -173,15 +173,15 @@ An area is either `bounds` (`min_lat`, `min_lon`, `max_lat`, `max_lon`) or all o
 box, not a circle, and is capped at 200 km. An under-specified area is refused
 rather than defaulted.
 
-For `terrain_readiness`, either of these is a complete arguments object. The
-area fields are top-level; there is no enclosing `area` object:
+These `terrain_readiness` examples describe an area centered on Ballard in
+northwest Seattle. Both put the area fields directly in the arguments object.
 
 ```json
-{"bounds":{"min_lat":47.3,"min_lon":-122.1,"max_lat":47.5,"max_lon":-121.9}}
+{"bounds":{"min_lat":47.624,"min_lon":-122.451,"max_lat":47.714,"max_lon":-122.317}}
 ```
 
 ```json
-{"centre_lat":47.4,"centre_lon":-122.0,"radius_m":5000}
+{"centre_lat":47.669,"centre_lon":-122.384,"radius_m":5000}
 ```
 
 Other tools using this area shape can require additional fields, such as a
@@ -196,7 +196,7 @@ table of US state centres for a two-letter abbreviation.
 landmarks return `resolved: false` and are not going to resolve: RidgeCast holds no
 point-of-interest dataset and adding one would mean another outbound service to
 cache, rate-limit and document, to do a job the calling agent is better placed to
-do — it can ask the person to confirm, which this layer cannot.
+do - it can ask the person to confirm, which this layer cannot.
 
 Because that is a division of responsibility rather than a defect, an unresolvable
 name **does not** set `limitation`, and a caller should not file one. Doing so every
@@ -216,14 +216,16 @@ still resolve.
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `evaluate_link` | `session_id?`, `from`, `to`, `frequency_mhz?`, `reference?`, `endpoint_antenna_height_m?` | Full budget in both directions |
+| `start_interference_scenario` | `session_id`, `from`, `to`, `frequency_mhz`, `background_policy`, `interferers` | Job handle for desired-vs-co-channel SINR; see [interference scenarios](interference-scenarios.md) |
 | `signal_at_point` | `session_id`, `lat`, `lon`, receiver overrides | Which nodes serve a point, and how well |
 | `solve_antenna_height` | `session_id?`, `from`, `to`, a target, `raise?`, `max_height_m?`, `reference?`, `frequency_mhz?` | The heights the path needs |
 
 An endpoint is `{node}` (needing `session_id`) or `{lat, lon}`. A node reference
 takes precedence when both are given.
 
-Coordinate endpoints use the shared test radio: 1.5 m above ground, 22 dBm TX,
-0 dBi antenna gain, −100 dBm sensitivity, and 2 dB system loss.
+Coordinate endpoints use the generic test radio: 1.5 m above ground, 22 dBm TX,
+0 dBi antenna gain, −100 dBm sensitivity, and 2 dB system loss. This is not the
+waist-height pocket-node default in the app's **Coverage → Edit test radio**.
 `endpoint_antenna_height_m` overrides their height; named nodes keep their own
 resolved radio settings.
 
@@ -268,7 +270,7 @@ successfully evaluated paths, and cannot establish absence of service when paths
 were omitted, skipped, or unavailable. If zero paths were evaluated, the result
 gives no RF answer. Use explicit `evaluate_link` calls for other plausible nodes.
 
-Receiver defaults are the shared test radio above; override
+Receiver defaults are the generic test radio above; override
 with `receiver_antenna_height_m`, `receiver_antenna_gain_dbi` and
 `receiver_tx_power_dbm`.
 
@@ -313,14 +315,14 @@ links; merely opening a file does not trigger a solve.
 
 `solve_links` replaces whatever links the session held, because those were solved
 against a network that may since have changed. It reports the directed links that
-closed, split into pairs that close both ways and pairs that close one way only —
+closed, split into pairs that close both ways and pairs that close one way only -
 a one-way link is not a usable link. Expect minutes, and a LiDAR download first
 where measured surfaces apply.
 
 ### Describing the links
 
 `describe_links` answers the questions people ask about a network's links without
-returning every one of them — a 70-node network has hundreds, and reading them is
+returning every one of them - a 70-node network has hundreds, and reading them is
 not the same as understanding them. It reports:
 
 | Field | Answers |
@@ -425,7 +427,7 @@ available dimensions within the run and use the saved profile's
 candidate cap is 512.
 
 `coverage_id` annotates; it does not re-rank. Rows stay ordered by topological
-severity — how many nodes a failure strands — so the failure that costs the most
+severity - how many nodes a failure strands - so the failure that costs the most
 *people* may not be first. Sort on `population_lost` when that is the question.
 
 Without a `coverage_id` the population figures come back absent rather than zero.
@@ -458,7 +460,7 @@ network fragments, and a `severity` that exists only to give the table a default
 order.
 
 Note what it measures. Losing the *only* backbone hub strands everything that
-depended on it, so on a network with one hub that hub tops the ranking — which is
+depended on it, so on a network with one hub that hub tops the ranking - which is
 correct, and different from an articulation-point analysis. Mark every real
 gateway with `is_backbone` for the ranking to mean what you expect.
 
@@ -523,7 +525,7 @@ optionally `antenna_height_m`, `tx_power_dbm` and `antenna_gain_dbi`. They can b
 combined with `nodes` in one run.
 
 This exists so that comparing candidate locations does not require editing the
-network being asked about. The alternative — add a node, run coverage, remove it —
+network being asked about. The alternative - add a node, run coverage, remove it -
 worked, but left a window in which a save would write an imaginary node into
 someone's file.
 
@@ -553,7 +555,7 @@ would be absurd.
 Retention is bounded by total cells held, not by a count of results: runs vary by
 three orders of magnitude, so a count would either waste memory on large ones or
 evict small ones needlessly. Past 600 000 cells the oldest are dropped. The result
-just stored is never the one evicted, even if it alone exceeds the budget — a
+just stored is never the one evicted, even if it alone exceeds the budget - a
 caller that waited minutes for a run must get it back.
 
 `has_node_margins` in a listing says whether a result can drive the analyses that
@@ -590,9 +592,8 @@ interchangeable.
 
 They differ whenever the two ends differ in power, gain or antenna height, which
 is almost always. A mast with a good antenna can be heard far beyond where it can
-hear a handheld answering back — or the reverse, depending on the radios. On
-MapleMesh one node's receive coverage reaches 4.36 km² against 2.29 km² transmit,
-nearly double.
+hear a handheld answering back. The reverse is possible with a different radio
+pairing.
 
 That matters because a network is only usable where **both** hold. Reporting
 transmit coverage alone overstates what a user with a handheld will actually
@@ -627,7 +628,10 @@ Site scans and chain searches run for minutes, so they return a job handle.
 | `list_jobs` | — | Running and recently finished jobs, newest first |
 | `cancel_job` | `job_id` | Whether it was still running |
 
-Job kinds: `solve_links`, `coverage`, `site_finder`, `repeater_chain`, `network_analysis`.
+Job kinds: `solve_links`, `coverage`, `site_finder`, `repeater_chain`,
+`network_analysis`, `interference_scenario`, `export_site_candidates`,
+`offline_task`, `save_coverage_artifact`, `load_coverage_artifact`, and
+`amateur_refresh`.
 
 Handles are numbered within their kind, so the first scan is `site_finder-1`
 whatever else has run. A retained coverage result is `covmap-N`, deliberately
@@ -681,13 +685,13 @@ served ground was excluded. A ranking read without it is misleading.
 #### Ranking by coverage added
 
 By default a scan ranks candidates by the coverage they produce in total. On a
-network that already serves a town, the winner is then a hill over that town —
+network that already serves a town, the winner is then a hill over that town -
 true, and useless for deciding where to extend.
 
 `exclude_coverage_from` takes a `coverage_id` from an earlier `start_coverage` run
 and discounts ground that run already serves, so candidates rank by what they would
 *add*. `already_served_at` decides how well-served counts as served, and its cutoff
-comes from the band thresholds of the run that produced the cells — so "fair or
+comes from the band thresholds of the run that produced the cells - so "fair or
 better" means what it meant when the coverage was computed, not what the scan would
 have meant by it.
 
@@ -839,7 +843,7 @@ licensed near here" is answerable offline once it is imported.
 there are more, because a query over a wide area matches tens of thousands of rows
 and a silently cut list reads as a complete one.
 
-Inactive licenses — expired, cancelled, terminated — are excluded unless
+Inactive licenses - expired, cancelled, terminated - are excluded unless
 `include_inactive` is set.
 
 Two caveats the results carry, and which a caller should pass on:
@@ -860,13 +864,17 @@ running offline.
 
 ## Settings
 
-Every prediction rests on these, and nothing in a result shows which settings
-produced it, so two runs made under different settings are not comparable.
+Every prediction rests on these. Most individual link or point replies do not
+carry the full settings snapshot, so compare runs made under consistent
+settings - whereas `.rccov` archives, `start_site_finder` (`scan_assumptions`),
+analysis reports (`resolved_profile`), and long-running workers (`surface_status` /
+provenance) record the settings that produced them.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `describe_settings` | — | Model, clutter, surfaces, offline state, cache root |
 | `change_settings` | any of the fields below | What changed, and whether earlier results are invalidated |
+| `configure_atmospheric_noise` | `session_id`, `enabled`, `month`, `utc_hour` | Enables/disables P.372 atmospheric noise (20–30 MHz) for the session; clears links |
 
 | Field | Notes |
 | --- | --- |
@@ -883,8 +891,8 @@ These configure process-wide defaults captured by subsequently started jobs.
 Already running jobs retain their immutable settings snapshot; `invalidates_results`
 reports that older results should be compared using their recorded assumptions.
 
-`describe_settings` reports clutter heights for the classes where they matter most
-— forest and developed land — rather than all twenty.
+`describe_settings` reports clutter heights for the classes where they matter most -
+forest and developed land - rather than all twenty.
 
 ## Systems and imports
 
@@ -915,8 +923,8 @@ reads the matching files beside it. It changes memory only.
 
 "How much do we cover" is a total and "where should we put a node" is a
 recommendation. This is neither: it locates and ranks the problems, which is what
-someone asks when they have a service area in mind — a town, a ZIP code, a valley
-— and want to know what is wrong with their network now.
+someone asks when they have a service area in mind - a town, a ZIP code, a valley -
+and want to know what is wrong with their network now.
 
 Each gap reports its extent, area, cell count, the population living in it, the
 best and worst margin inside it, and the nearest existing node, which is usually
@@ -924,7 +932,7 @@ where a fix starts. Contiguous weak cells are clustered, so two weak patches
 separated by served ground are reported as the two problems they are.
 
 `threshold_db` decides what counts as served, defaulting to the network's own
-"fair" band — the level its coverage map already calls usable.
+"fair" band - the level its coverage map already calls usable.
 
 **Ground the coverage never evaluated is not a gap.** An area reaching beyond the
 coverage extent sets `area_partly_unevaluated` and says so in `notes`: the part
@@ -932,7 +940,7 @@ outside is unknown, and reporting it as a hole would invent a problem or hide a
 real one behind a thorough-looking number. Cells whose terrain was unavailable are
 counted separately again, as `no_data_cells`.
 
-A service area that is not rectangular — most ZIP codes, towns and districts — has
+A service area that is not rectangular - most ZIP codes, towns and districts - has
 to be approximated by a bounding box, which includes ground outside it. Resolving
 the boundary is the caller's job, as with any place name, and the result should be
 reported with that caveat.
@@ -1049,7 +1057,7 @@ start a new coverage job with the current settings.
 
 Each session has its own lock, so work on one network does not block another. A
 coverage run copies the network under that lock and then releases it, so a run
-taking minutes does not block other requests against the same session — but it
+taking minutes does not block other requests against the same session - but it
 also means edits made mid-run do not affect it.
 Blocking engine work runs on plain threads outside the async runtime, because the
 engine reaches the network through a blocking HTTP client that cannot run inside

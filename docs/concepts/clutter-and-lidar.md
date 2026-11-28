@@ -11,14 +11,14 @@ seen the code and does not need to.*
 Point two radios at each other. Will they hear each other?
 
 Some vocabulary, used consistently from here on. A **node** is one radio
-installation — an antenna at a place, at a height. A **link** is a pair of nodes
+installation - an antenna at a place, at a height. A **link** is a pair of nodes
 being evaluated against each other. ("Site" and "terminal" mean the same as
 node; the application uses all three in different corners of its interface.)
 
 The distance matters, and the transmitter's power matters, but the thing that
 usually decides the answer is **what is in the way**. A hill. A ridge. A stand
-of Douglas fir. A row of houses. Radio does not simply stop at an obstacle — it
-bends around it, punches through it, and bounces off it, all at once — but every
+of Douglas fir. A row of houses. Radio does not simply stop at an obstacle - it
+bends around it, punches through it, and bounces off it, all at once - but every
 one of those routes costs signal, and predicting a link means predicting that
 cost.
 
@@ -33,7 +33,7 @@ power. 20 dB is a hundredfold, 30 dB a thousandfold, 60 dB a millionfold.
 
 The consequence that matters here is that **dB add up along a path while powers
 multiply**. If crossing vegetation costs some number of dB per meter, then
-doubling the distance through it doubles the dB — and squares the power
+doubling the distance through it doubles the dB - and squares the power
 reduction. A rate that sounds trivial per meter becomes decisive over a few
 hundred meters, which is why §3's per-meter figures deserve the care they get
 there.
@@ -43,7 +43,7 @@ there.
 RidgeCast splits everything between the antennas into two categories, and the
 split matters more than it might sound.
 
-**Terrain** is the bare earth — the shape of the ground with everything removed.
+**Terrain** is the bare earth - the shape of the ground with everything removed.
 Hills, valleys, the slope of a ridge. Terrain is *opaque*. A mountain does not
 let a signal through it. What a signal does at a mountain is bend over the top,
 losing strength as it goes, which is a well-understood calculation called
@@ -52,27 +52,26 @@ diffraction.
 **Clutter** is everything standing *on* the ground: trees, buildings, hedges,
 crops. Clutter is **not** opaque, and this is the crucial difference. A forest is
 mostly air with trunks and branches in it. A suburb is mostly air with houses in
-it. A signal crossing 200 m of woodland does not stop — it arrives weakened,
+it. A signal crossing 200 m of woodland does not stop - it arrives weakened,
 roughly in proportion to how much wood it actually passed through.
 
 ### Why the distinction is worth this much fuss
 
-Software of this kind often adds clutter height onto the terrain profile —
-treats the treetops as if they were the ground — because it is easy and it looks
+Software of this kind often adds clutter height onto the terrain profile -
+treats the treetops as if they were the ground - because it is easy and it looks
 reasonable. It is catastrophically wrong.
 
-RidgeCast has a worked case on record: a real 911 MHz link near Kent,
-Washington, running 600 m between antennas 10 m and 8 m above ground. This link
-is usable in practice. Three ways of predicting it:
+A measured 911 MHz link ran 600 m between antennas 10 m and 8 m above ground.
+The link was usable in practice. Three model treatments produced these results.
 
 | Treatment | Predicted loss | What it means |
 | --- | --- | --- |
-| Free space — as if nothing at all were there | 87.2 dB | A floor. Not the truth, but nothing real can beat it. |
+| Free space - as if nothing at all were there | 87.2 dB | A floor. Not the truth, but nothing real can beat it. |
 | Clutter added onto terrain, treated as a solid ridge | 148.4 dB | 61 dB worse than the floor. |
 | Bare terrain plus traversal loss (what RidgeCast does) | agrees with an Okumura-Hata suburban estimate | An independent, long-established empirical model. |
 
 Be careful about what the 61 dB is. It is the gap between the naive treatment
-and the free-space *floor*, not the error against a measured value — there
+and the free-space *floor*, not the error against a measured value - there
 genuinely is clutter there, so some loss above free space is correct. But 61 dB
 is a factor of over a million in power, on a link that works, and no plausible
 600 m suburban path loses that much. The naive treatment is not slightly
@@ -86,13 +85,13 @@ stopped by it.
 
 A signal meeting a tree has two routes, and it takes both:
 
-1. **Through** — arriving attenuated, weakened in proportion to how much
+1. **Through** - arriving attenuated, weakened in proportion to how much
    vegetation it crossed.
-2. **Over** — diffracting across the top of the canopy, exactly the way it would
+2. **Over** - diffracting across the top of the canopy, exactly the way it would
    over a ridge.
 
 **If route 2 sounds like the thing just condemned, that is the crux.** The error
-was never in *computing* diffraction over the canopy — that calculation is
+was never in *computing* diffraction over the canopy - that calculation is
 correct and necessary. The error was making it the **only** available route, so
 that every signal was forced over the top of every tree. RidgeCast computes both
 routes and lets them compete.
@@ -100,14 +99,14 @@ routes and lets them compete.
 They are combined **in power terms**: each loss is converted back to a power, the
 powers are summed, and the result converted to dB. In practice a route 10 dB
 worse than its rival contributes about 9% of the total, and one 20 dB worse
-contributes about 1% — so the cheaper route dominates, without the abrupt
+contributes about 1% - so the cheaper route dominates, without the abrupt
 switching that simply taking the minimum would produce. This is what the physics
 does:
 
 - **Scattered trees over open ground.** Pushing through costs a few dB and wins.
   The canopy never behaves like terrain, which is the failure mode above.
 - **Continuous 60 m fir with the antennas underneath it.** Pushing through is
-  hopeless, so going over the top is what actually carries the signal — and the
+  hopeless, so going over the top is what actually carries the signal - and the
   diffraction geometry decides the answer, as it should. (Reaching that route
   costs extra: a node buried under canopy is charged for climbing vertically out
   of it first, or a radio under sixty meters of fir would look identical to one
@@ -122,7 +121,7 @@ The *shape* is well-founded: past a few tens of dB, the energy arriving beyond a
 forest has diffracted around and over it rather than penetrated it, so continuing
 to extrapolate penetration loss stops describing anything real. Capping one route
 while explicitly computing the other is a consistent pair of statements rather
-than a contradiction — the cap says "penetration stops explaining this," and the
+than a contradiction - the cap says "penetration stops explaining this," and the
 over-the-top calculation supplies what does.
 
 The *specific value* of 30 dB is an engineering judgement, not a derived
@@ -140,19 +139,19 @@ Three public sources answer three different questions.
 | **NLCD** (National Land Cover Database) | What *kind* of stuff is standing here? | 30 m |
 | **LiDAR** point clouds | How tall is it, and how much of it is there? | Sub-meter |
 
-These are not three isolated capabilities — LiDAR could in principle supply
+These are not three isolated capabilities - LiDAR could in principle supply
 ground elevation too, and §4 explains why RidgeCast deliberately refuses to let
 it. But each answers its question better than the others do, and no two of them
 substitute cleanly.
 
-### DEM — the shape of the ground
+### DEM - the shape of the ground
 
 A grid of ground elevations. In the United States RidgeCast defaults to the USGS
 3D Elevation Program's 1/3-arcsecond tiles, roughly 10 m per pixel; elsewhere it
 uses the ESA Copernicus 30 m global DEM. This is the authoritative bare-earth
-terrain and nothing else is allowed to overwrite it — see §4.
+terrain and nothing else is allowed to overwrite it - see §4.
 
-### NLCD — what things are made of
+### NLCD - what things are made of
 
 A 30 m grid where every pixel carries a class: *Evergreen Forest*, *Developed,
 Medium Intensity*, *Open Water*, *Cultivated Crops*, and so on. It does not say
@@ -165,7 +164,7 @@ per meter, dense urban development 1.5, low development and scrub 0.5, open wate
 and bare rock 0.
 
 **These are *vertical* rates, and a path does not use them directly.** They
-describe a signal climbing straight up out of the stuff — a few meters of
+describe a signal climbing straight up out of the stuff - a few meters of
 genuinely solid canopy. A signal crossing a suburb *horizontally* spends most of
 its distance in air: between trunks, over roofs, along streets. Charging the
 vertical rate for hundreds of meters of that would saturate any ceiling
@@ -173,7 +172,7 @@ immediately. So **along a path RidgeCast charges one tenth of the vertical
 rate.** Every horizontal figure in this document already has that tenth applied;
 only the vertical climb out of clutter at a node uses the full rate.
 
-NLCD also carries an *assumed* density per class — how much of a typical pixel of
+NLCD also carries an *assumed* density per class - how much of a typical pixel of
 that class is actually solid. Evergreen Forest is assumed 85% full; Developed,
 Medium Intensity 70%; Shrub/Scrub 20%; grassland 0%. The charge per meter is the
 product:
@@ -185,12 +184,12 @@ along-path attenuation  =  material rate  ×  density  ÷  10
 For evergreen forest: 1.0 × 0.85 ÷ 10 = **0.085 dB/m**. For medium-density
 development: 1.5 × 0.70 ÷ 10 = **0.105 dB/m**. Crossing 200 m of that forest
 accumulates about 17 dB, which §2's saturating ceiling then compresses to about
-13 dB — significant, survivable, and nothing like the 170 dB the undivided
+13 dB - significant, survivable, and nothing like the 170 dB the undivided
 vertical rate would imply.
 
-Those two figures sit inside the 0.08–0.12 dB/m that ITU-R P.833 — a
+Those two figures sit inside the 0.08–0.12 dB/m that ITU-R P.833 - a
 recommendation of the International Telecommunication Union's radio arm, the body
-that publishes the standard reference models for this field — measures through
+that publishes the standard reference models for this field - measures through
 woodland at 1 GHz. In fairness, that agreement is a **calibration** rather than
 an independent confirmation: the factor of ten was chosen partly *because* it
 lands the result there. It is a sanity check that the model is in the right
@@ -206,7 +205,7 @@ Two things this does **not** account for, both of which reappear in §6:
   observations of a place. **They are the weak link**, and replacing them is what
   §5 is about.
 
-### LiDAR — actual measurement
+### LiDAR - actual measurement
 
 Everything above is inference from categories. LiDAR is measurement.
 
@@ -229,7 +228,7 @@ often none of them reach the ground at all.
 **Points are classified.** Whoever processed the survey has already labelled each
 point with what it hit, using a standard scheme: class 2 is bare earth, class 9
 is water, classes 3–5 are vegetation by height, class 6 is buildings, and classes
-7 and 18 mark noise — birds, cloud reflections, and stray points below ground.
+7 and 18 mark noise - birds, cloud reflections, and stray points below ground.
 
 RidgeCast reads national and state acquisitions through its built-in numerical
 readers; no PDAL, LAStools or Python environment is required. The
@@ -264,13 +263,13 @@ above anything on the ground. RidgeCast keeps only the stretches where the signa
 comes within reach of the ground, judged along a clearance profile sampled every
 100 m. A stretch is kept when the ray clears bare terrain by less than:
 
-- **120 m** — the tallest thing a measured surface is asked to represent. For
+- **120 m** - the tallest thing a measured surface is asked to represent. For
   scale, the categorical model tops out at 25 m for evergreen forest and 20 m for
   dense development, so this is already several times the clutter this ground is
   modeled as carrying. It rises to **400 m** under dense urban land cover,
   because a city center is the one place a structure genuinely stands far above
   what land cover predicts.
-- **plus the Fresnel radius** — the cigar-shaped volume around the direct line
+- **plus the Fresnel radius** - the cigar-shaped volume around the direct line
   that carries most of the energy. Clutter outside it does not obstruct, so its
   radius is part of the reach that must be cleared.
 - **minus the earth's bulge.** Over tens of kilometers the ground curves up
@@ -279,7 +278,7 @@ comes within reach of the ground, judged along a clearance profile sampled every
   atmospheric refraction bending signals slightly downward.
 
 Both ends are always kept, and each retained stretch is widened by one clearance
-sample — about 100 m — at either end, because a gate that is wrong is far more
+sample - about 100 m - at either end, because a gate that is wrong is far more
 expensive than a gate that is generous. The upshot: **a path that clears
 everything along its length downloads no point cloud at all beyond its two
 ends.**
@@ -300,20 +299,20 @@ a footprint or changing the requested stretches triggers a new selection. If a
 catalog item times out, the successful portion stays available offline and
 discovery is retried online rather than treating the partial answer as complete.
 
-Point clouds are published as **EPT** (Entwine Point Tile) — an octree. Picture
+Point clouds are published as **EPT** (Entwine Point Tile) - an octree. Picture
 the dataset as a cube, split into eight sub-cubes, each split again, and so on.
 Coarse levels hold a thin scattering of points across a wide area; deeper levels
 hold dense points over small areas. A web-addressable index describes the tree.
 
 RidgeCast walks that tree and fetches only the nodes overlapping the corridor
-*polygon* — not its bounding box, which for a diagonal path would be enormously
+*polygon* - not its bounding box, which for a diagonal path would be enormously
 larger. It stops descending once the level is fine enough for the requested cell
 size, so it never pays for precision it will not use. If a corridor would still
 require too many octree nodes, it steps back a level and accepts a sparser cloud
 rather than refusing the link.
 
 Downloaded files are kept on disk exactly as served, because neighbouring
-requests reuse them heavily — one neighbourhood generated 78 separate prepared
+requests reuse them heavily - one neighbourhood generated 78 separate prepared
 areas from a few dozen shared source files.
 
 ### Output grid and source detail
@@ -356,7 +355,7 @@ elevations that equal or round to the internal −9999 m missing-value marker ar
 also excluded before classification or counting. The adjacent representable
 elevations remain valid. These filters apply equally to DSM, DTM, and diagnostic
 return counts. This matters more than it sounds,
-because the two surfaces below are a maximum and a minimum — the two statistics
+because the two surfaces below are a maximum and a minimum - the two statistics
 most easily wrecked by one stray point. A single uncorrected bird would become a
 building.
 
@@ -364,14 +363,14 @@ Each surviving point is reprojected from the survey's own coordinate system into
 a local meter-based frame, checked against the corridor, and folded into three
 tallies for the cell it lands in:
 
-- **DSM** (digital surface model) — the *highest* return. Treetops, rooftops, or
+- **DSM** (digital surface model) - the *highest* return. Treetops, rooftops, or
   the ground where nothing stands on it.
-- **DTM** (digital terrain model) — the *lowest ground-classified* return. Bare
+- **DTM** (digital terrain model) - the *lowest ground-classified* return. Bare
   earth, including the ground beneath a canopy wherever a pulse found its way
   down. The minimum rather than an average because ground returns that are too
-  *high* are the realistic error — a low branch misclassified as ground — while
+  *high* are the realistic error - a low branch misclassified as ground - while
   points below true ground have already been removed as noise.
-- **Density** — how many returns landed here, and how many reached a bare
+- **Density** - how many returns landed here, and how many reached a bare
   surface. §5 is entirely about this one.
 
 Subtract the two surfaces and you get what the model wants: **height above
@@ -380,7 +379,7 @@ ground = DSM − DTM**, cell by cell.
 ### Filling the holes
 
 Real surveys have gaps. Under dense canopy no pulse reaches the ground, so there
-is a DSM value with no DTM beneath it — and no ground means no height. Under a
+is a DSM value with no DTM beneath it - and no ground means no height. Under a
 large building it is worse: the roof blocks everything.
 
 RidgeCast fills these with a local average over neighbouring cells, run much
@@ -398,7 +397,7 @@ remains an inference rather than a direct measurement. A canopy top is neither,
 and smearing it would
 invent obstacles that are not there or erase ones that are.
 
-The *height* surface is filled. The *density* surface deliberately is not — §5
+The *height* surface is filled. The *density* surface deliberately is not - §5
 explains why.
 
 ### Choosing how much ground evidence to require
@@ -464,12 +463,12 @@ use a coarser LiDAR cell size before trying again.
 
 Storing two floating-point surfaces per cell was extravagant, and only their
 difference was ever read. RidgeCast stores the height above ground directly, as
-**one byte per cell**, in steps of 0.6 m — eight times smaller than the pair it
+**one byte per cell**, in steps of 0.6 m - eight times smaller than the pair it
 replaced. One real cache had accumulated 87 GB of prepared surfaces built from
 only 34 GB of downloaded point clouds, which is plainly the wrong way round.
 
 One byte gives 256 values. One is reserved as a sentinel meaning "nothing was
-measured here", which is deliberately distinct from a measured height of zero —
+measured here", which is deliberately distinct from a measured height of zero -
 open ground overrides the categorical estimate, whereas an unmeasured cell keeps
 it. That leaves heights up to about 152 m, and anything taller saturates there
 rather than wrapping around, so a skyscraper stays the tallest thing on the path
@@ -568,7 +567,7 @@ The finer mechanics of gap filling, caching, and storage layout live in the
 ### One rule that is never broken
 
 **Measured LiDAR elevations are never spliced into the DEM.** LiDAR could supply
-ground elevation — it is exactly what the DTM is — but the two sources use
+ground elevation - it is exactly what the DTM is - but the two sources use
 different vertical reference datums (the agreed zero-height surface a survey
 measures against, which is not a single universal definition) and were captured
 years apart. Stitching them would create false cliffs at the edge of every
@@ -641,7 +640,7 @@ diagnostic return ratio.
 - **Frequency is not modeled in the traversal term.** Material rates carry no
   frequency dependence, and the ITU figures they are calibrated against are at
   1 GHz. Treat results well away from that with more caution. (Frequency *is*
-  used elsewhere — Fresnel geometry and the over-the-top diffraction route both
+  used elsewhere - Fresnel geometry and the over-the-top diffraction route both
   depend on it.)
 - **Buildings are treated statistically, not structurally.** A house is clutter
   with a categorical density and material rate; there is no model of wall penetration. At
@@ -662,7 +661,7 @@ diagnostic return ratio.
   with height.
 - **A coarsened octree walk thins the evidence.** When a corridor is too large,
   RidgeCast drops a level and works from a sparser cloud (§4). Density is a ratio
-  of return counts, so fewer returns make it noisier — the subsample is spatially
+  of return counts, so fewer returns make it noisier - the subsample is spatially
   even, so it should stay roughly unbiased, but it is a weaker measurement and
   nothing in the output currently distinguishes it.
 - **Quantisation is small but not negligible, and worth stating precisely.**
@@ -727,10 +726,10 @@ interval changes every propagation result while the surfaces stay valid.
 A prepared surface is a directory `surfaces/<key>/` containing `surface.json`
 (the manifest, at most 64 MiB) and one set of planes per acquisition tile:
 
-- `g<pid>-<n>-obs-<i>-<tile>.tif` — height above ground, one byte per cell;
-- `…-gnd-….tif` — bare ground decimated by 8 (`GROUND_DECIMATION`);
-- `…-den-….tif` — diagnostic return density;
-- `…-sup-….bin` — the support sidecar (below).
+- `g<pid>-<n>-obs-<i>-<tile>.tif` - height above ground, one byte per cell;
+- `…-gnd-….tif` - bare ground decimated by 8 (`GROUND_DECIMATION`);
+- `…-den-….tif` - diagnostic return density;
+- `…-sup-….bin` - the support sidecar (below).
 
 The manifest lists every file name, the frame origin and bearing, resolution,
 bounds, the coverage ring actually prepared, the selection identity
@@ -846,14 +845,7 @@ odd (or changed mid-read), so a coverage run cannot compute a cache key from a
 half-published state and persist it. Missing configured rasters also prevent a
 fingerprint, so a result is never reused against payloads that were not loaded.
 
-## Related reading
-
-- [`docs/propagation-model-decisions.md`](../propagation-model-decisions.md) —
-  the engineering decision record, including why each of these choices was made
-  and what was tried first.
-- [RidgeCast documentation](../README.md) — the settings and task guides that
-  turn these scopes on, and
-  what they cost in disk and bandwidth.
+### Supplied local DSM/DTM surveys
 
 Registered local DSM/DTM surveys keep their configured priority over public
 surfaces. Both ground policies accept valid supplied raster heights: these
@@ -871,3 +863,12 @@ separately. Headless point queries and map **Details at Point** use their own
 configured pair priority and ground policy. Inspection uses decoded cache data
 without acquiring or decoding a missing survey. A rejected native estimate can
 remain visible as a raw diagnostic while the policy-usable height is absent.
+
+## Related reading
+
+- [`docs/propagation-model-decisions.md`](../propagation-model-decisions.md) -
+  the engineering decision record, including why each of these choices was made
+  and what was tried first.
+- [RidgeCast documentation](../README.md) - the settings and task guides that
+  turn these scopes on, and
+  what they cost in disk and bandwidth.

@@ -61,7 +61,7 @@ scan inputs.
 
 ## Nodes
 
-A radio node stores its location, identity, system assignment, enabled and
+A radio node stores its location, identity, system assignment, optional node-group memberships, enabled and
 visibility state, and optional overrides. A marker node is an annotation and
 does not participate in propagation or network analysis.
 
@@ -69,12 +69,21 @@ Node overrides take precedence over the assigned system. Use overrides for
 site-specific values; use a system change when every inheriting node should
 change.
 
+### Node groups
+
+A **node group** organizes nodes by region, role, ownership, or deployment phase without affecting RF propagation. A single node can belong to multiple groups at once (multi-group tag membership).
+
+- Each group has a display name, a stable identifier stored in the network file, and an optional RGBA **badge color**. When set, the color appears as a dot beside member nodes in the **Network** site list and as an outer ring around member nodes on the map.
+- Open **Edit → Node Groups Manager…** (or click **Groups…** in the left **Network** panel) to create, rename, recolor, select, enable/disable, show/hide, filter, or delete groups. Deleting a group unlinks all member nodes while keeping the nodes themselves intact.
+- Group changes and membership edits are undoable with **Control+Z**.
+- See [Configure network nodes](../how-to/configure-network-nodes.md#node-groups) for editing and filtering workflows.
+
 ### Node list and details
 
-The right panel lists all nodes, including hidden and disabled nodes. Its sort
+The left **Network** panel lists all nodes, including hidden and disabled nodes. Its controls let you filter by group (**All Groups**, **Ungrouped**, or a specific group), toggle **By Group** for collapsible group sections with per-group **Select**, **Enable**/**Disable**, and **Hide**/**Show** batch actions, or open **Groups…**. Its sort
 drop-down offers alphabetical name, qualifying link count, cached terrain
-elevation, **Harmonic connectivity**, **Site score (area)**, and
-**Site score (population)**.
+elevation. Advanced adds **Harmonic connectivity**, **Site score (area)**,
+and **Site score (population)**.
 
 **Harmonic connectivity** lists the best-connected radios first. A radio's score
 adds up one contribution from every other radio it can reach through a chain of
@@ -89,13 +98,18 @@ for the full definition.
 
 The two site-score sorts rank sites best first by their Site Finder score,
 weighted by covered land area or by covered population respectively. Scores are
-computed in the background the first time a score sort is chosen and reused
-until a site or a Site Finder setting changes; the list is re-sorted once
-scoring finishes, and unscored sites sit at the bottom until then.
+computed in the background the first time a score sort is chosen. Scores refresh
+when a site or Site Finder setting changes, when link calculation finishes, or
+when coverage is newly calculated. The list re-sorts once scoring finishes, with
+unscored sites at the bottom.
 
 Select a row to show its details; Ctrl-click extends the selection,
-double-click centers the map, and right-click opens node actions. Click the
-blank space beneath the list to clear the selection.
+double-click centers the map, and right-click opens node actions. Choose
+**Open in Google Maps** to pin the right-clicked node in your browser. Click the
+blank space beneath the list to clear the selection. **Details** continues to
+show all selected nodes (flagging any outside the active group filter) along with
+their group names. In Advanced, **Details** shows **Custom Attributes** and
+map hover tooltips preview up to four of them.
 
 Node ordering and the selected nodes' viable-link rows update in the background.
 While a changed network, sort, threshold, or terrain source is being prepared,
@@ -108,9 +122,14 @@ and peer name. Arrows distinguish incoming and outgoing directed links.
 
 ## Antennas
 
+Use **Advanced** to inspect **Measured from** and antenna response settings.
+**Above ground (DEM)** references bare earth. **Above surface (LiDAR/clutter)**
+references the modeled surface. Basic keeps the saved or inherited reference
+when you change a site's antenna height.
+
 Antennas are omnidirectional by default. A system or individual node can define
 a directional antenna with an azimuth (degrees true) and front-to-back ratio
-(dB), and any antenna can be given a tilt in degrees — positive above the
+(dB), and any antenna can be given a tilt in degrees - positive above the
 horizon, negative below. RidgeCast derives a half-power display beam from the
 stored gain, azimuth taper, front-to-back ratio, and tilt; it is a simplified
 pattern, not a measured manufacturer pattern. The link-profile plot draws that

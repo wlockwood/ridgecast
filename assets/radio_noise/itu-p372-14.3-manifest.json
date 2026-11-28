@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/ITU-R-Study-Group-3/ITU-R-HF",
+  "commit": "82017594a1c6cacfaa7e86954c4ae7b3a5825a3d",
+  "software": "P372 14.3",
+  "format": "12 months, each 3264 little-endian float64 values; fakp,fakabp,dud,fam in original flat order",
+  "source_sha256": {
+    "COEFF01W.txt": "535ed4f03a0f35d4061f1878b06397cc9e46610cf599a6930696a8adb2836c24",
+    "COEFF02W.txt": "2f38315584d249a3437bc32112acf1a0d995ef312f7257befa1a3284e120e50c",
+    "COEFF03W.txt": "ec7557912e3cf0fb74c0dc5ac7dc66bac8fa52d765993f560ba16ff1004b0ceb",
+    "COEFF04W.txt": "61cac0db7f4de48241d4ee4aed2943a8498bb1dc44fe41895f13a937775b3f84",
+    "COEFF05W.txt": "95c7363f1605ab4ab85190ab6cad4f7218e39b480adee2ddcf19e6a20b57d105",
+    "COEFF06W.txt": "1935e05fc16d8476c071b3a9aa7b46f5b458fcaf12aca99131cf151f0bcd583a",
+    "COEFF07W.txt": "f70793c6f8718b73a3c40984d55815091a660a9a29acc6f6b06e49a5429df5fb",
+    "COEFF08W.txt": "548ece698b3337bac73c83479f5f2670cc01aceccd676ecead870342490a2983",
+    "COEFF09W.txt": "9b954efdaafd00cee24fdf91da9b794ebe1bab2d124cba1d5c944f76d8e4ec67",
+    "COEFF10W.txt": "5eb812b10eac52a6b8b95c128b44bf223ad673120df4e6f82656686ba84063f2",
+    "COEFF11W.txt": "f2cd45593a65e76c5502921dc7d51f8e02457021a36e4a8e4a6092326425cd25",
+    "COEFF12W.txt": "9ca240655c28afd09aef6cfebae2ce7d02fd3a16ae3dcebc5c733c42aec5a9e0"
+  },
+  "pack_sha256": "2506c1abd5b49e0ef08ca19917479d72956007f790285f9fb1384878dca8d665"
+}

@@ -154,9 +154,9 @@ result sets, tagged with the scan's `epoch` and `scan_version`.
 
 ## Where else to look
 
-- **[Finding sites](site-finder.md)** — what is being ranked, hovered and
+- **[Finding sites](site-finder.md)** - what is being ranked, hovered and
   re-suppressed.
-- **[Files and interchange formats](../reference/files-and-formats.md)** — the
+- **[Files and interchange formats](../reference/files-and-formats.md)** - the
   project file the save path writes.
-- **[`CONTRIBUTING.md`](../../CONTRIBUTING.md)** — conventions for new
+- **[`CONTRIBUTING.md`](../../CONTRIBUTING.md)** - conventions for new
   background work.

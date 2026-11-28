@@ -1,4 +1,4 @@
-# Mixed-device LiDAR qualification — 2026-10-08
+# Mixed-device LiDAR qualification - 2026-10-08
 
 The [mixed-device experiment](mixed-device-benchmark.md) found no conservative
 15% mixed-GPU improvement over the strongest measured CPU-only configuration on
