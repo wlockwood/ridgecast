@@ -14,6 +14,13 @@ Mobile CSV, and legacy site list options are available in both modes. Switch
 to **Advanced** for online node sources, vector overlays, legacy terrain (BIL),
 and project bundles.
 
+Shared networks offer a separate [site import preview](../how-to/share-an-online-network.md#import-a-batch-of-sites-or-update-an-existing-network)
+for RidgeCast JSON and YAML projects and CSV or TSV site tables. Open the
+preview from **File → Import Sites into Shared Network…** or the **Bulk Add
+Nodes by Coordinates…** command in an open online network. This preview uses
+the radio systems and groups already in the shared network. Full local
+imports and the parsing modes below are available in a local project.
+
 ## Pasted node tables and coordinate patterns
 
 **Edit → Bulk Add Nodes by Coordinates…** organizes imports into collapsible **Input Data**, **Parsing**, **Preview**, and **Node Groups** sections. Choose **Table Columns** for pasted spreadsheets or delimited text (with tolerant CSV quoting, multiline quoted cells, decimal or DMS/hemisphere coordinates, and **Custom attribute** columns), **Tag Pattern** for `$tag` templates, or **Regex** for verbatim Rust regular expressions. Large pastes (>16 KB, >200 lines, or >2,000-character lines) display a bounded read-only preview so the UI stays responsive while the background worker still parses every line.

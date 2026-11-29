@@ -1,11 +1,16 @@
 # Troubleshoot RidgeCast
 
 For a shared network save conflict, see
-[Edit and save](share-an-online-network.md#edit-and-save). For a denied
+[Handle a sync conflict](share-an-online-network.md#handle-a-sync-conflict). For a denied
 link or outage, see
 [When a shared network is unavailable](share-an-online-network.md#when-a-shared-network-is-unavailable).
 
 ## A shared network will not open
+
+If RidgeCast has downloaded the network before, open its existing
+`.ridgecast-online` working file through **File → Recent Networks** or
+**File → Open Network…** and choose **Open Working File**. See
+[Reopen the working file](share-an-online-network.md#reopen-the-working-file).
 
 In RidgeCast, turn off **Settings → Work Offline**, then paste the full
 invitation into **File → Open Shared Network…**. A browser can show the
@@ -16,7 +21,24 @@ administrator about direct access or try another connection.
 
 If RidgeCast says the server blocked the request, ask the host operator to
 check its Cloudflare settings. If RidgeCast reports that the invitation is
-invalid, expired or revoked, ask the publisher for a fresh link.
+invalid, expired or revoked, ask the person who sent it for a fresh link.
+
+## Shared changes are still waiting to sync
+
+Finish dragging the site or close its **Edit** window. Read the sync status
+below the map. **Offline** means the host has yet to receive the edit. Turn
+off **Settings → Work Offline**, restore your connection, and wait for
+**Your edits uploaded**. For **Publisher token needed** or **Working file needs attention**,
+follow the steps in [Edit, save, and sync](share-an-online-network.md#edit-save-and-sync).
+Use **Review Sync Conflict…** if the status shows **Sync conflict**.
+
+## A collaborator's changes are missing
+
+**Your edits uploaded** confirms that your own completed edits reached the host. When
+you want to see edits someone else made, choose **File → Refresh Shared
+Network**. If the action is disabled, hover it for the reason. Finish your
+open site edits and let them sync, or [review a sync conflict](share-an-online-network.md#handle-a-sync-conflict)
+if RidgeCast has paused the upload.
 
 ## The application cannot open a window
 

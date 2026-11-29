@@ -5466,7 +5466,9 @@ impl RidgeCastApp {
                     let end_lon = n.lon;
                     if (start_lat - end_lat).abs() > 0.00001
                         || (start_lon - end_lon).abs() > 0.00001
+                        || (self.is_online_network() && (start_lat != end_lat || start_lon != end_lon))
                     {
+                        self.commit_online_node_drag(id, end_lat, end_lon);
                         self.push_command(NetworkCommand::NodeMoved {
                             id,
                             before_lat: start_lat,

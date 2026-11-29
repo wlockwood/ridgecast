@@ -1,6 +1,9 @@
 use super::{
     Access, Invite, Job, NetworkSummary, OnlineClient, OnlineError, OnlineTarget, OwnerFile, Reply,
-    RidgeCastApp, ShareLink, SharedData,
+    RidgeCastApp, ShareLink, SharedData, WorkingFile,
+    conflict_ui::ConflictReview,
+    publisher::PublisherCredential,
+    working_session::{SyncState, is_managed_publisher_file},
 };
 use crate::app::network_document::DocumentTransition;
 use crate::app::online_api::MAX_NODES;
@@ -16,25 +19,101 @@ use zeroize::Zeroizing;
 const MAX_ATTRIBUTE_FIELDS: usize = 128;
 const MAX_ATTRIBUTE_NAME_UNITS: usize = 256;
 const ADMIN_FILE_WARNING: &str = "Anyone with this file can administer this network. Keep it private. Use view or edit links to share the network.";
+const TURN_OFF_OFFLINE: &str = "Turn off Work Offline to let RidgeCast contact the host. Other RidgeCast downloads and pending uploads can also resume.";
+const CLIPBOARD_UNAVAILABLE: &str =
+    "No text could be read from the clipboard. Paste the invitation into the field directly.";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
+    Guide,
     Paste,
     Opening,
+    OpeningManaged,
     OpeningOwner,
     CreateOwner,
     ConnectOwner,
+    OpenWorking,
     Publish,
     Connect,
+    ReconnectPublisher,
     Published,
     Share,
-    Revoked,
+    SyncConflict,
     Unpublished,
 }
 
 impl Screen {
     fn access_ended(self) -> bool {
-        matches!(self, Self::Revoked | Self::Unpublished)
+        self == Self::Unpublished
+    }
+
+    fn uses_host(self) -> bool {
+        matches!(
+            self,
+            Self::Guide
+                | Self::Paste
+                | Self::CreateOwner
+                | Self::ConnectOwner
+                | Self::Publish
+                | Self::Connect
+                | Self::ReconnectPublisher
+                | Self::Published
+                | Self::Share
+                | Self::SyncConflict
+        )
+    }
+}
+
+#[derive(Default)]
+struct InvitationClipboard {
+    revision: u64,
+    pending: Option<ClipboardRead>,
+    message: Option<&'static str>,
+}
+
+struct ClipboardRead {
+    revision: u64,
+    receiver: mpsc::Receiver<Result<Zeroizing<String>, String>>,
+}
+
+impl InvitationClipboard {
+    fn request(&mut self, ctx: &Context) {
+        let receiver = crate::app::ui::windows::clipboard_worker(ctx, || {
+            arboard::Clipboard::new()
+                .and_then(|mut clipboard| clipboard.get_text())
+                .map(Zeroizing::new)
+                .map_err(|_| CLIPBOARD_UNAVAILABLE.to_owned())
+        });
+        self.pending = Some(ClipboardRead {
+            revision: self.revision,
+            receiver,
+        });
+        self.message = None;
+    }
+
+    fn poll(&mut self, secret: &mut Zeroizing<String>) {
+        let Some(pending) = &self.pending else {
+            return;
+        };
+        let value = match pending.receiver.try_recv() {
+            Ok(value) => value.ok(),
+            Err(mpsc::TryRecvError::Empty) => return,
+            Err(mpsc::TryRecvError::Disconnected) => None,
+        };
+        let current = pending.revision == self.revision;
+        self.pending = None;
+        if !current {
+            return;
+        }
+        if let Some(value) = value.filter(|value| !value.trim().is_empty()) {
+            if value.len() <= 2048 {
+                *secret = value;
+            } else {
+                self.message = Some("The clipboard text is too long for a RidgeCast invitation.");
+            }
+        } else {
+            self.message = Some(CLIPBOARD_UNAVAILABLE);
+        }
     }
 }
 
@@ -102,12 +181,18 @@ impl PublishPreview {
 
 pub(super) struct Dialog {
     screen: Screen,
+    from_guide: bool,
+    reconnect_epoch: Option<u64>,
     host: String,
     secret: Zeroizing<String>,
     title: String,
+    just_published: Option<String>,
     owner: Option<(OwnerFile, PathBuf)>,
+    publish_admin: bool,
+    working: Option<(Box<WorkingFile>, PathBuf)>,
     included_fields: BTreeSet<String>,
     preview: Option<((u64, u64), PreviewState)>,
+    clipboard: InvitationClipboard,
     submitting_secret: Option<Arc<AtomicBool>>,
     label: String,
     access: Access,
@@ -117,18 +202,25 @@ pub(super) struct Dialog {
     confirm_close: bool,
     confirm_unpublish: bool,
     confirm_revoke: Option<String>,
+    conflict_review: ConflictReview,
 }
 
 impl Dialog {
     fn new(screen: Screen) -> Self {
         Self {
             screen,
+            from_guide: false,
+            reconnect_epoch: None,
             host: String::new(),
             secret: Zeroizing::default(),
             title: String::new(),
+            just_published: None,
             owner: None,
+            publish_admin: false,
+            working: None,
             included_fields: BTreeSet::new(),
             preview: None,
+            clipboard: InvitationClipboard::default(),
             submitting_secret: None,
             label: String::new(),
             access: Access::View,
@@ -138,11 +230,20 @@ impl Dialog {
             confirm_close: false,
             confirm_unpublish: false,
             confirm_revoke: None,
+            conflict_review: ConflictReview::default(),
         }
     }
 
     pub(super) fn opening() -> Self {
         Self::new(Screen::Opening)
+    }
+
+    pub(super) fn opening_managed() -> Self {
+        Self::new(Screen::OpeningManaged)
+    }
+
+    pub(super) fn wants_manage(&self) -> bool {
+        self.screen == Screen::OpeningManaged
     }
 
     pub(super) fn opening_owner() -> Self {
@@ -159,6 +260,12 @@ impl Dialog {
         dialog
     }
 
+    pub(super) fn working_file(file: Box<WorkingFile>, path: PathBuf) -> Self {
+        let mut dialog = Self::new(Screen::OpenWorking);
+        dialog.working = Some((file, path));
+        dialog
+    }
+
     pub(super) fn resume_owner_file(file: OwnerFile, path: PathBuf) -> Self {
         let mut dialog = Self::create_owner();
         dialog.host = file.origin().to_owned();
@@ -171,8 +278,10 @@ impl Dialog {
         Self::new(Screen::Published)
     }
 
-    pub(super) fn revoked() -> Self {
-        Self::new(Screen::Revoked)
+    pub(super) fn published_copy(id: String) -> Self {
+        let mut dialog = Self::published();
+        dialog.just_published = Some(id);
+        dialog
     }
 
     pub(super) fn unpublished() -> Self {
@@ -214,7 +323,7 @@ impl Dialog {
     }
 }
 
-fn filter_publish_attributes(data: &mut SharedData, included: &BTreeSet<String>) {
+pub(super) fn filter_publish_attributes(data: &mut SharedData, included: &BTreeSet<String>) {
     for node in &mut data.nodes {
         node.attributes.retain(|key, _| included.contains(key));
     }
@@ -222,11 +331,16 @@ fn filter_publish_attributes(data: &mut SharedData, included: &BTreeSet<String>)
 
 enum Action {
     Open(ShareLink),
-    OpenPublished(String),
+    OpenPublished(String, bool),
+    OpenFile,
+    TurnOffOffline,
     ConnectOwner,
+    OpenWorking,
     CreateOwner(String),
     Publish,
+    PublishWithAdmin(String),
     Connect,
+    ReconnectPublisher,
     CreateInvite,
     RefreshInvites,
     Revoke(String),
@@ -243,10 +357,48 @@ fn button(ui: &mut Ui, enabled: bool, label: &str, help: &str) -> bool {
 }
 
 fn button_with_reason(ui: &mut Ui, enabled: bool, label: &str, help: &str, disabled: &str) -> bool {
-    ui.add_enabled(enabled, egui::Button::new(label))
+    action_button(ui, enabled, egui::Button::new(label), help, disabled)
+}
+
+pub(super) fn primary_button(
+    ui: &mut Ui,
+    enabled: bool,
+    label: &str,
+    help: &str,
+    disabled: &str,
+) -> bool {
+    let button = egui::Button::new(label).fill(ui.visuals().selection.bg_fill);
+    action_button(ui, enabled, button, help, disabled)
+}
+
+fn action_button(
+    ui: &mut Ui,
+    enabled: bool,
+    button: egui::Button<'_>,
+    help: &str,
+    disabled: &str,
+) -> bool {
+    ui.add_enabled(enabled, button)
         .on_hover_text(help)
         .on_disabled_hover_text(disabled)
         .clicked()
+}
+
+fn work_online_button(ui: &mut Ui) -> bool {
+    button(ui, true, "Turn Off Work Offline", TURN_OFF_OFFLINE)
+}
+
+fn labeled_value(ui: &mut Ui, name: &str, value: &str) {
+    ui.horizontal_wrapped(|ui| {
+        ui.weak(name);
+        ui.label(value);
+    });
+}
+
+fn network_identity(ui: &mut Ui, title: &str, host: &str, role: Access) {
+    labeled_value(ui, "Network", title);
+    labeled_value(ui, "Host", host);
+    labeled_value(ui, "Access", role.label());
 }
 
 fn secret_field(
@@ -256,7 +408,7 @@ fn secret_field(
     hint: &str,
     limit: usize,
     help: &str,
-) {
+) -> bool {
     let mut output = TextEdit::singleline(text)
         .id(egui::Id::new(id))
         .password(true)
@@ -268,42 +420,72 @@ fn secret_field(
     // history in its widget state. Release that history on every frame.
     output.state.clear_undoer();
     output.state.store(ui.ctx(), output.response.id);
-    output
-        .response
-        .response
+    let response = output.response.response;
+    let changed = response.changed();
+    response
         .on_hover_text(help)
         .on_disabled_hover_text("Wait for the current online network operation to finish.");
+    changed
 }
 
 fn invitation_form(
     ui: &mut Ui,
-    secret: &mut String,
+    dialog: &mut Dialog,
     busy: bool,
     online_permitted: bool,
 ) -> Option<ShareLink> {
+    if !busy {
+        dialog.clipboard.poll(&mut dialog.secret);
+    }
     ui.label("Paste the complete link from the person who invited you. Anyone with the link can use the access it grants.");
+    ui.label(
+        "RidgeCast saves the network and its invitation in a private working file for offline use.",
+    );
     ui.label("Invitation link");
-    ui.add_enabled_ui(!busy, |ui| {
+    let changed = ui.add_enabled_ui(!busy, |ui| {
         secret_field(
             ui,
-            secret,
+            &mut dialog.secret,
             "ridgecast_online_guest_invitation",
             "Shared network link",
             2048,
             "Paste the complete invitation. RidgeCast hides the access token from people nearby.",
         )
-    });
-    let link = ShareLink::parse(secret.trim()).ok();
+    }).inner;
+    if changed {
+        dialog.clipboard.revision = dialog.clipboard.revision.wrapping_add(1);
+        dialog.clipboard.message = None;
+    }
+    let paste_blocked = if busy {
+        Some("Wait for the current operation to finish.")
+    } else if dialog.clipboard.pending.is_some() {
+        Some("Wait for RidgeCast to read the clipboard.")
+    } else {
+        None
+    };
+    if button_with_reason(
+        ui,
+        paste_blocked.is_none(),
+        "Paste Invitation from Clipboard",
+        "Read text from the clipboard once. Review the host before opening the network.",
+        paste_blocked.unwrap_or_default(),
+    ) {
+        dialog.clipboard.request(ui.ctx());
+    }
+    if let Some(message) = dialog.clipboard.message {
+        ui.label(message);
+    }
+    let link = ShareLink::parse(dialog.secret.trim()).ok();
     if let Some(link) = &link {
-        ui.label(format!("Host  {}", link.host()));
-    } else if !secret.is_empty() {
-        ui.label("This is not a complete RidgeCast invitation link.");
+        labeled_value(ui, "Host", &format!("https://{}", link.host()));
+    } else if !dialog.secret.trim().is_empty() {
+        ui.label("Paste a complete RidgeCast invitation link, including its access token.");
     }
     let blocked = online_controls_blocked(busy, online_permitted).or_else(|| {
         link.is_none()
             .then_some("Paste a complete RidgeCast invitation first.")
     });
-    button_with_reason(
+    primary_button(
         ui,
         blocked.is_none(),
         "Open Network",
@@ -312,23 +494,6 @@ fn invitation_form(
     )
     .then_some(link)
     .flatten()
-}
-
-fn role_label(access: Access) -> &'static str {
-    match access {
-        Access::View => "Can view",
-        Access::Edit => "Can edit",
-        Access::Admin => "Administrator",
-        Access::Publisher => "Publisher",
-    }
-}
-
-fn matching_publisher<'a>(
-    remembered: Option<&'a OnlineClient>,
-    origin: Option<&str>,
-    secret: &str,
-) -> Option<&'a OnlineClient> {
-    remembered.filter(|client| secret.is_empty() && origin == Some(client.origin()))
 }
 
 fn valid_publisher_token(value: &str) -> bool {
@@ -342,9 +507,19 @@ fn online_controls_blocked(busy: bool, online_permitted: bool) -> Option<&'stati
     if busy {
         Some("Wait for the current operation to finish.")
     } else if !online_permitted {
-        Some("Turn off Work Offline in Settings to contact the host.")
+        Some("Choose Turn Off Work Offline to contact the host.")
     } else {
         None
+    }
+}
+
+fn recover_access(access: Access) -> &'static str {
+    match access {
+        Access::Admin => "Ask the host operator to check the private admin file’s access.",
+        Access::Publisher => "Use Reconnect as Publisher… in the status bar.",
+        Access::View | Access::Edit => {
+            "Ask the sender for a new invitation, then use File → Open Shared Network…"
+        }
     }
 }
 
@@ -352,7 +527,7 @@ fn publisher_credentials(
     ui: &mut Ui,
     dialog: &mut Dialog,
     remembered: Option<&OnlineClient>,
-) -> (Option<String>, bool) {
+) -> Option<String> {
     if dialog.owner.is_none() {
         ui.label("Host address");
         ui.add(
@@ -361,19 +536,24 @@ fn publisher_credentials(
                 .desired_width(ui.available_width())
                 .hint_text("https://your-host.example.org"),
         )
-        .on_hover_text("Enter the HTTPS address supplied by the host operator. RidgeCast sends your publisher token only to this host.")
+        .on_hover_text("Enter the HTTPS address supplied by the host operator. RidgeCast uses a saved publisher token only for this exact address, including its port.")
         .on_disabled_hover_text("Wait for the current operation to finish.");
     }
     let origin = OnlineClient::publisher_origin(&dialog.host).ok();
-    let connected = matching_publisher(remembered, origin.as_deref(), &dialog.secret).is_some();
+    let connected = dialog.secret.is_empty()
+        && remembered.is_some_and(|client| origin.as_deref() == Some(client.origin()));
     if let Some(host) = &origin {
-        let host_label = if connected {
-            format!("Connected as publisher on {host}")
-        } else {
-            format!("Host  {host}")
-        };
-        ui.label(host_label);
+        labeled_value(ui, "Host", host);
     }
+    labeled_value(
+        ui,
+        "Access",
+        if connected {
+            "Connected as publisher"
+        } else {
+            Access::Publisher.label()
+        },
+    );
     ui.label("Publisher token");
     secret_field(
         ui,
@@ -382,22 +562,20 @@ fn publisher_credentials(
         if connected {
             "Different publisher token (optional)"
         } else {
-            "Publisher token"
+            "Leave blank to use a saved token"
         },
         80,
-        "Use the token created for this RidgeCast host. It grants management of every network on that host.",
+        "Paste the host’s token for first use or to replace it. It grants management of every network on that host. After the host accepts it, RidgeCast saves it in your system credential store.",
     );
-    let reuse = matching_publisher(remembered, origin.as_deref(), &dialog.secret).is_some();
-    (origin, reuse)
+    origin
 }
 
 fn owner_connect_form(ui: &mut Ui, file: &OwnerFile, busy: bool, online_permitted: bool) -> bool {
     ui.heading("Open Online Network");
-    ui.label(format!("Network  {}", file.title()));
-    ui.label(format!("Host  {}", file.origin()));
+    network_identity(ui, file.title(), file.origin(), Access::Admin);
     ui.label(ADMIN_FILE_WARNING);
     let blocked = online_controls_blocked(busy, online_permitted);
-    button_with_reason(
+    primary_button(
         ui,
         blocked.is_none(),
         "Connect",
@@ -422,7 +600,7 @@ fn create_owner_form(
     if retry {
         ui.label("The host did not open this pending network with its admin file. Retry with the host’s publisher token to check the same network.");
     }
-    let (origin, reuse) = ui
+    let origin = ui
         .add_enabled_ui(!busy, |ui| {
             let credentials = publisher_credentials(ui, dialog, remembered);
             if retry {
@@ -441,8 +619,9 @@ fn create_owner_form(
             credentials
         })
         .inner;
+    ui.label("The private admin file lets you edit shared settings, manage invitations, or remove this network without the host’s publisher token. Every copy grants the same access.");
     ui.label(ADMIN_FILE_WARNING);
-    ui.label("The file stores the admin key in plain text. Every copy grants the same access.");
+    ui.label("RidgeCast stores the admin key in plain text in that file.");
     if !retry {
         ui.label(
             "Choose where to save the admin file. RidgeCast creates the network after saving it.",
@@ -451,7 +630,7 @@ fn create_owner_form(
     let blocked = online_controls_blocked(busy, online_permitted).or_else(|| {
         if origin.is_none() {
             Some("Enter a valid HTTPS host address.")
-        } else if !reuse && !valid_publisher_token(&dialog.secret) {
+        } else if !dialog.secret.is_empty() && !valid_publisher_token(&dialog.secret) {
             Some("Enter the host's 64-character lowercase hexadecimal publisher token.")
         } else if dialog.title.trim().is_empty() {
             Some("Enter a name for the online network.")
@@ -464,7 +643,7 @@ fn create_owner_form(
     if let Some(reason) = blocked.filter(|_| !busy) {
         ui.label(reason);
     }
-    if button_with_reason(
+    if primary_button(
         ui,
         blocked.is_none(),
         if retry {
@@ -489,23 +668,23 @@ fn publish_fields(ui: &mut Ui, preview: Option<&PreviewState>, included: &mut BT
     let preview = match preview {
         Some(PreviewState::Ready(preview)) => preview,
         Some(PreviewState::Failed) => {
-            ui.label("The field review stopped. Reopen Publish Shared Copy to try again.");
+            ui.label("The field review stopped. Reopen Publish Local Network to try again.");
             return;
         }
         _ => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label("Reviewing custom node fields…");
+                ui.label("Reviewing custom site fields…");
             });
             return;
         }
     };
     if preview.too_many_nodes {
-        ui.label(format!("Online networks support up to {MAX_NODES} nodes. Open a smaller local network to publish."));
+        ui.label(format!("Online networks support up to {MAX_NODES} sites. Open a smaller local network to publish."));
         return;
     }
     if preview.unmaterialized_builtin {
-        ui.label("The shared copy includes built-in radio systems assigned to legacy nodes. Calculated results for those nodes may change.");
+        ui.label("The shared copy includes built-in radio systems assigned to older sites. Calculated results for those sites may change.");
     }
     if preview.missing_target {
         ui.label(
@@ -514,7 +693,7 @@ fn publish_fields(ui: &mut Ui, preview: Option<&PreviewState>, included: &mut BT
     }
     if preview.fields.is_empty() {
         if !preview.fields_omitted {
-            ui.label("No custom node fields to share.");
+            ui.label("No custom site fields to share.");
         }
     } else {
         ui.label(format!(
@@ -560,71 +739,169 @@ fn publisher_form(
 ) -> Option<Action> {
     let publish = dialog.screen == Screen::Publish;
     ui.heading(if publish {
-        "Publish Shared Copy"
+        "Publish Local Network"
     } else {
         "Manage Published Networks"
     });
-    let (valid_host, reuse) = ui.add_enabled_ui(!busy, |ui| {
-        let (origin, reuse) = publisher_credentials(ui, dialog, remembered);
+    if publish {
+        ui.label("Create a shared copy of the network you have open. Your local network and its file stay as they are.");
+    }
+    ui.label("Use the HTTPS address supplied by your host operator. Paste its publisher token the first time or when it changes.");
+    let valid_host = ui.add_enabled_ui(!busy, |ui| {
+        let origin = publisher_credentials(ui, dialog, remembered);
         if publish {
             ui.label("Network name");
             ui.add(TextEdit::singleline(&mut dialog.title).char_limit(160)
                 .desired_width(ui.available_width()).hint_text("Network name"))
                 .on_hover_text("This name appears when a recipient opens the invitation.")
                 .on_disabled_hover_text("Wait for the current operation to finish.");
-            ui.label("Shares exact coordinates, inactive and hidden sites, radio systems, and node groups. The host operator and its provider can access this data. Coverage, terrain, and overlays stay local.");
+            ui.label("Shares exact coordinates, inactive and hidden sites, radio systems, and groups. The host operator and its provider can access this data. Coverage, terrain, and overlays stay local.");
             publish_fields(ui, dialog.preview.as_ref().map(|(_, state)| state), &mut dialog.included_fields);
-        }
-        (origin.is_some(), reuse)
-    }).inner;
-    let disabled = if busy {
-        Some("Wait for the current online network operation to finish.")
-    } else if !online_permitted {
-        Some("Turn off Work Offline in Settings to contact the host.")
-    } else if !valid_host {
-        Some("Enter a valid HTTPS host address.")
-    } else if !reuse && !valid_publisher_token(&dialog.secret) {
-        Some("Enter the host's 64-character lowercase hexadecimal publisher token.")
-    } else if publish && dialog.title.trim().is_empty() {
-        Some("Enter a name for the shared network.")
-    } else if publish && dialog.title.trim().encode_utf16().count() > MAX_ATTRIBUTE_NAME_UNITS {
-        Some("Shorten the shared network name.")
-    } else if publish {
-        match dialog.preview.as_ref().map(|(_, state)| state) {
-            Some(PreviewState::Ready(preview)) if !preview.too_many_nodes => None,
-            Some(PreviewState::Ready(_)) => Some("This network exceeds the shared node limit."),
-            Some(PreviewState::Failed) => {
-                Some("Reopen Publish Shared Copy to prepare the field review.")
+            ui.checkbox(&mut dialog.publish_admin, "Create a private admin file")
+                .on_hover_text("Give the file holder administration of this copy, including invitations and removal. The publisher still manages this host. Keep the file private.")
+                .on_disabled_hover_text("Wait for the current online operation to finish.");
+            if dialog.publish_admin {
+                ui.label(ADMIN_FILE_WARNING);
             }
-            _ => Some("Wait for the custom field review to finish."),
         }
-    } else {
-        None
-    };
-    let help = if publish {
+        origin.is_some()
+    }).inner;
+    let disabled = online_controls_blocked(busy, online_permitted).or_else(|| {
+        if !valid_host {
+            Some("Enter a valid HTTPS host address.")
+        } else if !dialog.secret.is_empty() && !valid_publisher_token(&dialog.secret) {
+            Some("Enter the host's 64-character lowercase hexadecimal publisher token.")
+        } else if publish && dialog.title.trim().is_empty() {
+            Some("Enter a name for the shared network.")
+        } else if publish && dialog.title.trim().encode_utf16().count() > MAX_ATTRIBUTE_NAME_UNITS {
+            Some("Shorten the shared network name.")
+        } else if publish {
+            match dialog.preview.as_ref().map(|(_, state)| state) {
+                Some(PreviewState::Ready(preview)) if !preview.too_many_nodes => None,
+                Some(PreviewState::Ready(_)) => Some("This network exceeds the shared site limit."),
+                Some(PreviewState::Failed) => {
+                    Some("Reopen Publish Local Network to prepare the field review.")
+                }
+                _ => Some("Wait for the custom field review to finish."),
+            }
+        } else {
+            None
+        }
+    });
+    let help = if publish && dialog.publish_admin {
+        "Choose where to save the private admin file. RidgeCast saves it before creating the network and uploading the reviewed sites."
+    } else if publish {
         "Upload the reviewed data to the host shown here. Your local network stays open."
     } else {
-        "List the networks you can manage on this host."
+        "List the networks you can manage on this host. With the token field blank, RidgeCast uses the token saved for this host."
     };
-    button_with_reason(
+    if let Some(reason) = disabled {
+        ui.weak(reason);
+    }
+    if !primary_button(
         ui,
         disabled.is_none(),
-        if publish { "Publish" } else { "Connect" },
+        match (publish, dialog.publish_admin) {
+            (true, true) => "Save Admin File & Publish…",
+            (true, false) => "Publish",
+            (false, _) => "Connect",
+        },
         help,
         disabled.unwrap_or(help),
-    )
-    .then_some(if publish {
-        Action::Publish
-    } else {
-        Action::Connect
-    })
+    ) {
+        return None;
+    }
+    match (publish, dialog.publish_admin) {
+        (true, true) => OnlineClient::publisher_origin(&dialog.host)
+            .ok()
+            .map(Action::PublishWithAdmin),
+        (true, false) => Some(Action::Publish),
+        (false, _) => Some(Action::Connect),
+    }
+}
+
+fn reconnect_form(
+    ui: &mut Ui,
+    dialog: &mut Dialog,
+    title: &str,
+    host: &str,
+    busy: bool,
+    online_permitted: bool,
+) -> Option<Action> {
+    ui.heading("Reconnect as Publisher");
+    network_identity(ui, title, host, Access::Publisher);
+    ui.label("Reconnect this working file and pick up any edits waiting to sync.");
+    ui.label("Publisher token");
+    ui.add_enabled_ui(!busy, |ui| {
+        secret_field(ui, &mut dialog.secret, "ridgecast_online_reconnect_secret", "Leave blank to use the saved token", 80,
+            "Use the token RidgeCast saved for this exact host. Paste the current token if the host operator replaced it.");
+    });
+    let blocked = online_controls_blocked(busy, online_permitted).or_else(|| {
+        (!dialog.secret.is_empty() && !valid_publisher_token(&dialog.secret))
+            .then_some("Enter the host's 64-character lowercase hexadecimal publisher token.")
+    });
+    primary_button(ui, blocked.is_none(), "Reconnect", "Verify publisher access to the network shown here and return to your current working file.", blocked.unwrap_or_default())
+        .then_some(Action::ReconnectPublisher)
+}
+
+fn guide_form(
+    ui: &mut Ui,
+    dialog: &mut Dialog,
+    blocked: Option<&str>,
+    published: bool,
+) -> Option<Action> {
+    ui.heading("Online Networks");
+    let disabled = blocked.unwrap_or_default();
+    if button_with_reason(
+        ui,
+        blocked.is_none(),
+        "Join a network",
+        "Paste an invitation from someone who shares an online network.",
+        disabled,
+    ) {
+        *dialog = Dialog::new(Screen::Paste);
+        dialog.from_guide = true;
+    }
+    if button_with_reason(
+        ui,
+        blocked.is_none(),
+        "Open a file",
+        "Choose a local project, a private admin file, or an online working file saved on this computer.",
+        disabled,
+    ) {
+        return Some(Action::OpenFile);
+    }
+    if button_with_reason(
+        ui,
+        blocked.is_none(),
+        "Start a shared network",
+        "Create an empty network on a RidgeCast host and save its private admin file.",
+        disabled,
+    ) {
+        *dialog = Dialog::create_owner();
+        dialog.from_guide = true;
+    }
+    let share_blocked = blocked.or(published.then_some(
+        "The open project is already shared. Open a local project to publish a separate copy.",
+    ));
+    if button_with_reason(
+        ui,
+        share_blocked.is_none(),
+        "Share the project I have open",
+        "Publish a shared copy of your open local project after reviewing what the host receives.",
+        share_blocked.unwrap_or_default(),
+    ) {
+        *dialog = Dialog::new(Screen::Publish);
+        dialog.from_guide = true;
+    }
+    None
 }
 
 fn invitation_description(invite: &Invite) -> String {
     let role = match invite.access {
         Access::View => "View",
         Access::Edit => "Edit",
-        access => role_label(access),
+        access => access.label(),
     };
     // The host retains a unique, readable name for earlier clients.
     let generated = format!("{role} invitation ({})", invite.id);
@@ -643,12 +920,16 @@ fn manage_invites_form(
     invites: Option<&[Invite]>,
     busy: bool,
     online_permitted: bool,
+    access_blocked: Option<&str>,
 ) -> Option<Action> {
     let mut action = None;
-    let blocked = online_controls_blocked(busy, online_permitted);
+    let blocked = access_blocked.or_else(|| online_controls_blocked(busy, online_permitted));
     let enabled = blocked.is_none();
     let disabled = blocked.unwrap_or_default();
     ui.label("Anyone with an invitation can use or forward it. Viewers can save a local copy.");
+    if let Some(reason) = access_blocked {
+        ui.label(reason);
+    }
     ui.heading("New invitation");
     let awaiting_copy = dialog.has_uncopied_link();
     let create_disabled = blocked
@@ -672,13 +953,13 @@ fn manage_invites_form(
                 .on_hover_text("Allow anyone holding the link to add, update, or delete shared sites.")
                 .on_disabled_hover_text(create_reason);
             ui.label("Expires in");
-            ui.add(egui::DragValue::new(&mut dialog.days).range(1..=365).suffix(" days"))
+            ui.add(crate::app::ui::drag_value(&mut dialog.days).range(1..=365).suffix(" days"))
                 .on_hover_text("Choose how long the invitation grants its selected access.")
                 .on_disabled_hover_text(create_reason);
         });
     });
     if !awaiting_copy
-        && button_with_reason(
+        && primary_button(
             ui,
             enabled,
             "Create Invitation",
@@ -699,7 +980,12 @@ fn manage_invites_form(
             }
             ui.label("Copy the new link before creating another invitation. RidgeCast only shows the full link here.");
         }
-        if button_with_reason(
+        let copy = if awaiting_copy {
+            primary_button
+        } else {
+            button_with_reason
+        };
+        if copy(
             ui,
             !busy,
             "Copy New Link",
@@ -783,7 +1069,7 @@ fn manage_invites_form(
         if button_with_reason(
             ui,
             !busy,
-            "Save Local Copy…",
+            "Export Local Copy…",
             "Export the open network to a standalone file before unpublishing it.",
             "Wait for the current operation to finish.",
         ) {
@@ -878,121 +1164,182 @@ impl DialogFooter<'_> {
 }
 
 impl RidgeCastApp {
-    pub(crate) fn show_online_file_menu(&mut self, ui: &mut Ui) {
-        let available = self.online_permitted() && self.online_networks.pending.is_none();
-        let unavailable = if !self.online_permitted() {
-            "Turn off Work Offline in Settings to connect to a shared network."
-        } else {
-            "Wait for the current online network operation to finish."
-        };
-        let online = self.online_networks.active.is_some();
-        let refresh = available
-            && self
-                .online_networks
-                .active
-                .as_ref()
-                .is_some_and(|active| !active.revoked);
-        let access = self
-            .online_networks
+    fn publisher_form_host(&self) -> &str {
+        self.online_networks
             .active
             .as_ref()
-            .map(|active| active.baseline.access);
-        let share = refresh && access.is_some_and(Access::can_manage);
-        if button_with_reason(
-            ui,
-            available,
-            "New Online Network…",
-            "Create an empty network on your HTTPS host. Use File → Open Network… to reopen its private admin file.",
-            unavailable,
-        ) {
-            let mut dialog = Dialog::create_owner();
-            if let Some(client) = &self.online_networks.publisher {
-                dialog.host = client.origin().to_owned();
-            }
-            self.online_networks.status = None;
-            self.online_networks.dialog = Some(dialog);
-            ui.close();
-        }
-        if button_with_reason(
-            ui,
-            available,
-            "Open Shared Network…",
-            "Paste a RidgeCast invitation and see its host before connecting. Turn off Work Offline to open it.",
-            unavailable,
-        ) {
-            self.online_networks.status = None;
-            self.online_networks.dialog = Some(Dialog::new(Screen::Paste));
-            ui.close();
-        }
-        if button_with_reason(
-            ui,
-            available && !online,
-            "Publish Shared Copy…",
-            "Upload a copy of the current nodes and radio settings using a publisher token. Your local file stays open.",
-            if available {
-                "Open a local network before publishing it as a shared copy."
-            } else {
-                unavailable
-            },
-        ) {
-            let mut dialog = Dialog::new(Screen::Publish);
-            if let Some(client) = &self.online_networks.publisher {
-                dialog.host = client.origin().to_owned();
-            }
+            .filter(|active| {
+                active.managed_publisher && (active.client.is_none() || active.revoked)
+            })
+            .map(|active| active.file.connection.origin())
+            .or_else(|| {
+                self.online_networks
+                    .publisher_client()
+                    .map(OnlineClient::origin)
+            })
+            .or(self
+                .interface_preferences
+                .online_publisher_origin
+                .as_deref())
+            .unwrap_or_default()
+    }
+
+    fn populate_publisher_form(&self, dialog: &mut Dialog) {
+        dialog.host = self.publisher_form_host().to_owned();
+        if dialog.screen == Screen::Publish {
             dialog.title = self
                 .current_network_path
                 .as_deref()
                 .and_then(std::path::Path::file_stem)
                 .map_or_else(String::new, |stem| stem.to_string_lossy().into_owned());
+        }
+    }
+
+    pub(crate) fn open_shared_network_form(&mut self) -> bool {
+        if let Some(dialog) = &self.online_networks.dialog {
+            return dialog.screen == Screen::Paste;
+        }
+        if self.online_networks.is_busy()
+            || self.online_networks.local_update.is_open()
+            || self.network_document.loading
+            || self.network_document.transition.is_some()
+        {
+            return false;
+        }
+        self.online_networks.status = None;
+        self.online_networks.dialog = Some(Dialog::new(Screen::Paste));
+        true
+    }
+
+    pub(super) fn open_online_management(&mut self, ctx: &Context) {
+        self.online_networks.invites.clear();
+        self.online_networks.invite_list_loaded = false;
+        self.online_networks.dialog = Some(Dialog::new(Screen::Share));
+        if self.online_permitted() {
+            self.request_invites(ctx, None);
+        }
+    }
+
+    pub(crate) fn show_online_file_menu(
+        &mut self,
+        ui: &mut Ui,
+        help: &mut crate::app::ui::menu_tooltip::FileMenuHelp,
+    ) {
+        let busy = self.online_networks.is_busy()
+            || self.network_document.loading
+            || self.network_document.transition.is_some()
+            || self.network_close_rx.is_some();
+        let form_blocked = busy.then_some("Wait for the current operation to finish.");
+        let unavailable = online_controls_blocked(busy, self.online_permitted());
+        let access = self.online_networks.active.as_ref().map(|active| {
+            (
+                active.file.snapshot.access,
+                active.revoked,
+                active.client.is_some(),
+                active.managed_publisher,
+            )
+        });
+        if help.button(
+            ui,
+            "Online Networks…",
+            "Choose whether to join a shared network, open a file, or share a network of your own.",
+            form_blocked,
+        ) {
+            self.online_networks.status = None;
+            self.online_networks.dialog = Some(Dialog::new(Screen::Guide));
+            ui.close();
+        }
+        if help.button(
+            ui,
+            "New Online Network…",
+            "Create an empty network on your HTTPS host. Use File → Open Network… to reopen its private admin file.",
+            form_blocked,
+        ) {
+            let mut dialog = Dialog::create_owner();
+            self.populate_publisher_form(&mut dialog);
             self.online_networks.status = None;
             self.online_networks.dialog = Some(dialog);
             ui.close();
         }
-        if button_with_reason(
+        if help.button(
             ui,
-            available,
+            "Open Shared Network…",
+            "Paste a view or edit invitation and check the host before connecting.",
+            form_blocked,
+        ) {
+            self.open_shared_network_form();
+            ui.close();
+        }
+        if help.button(
+            ui,
+            "Publish Local Network…",
+            "Put a copy of the local network you have open on a RidgeCast host. You can then share view or edit links. Your local network stays open.",
+            form_blocked.or(access.is_some().then_some("This network is already online. To publish a separate network, open a local network first.")),
+        ) {
+            let mut dialog = Dialog::new(Screen::Publish);
+            self.populate_publisher_form(&mut dialog);
+            self.online_networks.status = None;
+            self.online_networks.dialog = Some(dialog);
+            ui.close();
+        }
+        if help.button(
+            ui,
             "Manage Published Networks…",
-            "Connect to your host with its publisher token to open and manage previously published networks.",
-            unavailable,
+            "Open and manage published networks. Connect with the token saved for your host or enter a new one.",
+            form_blocked,
         ) {
             self.online_networks.status = None;
-            self.online_networks.dialog = Some(if self.online_networks.publisher.is_some() {
+            let reconnect = access.is_some_and(|(_, revoked, connected, managed)| {
+                managed && (revoked || !connected)
+            });
+            self.online_networks.dialog = Some(if self.online_networks.published.is_some() && !reconnect {
                 Dialog::published()
             } else {
-                Dialog::new(Screen::Connect)
+                let mut dialog = Dialog::new(Screen::Connect);
+                dialog.host = self.publisher_form_host().to_owned();
+                dialog
             });
             ui.close();
         }
-        if online {
-            if button_with_reason(
+        if let Some((access, revoked, connected, managed_publisher)) = access {
+            let lost_access = revoked.then(|| recover_access(access));
+            let needs_connection = (!connected).then_some(if managed_publisher {
+                "Use Reconnect as Publisher… in the status bar."
+            } else {
+                "This is a copy of a publisher file. Open the network from Manage Published Networks… to connect."
+            });
+            if help.button(
                 ui,
-                refresh,
                 "Refresh Shared Network",
-                "Fetch the current shared nodes. RidgeCast asks what to do with any unsaved changes first.",
-                if available {
-                    "Get a new invitation to open this network again."
-                } else {
-                    unavailable
-                },
+                "Fetch current shared sites and settings. RidgeCast asks what to do with any unsaved changes first.",
+                unavailable.or(lost_access)
+                    .or(needs_connection)
+                    .or_else(|| self.online_refresh_blocker()),
             ) {
                 self.request_online_refresh(ui.ctx());
                 ui.close();
             }
-            if button_with_reason(
+            if help.button(
                 ui,
-                share,
-                "Manage Invitations…",
-                "List, create, or revoke view and edit invitations for this network.",
-                if available {
-                    "Open this network as its administrator or publisher to manage invitations."
-                } else {
-                    unavailable
-                },
+                "Manage This Network…",
+                "List, create, or revoke invitations for this network, or unpublish it.",
+                unavailable.or(lost_access).or(needs_connection)
+                    .or((!access.can_manage()).then_some("Guest links grant site access. To manage the network, open its private admin file or use Manage Published Networks… with the publisher token.")),
             ) {
-                self.online_networks.invites.clear();
-                self.online_networks.invite_list_loaded = false;
-                self.online_networks.dialog = Some(Dialog::new(Screen::Share));
-                self.request_invites(ui.ctx(), None);
+                self.open_online_management(ui.ctx());
+                ui.close();
+            }
+            if help.button(
+                ui,
+                "Import Sites into Shared Network…",
+                "Preview and add sites that use existing shared radio systems and groups.",
+                self.online_local_import_blocker(),
+            ) {
+                self.request_online_local_import(ui.ctx());
+                ui.close();
+            }
+            if help.button(ui, "Update from Local Project…", "Match sites from a local project and preview the changes before applying them to the shared network.", self.online_local_update_blocker()) {
+                self.request_online_local_update(ui.ctx());
                 ui.close();
             }
         }
@@ -1002,37 +1349,79 @@ impl RidgeCastApp {
         let Some(active) = self.online_networks.active.as_ref() else {
             return;
         };
-        let role = if self
+        let unpublished = self
             .online_networks
             .dialog
             .as_ref()
-            .is_some_and(|dialog| dialog.screen == Screen::Unpublished)
-        {
+            .is_some_and(|dialog| dialog.screen == Screen::Unpublished);
+        let access = active.file.snapshot.access;
+        let state = if unpublished {
             "Unpublished"
         } else if active.revoked {
             "Access ended"
+        } else if self.online_networks.is_saving() {
+            "Saving / syncing…"
+        } else if active.managed_publisher && active.client.is_none() && self.online_permitted() {
+            "Publisher token needed"
         } else {
-            role_label(active.baseline.access)
+            match active.sync {
+                SyncState::Conflict => "Sync conflict",
+                SyncState::AccessEnded => "Access ended",
+                SyncState::LocalError => "Working file needs attention",
+                SyncState::Invalid => "Edits need attention",
+                _ if !self.online_permitted() || active.sync == SyncState::Offline => {
+                    if active.pending_shared {
+                        "Offline · Changes to sync"
+                    } else {
+                        "Offline"
+                    }
+                }
+                SyncState::CredentialsRequired if !active.managed_publisher => "Local copy",
+                SyncState::CredentialsRequired => "Publisher token needed",
+                SyncState::Checking => "Connecting…",
+                SyncState::InSync if active.pending_shared => "Changes to sync",
+                SyncState::InSync if access == Access::View => "Connected",
+                SyncState::InSync => "Your edits uploaded",
+                SyncState::Offline => unreachable!(),
+            }
         };
-        let recent = active.last_read.elapsed().as_secs();
-        let state = if self.online_networks.is_saving() {
-            "Saving…"
-        } else if !self.online_permitted() {
-            "Work Offline"
-        } else if self.document_save.dirty {
-            "Unsaved changes"
-        } else {
-            "Online"
-        };
-        let badge = if active.revoked {
-            role.to_owned()
-        } else {
-            format!("{state} · {role}")
-        };
-        ui.label(badge).on_hover_text(format!(
-            "{} on {}. Last opened or refreshed {recent} seconds ago. Coverage runs on this computer.",
-            active.baseline.title, active.client.origin(),
+        ui.label(format!("{state} · {}", access.label())).on_hover_text(format!(
+            "{} on {}. Working file: {}. Choose File → Refresh Shared Network to fetch collaborators’ edits.",
+            active.file.snapshot.title, active.file.connection.origin(), active.path.display(),
         ));
+        let reconnect =
+            active.managed_publisher && (active.client.is_none() || active.revoked) && !unpublished;
+        let recovery_hint =
+            (active.revoked && !unpublished && !reconnect).then(|| recover_access(access));
+        if active.sync == SyncState::Conflict && ui.button("Review Sync Conflict…")
+            .on_hover_text("Review which shared sites or settings changed and choose how to apply your draft.")
+            .clicked()
+        {
+            self.online_networks.dialog = Some(Dialog::new(Screen::SyncConflict));
+        }
+        let permitted = self.online_permitted();
+        if !permitted && !unpublished && work_online_button(ui) {
+            self.set_work_offline(false);
+        }
+        let reconnect_blocked = online_controls_blocked(self.online_networks.is_busy(), permitted);
+        if reconnect
+            && button_with_reason(
+                ui,
+                reconnect_blocked.is_none(),
+                "Reconnect as Publisher…",
+                "Use the saved or current publisher token for this working file's host. Your draft stays open.",
+                reconnect_blocked.unwrap_or_default(),
+            )
+        {
+            let mut dialog = Dialog::new(Screen::ReconnectPublisher);
+            dialog.reconnect_epoch = Some(self.network_document.epoch);
+            self.online_networks.status = None;
+            self.online_networks.dialog = Some(dialog);
+        }
+        if let Some(hint) = recovery_hint {
+            ui.small(hint);
+        }
+        self.online_freshness_ui(ui);
         if let Some(status) = &self.online_networks.status {
             ui.small(status)
                 .on_hover_text("Most recent online network operation.");
@@ -1040,15 +1429,14 @@ impl RidgeCastApp {
     }
 
     pub(crate) fn show_online_dialog(&mut self, ctx: &Context) {
-        let Some(mut dialog) = self
-            .online_networks
-            .dialog
-            .take()
-            .or_else(|| self.online_networks.access_ended().then(Dialog::revoked))
-        else {
+        self.show_online_local_update(ctx);
+        let Some(mut dialog) = self.online_networks.dialog.take() else {
             return;
         };
         if (dialog.screen.access_ended() && !self.online_networks.access_ended())
+            || dialog
+                .reconnect_epoch
+                .is_some_and(|epoch| epoch != self.network_document.epoch)
             || dialog
                 .preview
                 .as_ref()
@@ -1062,8 +1450,9 @@ impl RidgeCastApp {
             .as_ref()
             .map(|pending| pending.kind);
         let busy = pending.is_some();
-        let checking_transition =
-            self.network_document.transition.is_some() || self.network_close_rx.is_some();
+        let checking_transition = self.network_document.transition.is_some()
+            || self.network_close_rx.is_some()
+            || (self.network_document.loading && !busy);
         let local_action_blocked = busy || checking_transition;
         let network_action_reason =
             online_controls_blocked(local_action_blocked, self.online_permitted());
@@ -1073,21 +1462,32 @@ impl RidgeCastApp {
         }
         let mut action = None;
         let mut footer_action = None;
-        let open_in_flight = matches!(pending, Some(Job::Open { .. }));
+        let mut go_online = false;
+        let open_in_flight = matches!(pending, Some(Job::Open { refresh: false, .. }));
         let can_dismiss =
             !checking_transition && !self.show_new_network_confirm && !dialog.screen.access_ended();
+        let publisher_notice = self
+            .online_networks
+            .publisher
+            .as_ref()
+            .filter(|_| dialog.screen == Screen::Published)
+            .and_then(|session| session.notice);
+        let status = self.online_networks.status.clone();
         let footer = DialogFooter {
             progress: pending.map(|job| match job {
                 Job::Copy => "Saving local copy…",
-                Job::OwnerPath => "Choose where to save the private admin file…",
+                Job::OwnerPath => "Preparing the private admin file…",
                 Job::ReadOwner => "Reading the selected admin file…",
                 Job::Create { .. } => "Creating the online network…",
+                Job::ReconnectPublisher => "Verifying publisher access…",
                 _ => "Contacting the host…",
             }),
-            status: self.online_networks.status.as_deref(),
+            status: status.as_deref().or(publisher_notice),
             close: can_dismiss.then_some((
                 if open_in_flight {
                     "Cancel Open"
+                } else if dialog.from_guide {
+                    "Back"
                 } else {
                     "Close"
                 },
@@ -1098,10 +1498,22 @@ impl RidgeCastApp {
         let modal = egui::Modal::new(egui::Id::new("online_network_dialog")).show(ctx, |ui| {
             ui.set_width(465.0_f32.min(ctx.content_rect().width() - 32.0).max(160.0));
             crate::app::ui::window_layout::scrolling_body_with_footer(ui, |ui| {
+                if !self.online_permitted() && dialog.screen.uses_host() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Work Offline is on.");
+                        go_online = work_online_button(ui);
+                    });
+                }
                 match dialog.screen {
+                    Screen::Guide => {
+                        action = guide_form(ui, &mut dialog, local_action_blocked.then_some("Wait for the current operation to finish."), self.is_online_network());
+                        if matches!(dialog.screen, Screen::CreateOwner | Screen::Publish) {
+                            self.populate_publisher_form(&mut dialog);
+                        }
+                    }
                     Screen::Paste => {
                         ui.heading("Open Shared Network");
-                        action = invitation_form(ui, &mut dialog.secret, busy || checking_transition, self.online_permitted()).map(Action::Open);
+                        action = invitation_form(ui, &mut dialog, local_action_blocked, self.online_permitted()).map(Action::Open);
                     }
                     Screen::Opening => {
                         ui.heading("Open Shared Network");
@@ -1110,6 +1522,12 @@ impl RidgeCastApp {
                             if button(ui, true, "Paste Another Link", "Enter a new invitation or retry with the original one.") {
                                 dialog = Dialog::new(Screen::Paste);
                             }
+                        }
+                    }
+                    Screen::OpeningManaged => {
+                        ui.heading("Manage This Network");
+                        if !busy {
+                            ui.label("Choose the network again from File → Manage Published Networks… to retry.");
                         }
                     }
                     Screen::OpeningOwner => {
@@ -1123,7 +1541,7 @@ impl RidgeCastApp {
                         }
                     }
                     Screen::CreateOwner => action = create_owner_form(
-                        ui, &mut dialog, self.online_networks.publisher.as_ref(),
+                        ui, &mut dialog, self.online_networks.publisher_client(),
                         busy || checking_transition, self.online_permitted()),
                     Screen::ConnectOwner => {
                         if let Some((file, _)) = &dialog.owner
@@ -1132,63 +1550,113 @@ impl RidgeCastApp {
                             action = Some(Action::ConnectOwner);
                         }
                     }
-                    Screen::Publish | Screen::Connect => action = publisher_form(
-                        ui, &mut dialog, self.online_networks.publisher.as_ref(),
-                        busy || checking_transition, self.online_permitted()),
-                    Screen::Published => {
-                        ui.heading("Published Networks");
-                        if let Some(client) = &self.online_networks.publisher {
-                            ui.label(format!("Connected as publisher on {}", client.origin()));
+                    Screen::OpenWorking => {
+                        if let Some((file, path)) = &dialog.working {
+                            ui.heading("Open Online Working File");
+                            network_identity(ui, &file.snapshot.title, file.connection.origin(), file.snapshot.access);
+                            ui.label("Open the copy saved on this computer. When online, RidgeCast can sync completed edits with this host.");
+                            match file.snapshot.access {
+                                Access::Admin => ui.label(ADMIN_FILE_WARNING),
+                                Access::View | Access::Edit => ui.label("Keep this file private. Anyone with it can use the invitation it contains."),
+                                Access::Publisher if is_managed_publisher_file(file, path) => ui.label("RidgeCast can reconnect using the publisher token saved for this host."),
+                                Access::Publisher => ui.label("This copy opens locally. To reconnect to the host, open the network from File → Manage Published Networks…"),
+                            };
+                            if primary_button(ui, !local_action_blocked, "Open Working File", "Open the local working file, including edits waiting to sync.", "Wait for the current operation to finish.") {
+                                action = Some(Action::OpenWorking);
+                            }
                         }
-                        if self.online_networks.published.is_empty() {
+                    }
+                    Screen::Publish | Screen::Connect => action = publisher_form(
+                        ui, &mut dialog, self.online_networks.publisher_client(),
+                        busy || checking_transition, self.online_permitted()),
+                    Screen::ReconnectPublisher => {
+                        if let Some(active) = self.online_networks.active.as_ref().filter(|active| active.managed_publisher) {
+                            action = reconnect_form(ui, &mut dialog, &active.file.snapshot.title, active.file.connection.origin(), local_action_blocked, self.online_permitted());
+                        }
+                    }
+                    Screen::Published => {
+                        let published = self.online_networks.published.as_deref().unwrap_or_default();
+                        ui.heading("Published Networks");
+                        if let Some(client) = self.online_networks.publisher_client() {
+                            labeled_value(ui, "Host", client.origin());
+                            labeled_value(ui, "Access", Access::Publisher.label());
+                        }
+                        if published.is_empty() {
                             ui.label("This host has no published networks.");
                         }
-                        for network in &self.online_networks.published {
+                        if let Some(id) = &dialog.just_published {
+                            ui.label("Your network is published and your local network is still open. Open the shared copy to edit it or choose Manage This Network… to create invitations.");
+                            if primary_button(ui, network_action_reason.is_none(), "Open Published Copy", "Open the copy you just published. RidgeCast asks what to do with unsaved work before switching.", network_action_reason.unwrap_or_default()) {
+                                action = Some(Action::OpenPublished(id.clone(), false));
+                            }
+                            if button_with_reason(ui, network_action_reason.is_none(), "Manage This Network…", "Open the new shared copy to create invitations or unpublish it. RidgeCast asks what to do with unsaved work before switching.", network_action_reason.unwrap_or_default()) {
+                                action = Some(Action::OpenPublished(id.clone(), true));
+                            }
+                            ui.separator();
+                        } else if !published.is_empty() {
+                            ui.label("Open a network to edit its sites, or manage its invitations and publication.");
+                        }
+                        for network in published {
                             ui.push_id(network.id.as_str(), |ui| {
-                                if button_with_reason(ui, network_action_reason.is_none(), &network.title, "Open this network as publisher so you can edit it and manage invitations.", network_action_reason.unwrap_or_default()) {
-                                    action = Some(Action::OpenPublished(network.id.clone()));
+                                let name = if published.iter().any(|other| network.id != other.id && network.title == other.title) {
+                                    let short_id = network.id.split_once('-').map_or(network.id.as_str(), |(head, _)| head);
+                                    format!("{} · {short_id}", network.title)
+                                } else {
+                                    network.title.clone()
+                                };
+                                ui.label(name).on_hover_text(format!("Network ID {}", network.id));
+                                ui.horizontal_wrapped(|ui| {
+                                    if button_with_reason(ui, network_action_reason.is_none(), "Open Network", "Open this network in its publisher working file.", network_action_reason.unwrap_or_default()) {
+                                        action = Some(Action::OpenPublished(network.id.clone(), false));
+                                    }
+                                    if button_with_reason(ui, network_action_reason.is_none(), "Manage This Network…", "Open this network and manage its invitations or publication.", network_action_reason.unwrap_or_default()) {
+                                        action = Some(Action::OpenPublished(network.id.clone(), true));
+                                    }
+                                });
+                                if network.id != published.last().map_or("", |last| last.id.as_str()) {
+                                    ui.separator();
                                 }
                             });
                         }
-                        if button_with_reason(ui, network_action_reason.is_none(), "Change or Refresh Host…", "Refresh this host's list or connect to another host with its publisher token.", network_action_reason.unwrap_or_default()) {
+                        if button_with_reason(ui, !local_action_blocked, "Change or Refresh Host…", "Refresh this host's list or connect to another host with its publisher token.", "Wait for the current operation to finish.") {
                             dialog = Dialog::new(Screen::Connect);
-                            if let Some(client) = &self.online_networks.publisher {
+                            if let Some(client) = self.online_networks.publisher_client() {
                                 dialog.host = client.origin().to_owned();
                             }
                         }
                     }
                     Screen::Share => {
-                        ui.heading("Manage Invitations");
-                        if let Some(active) = &self.online_networks.active {
-                            ui.label(&active.baseline.title);
-                            ui.weak(active.client.origin());
-                        }
+                        ui.heading("Manage This Network");
+                        let access_blocked = if let Some(active) = &self.online_networks.active {
+                            network_identity(ui, &active.file.snapshot.title, active.file.connection.origin(), active.file.snapshot.access);
+                            if active.revoked && active.managed_publisher {
+                                Some("Close this dialog and use Reconnect as Publisher… in the status bar.")
+                            } else if active.revoked {
+                                Some(recover_access(active.file.snapshot.access))
+                            } else if active.client.is_none() {
+                                Some("Reconnect this working file to manage the network.")
+                            } else {
+                                None
+                            }
+                        } else {
+                            Some("Open the online network before managing its invitations.")
+                        };
                         action = manage_invites_form(
                             ui, &mut dialog, self.online_networks.invite_list_loaded
                                 .then_some(self.online_networks.invites.as_slice()),
                             busy || checking_transition, self.online_permitted(),
+                            access_blocked,
                         );
                     }
-                    Screen::Revoked | Screen::Unpublished => {
-                        let unpublished = dialog.screen == Screen::Unpublished;
-                        if unpublished {
-                            ui.heading("Network Unpublished");
-                            ui.label("The host removed this network and ended every invitation. Save a local copy if you want to keep the open network.");
-                        } else {
-                            ui.heading("Shared Access Ended");
-                            let access = self.online_networks.active.as_ref().map(|active| active.baseline.access);
-                            ui.label(match access {
-                                Some(Access::Admin) => "This admin file can no longer access the network. Ask the host operator to check the network and its credentials.",
-                                Some(Access::Publisher) => "Ask the host operator to check that the network is still published and the publisher token is current.",
-                                _ => "Ask the person who sent you the link for a new invitation if the network is still shared.",
-                            });
-                        }
-                        if (unpublished || self.document_save.dirty) && button_with_reason(ui, !local_action_blocked, "Save Local Copy…",
+                    Screen::SyncConflict => {
+                        self.online_conflict_ui(ui, &mut dialog.conflict_review);
+                    }
+                    Screen::Unpublished => {
+                        ui.heading("Network Unpublished");
+                        ui.label("The host removed this network and ended its invitations. The working file remains available offline. Export a standalone copy if you want to keep editing it.");
+                        if button_with_reason(ui, !local_action_blocked, "Export Local Copy…",
                             "Save the open network in a separate file that you can open offline.", "Wait for the current operation to finish.") {
                             action = Some(Action::CopyLocal);
-                        }
-                        if !unpublished && button_with_reason(ui, network_action_reason.is_none(), "Paste New Link…", "Open a replacement invitation. RidgeCast asks what to do with pending changes before switching.", network_action_reason.unwrap_or_default()) {
-                            dialog = Dialog::new(Screen::Paste);
                         }
                         if button_with_reason(ui, !local_action_blocked, "Close Shared Network", "Close this shared view after handling any unsaved work.", "Wait for the current operation to finish.") {
                             action = Some(Action::CloseRevoked);
@@ -1200,6 +1668,7 @@ impl RidgeCastApp {
         let dismiss = can_dismiss && (!busy || open_in_flight) && modal.should_close();
         let action = footer_action
             .or(action)
+            .or(go_online.then_some(Action::TurnOffOffline))
             .or(dismiss.then_some(Action::Close));
         match action {
             Some(Action::KeepDialogOpen) => {
@@ -1210,9 +1679,14 @@ impl RidgeCastApp {
                 dialog.confirm_close = true;
                 self.online_networks.dialog = Some(dialog);
             }
+            Some(Action::Close) if dialog.from_guide => {
+                self.online_networks.status = None;
+                self.online_networks.dialog = Some(Dialog::new(Screen::Guide));
+            }
+            Some(Action::OpenFile) => self.request_open_network(ctx, None),
             Some(Action::Close | Action::CloseWithoutCopying) => {
                 if open_in_flight {
-                    self.network_document.cancel_load();
+                    self.cancel_online_open();
                 }
                 if matches!(
                     self.network_document.transition,
@@ -1288,14 +1762,27 @@ impl RidgeCastApp {
                     DocumentTransition::Online(OnlineTarget::Invitation(link)),
                 );
             }
-            Some(Action::OpenPublished(id)) => {
-                if let Some(client) = self.online_networks.publisher.clone() {
-                    self.request_document_transition(
-                        ctx,
-                        DocumentTransition::Online(OnlineTarget::Publisher(client, id)),
-                    );
+            Some(Action::OpenPublished(id, manage)) => {
+                if let Some(client) = self.online_networks.publisher_client().cloned() {
+                    if manage
+                        && self.online_networks.active.as_ref().is_some_and(|active| {
+                            active.managed_publisher
+                                && !active.revoked
+                                && active.client.is_some()
+                                && active.file.connection.id() == id
+                                && active.file.connection.origin() == client.origin()
+                        })
+                    {
+                        self.open_online_management(ctx);
+                    } else {
+                        self.request_document_transition(
+                            ctx,
+                            DocumentTransition::Online(OnlineTarget::Publisher(client, id, manage)),
+                        );
+                    }
                 }
             }
+            Some(Action::TurnOffOffline) => self.set_work_offline(false),
             Some(Action::ConnectOwner) => {
                 if let Some((file, path)) = dialog.owner.clone() {
                     self.request_document_transition(
@@ -1304,6 +1791,22 @@ impl RidgeCastApp {
                     );
                 }
             }
+            Some(Action::OpenWorking) => {
+                if let Some((file, path)) = dialog.working.clone() {
+                    self.request_document_transition(
+                        ctx,
+                        DocumentTransition::Online(OnlineTarget::Working { file, path }),
+                    );
+                }
+            }
+            Some(Action::ReconnectPublisher) => self.request_publisher_reconnect(ctx, dialog),
+            Some(Action::PublishWithAdmin(origin)) => self.request_publish_with_admin_file(
+                ctx,
+                origin,
+                dialog.title.trim().to_owned(),
+                dialog.secret.clone(),
+                dialog.included_fields.clone(),
+            ),
             Some(Action::CreateOwner(origin)) => self.request_create_online_network(
                 ctx,
                 origin,
@@ -1313,13 +1816,7 @@ impl RidgeCastApp {
             ),
             Some(Action::Publish | Action::Connect) if self.start_online_action() => {
                 let host = dialog.host.trim().to_owned();
-                let origin = OnlineClient::publisher_origin(&host).ok();
-                let reused = matching_publisher(
-                    self.online_networks.publisher.as_ref(),
-                    origin.as_deref(),
-                    &dialog.secret,
-                )
-                .cloned();
+                let session = self.online_networks.publisher.clone();
                 let token = dialog.secret.clone();
                 let submitting_secret =
                     (!token.is_empty()).then(|| Arc::new(AtomicBool::new(false)));
@@ -1341,11 +1838,8 @@ impl RidgeCastApp {
                 self.online_networks
                     .spawn(ctx, self.network_document.epoch, job, move || {
                         let result = (|| {
-                            let client = match reused {
-                                Some(client) => client,
-                                None => OnlineClient::for_publisher(&host, &token)?,
-                            };
-                            drop(token);
+                            let credential = PublisherCredential::resolve(&host, token, session)?;
+                            let client = &credential.client;
                             let mark_sent = || {
                                 if let Some(sent) = &submitting_secret {
                                     sent.store(true, Ordering::Release);
@@ -1363,7 +1857,7 @@ impl RidgeCastApp {
                                 let snapshot = publication?;
                                 let networks = client.list_networks().ok();
                                 Ok(Reply::Published(
-                                    client,
+                                    credential.remember_verified(),
                                     NetworkSummary {
                                         id: snapshot.id,
                                         title: snapshot.title,
@@ -1376,7 +1870,7 @@ impl RidgeCastApp {
                                     mark_sent();
                                 }
                                 let networks = networks?;
-                                Ok(Reply::Publisher(client, networks))
+                                Ok(Reply::Publisher(credential.remember_verified(), networks))
                             }
                         })();
                         result.unwrap_or_else(Reply::Failed)
@@ -1402,6 +1896,51 @@ impl RidgeCastApp {
         }
     }
 
+    fn request_publisher_reconnect(&mut self, ctx: &Context, dialog: &mut Dialog) {
+        if dialog.reconnect_epoch != Some(self.network_document.epoch) {
+            return;
+        }
+        let Some(active) = self
+            .online_networks
+            .active
+            .as_ref()
+            .filter(|active| active.managed_publisher)
+        else {
+            return;
+        };
+        let origin = active.file.connection.origin().to_owned();
+        let network = active.file.connection.id().to_owned();
+        if !self.start_online_action() {
+            return;
+        }
+        let token = dialog.secret.clone();
+        let session = self.online_networks.publisher.clone();
+        let submitting = (!token.is_empty()).then(|| Arc::new(AtomicBool::new(false)));
+        dialog.submitting_secret = submitting.clone();
+        self.online_networks.spawn(
+            ctx,
+            self.network_document.epoch,
+            Job::ReconnectPublisher,
+            move || {
+                let result = (|| {
+                    let credential = PublisherCredential::resolve(&origin, token, session)?;
+                    let snapshot = credential.client.open(&network);
+                    if !matches!(snapshot, Err(OnlineError::Offline))
+                        && let Some(sent) = &submitting
+                    {
+                        sent.store(true, Ordering::Release);
+                    }
+                    let snapshot = snapshot?;
+                    Ok(Reply::PublisherReconnected(
+                        credential.remember_verified(),
+                        Box::new(snapshot),
+                    ))
+                })();
+                result.unwrap_or_else(Reply::Failed)
+            },
+        );
+    }
+
     fn request_invites(&mut self, ctx: &Context, action: Option<InviteAction>) {
         if !self.start_online_action() {
             return;
@@ -1410,12 +1949,14 @@ impl RidgeCastApp {
             .online_networks
             .active
             .as_ref()
-            .filter(|active| !active.revoked && active.baseline.access.can_manage())
+            .filter(|active| !active.revoked && active.file.snapshot.access.can_manage())
         else {
             return;
         };
-        let id = active.baseline.id.clone();
-        let client = active.client.clone();
+        let id = active.file.snapshot.id.clone();
+        let Some(client) = active.client.clone() else {
+            return;
+        };
         let outcome_help = match &action {
             Some(InviteAction::Create { .. }) => Some(
                 "An invitation may have been created. Refresh the list before trying again. Revoke any new invitation whose link you could not copy.",
@@ -1424,7 +1965,7 @@ impl RidgeCastApp {
                 Some("The invitation may have been revoked. Refresh the list to check.")
             }
             Some(InviteAction::Unpublish) => Some(
-                "The network may have been unpublished. Check Manage Published Networks or ask the host operator to verify.",
+                "The network may have been unpublished. Check File → Manage Published Networks… or ask the host operator to verify.",
             ),
             None => None,
         };
@@ -1528,7 +2069,8 @@ mod tests {
         };
         let (initial, connect) = render(Vec::new());
         assert!(!connect);
-        painted_text_position(&initial, "Host  https://mesh.example.org:8443");
+        painted_text_position(&initial, "https://mesh.example.org:8443");
+        painted_text_position(&initial, "Administrator");
         let (_, connect) = render(click_at(painted_text_position(&initial, "Connect")));
         assert!(connect);
     }
@@ -1546,7 +2088,7 @@ mod tests {
                     ..Default::default()
                 },
                 |ui| {
-                    action = manage_invites_form(ui, &mut dialog, Some(&[]), false, true);
+                    action = manage_invites_form(ui, &mut dialog, Some(&[]), false, true, None);
                 },
             );
             (output, action)
@@ -1572,7 +2114,7 @@ mod tests {
                     ..Default::default()
                 },
                 |ui| {
-                    action = manage_invites_form(ui, &mut dialog, invites, false, true);
+                    action = manage_invites_form(ui, &mut dialog, invites, false, true, None);
                 },
             );
             (output, action)
@@ -1614,6 +2156,7 @@ mod tests {
                         Some(std::slice::from_ref(&invite)),
                         false,
                         true,
+                        None,
                     );
                 },
             );
@@ -1644,7 +2187,7 @@ mod tests {
         dialog.set_invitation("latest".into(), link);
         let has_copy_button = |dialog: &mut Dialog| {
             let output = ctx.run_test_frame(egui::RawInput::default(), |ui| {
-                manage_invites_form(ui, dialog, Some(&[]), false, true);
+                manage_invites_form(ui, dialog, Some(&[]), false, true, None);
             });
             output.shapes.iter().any(|shape| {
                 matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text() == "Copy New Link")
@@ -1674,7 +2217,7 @@ mod tests {
                     events,
                     ..Default::default()
                 },
-                |ui| action = manage_invites_form(ui, &mut dialog, Some(&[]), false, true),
+                |ui| action = manage_invites_form(ui, &mut dialog, Some(&[]), false, true, None),
             );
             (output, action)
         };
@@ -1838,12 +2381,34 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(
-            text.iter()
-                .any(|text| text.contains("Connected as publisher on https://mesh.example.org"))
-        );
+        assert!(text.contains(&"Connected as publisher"));
+        assert!(text.contains(&"https://mesh.example.org"));
         assert!(text.iter().any(|text| text.contains("Site code · 2 sites")));
         assert!(!text.iter().any(|text| text.contains(&secret)));
+    }
+
+    #[test]
+    fn publisher_form_allows_connecting_with_a_saved_token() {
+        let ctx = Context::default();
+        let mut dialog = Dialog::new(Screen::Connect);
+        dialog.host = "https://mesh.example.org".into();
+        let output = ctx.run_test_frame(egui::RawInput::default(), |ui| {
+            publisher_form(ui, &mut dialog, None, false, true);
+        });
+        let rendered_text = output.shapes.iter().filter_map(|shape| match &shape.shape {
+            egui::Shape::Text(text) => Some(text.galley.text()),
+            _ => None,
+        });
+        let text: Vec<_> = rendered_text.collect();
+        assert!(
+            text.iter()
+                .any(|line| line.contains("Leave blank to use a saved token"))
+        );
+        assert!(
+            !text
+                .iter()
+                .any(|line| line.contains("Enter the host's 64-character"))
+        );
     }
 
     #[test]
@@ -1864,11 +2429,12 @@ mod tests {
     fn invitation_form_exposes_host_and_discards_plaintext_undo_history() {
         let ctx = Context::default();
         let token = "a1".repeat(32);
-        let mut value = format!(
+        let mut dialog = Dialog::new(Screen::Paste);
+        dialog.secret = Zeroizing::new(format!(
             "https://mesh.example.org/v1/networks/00000000-0000-4000-8000-000000000001#{token}"
-        );
+        ));
         let output = ctx.run_test_frame(egui::RawInput::default(), |ui| {
-            assert!(invitation_form(ui, &mut value, false, true).is_none());
+            assert!(invitation_form(ui, &mut dialog, false, true).is_none());
         });
         let text: Vec<_> = output
             .shapes
@@ -1878,7 +2444,14 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(text.iter().any(|text| text.contains("mesh.example.org")));
+        assert!(
+            text.iter()
+                .any(|text| text.contains("https://mesh.example.org"))
+        );
+        assert!(
+            text.iter()
+                .any(|text| text.contains("Paste Invitation from Clipboard"))
+        );
         assert!(text.iter().any(|text| text.contains("Open Network")));
         assert!(!text.iter().any(|text| text.contains(&token)));
         let state =
@@ -1886,5 +2459,200 @@ mod tests {
                 .expect("invitation widget state");
         let empty = egui::text::CCursorRange::one(egui::text::CCursor::new(0));
         assert!(!state.undoer().has_undo(&(empty, String::new())));
+    }
+
+    fn deliver_clipboard(dialog: &mut Dialog, value: Option<&str>, revision: u64) {
+        let (sender, receiver) = mpsc::channel();
+        sender
+            .send(
+                value
+                    .map(|value| Zeroizing::new(value.to_owned()))
+                    .ok_or_else(|| CLIPBOARD_UNAVAILABLE.to_owned()),
+            )
+            .unwrap();
+        dialog.clipboard.pending = Some(ClipboardRead { revision, receiver });
+    }
+
+    #[test]
+    fn clipboard_text_requires_the_same_valid_invitation_and_explicit_open() {
+        let token = "a1".repeat(32);
+        let invitation = format!(
+            "https://mesh.example.org:8443/v1/networks/00000000-0000-4000-8000-000000000001#{token}"
+        );
+        for (clipboard, valid) in [
+            (None, false),
+            (Some("ordinary text"), false),
+            (
+                Some("https://mesh.example.org/v1/networks/incomplete#bad"),
+                false,
+            ),
+            (Some(invitation.as_str()), true),
+        ] {
+            let ctx = Context::default();
+            let mut dialog = Dialog::new(Screen::Paste);
+            deliver_clipboard(&mut dialog, clipboard, 0);
+            let mut render = |events| {
+                let mut open = None;
+                let output = ctx.run_test_frame(
+                    egui::RawInput {
+                        events,
+                        ..Default::default()
+                    },
+                    |ui| {
+                        open = invitation_form(ui, &mut dialog, false, true);
+                    },
+                );
+                (output, open)
+            };
+            let (initial, open) = render(Vec::new());
+            assert!(open.is_none());
+            if valid {
+                painted_text_position(&initial, "https://mesh.example.org:8443");
+            } else if clipboard.is_some() {
+                painted_text_position(
+                    &initial,
+                    "Paste a complete RidgeCast invitation link, including its access token.",
+                );
+            } else {
+                painted_text_position(
+                    &initial,
+                    "No text could be read from the clipboard. Paste the invitation into the field directly.",
+                );
+            }
+            let (_, opened) = render(click_at(painted_text_position(&initial, "Open Network")));
+            assert_eq!(opened.is_some(), valid);
+        }
+    }
+
+    #[test]
+    fn clipboard_reply_preserves_newer_keyboard_input() {
+        let mut dialog = Dialog::new(Screen::Paste);
+        deliver_clipboard(&mut dialog, Some("previous clipboard text"), 0);
+        dialog.clipboard.revision = 1;
+        dialog.secret = Zeroizing::new("newer keyboard input".to_owned());
+        dialog.clipboard.poll(&mut dialog.secret);
+        assert_eq!(dialog.secret.as_str(), "newer keyboard input");
+        assert!(dialog.clipboard.pending.is_none());
+    }
+
+    #[test]
+    fn publisher_reconnect_requires_a_click_and_pins_the_visible_host() {
+        let ctx = Context::default();
+        let mut dialog = Dialog::new(Screen::ReconnectPublisher);
+        let mut render = |events, permitted| {
+            let mut result = None;
+            let output = ctx.run_test_frame(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    result = reconnect_form(
+                        ui,
+                        &mut dialog,
+                        "Hilltop",
+                        "https://mesh.example.org:8443",
+                        false,
+                        permitted,
+                    );
+                },
+            );
+            (output, result)
+        };
+        let (initial, action) = render(Vec::new(), false);
+        assert!(action.is_none());
+        painted_text_position(&initial, "Hilltop");
+        painted_text_position(&initial, "https://mesh.example.org:8443");
+        painted_text_position(&initial, "Publisher");
+        let click = click_at(painted_text_position(&initial, "Reconnect"));
+        assert!(render(click.clone(), false).1.is_none());
+        assert!(render(Vec::new(), true).1.is_none());
+        assert!(matches!(
+            render(click, true).1,
+            Some(Action::ReconnectPublisher)
+        ));
+    }
+
+    #[test]
+    fn offline_invitation_button_explains_how_to_enable_it_in_both_levels() {
+        use crate::app::InterfaceLevel;
+        use crate::app::ui::interface_level;
+        for level in [InterfaceLevel::Basic, InterfaceLevel::Advanced] {
+            let ctx = Context::default();
+            let mut dialog = Dialog::new(Screen::Paste);
+            dialog.secret = Zeroizing::new(format!(
+                "https://mesh.example.org/v1/networks/00000000-0000-4000-8000-000000000001#{}",
+                "a1".repeat(32)
+            ));
+            let mut frame = |time, events| {
+                ctx.run_test_frame(
+                    egui::RawInput {
+                        time: Some(time),
+                        events,
+                        ..Default::default()
+                    },
+                    |ui| {
+                        interface_level::with_level(level, || {
+                            assert!(invitation_form(ui, &mut dialog, false, false).is_none());
+                        });
+                    },
+                )
+            };
+            let first = frame(0.0, Vec::new());
+            let button = painted_text_position(&first, "Open Network");
+            frame(0.5, vec![egui::Event::PointerMoved(button)]);
+            // The first tooltip pass measures the popup before painting it.
+            frame(1.5, Vec::new());
+            let hovered = frame(2.0, Vec::new());
+            painted_text_position(
+                &hovered,
+                "Choose Turn Off Work Offline to contact the host.",
+            );
+        }
+    }
+
+    #[test]
+    fn guide_routes_all_four_choices_at_narrow_width_in_both_levels() {
+        use crate::app::InterfaceLevel;
+        use crate::app::ui::interface_level;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(265.0, 250.0));
+        for level in [InterfaceLevel::Basic, InterfaceLevel::Advanced] {
+            for (label, target) in [
+                ("Join a network", Screen::Paste),
+                ("Open a file", Screen::Guide),
+                ("Start a shared network", Screen::CreateOwner),
+                ("Share the project I have open", Screen::Publish),
+            ] {
+                let ctx = Context::default();
+                let mut dialog = Dialog::new(Screen::Guide);
+                let mut render = |events| {
+                    let mut action = None;
+                    let output = ctx.run_test_frame(
+                        egui::RawInput {
+                            screen_rect: Some(screen),
+                            events,
+                            ..Default::default()
+                        },
+                        |ui| {
+                            interface_level::with_level(level, || {
+                                action = guide_form(ui, &mut dialog, None, false);
+                            });
+                        },
+                    );
+                    (output, action)
+                };
+                let (initial, action) = render(Vec::new());
+                assert!(action.is_none());
+                let point = painted_text_position(&initial, label);
+                assert!(screen.contains(point));
+                let (_, action) = render(click_at(point));
+                assert_eq!(
+                    matches!(action, Some(Action::OpenFile)),
+                    target == Screen::Guide
+                );
+                assert!(dialog.screen == target);
+                assert_eq!(dialog.from_guide, target != Screen::Guide);
+            }
+        }
     }
 }

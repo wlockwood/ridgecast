@@ -1,5 +1,8 @@
 # Release packaging
 
+For a standard release, use [`Release-RidgeCast.ps1`](Release-RidgeCast.ps1).
+The `windows/` directory contains supporting scripts, specialized tools, and tests.
+
 The Windows release artifact is self-contained. Point-cloud parsing (LAZ/EPT) is handled natively in Rust using `las` and `laz` crates, so no external PDAL or Conda dependencies are needed.
 
 ## The `package-windows` job
@@ -101,20 +104,23 @@ own terms in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 Use Release v2 for an unsigned stable Windows release. Prepare matching desktop
 and MCP package versions, `docs/releases/X.Y.Z.md`, and [the website snapshot](../website/README.md#release-pipeline-v2)
-in the source for the tag. Commit the reviewed changes on `main` and confirm
-that both `origin` URLs point to `wlockwood/ridgecast`. Run the publishing
-commands from PowerShell 7.2 or newer.
+in the source for the tag. Commit the reviewed source changes in your working
+checkout. Run the publishing command from PowerShell 7.2 or newer.
 
 ```powershell
-./packaging/windows/Invoke-RidgeCastPipelineV2.ps1 -Tag vX.Y.Z -Title 'Terrain and Network Planning'
+./packaging/Release-RidgeCast.ps1 -Tag vX.Y.Z -Title 'Terrain and Network Planning'
 ```
 
-Supply a descriptive title of 3–6 words. Add `-CheckOnly` to run local
+Supply a nonempty release title. Add `-CheckOnly` to run local
 candidate verification without pushing or dispatching. On Windows x64, the
 secret check downloads a pinned, SHA-256-verified Gitleaks release if Gitleaks
 is absent from PATH. Gitleaks 8.30 or newer on PATH allows offline scanning.
 
-Before the push, the release command checks the live public ancestry and scans
+The command creates a fresh public checkout from committed files and retains it
+in the system temporary directory for inspection or recovery. It prints the
+source commit and snapshot diff; uncommitted and ignored files are excluded.
+The private checkout's history is not merged or pushed. Before the push, the
+release command checks the live public ancestry and scans
 the committed source and newly public history. Candidate checks use an isolated
 checkout of the exact commit. After those checks pass, the command atomically
 pushes the commit and its new tag, then dispatches Release v2. A read-only job
@@ -122,7 +128,10 @@ builds the release and a separate job publishes the installer, portable ZIP,
 desktop and MCP executables, checksums, and documentation ZIP. The Website
 workflow runs after publication. Verify both runs and the Install page.
 
-### One-time transition from the documentation-only repository
+### Original transition from the documentation-only repository
+
+The transition has already occurred. The standard release command now uses the
+snapshot helper for subsequent releases as well.
 
 Use a separate checkout whose first source commit is a child of the verified
 public `main` tip. Review the public documentation, existing release tags and

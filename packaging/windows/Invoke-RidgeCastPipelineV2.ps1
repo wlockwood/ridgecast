@@ -6,7 +6,6 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if ($Title.Length -gt 120 -or $Title -match '[\p{C}]' -or $Title -notmatch '^\S+(?: +\S+){2,5}$') { throw 'Release title must contain 3–6 words on one line, at most 120 characters.' }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 function Invoke-Checked([string]$Program, [string[]]$Arguments) {
     $result = & $Program @Arguments

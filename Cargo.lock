@@ -4165,6 +4165,7 @@ dependencies = [
  "rfd",
  "ring",
  "rusqlite",
+ "security-framework",
  "semver",
  "serde",
  "serde_json",

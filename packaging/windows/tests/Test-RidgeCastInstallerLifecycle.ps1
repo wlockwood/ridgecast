@@ -6,10 +6,12 @@ $compiler = (Resolve-Path -LiteralPath $CompilerPath).Path
 $root = Join-Path ([IO.Path]::GetTempPath()) ('RidgeCast installer lifecycle ' + [guid]::NewGuid())
 $identity = 'RidgeCastInstallerTest-' + [guid]::NewGuid().ToString('N')
 $menuName = $identity
+$protocol = 'ridgecast-installertest-' + [guid]::NewGuid().ToString('N')
 $payload = Join-Path $root 'payload'
 $installed = Join-Path $root 'application with spaces'
 $workspace = Join-Path $root 'user workspace with spaces'
 $registryPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\${identity}_is1"
+$protocolPath = "HKCU:\Software\Classes\$protocol"
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) $menuName
 function Invoke-TestSetup([string]$Executable) {
     $setupProcess = Start-Process -FilePath $Executable -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $installed + '"')) -WindowStyle Hidden -Wait -PassThru
@@ -17,7 +19,7 @@ function Invoke-TestSetup([string]$Executable) {
 }
 function Build-TestSetup([string]$Version) {
     foreach ($name in @('ridgecast.exe','ridgecast-mcp.exe')) { Set-Content -LiteralPath (Join-Path $payload $name) -Value "$Version $name" }
-    & $compiler '/Qp' "/DPayloadRoot=$payload" "/DAppVersion=$Version" "/DNumericVersion=$Version" "/DAppIdentity=$identity" "/DMenuDirectory=$menuName" "/DWorkspaceDirectory=$workspace" "/O$root" "/Fsetup-$Version" (Join-Path $PSScriptRoot '../RidgeCast.iss') | Out-Host
+    & $compiler '/Qp' "/DPayloadRoot=$payload" "/DAppVersion=$Version" "/DNumericVersion=$Version" "/DAppIdentity=$identity" "/DMenuDirectory=$menuName" "/DWorkspaceDirectory=$workspace" "/DProtocolScheme=$protocol" "/O$root" "/Fsetup-$Version" (Join-Path $PSScriptRoot '../RidgeCast.iss') | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'Real compiler failed.' }
     Join-Path $root "setup-$Version.exe"
 }
@@ -28,6 +30,11 @@ try {
     foreach ($name in @('LICENSE','README.md','docs/README.md')) { Set-Content -LiteralPath (Join-Path $payload $name) -Value 'fixture documentation' }
     Invoke-TestSetup (Build-TestSetup '0.1.0')
     if ((Get-ItemProperty -LiteralPath $registryPath).DisplayVersion -ne '0.1.0') { throw 'Per-user uninstall registration is missing/wrong.' }
+    $urlProtocol = (Get-Item -LiteralPath $protocolPath).GetValue('URL Protocol')
+    $openCommand = (Get-Item -LiteralPath "$protocolPath\shell\open\command").GetValue('')
+    if ($null -eq $urlProtocol -or $openCommand -cne ('"' + (Join-Path $installed 'ridgecast.exe') + '" --open-shared-network')) {
+        throw 'The per-user URL registration must use the fixed desktop action and omit the URI argument.'
+    }
     foreach ($name in @('ridgecast.exe','ridgecast-mcp.exe','docs/README.md','installed-layout.json')) {
         if (-not (Test-Path -LiteralPath (Join-Path $installed $name) -PathType Leaf)) { throw "Installed inventory missing $name." }
     }
@@ -47,7 +54,7 @@ try {
     if ((Get-Content -LiteralPath (Join-Path $installed 'ridgecast.exe') -Raw).Trim() -ne '0.2.0 ridgecast.exe') { throw 'Repair failed.' }
     $uninstallProcess = Start-Process -FilePath (Join-Path $installed 'unins000.exe') -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -WindowStyle Hidden -Wait -PassThru
     if ($uninstallProcess.ExitCode -ne 0) { throw 'Uninstall failed.' }
-    if ((Test-Path -LiteralPath $registryPath) -or (Test-Path -LiteralPath (Join-Path $installed 'ridgecast.exe')) -or (Test-Path -LiteralPath (Join-Path $menu 'RidgeCast.lnk'))) { throw 'Uninstall left registered application files/shortcuts.' }
+    if ((Test-Path -LiteralPath $registryPath) -or (Test-Path -LiteralPath $protocolPath) -or (Test-Path -LiteralPath (Join-Path $installed 'ridgecast.exe')) -or (Test-Path -LiteralPath (Join-Path $menu 'RidgeCast.lnk'))) { throw 'Uninstall left registered application files/shortcuts.' }
     foreach ($entry in @(@('network.yaml','user authored project'),@('preferences.json','user preferences'),@('cache/tile.bin','cached terrain'))) {
         if ((Get-Content -LiteralPath (Join-Path $workspace $entry[0]) -Raw).Trim() -ne $entry[1]) { throw "User data changed: $($entry[0])" }
     }

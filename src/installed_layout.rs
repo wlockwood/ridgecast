@@ -18,15 +18,17 @@ fn workspace_for_layout(
     executable_directory: &Path,
     current_directory: &Path,
     local_data: &Path,
+    from_invitation: bool,
 ) -> Result<Option<PathBuf>, String> {
     let layout: Layout = serde_json::from_slice(marker).map_err(|error| error.to_string())?;
     if layout.schema_version != 1 || layout.layout != "per_user" {
         return Err("Unsupported installed layout. Repair the RidgeCast installation.".into());
     }
-    // An explicitly selected working directory remains under the caller's control.
-    Ok(current_directory
-        .starts_with(executable_directory)
-        .then(|| local_data.join("RidgeCast").join("workspace")))
+    // A browser can start the app from an arbitrary working directory.
+    Ok(
+        (from_invitation || current_directory.starts_with(executable_directory))
+            .then(|| local_data.join("RidgeCast").join("workspace")),
+    )
 }
 
 /// Called before the graphical event loop; portable installations have no marker.
@@ -36,13 +38,20 @@ fn workspace_for_layout(
 /// Must run before any thread relies on the working directory. Paths are canonicalised so
 /// the `starts_with` containment test is not fooled by symlinks or `..`.
 pub fn prepare_workspace() -> Result<(), String> {
+    prepare_workspace_for_desktop_launch(false).map(|_| ())
+}
+
+/// Prepares the working directory and reports whether the installed default is in use.
+/// The fixed browser action always uses that default when launched from an installation.
+#[doc(hidden)]
+pub fn prepare_workspace_for_desktop_launch(from_invitation: bool) -> Result<bool, String> {
     let executable = std::env::current_exe().map_err(|error| error.to_string())?;
     let Some(directory) = executable.parent() else {
-        return Ok(());
+        return Ok(false);
     };
     let marker = directory.join("installed-layout.json");
     match std::fs::metadata(&marker) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(error.to_string()),
         Ok(metadata) if metadata.len() > 4096 => {
             return Err("Installed layout marker is too large.".into());
@@ -63,11 +72,16 @@ pub fn prepare_workspace() -> Result<(), String> {
         &directory,
         &current,
         &local_data,
+        from_invitation,
     )? {
         std::fs::create_dir_all(&workspace).map_err(|error| error.to_string())?;
         std::env::set_current_dir(workspace).map_err(|error| error.to_string())?;
+        return Ok(true);
     }
-    Ok(())
+    Ok(local_data
+        .join("RidgeCast/workspace")
+        .canonicalize()
+        .is_ok_and(|workspace| workspace == current))
 }
 
 #[cfg(test)]
@@ -81,7 +95,8 @@ mod tests {
                 marker,
                 Path::new("/install/RidgeCast"),
                 Path::new("/install/RidgeCast"),
-                Path::new("/user/data")
+                Path::new("/user/data"),
+                false,
             )
             .unwrap(),
             Some(PathBuf::from("/user/data/RidgeCast/workspace"))
@@ -91,7 +106,8 @@ mod tests {
                 marker,
                 Path::new("/install/RidgeCast"),
                 Path::new("/projects/Radio plan"),
-                Path::new("/user/data")
+                Path::new("/user/data"),
+                false,
             )
             .unwrap(),
             None
@@ -101,9 +117,21 @@ mod tests {
                 br#"{"schema_version":2,"layout":"per_user"}"#,
                 Path::new("/app"),
                 Path::new("/app"),
-                Path::new("/user")
+                Path::new("/user"),
+                false,
             )
             .is_err()
+        );
+        assert_eq!(
+            workspace_for_layout(
+                marker,
+                Path::new("/install/RidgeCast"),
+                Path::new("/Browser/Downloads"),
+                Path::new("/user/data"),
+                true,
+            )
+            .unwrap(),
+            Some(PathBuf::from("/user/data/RidgeCast/workspace"))
         );
     }
 }

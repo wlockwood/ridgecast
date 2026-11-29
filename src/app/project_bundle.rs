@@ -29,6 +29,12 @@ enum BundleReply {
         result: Box<Result<Option<ImportedBundle>, String>>,
     },
 }
+impl ProjectBundleState {
+    pub(crate) fn busy(&self) -> bool {
+        self.receiver.is_some()
+    }
+}
+
 impl RidgeCastApp {
     /// Forgets assumptions waiting to be adopted, e.g. when the open is abandoned.
     pub(crate) fn cancel_bundle_adoption(&mut self) {
@@ -38,7 +44,7 @@ impl RidgeCastApp {
     /// canceled picker replies `Ok(None)`. Unsaved changes are checked when the
     /// user chooses to open the extracted project.
     pub(crate) fn request_bundle_import(&mut self, ctx: &eframe::egui::Context) {
-        if self.project_bundle.receiver.is_some() {
+        if self.project_bundle.busy() {
             return;
         }
         let epoch = self.network_document.epoch;
@@ -82,7 +88,7 @@ impl RidgeCastApp {
     /// Captures the document and current assumptions, then writes the archive on
     /// a worker after a save dialog. No-op while another bundle job runs.
     pub(crate) fn export_project_bundle(&mut self, ctx: &eframe::egui::Context) {
-        if self.project_bundle.receiver.is_some() {
+        if self.project_bundle.busy() {
             return;
         }
         self.flush_open_node_edit();

@@ -50,9 +50,11 @@ try {
     }
     $sourceDir = (New-Item -Type Directory (Join-Path $private 'src')).FullName
     $notesDir = (New-Item -Type Directory (Join-Path $private 'docs/development') -Force).FullName
+    $privateDocs = (New-Item -Type Directory (Join-Path $private 'docs/private') -Force).FullName
     Set-Content -LiteralPath (Join-Path $private 'Cargo.toml') '[package]'
     Set-Content -LiteralPath (Join-Path $sourceDir 'main.rs') 'fn main() {}'
     Set-Content -LiteralPath (Join-Path $notesDir 'internal.md') 'Internal development record'
+    Set-Content -LiteralPath (Join-Path $privateDocs 'internal.md') 'Private documentation fixture'
     Git-Checked -C $private add .
     Git-Checked -C $private commit -qm 'Private source'
     $privateTip = Git-Checked -C $private rev-parse HEAD
@@ -74,8 +76,14 @@ try {
     $scan = Join-Path $candidate 'packaging/windows/Test-RidgeCastReleaseSecrets.ps1'
     Assert ((Git-Checked -C $candidate show -s --format=%P HEAD) -ceq $base) 'Wrong public parent.'
     Assert (-not (Test-Path -LiteralPath (Join-Path $candidate 'docs/development'))) 'Internal plans were exported.'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $candidate 'docs/private'))) 'Private documentation was exported.'
     Assert (-not (Test-Path -LiteralPath (Join-Path $candidate 'untracked.txt'))) 'A working tree file was exported.'
     Assert (-not (Test-Path -LiteralPath (Join-Path $candidate 'old-doc.md'))) 'Obsolete public tree content remained at the tip.'
+    $nextCandidate = Join-Path $scratch 'next-candidate'
+    & (Join-Path $privateScripts 'New-RidgeCastPublicSourceSnapshot.ps1') -Destination $nextCandidate -PublicRepository $candidate
+    $next = Git-Checked -C $nextCandidate rev-parse HEAD
+    Assert ((Git-Checked -C $nextCandidate show -s --format=%P $next) -ceq $first) 'Repeated snapshot did not use the public tip as its sole parent.'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $nextCandidate 'docs/private'))) 'Repeated snapshot exported private documentation.'
     Assert ((Git-Checked -C $public rev-parse 'v0.4.0^{commit}') -ceq $base) 'The original release tag moved.'
     & git -C $candidate cat-file -e "$privateTip^{commit}" 2>$null
     Assert ($LASTEXITCODE -ne 0) 'The private commit object entered the candidate checkout.'

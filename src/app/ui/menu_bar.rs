@@ -1,6 +1,6 @@
 //! Top-level menus and their lightweight dialogs.
 
-use super::window_layout;
+use super::{menu_tooltip::FileMenuHelp, window_layout};
 use crate::app::bulk_parse::columns::ColumnMapping;
 use crate::app::bulk_parse::{BulkAddMode, BulkParseSource, OFF_THREAD_DROP_BYTES};
 use crate::app::ui::bulk_tags::{self, ALL_TAGS, Delimiter, TagContext, TagGroup};
@@ -11,6 +11,10 @@ use crate::app::{
 use eframe::egui;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
+
+const IMPORT_REQUIRES_LOCAL: &str = "This import adds sites to a local network. Open a local network, or use Export Local Copy and open the exported file.";
+const BUNDLE_BUSY: &str =
+    "Wait for the current bundle operation, or choose Cancel in the Project Bundle window.";
 
 pub(crate) struct BulkSubmit {
     epoch: u64,
@@ -140,6 +144,37 @@ fn status_readout(ui: &mut egui::Ui, text: &str) -> egui::Response {
     ui.put(rect, egui::Label::new(text).truncate())
 }
 
+fn recent_network_label(
+    entry: &crate::config::RecentNetwork,
+    entries: &[crate::config::RecentNetwork],
+) -> String {
+    let path = entry.path();
+    let filename = || {
+        path.file_name().map_or_else(
+            || path.display().to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        )
+    };
+    let Some(online) = entry.online() else {
+        return filename();
+    };
+    let mut label = format!("{} · {}", online.title, online.role.label());
+    let mut same_titles = entries
+        .iter()
+        .filter(|other| other.path() != path)
+        .filter_map(crate::config::RecentNetwork::online)
+        .filter(|other| other.title == online.title);
+    if same_titles.clone().next().is_some() {
+        label.push_str(" · ");
+        label.push_str(&online.host);
+    }
+    if same_titles.any(|other| other.host == online.host && other.role == online.role) {
+        label.push_str(" · ");
+        label.push_str(&filename());
+    }
+    label
+}
+
 /// Whether a tag survives the picker's filter box. Tag names and aliases are
 /// already lowercase, so only the prose fields need folding.
 fn tag_matches_filter(tag: &bulk_tags::BulkTag, filter: &str) -> bool {
@@ -204,6 +239,7 @@ impl RidgeCastApp {
         command: crate::app::menu_commands::MenuCommand,
         label: &str,
         hover: &str,
+        file_help: Option<&mut FileMenuHelp>,
     ) {
         use crate::app::menu_commands::MenuCommand;
         let blocker = match command {
@@ -228,18 +264,25 @@ impl RidgeCastApp {
             MenuCommand::Save | MenuCommand::SaveAs if self.document_save.is_saving() => {
                 Some("Wait for the current save to finish.")
             }
+            MenuCommand::New if self.online_networks.blocks_transition() => Some(
+                "Wait for the current online operation to finish before starting a new network.",
+            ),
             _ => None,
         };
         let shortcut = ui.ctx().format_shortcut(&command.shortcut());
-        if ui
-            .add_enabled(
-                blocker.is_none(),
-                egui::Button::new(label).shortcut_text(shortcut),
-            )
-            .on_hover_text(hover)
-            .on_disabled_hover_text(blocker.unwrap_or(hover))
-            .clicked()
-        {
+        let response = ui.add_enabled(
+            blocker.is_none(),
+            egui::Button::new(label).shortcut_text(shortcut),
+        );
+        let clicked = if let Some(help) = file_help {
+            help.item(response, hover, blocker)
+        } else {
+            response
+                .on_hover_text(hover)
+                .on_disabled_hover_text(blocker.unwrap_or(hover))
+                .clicked()
+        };
+        if clicked {
             self.run_menu_command(ui.ctx(), command);
             ui.close();
         }
@@ -253,68 +296,61 @@ impl RidgeCastApp {
         command: crate::app::file_commands::FileCommand,
         label: &str,
         hover: &str,
+        file_help: Option<&mut FileMenuHelp>,
     ) {
         let has_data = !matches!(command, crate::app::file_commands::FileCommand::ExportLinks)
             || self.mesh.links().next().is_some();
-        let available = !(self.is_online_network() && command.imports_into_network());
-        if ui
-            .add_enabled(
-                available && !self.menu_files.is_busy() && has_data,
-                egui::Button::new(label),
+        let blocked = if self.is_online_network() && command.imports_into_network() {
+            Some(IMPORT_REQUIRES_LOCAL)
+        } else if self.menu_files.is_busy() {
+            Some("Finish the current file operation or close its file picker, then try again.")
+        } else if !has_data {
+            Some(
+                "Calculate network links and wait for at least one link to appear before exporting.",
             )
-            .on_hover_text(hover)
-            .on_disabled_hover_text(if !available {
-                "Imports that can change the project catalog are available in local networks."
-            } else if !has_data {
-                "Calculate network links first."
-            } else {
-                "Finish or cancel the current file operation first."
-            })
-            .clicked()
-        {
+        } else {
+            None
+        };
+        let response = ui.add_enabled(blocked.is_none(), egui::Button::new(label));
+        let clicked = if let Some(help) = file_help {
+            help.item(response, hover, blocked)
+        } else {
+            response
+                .on_hover_text(hover)
+                .on_disabled_hover_text(blocked.unwrap_or_default())
+                .clicked()
+        };
+        if clicked {
             self.request_menu_file(ui.ctx(), command);
             ui.close();
         }
     }
 
-    fn show_file_export_menu(&mut self, ui: &mut egui::Ui) {
+    fn show_file_export_menu(&mut self, ui: &mut egui::Ui, help: &mut FileMenuHelp) {
         use crate::app::file_commands::FileCommand;
 
-        if ui
-            .button("Interactive Map (HTML)…")
-            .on_hover_text("Share sites, links, and calculated radio coverage as one interactive HTML file that opens in a web browser. Reopen here to check a running export.")
-            .clicked()
+        if help.button(ui, "Interactive Map (HTML)…",
+            "Share sites, links, and calculated radio coverage as one interactive HTML file that opens in a web browser. Reopen here to check a running export.", None)
         {
             self.web_map_export.open = true;
             ui.close();
         }
-        self.menu_file_button(
-            ui,
-            FileCommand::ExportLinks,
-            "Links to CSV…",
-            "Save calculated links in a file you can open in a spreadsheet. Each direction gets its own row.",
-        );
-        if ui
-            .add_enabled(self.mesh.node_count() > 0, egui::Button::new("geojson.io Link…"))
-            .on_hover_text("Create a link that contains the sites and any calculated links or coverage you choose. Anyone with the URL can open the map.")
-            .on_disabled_hover_text("Add a node to create a geojson.io map link.")
-            .clicked()
+        self.menu_file_button(ui, FileCommand::ExportLinks, "Links to CSV…", "Save calculated links in a file you can open in a spreadsheet. Each direction gets its own row.", Some(help));
+        if help.button(ui, "geojson.io Link…",
+            "Create a link that contains the sites and any calculated links or coverage you choose. Anyone with the URL can open the map.",
+            (self.mesh.node_count() == 0).then_some("Add at least one node to create a geojson.io map link."))
         {
             self.open_geojson_link_export();
             ui.close();
         }
-        if ui
-            .button("GIS Data (KML, GeoJSON, GeoTIFF)…")
-            .on_hover_text("Save sites, links, and completed coverage for use in GIS tools. Choose the formats and whether to include custom reference layers.")
-            .clicked()
+        if help.button(ui, "GIS Data (KML, GeoJSON, GeoTIFF)…",
+            "Save sites, links, and completed coverage for use in GIS tools. Choose the formats and whether to include custom reference layers.", None)
         {
             self.show_gis_export_dialog = true;
             ui.close();
         }
-        if ui
-            .button("Project Bundle…")
-            .on_hover_text("Package the network, custom map layers, and calculation settings for another RidgeCast installation. That computer may need to download terrain and other cached data again.")
-            .clicked()
+        if help.button(ui, "Project Bundle…",
+            "Package the network, custom map layers, and calculation settings. Recipients can open the bundle from File in Advanced mode.", self.project_bundle.busy().then_some(BUNDLE_BUSY))
         {
             self.export_project_bundle(ui.ctx());
             ui.close();
@@ -323,7 +359,7 @@ impl RidgeCastApp {
         let packet_visible = self.active_coverage_overlay()
             == crate::app::coverage_workspace::ActiveCoverageOverlay::PacketDelivery;
         let image_unavailable = if crate::app::coverage_export::is_running() {
-            Some("A coverage image export is running.")
+            Some("Wait for the current coverage image export to finish.")
         } else if !packet_visible && self.exportable_coverage().is_empty() {
             Some("Calculate coverage and wait for the full result before exporting an RF image.")
         } else if self.visible_bounds.is_none() {
@@ -331,21 +367,22 @@ impl RidgeCastApp {
         } else {
             None
         };
-        if ui
-            .add_enabled(image_unavailable.is_none(), egui::Button::new("Coverage Image…"))
-            .on_hover_text("Save the current map view with completed RF coverage or a Height Study impact map. If Packet Delivery is showing, use Show RF coverage in the export dialog before saving.")
-            .on_disabled_hover_text(image_unavailable.unwrap_or_default())
-            .clicked()
+        if help.button(ui, "Coverage Image…",
+            "Save the current map view with completed RF coverage or a Height Study impact map. If Packet Delivery is showing, use Show RF coverage in the export dialog before saving.", image_unavailable)
         {
             crate::app::coverage_export::open_dialog();
             ui.close();
         }
-
-        ui.menu_button("Analysis Results", |ui| self.show_analysis_export_menu(ui))
-            .response
-            .on_hover_text(
-                "Open the tools that calculate and export reports, scans, and analysis results.",
-            );
+        let analysis = ui.menu_button("Analysis Results", |ui| {
+            self.show_analysis_export_menu(ui);
+            help.include(ui);
+        });
+        help.item(
+            analysis.response,
+            "Open the tools that calculate and export reports, scans, and analysis results.",
+            None,
+        );
+        help.include(ui);
     }
 
     fn show_analysis_export_menu(&mut self, ui: &mut egui::Ui) {
@@ -2224,8 +2261,10 @@ impl RidgeCastApp {
                     }
                 }
 
-                ui.separator();
-                self.show_document_save_status(ui);
+                if !self.is_online_network() {
+                    ui.separator();
+                    self.show_document_save_status(ui);
+                }
 
                 if advanced && self.amateur.is_loading_viewport() {
                     ui.separator();
@@ -2393,6 +2432,10 @@ impl RidgeCastApp {
                     }
                 });
             });
+            if self.is_online_network() {
+                ui.separator();
+                ui.horizontal_wrapped(|ui| self.show_document_save_status(ui));
+            }
         });
             },
         );
@@ -2440,51 +2483,68 @@ impl RidgeCastApp {
                 // --- Top Menu Bar ---
                 egui::Panel::top("top_panel").show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
-                ui.menu_button("File", |ui| {
+                let mut help = FileMenuHelp::default();
+                let file_menu = ui.menu_button("File", |ui| {
                     use crate::app::menu_commands::MenuCommand as Command;
                     use crate::app::file_commands::FileCommand as File;
-                    self.menu_command_button(ui, Command::New, "New Network", "Create an empty network after handling unsaved work.");
-                    self.menu_command_button(ui, Command::Open, "Open Network…", "Open a local network or a private online admin file after handling unsaved work.");
-                    self.show_online_file_menu(ui);
+                    self.menu_command_button(ui, Command::New, "New Network", "Create an empty local network after handling unsaved work.", Some(&mut help));
+                    self.menu_command_button(ui, Command::Open, "Open Network…", "Open a local network, a private admin file, or an online working file after handling unsaved work.", Some(&mut help));
                     if advanced
-                        && ui.button("Open Project Bundle…").on_hover_text("Extract a portable project into a chosen destination, review its model assumptions, and open its network.").clicked()
+                        && help.button(ui, "Open Project Bundle…", "Extract a portable project, review its model assumptions, and open its network.", self.project_bundle.busy().then_some(BUNDLE_BUSY))
                     {
                         self.request_bundle_import(ui.ctx()); ui.close();
                     }
-                    if ui.add_enabled(self.document_save.has_recovery_entries(), egui::Button::new("Recover Unsaved Work…")).on_hover_text("Review retained recovery snapshots and retry failed discards.").on_disabled_hover_text("No recovery snapshots are available.").clicked() {
+                    if help.button(ui, "Recover Unsaved Work…", "Review retained recovery drafts and retry failed discards.",
+                        (!self.document_save.has_recovery_entries()).then_some("No recovery drafts are available. This becomes available when RidgeCast finds unsaved work from an interrupted session.")) {
                         self.document_save.show_recovery = true; ui.close();
                     }
                     ui.separator();
                     if self.is_online_network() {
-                        self.menu_command_button(ui, Command::Save, "Save Online", "Send changed nodes and any publisher-approved settings to the host. RidgeCast keeps your draft if the save conflicts or access ends.");
-                        self.menu_command_button(ui, Command::SaveAs, "Save Local Copy…", "Write a separate editable file without changing the shared network or switching documents.");
+                        self.menu_command_button(ui, Command::Save, "Save Working File", "Write this network and its pending edits to its existing file on this computer. Completed shared edits sync automatically when connected.", Some(&mut help));
+                        self.menu_command_button(ui, Command::SaveAs, "Export Local Copy…", "Export a separate project without connection credentials. The online working file stays open.", Some(&mut help));
                     } else {
-                        self.menu_command_button(ui, Command::Save, "Save", "Save the current network; choose a file for an unsaved document.");
-                        self.menu_command_button(ui, Command::SaveAs, "Save As…", "Save the current network to a chosen file.");
+                        self.menu_command_button(ui, Command::Save, "Save", "Save the current network. Choose a file for an unsaved document.", Some(&mut help));
+                        self.menu_command_button(ui, Command::SaveAs, "Save As…", "Save the current network to a chosen file.", Some(&mut help));
                     }
                     ui.separator();
-                    ui.menu_button("Recent Networks", |ui| {
+                    let recent = ui.menu_button("Recent Networks", |ui| {
                         if self.recent_networks.is_empty() {
-                            ui.add_enabled(false, egui::Button::new("No Recent Networks")).on_hover_text("Networks you open or explicitly save appear here.").on_disabled_hover_text("No network has been opened or explicitly saved yet.");
+                            help.button(ui, "No Recent Networks", "", Some("Open or explicitly save a network file to add it to this list."));
                         } else {
                             let mut chosen = None;
-                            for path in self.recent_networks.clone() {
-                                let label = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
-                                if ui.button(label).on_hover_text(path.display().to_string()).clicked() { chosen = Some(path); ui.close(); }
+                            for recent in &self.recent_networks {
+                                let label = recent_network_label(recent, &self.recent_networks);
+                                let path = recent.path();
+                                let is_admin = crate::network_file::is_online_admin_path(path);
+                                let busy = if is_admin { self.online_networks.is_busy() } else { self.online_networks.blocks_transition() };
+                                if help.button(ui, &label, &path.display().to_string(), busy.then_some("Wait for the current online operation to finish before opening this network.")) {
+                                    chosen = Some(path.to_path_buf());
+                                    ui.close();
+                                }
                             }
                             if let Some(path) = chosen { self.request_open_network(ui.ctx(), Some(path)); }
                         }
-                    }).response.on_hover_text("Open a recently used network after handling unsaved work.");
+                        help.include(ui);
+                    });
+                    help.item(recent.response, "Open a recently used network after handling unsaved work.", None);
                     ui.separator();
-                    ui.menu_button("Import", |ui| {
-                        self.menu_file_button(ui, File::MergeNetwork, "Merge Network…", "Add nodes and their radio systems from another network. If a node name already exists here, keep the existing node.");
+                    ui.weak("Online networks");
+                    self.show_online_file_menu(ui, &mut help);
+                    ui.separator();
+                    let import = ui.menu_button("Import", |ui| {
+                        self.menu_file_button(ui, File::MergeNetwork, "Merge Network…", "Add nodes and their radio systems from another network. If a node name already exists here, keep the existing node.", Some(&mut help));
                         if advanced {
                             let importing = self.importing_nodes.load(std::sync::atomic::Ordering::Relaxed);
-                            if ui.add_enabled(!importing && !self.is_online_network(), egui::Button::new("Nodes from Online Sources…")).on_hover_text("Configure sources and import their nodes into this network.").on_disabled_hover_text(if self.is_online_network() { "Start this import from a local network." } else { "Wait for the current node-source import to finish." }).clicked() { self.show_node_sources_window = true; ui.close(); }
+                            let blocked = self.is_online_network().then_some(IMPORT_REQUIRES_LOCAL)
+                                .or(importing.then_some("Wait for the source import to finish, or cancel it in the import window."));
+                            if help.button(ui, "Nodes from Online Sources…", "Configure sources and import nodes from a fresh download or cached data.", blocked) {
+                                self.show_node_sources_window = true;
+                                ui.close();
+                            }
                         }
                         ui.separator();
-                        self.menu_file_button(ui, File::RadioMobileUnits, "Radio Mobile Units (CSV)…", "Import Radio Mobile unit locations and radio parameters into this network.");
-                        self.menu_file_button(ui, File::RadioMobileCoverage, "Legacy Site List…", "Import node locations from comma-separated name, latitude, longitude rows.");
+                        self.menu_file_button(ui, File::RadioMobileUnits, "Radio Mobile Units (CSV)…", "Import Radio Mobile unit locations and radio parameters into this network.", Some(&mut help));
+                        self.menu_file_button(ui, File::RadioMobileCoverage, "Legacy Site List…", "Import node locations from comma-separated name, latitude, longitude rows.", Some(&mut help));
                         ui.separator();
                         self.file_import_group_target
                             .group_ids
@@ -2517,7 +2577,7 @@ impl RidgeCastApp {
                                 count - 2
                             ),
                         };
-                        ui.menu_button(group_summary, |ui| {
+                        let groups = ui.add_enabled_ui(!self.is_online_network(), |ui| ui.menu_button(group_summary, |ui| {
                             let groups = self.mesh.available_groups();
                             if groups.is_empty() {
                                 ui.weak("No existing groups defined yet.");
@@ -2590,36 +2650,75 @@ impl RidgeCastApp {
                             {
                                 self.file_import_group_target.clear();
                             }
-                        })
-                        .response
-                        .on_hover_text("Optionally pre-select group(s) to assign to nodes added by Merge Network, Radio Mobile Units CSV, or Legacy Site List imports (you can also assign groups after import).");
+                            help.include(ui);
+                        }));
+                        help.item(groups.inner.response,
+                            "Choose groups for new nodes from Merge Network, Radio Mobile Units CSV, and Legacy Site List imports.",
+                            self.is_online_network().then_some("Target groups apply to local file imports. Open a local network, or use Export Local Copy and open the exported file."));
                         if advanced {
                             ui.separator();
-                            if ui.button("Vector Overlays (KML, GeoJSON, GPX)…").on_hover_text("Import KML, KMZ, GeoJSON, or GPX reference layers.").clicked() { self.import_vector_layers(ui.ctx(), None); ui.close(); }
-                            self.menu_file_button(ui, File::LegacyTerrain, "Legacy Terrain (.BIL)…", "Copy a legacy BIL terrain file into the terrain cache on a worker. A failed import is reported.");
+                            if help.button(ui, "Vector Overlays (KML, GeoJSON, GPX)…", "Import KML, KMZ, GeoJSON, or GPX reference layers.",
+                                self.vector_import.busy().then_some("Finish the current vector import or close its file picker, then try again.")) {
+                                self.import_vector_layers(ui.ctx(), None);
+                                ui.close();
+                            }
+                            self.menu_file_button(ui, File::LegacyTerrain, "Legacy Terrain (.BIL)…", "Copy a legacy BIL terrain file into the terrain cache on a worker. A failed import is reported.", Some(&mut help));
                         }
-                    }).response.on_hover_text("Add data to the current network.");
-                    ui.menu_button("Export", |ui| self.show_file_export_menu(ui))
-                        .response
-                        .on_hover_text("Share a browser map or export links, coverage, GIS data, a project bundle, and analysis results.");
+                        help.include(ui);
+                    });
+                    help.item(import.response, "Add data to the current network.", None);
+                    let export = ui.menu_button("Export", |ui| self.show_file_export_menu(ui, &mut help));
+                    help.item(export.response, "Save a snapshot as a browser map or export links, coverage, GIS data, a project bundle, and analysis results.", None);
                     ui.separator();
-                    if ui.button("Quit").on_hover_text("Exit after handling unsaved work.").clicked() { self.request_quit(ui.ctx()); ui.close(); }
-                }).response.on_hover_text("Create, open, save, import, export, and close network documents.");
+                    if help.button(ui, "Quit", "Exit after handling unsaved work.", self.online_networks.blocks_transition().then_some("Wait for the current online operation to finish before quitting.")) {
+                        self.request_quit(ui.ctx());
+                        ui.close();
+                    }
+                    help.include(ui);
+                });
+                if !file_menu.response.enabled() {
+                    let reason = if self.updates.installing {
+                        "Wait for RidgeCast to finish installing the update."
+                    } else if self.show_new_network_confirm {
+                        "Choose what to do with unsaved work before using the File menu."
+                    } else if self.network_document.loading {
+                        "Wait for the current network to open before using the File menu."
+                    } else if self.document_save.is_saving() || self.online_networks.is_saving() {
+                        "Wait for the current save to finish before using the File menu."
+                    } else {
+                        "Finish or dismiss the current file dialog before using the File menu."
+                    };
+                    file_menu.response.on_disabled_hover_text(reason);
+                } else if file_menu.inner.is_some() {
+                    help.item(file_menu.response, "Create, open, save, share, import, export, and close network documents.", None);
+                    help.show();
+                } else {
+                    file_menu.response.on_hover_text("Create, open, save, share, import, export, and close network documents.");
+                }
                 ui.menu_button("Edit", |ui| {
                     use crate::app::menu_commands::MenuCommand as Command;
-                    self.menu_command_button(ui, Command::Undo, "Undo", "Undo the most recent network edit.");
-                    self.menu_command_button(ui, Command::Redo, "Redo", "Redo the most recently undone network edit.");
+                    self.menu_command_button(ui, Command::Undo, "Undo", "Undo the most recent network edit.", None);
+                    self.menu_command_button(ui, Command::Redo, "Redo", "Redo the most recently undone network edit.", None);
                     ui.separator();
                     if ui.add_enabled(self.can_edit_shared_nodes(), egui::Button::new("Add Node at Coordinates…")).on_hover_text("Create one node from latitude and longitude.").on_disabled_hover_text(super::windows::VIEW_ONLY_NETWORK).clicked() { self.show_add_node_dialog = true; ui.close(); }
-                    if ui.add_enabled(!self.is_online_network(), egui::Button::new("Bulk Add Nodes by Coordinates…")).on_hover_text("Extract multiple configured nodes from pasted text or tables.").on_disabled_hover_text("Bulk Add can create radio systems and groups. Use a local network for this import.").clicked() { self.show_bulk_add_nodes_dialog = true; ui.close(); }
+                    if self.is_online_network() {
+                        let blocked = self.online_local_import_blocker();
+                        if ui.add_enabled(blocked.is_none(), egui::Button::new("Bulk Add Nodes by Coordinates…"))
+                            .on_hover_text("Preview and add sites that use existing shared radio systems and groups.")
+                            .on_disabled_hover_text(blocked.unwrap_or_default()).clicked()
+                        {
+                            self.request_online_local_import(ui.ctx());
+                            ui.close();
+                        }
+                    } else if ui.button("Bulk Add Nodes by Coordinates…").on_hover_text("Extract multiple configured nodes from pasted text or tables.").clicked() { self.show_bulk_add_nodes_dialog = true; ui.close(); }
                     if ui.add_enabled(self.can_edit_shared_catalog(), egui::Button::new("Radio Systems Manager")).on_hover_text("Manage shared RF profiles used by network nodes.").on_disabled_hover_text(super::windows::PUBLISHER_ONLY_CATALOG).clicked() { self.show_systems_manager = true; ui.close(); }
                     if ui.add_enabled(self.can_edit_shared_catalog(), egui::Button::new("Node Groups Manager…")).on_hover_text("Create, rename, color, filter, batch-toggle, or delete node groups.").on_disabled_hover_text(super::windows::PUBLISHER_ONLY_CATALOG).clicked() { self.show_node_groups_window = true; ui.close(); }
                     ui.separator();
-                    self.menu_command_button(ui, Command::SelectAll, "Select All Non-Hidden Nodes", "Replace the selection with every non-hidden network node across the whole network, including disabled nodes and nodes outside the map view.");
-                    self.menu_command_button(ui, Command::SelectWithinView, "Select Non-Hidden Nodes in Map View", "Replace the selection with non-hidden network nodes inside the viewport, including disabled nodes.");
-                    self.menu_command_button(ui, Command::Delete, "Delete Selected Nodes", "Remove the selected nodes and their links. Multiple nodes require confirmation; the change can be undone.");
+                    self.menu_command_button(ui, Command::SelectAll, "Select All Non-Hidden Nodes", "Replace the selection with every non-hidden network node across the whole network, including disabled nodes and nodes outside the map view.", None);
+                    self.menu_command_button(ui, Command::SelectWithinView, "Select Non-Hidden Nodes in Map View", "Replace the selection with non-hidden network nodes inside the viewport, including disabled nodes.", None);
+                    self.menu_command_button(ui, Command::Delete, "Delete Selected Nodes", "Remove the selected nodes and their links. Multiple nodes require confirmation; the change can be undone.", None);
                     ui.separator();
-                    self.menu_command_button(ui, Command::Search, "Search…", "Open and focus Search for network nodes, locations, and cached FCC records.");
+                    self.menu_command_button(ui, Command::Search, "Search…", "Open and focus Search for network nodes, locations, and cached FCC records.", None);
                     ui.separator();
                     if ui
                         .button("Node Editor Guide")
@@ -3020,8 +3119,7 @@ impl RidgeCastApp {
                         )
                         .changed()
                     {
-                        self.terrain_manager.set_downloads_offline(offline);
-                        self.save_terrain_config();
+                        self.set_work_offline(offline);
                     }
                     if !advanced {
                         let busy = self.is_calculating || self.is_calculating_coverage;
@@ -3090,9 +3188,9 @@ impl RidgeCastApp {
                 }
                 ui.menu_button("Help", |ui| {
                     use crate::app::file_commands::FileCommand as File;
-                    self.menu_file_button(ui, File::UserGuide, "User Guide", "Open the bundled documentation index in your default viewer.");
-                    self.menu_file_button(ui, File::GettingStarted, "Getting Started", "Open the first-network tutorial in your default viewer.");
-                    self.menu_file_button(ui, File::Glossary, "Glossary", "Open definitions of radio and network-planning terms.");
+                    self.menu_file_button(ui, File::UserGuide, "User Guide", "Open the bundled documentation index in your default viewer.", None);
+                    self.menu_file_button(ui, File::GettingStarted, "Getting Started", "Open the first-network tutorial in your default viewer.", None);
+                    self.menu_file_button(ui, File::Glossary, "Glossary", "Open definitions of radio and network-planning terms.", None);
                     if ui
                         .button("Main Viewport Guide")
                         .on_hover_text(
@@ -3736,6 +3834,38 @@ mod tests {
     use crate::app::bulk_parse::columns::TableMapping;
     use crate::app::bulk_parse::{BulkParseManager, BulkParseStatus};
     use crate::app::test_frame::RunTestFrame;
+
+    #[test]
+    fn recent_online_titles_show_the_host_when_ambiguous() {
+        use crate::{app::OnlineAccess, config::RecentNetwork};
+        let west = RecentNetwork::verified(
+            "west.ridgecast-online".into(),
+            "Hilltop",
+            "https://west.example.org",
+            OnlineAccess::Edit,
+        );
+        let east = RecentNetwork::verified(
+            "east.ridgecast-online".into(),
+            "Hilltop",
+            "https://east.example.org",
+            OnlineAccess::Publisher,
+        );
+        let local = RecentNetwork::Path("projects/local.yaml".into());
+        assert_eq!(
+            recent_network_label(&west, std::slice::from_ref(&west)),
+            "Hilltop · Can edit"
+        );
+        let entries = [east.clone(), west.clone(), local.clone()];
+        assert_eq!(
+            recent_network_label(&west, &entries),
+            "Hilltop · Can edit · https://west.example.org"
+        );
+        assert_eq!(
+            recent_network_label(&east, &entries),
+            "Hilltop · Publisher · https://east.example.org"
+        );
+        assert_eq!(recent_network_label(&local, &entries), "local.yaml");
+    }
 
     #[test]
     fn calculation_meters_keep_their_positions_when_readouts_change() {

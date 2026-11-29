@@ -1833,6 +1833,11 @@ impl RidgeCastApp {
         self.trigger_recalculation(ctx, None);
         self.trigger_coverage_for_selection(ctx, false);
     }
+    pub(crate) fn set_work_offline(&mut self, offline: bool) {
+        self.terrain_manager.set_downloads_offline(offline);
+        self.save_terrain_config();
+    }
+
     pub(crate) fn save_terrain_config(&mut self) {
         self.invalidate_link_profile_sources();
         let config = self.terrain_manager.config();
@@ -2342,7 +2347,11 @@ impl RidgeCastApp {
         };
         let request = self.network_document.begin_load();
         let cancel = self.network_document.load_cancel.clone();
-        let recent = self.recent_networks.clone();
+        let recent: Vec<_> = self
+            .recent_networks
+            .iter()
+            .map(|entry| entry.path().to_path_buf())
+            .collect();
         std::thread::spawn(move || {
             let started_at = std::time::Instant::now();
             let legacy = [
@@ -3019,13 +3028,25 @@ impl RidgeCastApp {
     }
 
     pub(crate) fn add_recent_network<P: AsRef<std::path::Path>>(&mut self, path: P) {
-        let path = path.as_ref().to_path_buf();
-        self.recent_networks.retain(|p| p != &path);
-        self.recent_networks.insert(0, path);
-        // Most-recent-first list, capped at 15 entries.
-        if self.recent_networks.len() > 15 {
-            self.recent_networks.truncate(15);
+        let path = path.as_ref();
+        let recent = self
+            .recent_networks
+            .iter()
+            .find(|entry| entry.path() == path)
+            .cloned()
+            .unwrap_or_else(|| crate::config::RecentNetwork::Path(path.to_path_buf()));
+        self.record_recent_network(recent);
+    }
+
+    pub(crate) fn record_recent_network(&mut self, recent: crate::config::RecentNetwork) {
+        if self.recent_networks.first() == Some(&recent) {
+            return;
         }
+        self.recent_networks
+            .retain(|entry| entry.path() != recent.path());
+        self.recent_networks.insert(0, recent);
+        // Most-recent-first list, capped at 15 entries.
+        self.recent_networks.truncate(15);
         self.save_recent_networks();
     }
 
@@ -4295,7 +4316,6 @@ impl RidgeCastApp {
     /// that carry snapshots (a bulk delete, an import) are large enough that an
     /// unbounded stack is a real memory cost in a long session.
     pub(crate) fn push_command(&mut self, cmd: NetworkCommand) {
-        self.online_networks.note_command();
         self.invalidate_node_health();
         self.network_document.changed();
         self.undo_stack.push(cmd);

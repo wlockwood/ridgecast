@@ -18,6 +18,9 @@ use zeroize::Zeroizing;
 mod owner_file;
 pub(crate) use owner_file::OwnerFile;
 
+mod working_file;
+pub(crate) use working_file::{RecoveryContext, WorkingConnection, WorkingFile};
+
 const NETWORKS_PATH: &str = "/v1/networks";
 const ADMIN_TOKEN_PREFIX: &str = "rcadm_";
 const MAX_REQUEST_BYTES: u64 = 1536 * 1024;
@@ -44,6 +47,7 @@ pub(crate) enum OnlineError {
     CreateConflict,
     NetworkUnpublished,
     HostUpdateRequired,
+    PublisherCredential(&'static str),
     Denied,
     ReadOnly,
     Conflict,
@@ -75,26 +79,27 @@ impl fmt::Display for OnlineError {
             Self::InvalidHost => "Enter a valid HTTPS host without a path or credentials.",
             Self::InvalidInput => "The shared network request contains unsupported data.",
             Self::InvalidResponse => "The shared network host returned an invalid response.",
-            Self::InvalidOwnerFile => "This file is not a valid RidgeCast online network admin file.",
-            Self::OwnerFileUnavailable => "RidgeCast could not read or write the online network admin file. Check that the file and folder are available.",
+            Self::InvalidOwnerFile => "This file does not contain a valid RidgeCast online network.",
+            Self::OwnerFileUnavailable => "RidgeCast could not read or write the online network file. Check that the file and folder are available.",
             Self::OwnerFileExists => "A file already exists at the selected location. Choose a new name or open the existing file.",
-            Self::OwnerFileChanged => "The online network admin file changed. Open the file again before continuing.",
+            Self::OwnerFileChanged => "The online network file changed. Open the file again before continuing.",
             Self::CreateConflict => "The host has different creation details for this network ID. Open the matching admin file or start a new online network.",
             Self::NetworkUnpublished => "This network was unpublished. Its admin file cannot recreate it.",
             Self::HostUpdateRequired => "This host does not support creating online networks from RidgeCast. Ask the host operator to update the RidgeCast Worker.",
+            Self::PublisherCredential(message) => message,
             Self::Denied => "The shared network credential is invalid, expired, or revoked.",
             Self::ReadOnly => "This credential does not allow the requested change.",
             Self::Conflict => "The shared network changed. Refresh before trying again.",
-            Self::StaleEpoch => "The host was restored or its write credentials changed. Save a local copy of your edits, then refresh to reconnect.",
-            Self::MetadataConflict => "The shared frequency, groups, or radio systems changed on the host. Save a local copy of your edits, then refresh to review the current settings.",
-            Self::NodeConflict => "One or more sites you changed were edited or removed on the host. Save a local copy of your edits, then refresh to review the current sites.",
-            Self::NodeIdConflict => "The host already used an ID for a site you added. Save a local copy of your edits, then refresh and add the site again.",
-            Self::InvalidReference => "A site, group, or radio system referenced by these changes is no longer available. Save a local copy, then refresh to review the shared network.",
-            Self::RequestConflict => "The host has a different record for this save. Save a local copy, then refresh to check what reached the host.",
+            Self::StaleEpoch => "The host’s network version changed. Open Review Sync Conflict to compare your draft with the current host data.",
+            Self::MetadataConflict => "The shared frequency, groups, or radio systems changed on the host. Open Review Sync Conflict to compare shared settings.",
+            Self::NodeConflict => "One or more sites you changed were edited or removed on the host. Open Review Sync Conflict to compare the affected sites.",
+            Self::NodeIdConflict => "The host already used an ID for a site you added. Open Review Sync Conflict to review that site.",
+            Self::InvalidReference => "A site, group, or radio system referenced by these changes is no longer available. Open Review Sync Conflict to compare the current data.",
+            Self::RequestConflict => "The host has a different record for this upload. Open Review Sync Conflict to check what reached the host.",
             Self::HostBlocked => "The server blocked RidgeCast before the shared network could reply. Contact the host operator if this continues.",
             Self::InvalidProfile(message) => return f.write_str(message),
             Self::ConflictingNodes(message) => return f.write_str(message),
-            Self::ExpiredRequest => "The save confirmation window expired. Refresh to check what reached the host before saving again.",
+            Self::ExpiredRequest => "The upload confirmation window expired. Open Review Sync Conflict to check what reached the host.",
             Self::TooLarge => "The shared network request exceeds the size limit.",
             Self::ResponseTooLarge => "The shared network response exceeds the size limit.",
             Self::RateLimited => "The shared network host is limiting requests. Try again later.",
@@ -300,6 +305,14 @@ impl fmt::Debug for OnlineClient {
 }
 
 impl OnlineClient {
+    #[cfg(test)]
+    pub(crate) fn on_test_loopback(mut self, address: std::net::SocketAddr) -> Self {
+        assert!(address.ip().is_loopback());
+        self.origin = Url::parse(&format!("http://{address}")).unwrap();
+        self.http = http_client_builder().build().unwrap();
+        self
+    }
+
     pub(crate) fn for_link(link: &ShareLink) -> Result<Self, OnlineError> {
         Self::new(
             link.origin.clone(),
@@ -407,6 +420,36 @@ impl OnlineClient {
         }
         snapshot.sort_records();
         Ok(snapshot)
+    }
+
+    /// Older hosts lack this endpoint. Manual refresh still uses the snapshot.
+    pub(crate) fn version(&self, id: &str) -> Result<Option<NetworkVersion>, OnlineError> {
+        let (response, deadline) =
+            self.send(Method::GET, self.network_url(id, Some("/version"))?, None)?;
+        if matches!(
+            response.status(),
+            StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED
+        ) {
+            return Ok(None);
+        }
+        let mut version: NetworkVersion = decode_response(response, deadline)?;
+        if !valid_epoch(&version.epoch)
+            || !valid_revision(version.metadata_revision)
+            || version.revisions.len() > MAX_NODES
+        {
+            return Err(OnlineError::InvalidResponse);
+        }
+        revisions_by_id(&version.revisions)?;
+        version.revisions.sort_unstable_by_key(|row| row.id);
+        Ok(Some(version))
+    }
+
+    /// A receipt is scoped to the credential presented when its save was sent.
+    pub(crate) fn receipt_scope(&self) -> [u8; 32] {
+        let digest = ring::digest::digest(&ring::digest::SHA256, self.authorization.as_bytes());
+        let mut scope = [0; 32];
+        scope.copy_from_slice(digest.as_ref());
+        scope
     }
 
     pub(crate) fn list_networks(&self) -> Result<Vec<NetworkSummary>, OnlineError> {
@@ -546,7 +589,15 @@ impl OnlineClient {
         url: Url,
         body: Option<Vec<u8>>,
     ) -> Result<(Response, Instant), OnlineError> {
-        if !valid_https(&url) || url.origin() != self.origin.origin() || url.fragment().is_some() {
+        #[cfg(test)]
+        let test_loopback =
+            self.origin.scheme() == "http" && self.origin.host_str() == Some("127.0.0.1");
+        #[cfg(not(test))]
+        let test_loopback = false;
+        if (!valid_https(&url) && !test_loopback)
+            || url.origin() != self.origin.origin()
+            || url.fragment().is_some()
+        {
             return Err(OnlineError::InvalidInput);
         }
         if let Some(network) = self.authority.network() {
@@ -567,8 +618,9 @@ impl OnlineClient {
         if let Some(body) = body {
             request = request.header(CONTENT_TYPE, "application/json").body(body);
         }
-        if crate::engine::download_tracker::control_state()
-            == crate::engine::download_tracker::DownloadControlState::Offline
+        if !test_loopback
+            && crate::engine::download_tracker::control_state()
+                == crate::engine::download_tracker::DownloadControlState::Offline
         {
             return Err(OnlineError::Offline);
         }
@@ -732,6 +784,15 @@ pub(crate) enum Access {
 }
 
 impl Access {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::View => "Can view",
+            Self::Edit => "Can edit",
+            Self::Admin => "Administrator",
+            Self::Publisher => "Publisher",
+        }
+    }
+
     fn is_guest(self) -> bool {
         matches!(self, Self::View | Self::Edit)
     }
@@ -1235,7 +1296,7 @@ impl SharedData {
         Ok(data)
     }
 
-    fn project(state: &MeshState) -> Result<Self, OnlineError> {
+    pub(crate) fn project(state: &MeshState) -> Result<Self, OnlineError> {
         if state.nodes.len() > MAX_NODES {
             return Err(profile_error(
                 "Shared network",
@@ -1415,14 +1476,14 @@ fn system_label(system: &SystemProfile) -> String {
     )
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RowRevision {
     pub(crate) id: NodeId,
     pub(crate) revision: u64,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Snapshot {
     pub(crate) id: String,
@@ -1437,13 +1498,34 @@ pub(crate) struct Snapshot {
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub(crate) struct NetworkVersion {
+    epoch: String,
+    metadata_revision: u64,
+    revisions: Vec<RowRevision>,
+}
+
+impl NetworkVersion {
+    pub(crate) fn differs_from_snapshot(&self, snapshot: &Snapshot) -> bool {
+        self.epoch != snapshot.epoch
+            || self.metadata_revision != snapshot.metadata_revision
+            || rows_differ(&self.revisions, &snapshot.revisions)
+    }
+}
+
+fn rows_differ(left: &[RowRevision], right: &[RowRevision]) -> bool {
+    left != right && revisions_by_id(left).ok() != revisions_by_id(right).ok()
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct SaveReply {
     pub(crate) rows: Vec<RowRevision>,
     pub(crate) metadata_revision: u64,
     pub(crate) next_node_id: NodeId,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct SaveRequest {
     pub(crate) epoch: String,
     pub(crate) request_id: String,
@@ -1535,16 +1617,16 @@ impl PreparedSave {
     }
 }
 
-#[derive(Clone, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum NodeChange {
     Create {
-        #[serde(serialize_with = "encode_node")]
+        #[serde(serialize_with = "encode_node", deserialize_with = "decode_boxed_node")]
         node: Box<NodeProfile>,
     },
     Update {
         revision: u64,
-        #[serde(serialize_with = "encode_node")]
+        #[serde(serialize_with = "encode_node", deserialize_with = "decode_boxed_node")]
         node: Box<NodeProfile>,
     },
     Delete {
@@ -1553,11 +1635,20 @@ pub(crate) enum NodeChange {
     },
 }
 
-#[derive(Clone, Serialize)]
+fn decode_boxed_node<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Box<NodeProfile>, D::Error> {
+    decode_node(deserializer).map(Box::new)
+}
+
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct MetadataChange {
     pub(crate) revision: u64,
     pub(crate) frequency_mhz: f64,
+    #[serde(deserialize_with = "unique_catalog")]
     pub(crate) systems: HashMap<String, SystemProfile>,
+    #[serde(deserialize_with = "unique_catalog")]
     pub(crate) groups: HashMap<String, NodeGroup>,
 }
 
@@ -1570,6 +1661,12 @@ fn revisions_by_id(revisions: &[RowRevision]) -> Result<BTreeMap<NodeId, u64>, O
 }
 
 impl Snapshot {
+    pub(crate) fn differs_from(&self, other: &Self) -> bool {
+        self.epoch != other.epoch
+            || self.metadata_revision != other.metadata_revision
+            || rows_differ(&self.revisions, &other.revisions)
+    }
+
     fn sort_records(&mut self) {
         self.data.normalize_records();
         self.revisions.sort_unstable_by_key(|row| row.id);
@@ -1785,6 +1882,46 @@ mod tests {
 
     const ID: &str = "b26a49db-2f78-46f1-af92-822b530a421b";
     const TOKEN: &str = "bd08d6c3d6d9c75c3e0015d59a97b0cc10c071ef25dafbb3d07aee3285c2c10a";
+
+    #[test]
+    fn host_version_detects_deleted_and_added_sites_and_ignores_row_order() {
+        let mut baseline = Snapshot {
+            id: ID.into(),
+            title: "Tower sites".into(),
+            access: Access::Edit,
+            epoch: "cc".repeat(32),
+            metadata_revision: 3,
+            next_node_id: 4,
+            data: SharedData {
+                frequency_mhz: 915.0,
+                systems: Default::default(),
+                groups: Default::default(),
+                nodes: vec![],
+            },
+            revisions: vec![
+                RowRevision { id: 1, revision: 5 },
+                RowRevision { id: 2, revision: 8 },
+            ],
+        };
+        let mut host = NetworkVersion {
+            epoch: baseline.epoch.clone(),
+            metadata_revision: baseline.metadata_revision,
+            revisions: baseline.revisions.clone(),
+        };
+        host.revisions.reverse();
+        assert!(!host.differs_from_snapshot(&baseline));
+        host.revisions.pop();
+        assert!(host.differs_from_snapshot(&baseline));
+        host.revisions.push(RowRevision { id: 3, revision: 5 });
+        assert!(host.differs_from_snapshot(&baseline));
+        baseline.revisions[0].id = 3;
+        assert!(!host.differs_from_snapshot(&baseline));
+        host.metadata_revision += 1;
+        assert!(host.differs_from_snapshot(&baseline));
+        host.metadata_revision = baseline.metadata_revision;
+        host.epoch = "aa".repeat(32);
+        assert!(host.differs_from_snapshot(&baseline));
+    }
 
     #[test]
     fn links_require_canonical_https_and_keep_capabilities_out_of_debug() {

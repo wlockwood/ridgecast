@@ -377,6 +377,8 @@ pub struct InterfacePreferences {
     pub mode: InterfaceMode,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub geojson_short_link_origin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub online_publisher_origin: Option<String>,
     #[serde(
         default,
         deserialize_with = "deserialize_surface_overrides",
@@ -752,28 +754,73 @@ pub(crate) fn save_map_settings(settings: MapSettings) -> io::Result<()> {
     write_map_settings_to(&app_config_path(MAP_CONFIG_FILE), settings)
 }
 
-fn read_recent_networks_from(path: &Path) -> io::Result<Option<Vec<PathBuf>>> {
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(untagged)]
+pub(crate) enum RecentNetwork {
+    Path(PathBuf),
+    Online(RecentOnlineNetwork),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub(crate) struct RecentOnlineNetwork {
+    path: PathBuf,
+    pub(crate) title: String,
+    pub(crate) host: String,
+    pub(crate) role: crate::app::OnlineAccess,
+}
+
+impl RecentNetwork {
+    pub(crate) fn path(&self) -> &Path {
+        match self {
+            Self::Path(path) => path,
+            Self::Online(online) => &online.path,
+        }
+    }
+
+    pub(crate) fn online(&self) -> Option<&RecentOnlineNetwork> {
+        match self {
+            Self::Path(_) => None,
+            Self::Online(online) => Some(online),
+        }
+    }
+
+    pub(crate) fn verified(
+        path: PathBuf,
+        title: &str,
+        host: &str,
+        role: crate::app::OnlineAccess,
+    ) -> Self {
+        Self::Online(RecentOnlineNetwork {
+            path,
+            title: title.to_owned(),
+            host: host.to_owned(),
+            role,
+        })
+    }
+}
+
+fn read_recent_networks_from(path: &Path) -> io::Result<Option<Vec<RecentNetwork>>> {
     let content = match std::fs::read_to_string(path) {
         Ok(content) => content,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(err) => return Err(err),
     };
-    serde_json::from_str::<Vec<PathBuf>>(&content)
+    serde_json::from_str(&content)
         .map(Some)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
 }
 
-fn write_recent_networks_to(path: &Path, recent: &[PathBuf]) -> io::Result<()> {
+fn write_recent_networks_to(path: &Path, recent: &[RecentNetwork]) -> io::Result<()> {
     let content = serde_json::to_string_pretty(recent)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
     write_settings_atomically(path, content.as_bytes())
 }
 
-pub(crate) fn load_recent_networks() -> io::Result<Option<Vec<PathBuf>>> {
+pub(crate) fn load_recent_networks() -> io::Result<Option<Vec<RecentNetwork>>> {
     read_recent_networks_from(&app_config_path(RECENT_NETWORKS_CONFIG_FILE))
 }
 
-pub(crate) fn save_recent_networks(recent: &[PathBuf]) -> io::Result<()> {
+pub(crate) fn save_recent_networks(recent: &[RecentNetwork]) -> io::Result<()> {
     write_recent_networks_to(&app_config_path(RECENT_NETWORKS_CONFIG_FILE), recent)
 }
 
@@ -954,7 +1001,7 @@ pub(crate) fn save_propagation_settings(
 #[cfg(test)]
 mod tests {
     use super::{
-        CacheLayout, MapSettings, SiteFinderSettings, read_best_unit_palette_from,
+        CacheLayout, MapSettings, RecentNetwork, SiteFinderSettings, read_best_unit_palette_from,
         read_cache_budgets_from, read_cache_directory_from, read_map_settings_from,
         read_propagation_settings_from, read_recent_networks_from, read_site_finder_settings_from,
         write_best_unit_palette_to, write_cache_budgets_to, write_cache_directory_to,
@@ -962,7 +1009,7 @@ mod tests {
         write_site_finder_settings_to,
     };
     use std::io::{self, Write};
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     fn test_dir(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!(
@@ -1051,6 +1098,7 @@ mod tests {
         let mut prefs = InterfacePreferences {
             mode: InterfaceMode::Custom,
             geojson_short_link_origin: Some("https://go.ridgecast.org".into()),
+            online_publisher_origin: Some("https://mesh.example.org:8443".into()),
             ..Default::default()
         };
         prefs.set_surface_override(UiSurface::NodeEditor, InterfaceLevel::Advanced);
@@ -1685,7 +1733,10 @@ mod tests {
     fn recent_networks_round_trip() {
         let root = test_dir("recent_networks");
         let config_path = root.join("config").join("recent_networks.json");
-        let networks = vec![PathBuf::from("net1.json"), PathBuf::from("c:/net2.yaml")];
+        let networks = vec![
+            RecentNetwork::Path(PathBuf::from("net1.json")),
+            RecentNetwork::Path(PathBuf::from("c:/net2.yaml")),
+        ];
 
         write_recent_networks_to(&config_path, &networks).expect("recent networks should save");
         assert_eq!(
@@ -1695,6 +1746,30 @@ mod tests {
             networks
         );
 
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn recent_networks_accept_path_only_rows_alongside_verified_metadata() {
+        let root = test_dir("recent_networks_legacy_metadata");
+        let path = root.join("recent_networks.json");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            &path,
+            r#"["local.yaml", {"path":"working.ridgecast-online", "title":"Ridge List", "host":"https://mesh.example.org:8443", "role":"edit"}]"#,
+        )
+        .unwrap();
+        let recent = read_recent_networks_from(&path).unwrap().unwrap();
+        assert_eq!(recent[0].path(), Path::new("local.yaml"));
+        assert!(recent[0].online().is_none());
+        assert_eq!(recent[1].path(), Path::new("working.ridgecast-online"));
+        let online = recent[1].online().unwrap();
+        assert_eq!(online.title, "Ridge List");
+        assert_eq!(online.host, "https://mesh.example.org:8443");
+        assert_eq!(online.role, crate::app::OnlineAccess::Edit);
+        write_recent_networks_to(&path, &recent).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("token"));
+        assert_eq!(read_recent_networks_from(&path).unwrap().unwrap(), recent);
         let _ = std::fs::remove_dir_all(root);
     }
 

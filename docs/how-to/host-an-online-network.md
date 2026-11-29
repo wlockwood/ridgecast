@@ -2,15 +2,35 @@
 
 Use this guide to host an online network with the RidgeCast Worker in
 `online-host/` and a RidgeCast build that has **File → Open Shared Network…**.
-Use the Worker from the same source revision or release as your desktop
-build. These Cloudflare commands were checked on November 27, 2026.
+For a new deployment, use the Worker from the same source revision or
+release as your desktop build. These Cloudflare commands were checked on November 27, 2026.
 See the [desktop guide](share-an-online-network.md) for the
 publisher and guest workflows.
+
+If someone sent you an invitation, [open it in RidgeCast](share-an-online-network.md#open-a-link).
+If the operator gave you a host address and publisher token,
+[publish to that host](share-an-online-network.md#publish-an-existing-local-network).
+Use this guide when you are setting up or operating the host.
+
+**Already running a host?** Offline working files and automatic sync use
+the existing save API. If your host already supports **New Online Network…**
+and admin files, start at [5. Verify the live host with test sites](#5-verify-the-live-host-with-test-sites).
+The health check tells you whether the host is ready. Use the test in that
+section to confirm the creation and reconnection flows. If RidgeCast asks
+you to update the host or its database is missing `0002_owned_networks.sql`,
+follow [Upgrade an existing host for admin files](#upgrade-an-existing-host-for-admin-files).
 
 Start with one live Worker and one Cloudflare D1 database. In the supplied
 configuration example, `production` is the name for this live host. Use it first
 with sample sites, then use the same host for your real network. A
 [separate staging host](#optional-add-a-staging-host) can be added later.
+
+For a first setup, work through [prepare the tools](#1-choose-the-account-and-prepare-the-tools),
+[test locally](#2-test-locally-before-provisioning),
+[create the live database](#3-create-the-live-database-and-configure-its-host),
+[deploy the Worker](#4-set-publisher-credentials-and-deploy-the-live-host), and
+[verify the host with test sites](#5-verify-the-live-host-with-test-sites).
+Once the publisher, guest, and admin checks pass, [start sharing real sites](#6-start-sharing-your-network).
 
 ## 1. Choose the account and prepare the tools
 
@@ -338,16 +358,20 @@ RidgeCast.
 
 ## 5. Verify the live host with test sites
 
-Use the exact HTTPS hostname printed at deployment. Confirm that the
-scheme and hostname match `RIDGECAST_PUBLIC_ORIGIN`. The public health
-endpoint returns the API version and readiness.
-Expect HTTP 200 and a response equivalent to
-`{"api_version":1,"ready":true}` on the ready host.
-If the origins differ, correct
-`env.production.vars.RIDGECAST_PUBLIC_ORIGIN` in `wrangler.jsonc`, run
-`npx wrangler deploy --env production`, and repeat the health check.
-A successful check establishes reachability. The smoke tests below
-exercise authentication and actual D1 reads and writes.
+Use the exact live HTTPS address, including the port if present. If you're
+testing a host someone else runs, ask the operator to confirm the address
+and arrange for someone with publishing permission to run the publisher
+steps. The health check is public. The publisher steps use a host-wide
+token, and the guest steps use the test invitations you create below.
+
+If you operate the host, compare the live address with
+`env.production.vars.RIDGECAST_PUBLIC_ORIGIN` in `wrangler.jsonc`. If they
+differ, correct the setting, run `npx wrangler deploy --env production`,
+and repeat the health check.
+
+Expect HTTP 200 and `{"api_version":1,"ready":true}` on the ready host.
+The health check establishes reachability. The workflow tests below
+exercise credentials and actual D1 reads and writes.
 
 ```powershell
 $hostOrigin = Read-Host 'Live HTTPS origin, with no path'
@@ -355,10 +379,25 @@ Invoke-RestMethod -Method Get -Uri "$($hostOrigin.TrimEnd('/'))/v1/health" `
     -UserAgent 'RidgeCast-Hosting-Check/1.0' -NoProxy -MaximumRedirection 0
 ```
 
-The local `npm test` suite checks direct API calls, repeated saves, invalid
-input and database rollback. Use two computers or two separate RidgeCast
-sessions with the same desktop build to test invitations. Use sample sites
-while the live host is empty.
+You can also run the read-only host check from `online-host/`. It reports
+readiness and publisher access separately. Enter the publisher token at
+the masked prompt. Add `-ReadinessOnly` to check readiness without a token.
+
+```powershell
+.\scripts\Test-RidgeCastHost.ps1 -Origin $hostOrigin
+```
+
+To check which Cloudflare account, Worker, and D1 database the configuration
+points to, run `.\scripts\Inspect-CloudflareTarget.ps1` before a remote
+migration or deployment. It prints the target and can verify the database
+through Wrangler. Use `-ConfiguredOnly` to inspect the file without
+contacting Cloudflare.
+
+The local `npm test` suite checks the Worker and database. Use the matching
+RidgeCast desktop build and sample sites to check the complete workflow.
+Use two computers or two RidgeCast sessions to separate publisher and
+guest access. Sessions on the same computer should use distinct invitation
+links when testing two guests so each session has its own working file.
 
 For the first pass, create a new local network. In **Advanced**, open
 **Edit → Bulk Add Nodes by Coordinates…** and paste this sample. Choose
@@ -372,25 +411,46 @@ Test North,45.0120,-122.0100,0012
 Test South,45.0020,-122.0100,0013
 ```
 
-1. On the local test network, choose **File → Publish Shared Copy…**. Enter
+1. On the local test network, choose **File → Publish Local Network…**. Enter
    the live HTTPS origin and publisher token, and give the network a name.
    In the custom field review, check the fields you want recipients to see.
-2. In **Published Networks**, select the new network. Open **File →
-   Manage Invitations…**, create a labeled **View** invitation, and use
+2. In **Published Networks**, choose **Open Published Copy**. Open **File →
+   Manage This Network…**, create a labeled **View** invitation, and use
    **Copy New Link**. Anyone who has the link can forward it. Create an
    **Edit** invitation separately.
 3. On the other client, click the view invitation in a browser first. It
-   should show instructions for opening it in RidgeCast. Copy the whole
-   invitation from the original message, including the part after `#`.
-   In **File → Open Shared Network…**, paste it and confirm the displayed
-   host is yours. Choose **Open Network** and verify **Can view**,
-   **Test North**, and **Test South**. Confirm **Save Online** is disabled.
+   should show instructions and **Copy invitation link**. On a supported
+   installation, **Open in RidgeCast** opens the invitation dialog. You
+   can also open **File → Open Shared Network…** in the app. Paste the
+   invitation and confirm the exact displayed host. Choose **Open Network**
+   and verify **Can view**,
+   **Test North**, and **Test South**. Confirm the view invitation keeps
+   node edits disabled. **Save Working File** is available for local work.
    Repeat with the edit invitation and check for **Can edit**.
-4. With the edit link, rename a test site and choose **File → Save Online**.
-   Refresh on the view client and confirm the new name appears.
-5. As publisher, use **File → Manage Invitations… → Revoke → Confirm Revoke** on the edit invitation.
-   Refresh on the edit client and confirm access ends. Confirm the view
-   invitation still works. Already downloaded local copies remain accessible.
+4. With the edit link, double-click a test site, rename it, and choose
+   **Finish Edit**. Wait for **Your edits uploaded**. In the view session,
+   use **Host has changes · Refresh** when it appears. You can also use
+   **File → Refresh Shared Network**. If you have only two sessions,
+   reopen the view working file in the guest session for this check.
+   Confirm the new name appears.
+5. [Reopen the edit working file](share-an-online-network.md#reopen-the-working-file),
+   wait for **Your edits uploaded**, and turn on **Settings → Work Offline**.
+   Change the name again and close the **Edit** window. Confirm the status
+   shows **Offline · Changes to sync**. Reopen that working file while
+   still offline and confirm it kept the new name. Turn off **Work Offline**,
+   wait for **Your edits uploaded**, and refresh the view session to verify the change.
+6. As publisher, use **File → Manage This Network… → Revoke → Confirm Revoke**
+   on the edit invitation. Refresh on the edit client and verify **Access
+   ended**. Confirm the view invitation still works. The old edit working
+   file can still open with its saved data.
+
+To check publisher token reuse with a system credential store available,
+quit and relaunch the publisher's RidgeCast session. Choose **File → Manage
+Published Networks…**, check the host shown, leave the token field blank,
+and choose **Connect**. Verify the test network is listed. RidgeCast stores
+publisher tokens for this computer account, so a different publisher's
+computer needs its own first connection. Keep the original token in the
+operator's password manager for setup and recovery.
 
 ### Check online network creation and admin files
 
@@ -398,17 +458,19 @@ Test South,45.0020,-122.0100,0013
    test network name, and the publisher token. Choose **Save Admin File…**
    and save to a private location. Anyone with the file can administer that
    network.
-2. Add and save a test site with **File → Save Online**. Close the
+2. Add a test site and wait for **Your edits uploaded**. Close the
    network, open the `.ridgecast-online` file with **File → Open Network…**,
-   and verify the expected HTTPS origin before choosing **Connect**.
+   and verify the expected HTTPS origin before choosing **Open Working File**.
    Check that RidgeCast shows **Administrator** and opens the saved site.
-3. Open **File → Manage Invitations…**, create a **View** invitation
+3. Open **File → Manage This Network…**, create a **View** invitation
    with the name left blank, and copy the link. Reopen the admin file and
    check the invitation's role and expiration. Revoke the invitation with
    **Revoke → Confirm Revoke** and confirm it stops working from the other
    client.
-4. Use **File → Manage Invitations… → Unpublish…** to remove this test
-   network, then reopen the admin file and confirm it can no longer connect.
+4. Use **File → Manage This Network… → Unpublish…** to remove this test
+   network. Reopen the admin working file with **Work Offline** off. The
+   saved site opens and the status changes to **Access ended** when RidgeCast
+   attempts to reconnect.
 
 Once these steps pass, go to [Start sharing your network](#6-start-sharing-your-network).
 Use the additional checks below when you want to test conflicts, inspect
@@ -421,10 +483,32 @@ logs, or measure capacity before sharing.
 | Publisher setup and publish | Set up publishing in RidgeCast with the live HTTPS host and publisher token. Publish two small synthetic networks. Verify the unchanged local source files.                                                                                                                                                                                                                                                                                      |
 | View and edit links         | Open with no account. A view invite opens and can calculate locally. A direct API write using the view grant is refused. An edit invite can add, change and delete nodes in its own network. Both guest grants are refused for publisher operations and other networks.                                                                                                                                                                          |
 | Revocation                  | Revoke a test invite and retry from a second client. Further reads and writes fail. Another invitation for the same network still works. Check that alternate hostname and preview routes cannot bypass the expected controls.                                                                                                                                                                                                                   |
-| Saves                       | Edit distinct nodes simultaneously and verify both changes. Edit the same node and confirm the conflict identifies the site and keeps the second user's draft. To exercise a mixed save, change two nodes in one client and commit a conflicting edit to one of them from the other. Verify that neither edit in the stale save commits. The local tests check retry after a lost response.                                                      |
-| Attributes and local work   | Publish values such as `0012` and a multiline note. Select those keys in the custom field review and check their exact contents on the other computer. Publish a second copy with those keys unchecked and confirm the fields are absent. Run coverage locally. Save a local copy and open it while offline.                                                                                                                                     |
+| Sync and conflicts          | Use the [optional conflict check](#optional-conflict-check) to verify what happens when two editors change the same site. |
+| Attributes and local work   | Publish values such as `0012` and a multiline note and include their fields in the review. Verify the exact values on the other computer. Publish a second copy with those fields unchecked and verify they are absent. Run coverage, then reopen the same working file offline to check its local workspace settings. |
 | Boundaries                  | Open an invitation in a browser and verify the page only gives instructions for opening it in RidgeCast. Exercise an unknown host, HTTPS redirect, oversized request, offline mode, request cancellation, and a missing or expired token. Check real Worker logs and RidgeCast diagnostics with synthetic credentials. They should contain no link secret, authorization header, node payload, coordinate, or custom attribute used in the test. |
 | Capacity                    | Use the sample below to publish, open, and save 1,000 nodes together on your live Worker. Repeat with a typical small network. Record the tested Worker package, RidgeCast build, API version and deployment ID.                                                                                                                                                                                                                                 |
+
+### Optional conflict check
+
+For this check, use two computers and a fresh pair of edit invitations for
+the same sample network. Start on both computers with the same names for
+the north and south sites. Refresh each working file before the test.
+
+1. On computer A, turn on **Settings → Work Offline**. Rename the two
+   sites to `North A` and `South A`, closing each **Edit** window to save.
+2. On computer B, rename the north site to `North B`, close the editor,
+   and wait for **Your edits uploaded**.
+3. On A, turn off **Work Offline**. Verify **Sync conflict** and both `A`
+   names still in its working file. On B, refresh and verify `North B` and
+   the original south name. The conflicting upload leaves both host rows as
+   they were before A reconnected.
+4. On A, open **Review Sync Conflict…** and choose **Load Host Version**.
+   Verify that north is listed under **Sites to review** and south under
+   **Unrelated changes**. Optional exports should contain both draft names.
+5. Check **Send these unrelated changes**, leave north undecided, and
+   choose **Apply Reviewed Changes**. After the upload, refresh B and
+   verify it shows `North B` and `South A`. North should still need review on A.
+   Choose **Use host version** for north and apply the remaining review.
 
 ### Optional capacity check
 
@@ -449,7 +533,7 @@ Set-Clipboard -Value ($rows -join "`n")
 2. Publish the network on the live host. Include **Test padding** in
    the custom field review. Open the published network as the publisher.
 3. In the **Network** panel, choose **Ungrouped**, then **Disable All**.
-   Choose **File → Save Online** once. Wait for **Saved online** and refresh
+   Wait for **Your edits uploaded** and refresh
    to verify the sites are disabled. This saves 1,000 row changes together.
 4. In the Cloudflare dashboard, review CPU time and errors for publish,
    open, and save. Check for CPU-limit errors and compare with the Workers
@@ -515,7 +599,7 @@ actual request and test a custom hostname before sharing with users.
 
 ## 6. Start sharing your network
 
-Unpublish the test network from **File → Manage Invitations…**. If you made more than
+Unpublish the test network from **File → Manage This Network…**. If you made more than
 one, unpublish each. This removes the test sites from the live network list
 and ends their invitations. Check **File → Manage Published Networks…**
 to confirm the test networks are gone. Use the same verified host for real
@@ -531,14 +615,26 @@ Use the verified HTTPS origin and raw production publisher token in either
 workflow.
 
 - Start from scratch with **File → New Online Network…**. Save the private
-  admin file, wait for **Online · Administrator**, then add sites and use
-  **Save Online**.
-- Share an existing local network with **File → Publish Shared Copy…**.
-  Open the published copy and verify the sites before creating invitations.
+  admin file, wait for **Your edits uploaded · Administrator**, then add sites and wait
+  for RidgeCast to sync them.
+- Share an existing local network with **File → Publish Local Network…**.
+  Choose **Open Published Copy** for publisher access. To issue a private
+  admin file at the same time, choose **Create a private admin file** in
+  the publish form, then **Save Admin File & Publish…**. Verify the sites
+  and wait for **Your edits uploaded** before creating invitations.
 
-Tell invitees the expected hostname through a channel they trust. Record
-the intended account, hostname, Worker
-name, D1 UUID, deployment ID, and operator contact in your private notes.
+- Give an authorized publisher the exact **host address** from step 5 and
+  the **raw publisher token** saved in step 4. They can check both in
+  **File → Manage Published Networks… → Connect**. A publisher token can
+  administer every network on the host.
+- Give a person managing just one network its private admin file, if you
+  created one for that network. Anyone who gets the file can administer it.
+- Give collaborators a **view** or **edit** invitation from **Manage
+  Invitations…**. Tell them the expected HTTPS address, including the port
+  if present, through a channel they trust.
+
+Record the intended account, hostname, Worker name, D1 UUID, deployment ID,
+and operator contact in your private notes.
 If you change the address later, issue new invitations with the new host.
 [Deployment management](https://developers.cloudflare.com/workers/versions-and-deployments/deployment-management/)
 
@@ -584,22 +680,27 @@ new source archive, copy your working `online-host/wrangler.jsonc` into
 its `online-host` folder. Compare it to the updated example and carry over
 new fields without replacing the live account, HTTPS origin, or database
 UUID. Keep the existing Worker secrets. Run these steps from `online-host`
-against the verified live database and Worker. If you use a staging host,
-substitute its database name and `--env staging`.
+against the verified live database and Worker. In `wrangler.jsonc`, check
+the production database name and UUID under `env.production.d1_databases`.
+Enter that database name at the prompt, even if it differs from the example.
+If you use a staging host, check the staging binding and use `--env staging`
+throughout the block.
 
 ```powershell
 npm ci
 npm test
-npx wrangler d1 time-travel info ridgecast-online-production --env production
-npx wrangler d1 migrations list ridgecast-online-production --remote --env production
-npx wrangler d1 migrations apply ridgecast-online-production --remote --env production
+$liveDatabase = Read-Host 'Verified live D1 database name from wrangler.jsonc'
+npx wrangler d1 time-travel info $liveDatabase --env production
+npx wrangler d1 migrations list $liveDatabase --remote --env production
+npx wrangler d1 migrations apply $liveDatabase --remote --env production
 npx wrangler deploy --env production
 ```
 
 Record the bookmark printed before applying migrations. After deployment,
 verify `/v1/health` reports API version 1 and `ready: true`. Refresh an
 existing invitation to confirm it still works. Create an empty test network,
-save a site, reopen it from its admin file, and unpublish the test network.
+add a site, wait for **Your edits uploaded**, reopen its admin working file, and unpublish
+the test network.
 The same publisher token manages existing publications and creates new ones.
 
 ### Disable access from a lost or exposed admin file
@@ -714,10 +815,11 @@ selected recovery point.
    `RIDGECAST_MAINTENANCE` back to `"false"` and deploy. Confirm
    `/v1/health` returns `ready: true`. As publisher, open the recovered
    test network, issue a fresh invitation and test opening and saving.
-   Confirm the old invitation and old admin file for that same network
-   fail. If you kept a pre-restore test draft open, confirm it cannot
-   save. Reissue invitations and have collaborators reconcile their
-   pending edits with the recovered network.
+   Confirm the old invitation and old admin credential for that same
+   network lose server access. A working file can still show its saved
+   data. If you kept a pre-restore test draft open, confirm its edits stay
+   in the working file and the host refuses the upload. Reissue invitations
+   and have collaborators reconcile their pending edits with the recovered network.
 
 [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) ·
 [D1 Time Travel CLI](https://developers.cloudflare.com/workers/wrangler/commands/d1/#d1-time-travel)
@@ -739,8 +841,8 @@ npx wrangler d1 export ridgecast-online-production --remote --env production --o
 | Wrong environment or a 404 after deploy | Match the deployed HTTPS origin to the Worker route and application config. Check DNS/TLS for a custom domain. Verify the release's API version.                     |
 | RidgeCast asks you to update the host   | Verify the displayed HTTPS origin, then check that the corresponding Worker is updated and `0002_owned_networks.sql` is applied to its bound D1 database.            |
 | A valid invite stops working            | Check expiry or revocation, the target host, and recent key rotation or a database restore. Ask the publisher for a fresh invite when appropriate.                   |
-| Requests fail under load                | Inspect Worker CPU, D1 overload, or daily quota errors. RidgeCast should keep its draft. Confirm service recovery before telling editors to retry.                   |
-| A save timed out                        | Retry the same captured save while its receipt can be reconciled. If its outcome remains unknown, refresh and compare the current records before issuing a new save. |
+| Requests fail under load                | Inspect Worker CPU, D1 overload, or daily quota errors. RidgeCast keeps edits in the working file and retries when the host is reachable. |
+| An upload timed out                     | RidgeCast keeps the original request in the working file and retries it. If the status changes to **Sync conflict**, follow [Handle a sync conflict](share-an-online-network.md#handle-a-sync-conflict) before replacing the draft. |
 
 ## Future named publisher accounts
 

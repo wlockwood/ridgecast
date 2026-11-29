@@ -1,9 +1,18 @@
 # Work offline and manage cached data
 
-An [online network](share-an-online-network.md) that is already open remains
-available for local work. Use **File → Save Local Copy…** to open it again
-without the host. Turn off **Work Offline** before opening or refreshing a
-link or saving changes to the host.
+### Take a shared network offline
+
+Open the invitation while connected so RidgeCast can save a working file.
+Hover the sync status below the map to note its path. Then turn on
+**Settings → Work Offline**. To reopen the project offline, select the same
+`.ridgecast-online` file with **File → Open Network…** and choose **Open
+Working File**. See [Reopen the working file](share-an-online-network.md#reopen-the-working-file).
+
+If you have edit access, RidgeCast saves completed edits to that file. Turn
+off **Work Offline** when you can reach the host again. Wait for **Your edits uploaded**
+below the map to confirm the edits reached it. Calculations use the terrain
+and other data available in your local caches. Prepare those caches before
+disconnecting if you plan to calculate coverage in the field.
 
 ## Prepare a specific calculation task
 

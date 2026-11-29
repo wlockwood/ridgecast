@@ -4,7 +4,10 @@ This package serves the RidgeCast online-network API from a Cloudflare Worker
 backed by D1. The operator controls the publisher credential. People with a
 network invitation can view or edit that network according to the grant. The
 database stores the current shared node profiles, RF metadata, and access
-grants. RidgeCast calculates coverage locally.
+grants. RidgeCast calculates coverage locally. Its desktop working file holds
+the last confirmed shared data, local workspace, pending edits, and any
+unconfirmed sync request. See [Edit, save, and sync](../docs/how-to/share-an-online-network.md#edit-save-and-sync)
+for what the user sees offline and when the host reconnects.
 
 ## Local verification
 
@@ -41,6 +44,37 @@ Open `http://127.0.0.1:8787/v1/health` and expect
 `{"api_version":1,"ready":true}`. Use this loopback endpoint for Worker
 checks. The RidgeCast desktop app connects to a live HTTPS host.
 
+## Operator checks
+
+From `online-host/`, run the checks in PowerShell 7.2 or later.
+
+```powershell
+./scripts/Test-RidgeCastHost.ps1 -Origin http://127.0.0.1:8787 -ReadinessOnly
+./scripts/Test-RidgeCastHost.ps1 -Origin 'https://your-exact-host'
+```
+
+The live check reports API readiness first and prompts for the publisher
+token separately. The prompt masks the token. A successful publisher check
+reports only the network count. The script uses GET requests to the exact
+origin displayed, refuses redirects, and exits with a nonzero status if a
+requested check fails. Press Enter at the token prompt to skip that check.
+
+Before following manual Cloudflare provisioning or upgrade steps, check the
+environment in your working `wrangler.jsonc` file:
+
+```powershell
+./scripts/Inspect-CloudflareTarget.ps1 -ConfiguredOnly
+./scripts/Inspect-CloudflareTarget.ps1
+```
+
+The first command shows the configured account ID, Worker, database name
+and UUID, and HTTPS origin. Compare them to your intended target. The
+second checks the exact database name and UUID with `wrangler d1 list --json`
+using the current Wrangler login and that account. Both default to
+`production`. Use `-Environment staging` only if you configured a separate
+staging host. Follow the setup guide to create a database or update its
+binding if the check reports a missing name or different UUID. [Wrangler D1 commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/#d1-list)
+
 ## Live hosting
 
 Follow the [Cloudflare setup guide](../docs/how-to/host-an-online-network.md).
@@ -52,11 +86,11 @@ production Custom Domain or enable its `workers.dev` route. If you add a
 separate staging host later, use its own D1 database, credentials, and address.
 
 Set `RIDGECAST_MAINTENANCE` to `"true"` and deploy to close data routes
-before Time Travel. The health route then reports `ready: false`. Rotate
-`RIDGECAST_INVITE_HMAC_KEY` after a restore and reissue links. It changes the
-write epoch and invalidates existing invitations. Check the live routes
-before reopening. See the host guide for credential handling, live
-verification, and recovery.
+before Time Travel. The health route then reports `ready: false`. Follow the
+[host recovery procedure](../docs/how-to/host-an-online-network.md#recover-the-live-database)
+before reopening. It reconciles reserved network IDs, disables restored admin
+credentials and rotates the invitation key. The new key invalidates old guest
+links and the previous write epoch. Reissue links after verification.
 
 ## API version 1
 
@@ -65,9 +99,15 @@ use `Content-Type: application/json`. Network and invite IDs use lowercase
 UUIDs. Successful responses use HTTP 200 and data routes use
 `Cache-Control: no-store`.
 
-A browser opening a canonical invitation URL without credentials receives
-instructions to copy the complete link and open it in RidgeCast. The page
-requests no external resources and contains no network or invitation data.
+A browser opening a canonical invitation URL receives a private help page.
+**Copy invitation link** copies the current full URL on click. **Open in
+RidgeCast** sends the fixed `ridgecast://open-shared-network` action to the
+Windows installer edition, where invitees paste the link and confirm the
+host. The manual instructions work on every platform, including with
+JavaScript disabled. The page requests no external resources and the
+invitation secret travels in the original HTTPS URL fragment and the
+clipboard when the invitee chooses to copy it.
+
 The health endpoint caches successful schema checks for the current Worker
 isolate. It reports readiness from the current configuration and a confirmed
 schema. Use synthetic API requests to check live database access before
@@ -80,6 +120,7 @@ publishing real sites.
 | `POST /v1/networks` | Publisher | Publish `{title,data}` and return a snapshot |
 | `POST /v1/networks/create` | Publisher | Create an empty network from `{id,title,admin_token}` and return `{}` |
 | `GET /v1/networks/{id}` | Publisher, admin, view, edit | Snapshot |
+| `GET /v1/networks/{id}/version` | Publisher, admin, view, edit | `{epoch,metadata_revision,revisions}` for comparison with a saved snapshot |
 | `POST /v1/networks/{id}/save` | Publisher, admin, edit | Atomic save acknowledgement |
 | `DELETE /v1/networks/{id}` | Publisher or admin | Unpublish and return `{}` |
 | `GET /v1/networks/{id}/invites` | Publisher or admin | Active invites with `id`, `label`, `access`, `expires_at` in Unix seconds |
@@ -100,6 +141,11 @@ portable flat NodeProfile records. The parallel `revisions` array contains
 `{id,revision}` for each node. Local coverage and range-circle controls and
 planning provenance stay in RidgeCast.
 
+The version endpoint checks current access and reads those same revisions in
+one query without loading the shared settings or site profiles. Older hosts
+may respond with HTTP 404 to that endpoint. Clients can use the regular
+snapshot during a manual refresh on those hosts.
+
 A save sends `{epoch,request_id,changes,metadata?}`. Changes are
 `{kind:"create",node}`, `{kind:"update",revision,node}`, or
 `{kind:"delete",id,revision}`. Publisher and admin metadata has `revision`,
@@ -114,8 +160,9 @@ leave the published network with no IDs available for new nodes.
 
 Request IDs use decimal Unix seconds, a hyphen, and 32 lowercase hex
 characters. They remain acceptable up to 24 hours after that timestamp and up
-to five minutes in advance. After an uncertain save, retry with the original
-credential and exact request body bytes during that window. D1 rechecks the
+to five minutes in advance. The desktop records the exact upload in the working
+file before sending it and retries with the original credential and body bytes
+after an uncertain result. D1 rechecks the
 live grant before returning a receipt. A used request ID with different bytes
 returns a conflict. A revoked invite cannot retrieve its prior receipt.
 
@@ -142,6 +189,6 @@ returns 400. Conflict responses preserve the last committed graph.
   The sample staging and production bindings allow approximately 120 requests
   per 60 seconds per IP at each Cloudflare location.
 
-The local tests exercise API behavior and transaction invariants. Use staging
-to measure CPU and D1 usage with representative graphs and to verify routing,
-rate limits, and recovery on the actual host.
+The local tests exercise API behavior and database transactions. Use sample
+networks on the live host to verify routing, rate limits and resource usage.
+Use a separate staging database if you want to rehearse a restore.

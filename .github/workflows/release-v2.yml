@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       title:
-        description: Descriptive release title (3–6 words)
+        description: Release title (nonempty string)
         required: true
         type: string
       commit:
@@ -47,7 +47,7 @@ jobs:
         shell: pwsh
         run: |
           if ($env:RELEASE_TAG -cnotmatch '^v\d+\.\d+\.\d+$' -or $env:RELEASE_COMMIT -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid release input.' }
-          if ($env:RELEASE_TITLE.Length -gt 120 -or $env:RELEASE_TITLE -match '[\p{C}]' -or $env:RELEASE_TITLE -notmatch '^\S+(?: +\S+){2,5}$') { throw 'Release title must contain 3–6 words on one line, at most 120 characters.' }
+          if ($env:RELEASE_TITLE.Length -eq 0) { throw 'Release title must not be empty.' }
           $headSha = git rev-parse HEAD
           if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the checkout commit.' }
           $tagSha = git rev-parse "refs/tags/$env:RELEASE_TAG"
@@ -64,6 +64,7 @@ jobs:
         run: |
           ./packaging/windows/Test-RidgeCastReleaseCandidate.ps1 -Commit $env:RELEASE_COMMIT -Tag $env:RELEASE_TAG -RequireReleaseNotes -CheckoutDirectory "$env:RUNNER_TEMP/ridgecast-source"
           ./packaging/windows/tests/Test-PipelineV2.ps1
+          ./packaging/windows/tests/Test-ReleaseEntryPoint.ps1
           ./packaging/windows/tests/Test-PublishRidgeCastRelease.ps1
           ./packaging/windows/tests/Test-SourcePublication.ps1
       - name: Install Inno Setup

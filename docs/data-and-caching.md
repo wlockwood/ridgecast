@@ -35,11 +35,19 @@ realistic; one real installation reached 164 GB before cache budgets existed.
 
 ## 2. Where things land
 
-**Save** writes the authored network to its selected JSON or YAML document path.
-Startup opens the most recent surviving network from **File → Recent Networks**.
+For a local project, **Save** writes the network to its selected JSON or YAML
+path. Startup opens the most recent surviving local network from **File →
+Recent Networks**. If the most recent surviving file is an online working
+file, open it explicitly from that menu or **File → Open Network…**.
 If no remembered network survives, RidgeCast can load a legacy `network.json`
 or `network.yaml` in the current working directory. Back up the saved network at
 its actual path and any external files it references.
+
+Online networks use `.ridgecast-online` working files. Publisher and guest
+files are kept in the per-user `online-networks` data directory. For a new
+administrator file you choose the location. Hover the sync badge below the
+map for the actual path. Working files can hold credentials and pending
+edits. Store backups of those files privately. See [Reopen the working file](how-to/share-an-online-network.md#reopen-the-working-file).
 
 These settings use the **current working directory**.
 
@@ -506,6 +514,9 @@ for how outer compression affects selective terrain reads.
   window shows registered transfers. Browser links use the browser's settings.
 - **Cached data stays fully available.** Calculations that need nothing new run
   normally.
+- **Online working files stay available.** You can open the saved sites and
+  complete edits offline if you have edit access. Shared edits sync after
+  RidgeCast can reach the host again.
 - **Basemap tiles already drawn keep rendering**, coarsening as you zoom past
   what is cached rather than disappearing.
 - **Areas never downloaded are left blank** until downloads are re-enabled.

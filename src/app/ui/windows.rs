@@ -65,7 +65,7 @@ pub(crate) struct ClipboardTasks {
     session: u64,
 }
 
-fn clipboard_worker<T: Send + 'static>(
+pub(crate) fn clipboard_worker<T: Send + 'static>(
     ctx: &egui::Context,
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> ClipboardResult<T> {
@@ -2382,6 +2382,7 @@ impl RidgeCastApp {
     /// started records the profile it found.
     fn settle_node_edit(&mut self, ctx: &egui::Context) {
         let open_id = self.editing_node.as_ref().map(|(id, ..)| *id);
+        self.track_online_node_editor(open_id);
         if self.node_edit_baseline.as_ref().map(|(id, _)| *id) == open_id {
             return;
         }
@@ -2445,6 +2446,7 @@ impl RidgeCastApp {
     pub fn show_edit_node_window(&mut self, ui: &mut egui::Ui) -> Option<egui::Rect> {
         if !self.can_edit_shared_nodes() {
             self.editing_node = None;
+            self.track_online_node_editor(None);
             self.node_edit_baseline = None;
             self.node_attribute_edit = None;
             self.poll_clipboard_tasks();
@@ -2478,6 +2480,7 @@ impl RidgeCastApp {
                         last_synced = node.clone();
                     }
                     let mut is_open = true;
+                    let mut finish_edit = false;
                     let mut to_remove = false;
                     let mut builtin_selection = None;
                     let mut inline_create_group = false;
@@ -2512,6 +2515,16 @@ impl RidgeCastApp {
                 .show(ui.ctx(), |ui| window_layout::scrolling_body(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("Site Parameters").strong());
+                    if self.online_node_detail_dirty(&node) {
+                        ui.weak("Unsynced changes").on_hover_text(
+                            "Finish or close this edit to save and sync your changes. If the host is offline, RidgeCast keeps them in the working file.",
+                        );
+                    }
+                    if self.is_online_network() {
+                        finish_edit = ui.button("Finish Edit")
+                            .on_hover_text("Close the site editor and save the changes to your working file. RidgeCast uploads them when it can reach the host.")
+                            .clicked();
+                    }
                     let guide_button = ui.button("Guide").on_hover_text(
                         "Open the Node Editor Companion Guide. It explains radio parameters, antenna overrides, and bulk editing.",
                     );
@@ -2757,7 +2770,7 @@ impl RidgeCastApp {
                             });
                     });
                     ui.weak(if self.is_online_network() {
-                        "Checked overrides replace profile values. Use Save Online to send your site changes to the host."
+                        "Checked overrides replace profile values. Close Node Details to save and sync the site changes."
                     } else {
                         "Checked overrides replace profile values. Edits update the open project as you work. Save the network to keep them in the file."
                     });
@@ -3142,6 +3155,7 @@ impl RidgeCastApp {
                 }
             }));
                     window_rect = shown.map(|r| r.response.rect);
+                    is_open &= !finish_edit;
 
                     if inline_create_group && !to_remove {
                         let draft = self.node_editor_new_group_draft.trim().to_string();
@@ -7097,20 +7111,13 @@ impl RidgeCastApp {
                         ui.label("Checking for unsaved changes…");
                         return;
                     }
-                    ui.heading("Unsaved Network Changes");
                     let online = self.is_online_network();
-                    let changes = self.network_document.close_online_changes;
-                    let local_only = online && changes.is_some_and(|changes| changes.local && !changes.shared);
-                    if local_only {
-                        ui.label("This network has unsaved changes that stay on this computer, such as coverage settings or overlays.");
-                    } else {
-                        ui.label("The current network has unsaved changes. Save them before continuing?");
-                    }
                     if online {
-                        if !local_only && changes.is_some_and(|changes| changes.local) {
-                            ui.label("Save Online sends the shared edits. Use a local copy to keep changes that stay on this computer.");
-                        }
-                        ui.label("Save Local Copy keeps this network open. Start your previous action again after the copy is saved.");
+                        ui.heading("Couldn’t Save the Working File");
+                        ui.label("Your latest changes are still open in RidgeCast. Try saving again, or cancel and keep the network open.");
+                    } else {
+                        ui.heading("Unsaved Network Changes");
+                        ui.label("The current network has unsaved changes. Save them before continuing?");
                     }
                     if busy {
                         ui.label("Please wait…");
@@ -7118,38 +7125,19 @@ impl RidgeCastApp {
                     if let Some(error) = &self.network_document.close_error {
                         ui.colored_label(ui.visuals().error_fg_color, error);
                     }
-                    ui.horizontal_wrapped(|ui| {
-                        let wait = "Wait for the current operation to finish.";
-                        let save_blocked = if busy {
-                            Some(wait)
-                        } else if local_only {
-                            Some("These changes stay on this computer. Save a local copy to keep them.")
-                        } else if online {
-                            self.online_save_blocker()
+                    let wait = "Wait for the current operation to finish.";
+                    let save_blocked = if busy { Some(wait) } else if online { self.online_save_blocker() } else { None };
+                    if ui.add_enabled(save_blocked.is_none(), egui::Button::new(if online { "Retry Saving" } else { "Save" }))
+                        .on_hover_text(if online {
+                            "Save to this network's existing file and continue after it is written."
                         } else {
-                            None
-                        };
-                        if ui.add_enabled(save_blocked.is_none(), egui::Button::new(if online { "Save Online" } else { "Save" }))
-                            .on_hover_text(if online {
-                                "Send your changes to the shared host and continue after it confirms the save."
-                            } else {
-                                "Save the current network and continue after the file is written."
-                            })
-                            .on_disabled_hover_text(save_blocked.unwrap_or(wait))
-                            .clicked()
-                        {
-                            self.save_and_new_network(&ctx);
-                        }
-                        if online
-                            && ui.add_enabled(!busy && !self.online_networks.is_busy(), egui::Button::new("Save Local Copy…"))
-                                .on_hover_text("Save this draft to a separate file. The current network stays open. Start your previous action again after checking the copy.")
-                                .on_disabled_hover_text(wait)
-                                .clicked()
-                        {
-                            self.cancel_document_transition();
-                            self.request_online_copy(&ctx);
-                        }
-                    });
+                            "Save the current network and continue after the file is written."
+                        })
+                        .on_disabled_hover_text(save_blocked.unwrap_or(wait))
+                        .clicked()
+                    {
+                        self.save_and_new_network(&ctx);
+                    }
                     ui.separator();
                     ui.horizontal_wrapped(|ui| {
                         let wait = "Wait for the current operation to finish.";

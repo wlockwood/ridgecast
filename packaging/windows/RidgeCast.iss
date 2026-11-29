@@ -16,6 +16,9 @@
 #ifndef WorkspaceDirectory
   #define WorkspaceDirectory "{localappdata}\RidgeCast\workspace"
 #endif
+#ifndef ProtocolScheme
+  #define ProtocolScheme "ridgecast"
+#endif
 
 [Setup]
 AppId={#AppIdentity}
@@ -35,6 +38,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
+ChangesAssociations=yes
 LicenseFile={#PayloadRoot}\LICENSE
 SetupLogging=yes
 
@@ -54,6 +58,12 @@ Source: "{#PayloadRoot}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion rec
 Name: "{userprograms}\{#MenuDirectory}\RidgeCast"; Filename: "{app}\ridgecast.exe"; WorkingDir: "{#WorkspaceDirectory}"
 Name: "{userprograms}\{#MenuDirectory}\User documentation"; Filename: "{app}\docs\README.md"
 Name: "{userprograms}\{#MenuDirectory}\Uninstall RidgeCast"; Filename: "{uninstallexe}"
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\{#ProtocolScheme}"; ValueType: string; ValueData: "URL:RidgeCast shared network"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\{#ProtocolScheme}"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+; The URI is deliberately omitted. This opens only the empty invitation form.
+Root: HKCU; Subkey: "Software\Classes\{#ProtocolScheme}\shell\open\command"; ValueType: string; ValueData: """{app}\ridgecast.exe"" --open-shared-network"
 
 [Run]
 Filename: "{app}\ridgecast.exe"; WorkingDir: "{#WorkspaceDirectory}"; Description: "Launch RidgeCast"; Flags: nowait postinstall skipifsilent

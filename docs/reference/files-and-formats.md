@@ -3,13 +3,14 @@
 ## Project and configuration files
 
 Use **File → Open Shared Network…** for an
-[online invitation](../how-to/share-an-online-network.md). Invitation and
-publisher credentials stay in the active RidgeCast session. Use **File →
-Open Network…** for a `.ridgecast-online` admin file and check the HTTPS
-host before choosing **Connect**. **Save Local Copy…** writes the open data
-to a regular JSON or YAML file free of access credentials.
+[online invitation](../how-to/share-an-online-network.md). A working file
+keeps the invitation or admin credential for that network. The host-wide
+publisher token is stored separately in your operating system's credential
+store when available. Use **File → Open Network…**
+to reopen a `.ridgecast-online` file and verify its host. **Export Local
+Copy…** writes a standalone JSON or YAML project without credentials.
 
-Network saves include a versioned [partial link-result cache](../concepts/link-result-cache.md).
+Local JSON and YAML network saves can include a versioned [partial link-result cache](../concepts/link-result-cache.md).
 Passing calculations, below-margin calculations, and pruning reasons remain
 distinct; missing directions are unknown. Matching partial caches resume on open.
 
@@ -40,7 +41,7 @@ application's working directory.
 | File | Contents |
 | --- | --- |
 | `.json` / `.yaml` / `.yml` network file | Authored nodes, systems, and project network state, including coverage range, resolution, selection, Test Node, and display settings. Saving also stores the calculated links. Opening reuses them when nodes, radio, propagation and noise settings still match what they were calculated for (the status line says **Reused links saved with this network**); otherwise links are recalculated. Use **Analysis → Recalculate → All Links** (in Basic, **Settings → Recalculate All Links & Coverage**) to refresh them against newly downloaded terrain or LiDAR. Node groups are saved as a network-level `groups` map (group ID to `name` and optional `color`), and each node lists the IDs of its groups in `groups`. Custom attributes imported or entered on a node are saved as a text-to-text `attributes` map. All three are optional, so networks saved before these fields existed still open. Numeric coverage grids are stored separately in the local cache. Openable with **File → Open Network…** and mergeable with **File → Import → Merge Network…**. Legacy defaults are named `network.json` and `network.yaml`. Files larger than 256 MiB are refused. |
-| `.ridgecast-online` admin file | Versioned JSON with the HTTPS host, network ID, network-scoped admin token in plain text, and creation state. A pending file keeps the creation details needed for retry. Shared sites and settings are stored on the host. **Anyone with this file can administer this network. Keep it private.** Use view or edit invitations to share access. |
+| `.ridgecast-online` working file | Versioned JSON with the HTTPS host, network ID, downloaded network and server revisions, current local project, and any unconfirmed sync request or unresolved conflict draft. The file can record when host data last loaded. Coverage grids use the local cache. Guest and admin files contain their network-scoped credential in plain text. Keep the file private. An admin file created during publishing also keeps the reviewed sites while creation is pending. Publisher tokens are stored separately by HTTPS host. Copies of publisher working files at other locations open locally. Older credential-only admin files upgrade on their first successful connection. |
 | `terrain_config.json` | Terrain and geodata-source configuration |
 | `landcover_sources.json` | Registered ESA WorldCover 2021 v200 crops and categorical model settings |
 | `.rccov` | Versioned retained numeric coverage archive with per-node/directional margins and RF/network/source provenance; explicit MCP save/load jobs |

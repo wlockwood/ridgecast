@@ -54,7 +54,6 @@ pub(crate) struct NetworkDocumentState {
     /// Authored state as last written to disk; `None` for a never-saved network.
     pub(crate) saved: Option<Arc<MeshState>>,
     pub(crate) close_error: Option<String>,
-    pub(crate) close_online_changes: Option<super::online_networks::OnlineDocumentChanges>,
     pub(crate) transition: Option<DocumentTransition>,
     pub(crate) allow_close: bool,
     pub(crate) load_cancel: Arc<std::sync::atomic::AtomicBool>,
@@ -246,7 +245,6 @@ pub(crate) enum NetworkCloseReply {
         epoch: u64,
         revision: u64,
         changed: bool,
-        online: Option<super::online_networks::OnlineDocumentChanges>,
     },
     Saved {
         epoch: u64,
@@ -380,7 +378,6 @@ impl RidgeCastApp {
         self.cancel_bundle_adoption();
         self.network_close_rx = None;
         self.network_document.close_error = None;
-        self.network_document.close_online_changes = None;
         self.show_new_network_confirm = false;
         self.network_document.transition = None;
     }
@@ -453,7 +450,6 @@ impl RidgeCastApp {
         self.network_document.cancel_load();
         self.network_document.transition = Some(transition);
         self.network_document.close_error = None;
-        self.network_document.close_online_changes = None;
         if !self.document_save.is_saving() && !self.online_networks.is_saving() {
             self.check_document_transition(ctx);
         }
@@ -461,7 +457,6 @@ impl RidgeCastApp {
 
     pub(crate) fn resume_document_transition(&mut self, ctx: &egui::Context) {
         self.show_new_network_confirm = false;
-        self.network_document.close_online_changes = None;
         self.check_document_transition(ctx);
     }
 
@@ -474,7 +469,6 @@ impl RidgeCastApp {
         self.flush_coverage_edit();
         let capture = self.capture_document();
         let saved = self.network_document.saved.clone();
-        let online = self.online_networks.baseline();
         let authored_selections = self.network_document.authored_selections();
         let epoch = self.network_document.epoch;
         let revision = self.network_document.revision;
@@ -483,27 +477,13 @@ impl RidgeCastApp {
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let current = capture.authored_state();
-            let online = online.as_ref().map(|online| {
-                super::online_networks::online_document_changes(
-                    &current,
-                    online,
-                    saved.as_deref(),
-                    &authored_selections,
-                )
-            });
-            let changed = online.map_or_else(
-                || {
-                    saved
-                        .as_ref()
-                        .is_none_or(|saved| !same_document(&current, saved, &authored_selections))
-                },
-                |changes| changes.any(),
-            );
+            let changed = saved
+                .as_ref()
+                .is_none_or(|saved| !same_document(&current, saved, &authored_selections));
             let _ = tx.send(NetworkCloseReply::Checked {
                 epoch,
                 revision,
                 changed,
-                online,
             });
             ctx.request_repaint();
         });
@@ -592,7 +572,6 @@ impl RidgeCastApp {
                 epoch,
                 revision,
                 changed,
-                online,
             } => {
                 if epoch != self.network_document.epoch {
                     return;
@@ -602,8 +581,9 @@ impl RidgeCastApp {
                 self.commit_groups_edit();
                 if revision != self.network_document.revision {
                     self.check_document_transition(ctx);
+                } else if changed && self.is_online_network() && !self.online_networks.is_busy() {
+                    self.request_online_save(ctx);
                 } else if changed {
-                    self.network_document.close_online_changes = online;
                     self.show_new_network_confirm = true;
                 } else {
                     self.continue_document_transition(ctx);
@@ -653,7 +633,6 @@ impl RidgeCastApp {
         self.cancel_bundle_adoption();
         self.network_document.transition = None;
         self.network_document.close_error = None;
-        self.network_document.close_online_changes = None;
         self.show_new_network_confirm = false;
     }
 
@@ -662,11 +641,6 @@ impl RidgeCastApp {
     pub(crate) fn continue_document_transition(&mut self, ctx: &egui::Context) {
         self.show_new_network_confirm = false;
         self.network_document.close_error = None;
-        let discard_local = self
-            .network_document
-            .close_online_changes
-            .take()
-            .is_some_and(|changes| changes.local);
         match self.network_document.transition.take() {
             Some(DocumentTransition::New) => self.create_new_network(ctx),
             Some(DocumentTransition::Quit) => {
@@ -681,7 +655,7 @@ impl RidgeCastApp {
                 self.load_network_async(path, remember)
             }
             Some(DocumentTransition::Online(target)) => {
-                self.start_online_load(ctx, target, discard_local);
+                self.start_online_load(ctx, target);
             }
             None => {}
         }

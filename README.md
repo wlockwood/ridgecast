@@ -62,8 +62,9 @@ fade-margin controls in the [visual tour](docs/visual-tour.md).
   site-specific RF and antenna overrides, target aiming, concentric range circles,
   bulk editing, and an integrated [Node Editor Companion Guide](docs/how-to/configure-network-nodes.md).
 - Create or publish an operator-hosted [online network](docs/how-to/share-an-online-network.md).
-  Reopen your network with its private admin file, manage view and edit
-  invitations, and calculate coverage locally.
+  Reopen its working file offline, check for host updates, and resolve site
+  conflicts in the app. Preview local imports and updates while keeping the
+  same invitation links. Coverage runs locally.
 - Save project files explicitly, see unsaved changes in the title and status
   bar, and recover unsaved work from separate per-document snapshots. Protect
   edits when opening, replacing, or closing a document; see

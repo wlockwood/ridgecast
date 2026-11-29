@@ -199,7 +199,7 @@ impl ToolGuide {
                     ),
                     (
                         "Work with a shared network",
-                        "A view link lets you inspect sites and run calculations on this computer. An edit link lets you change sites and use File → Save Online to send those changes. The network administrator and host publisher can also change the shared frequency, radio systems, and group definitions."
+                        "A view link lets you inspect sites and run calculations on this computer. An edit link lets you change sites. RidgeCast saves completed edits to the online working file and syncs them when connected. The administrator and publisher can also change shared frequency, systems, and groups."
                     ),
                     (
                         "Read Viable Links",
@@ -208,7 +208,7 @@ impl ToolGuide {
                 ],
                 [
                     "A displayed link is a model prediction; validate important paths with actual equipment and field measurements.",
-                    "File → Save Local Copy… makes a separate editable file. Coverage and workspace changes stay on this computer and can be undone even with a view link."
+                    "The working file keeps your workspace and lets you reopen online networks offline. File → Export Local Copy… makes a separate editable project without credentials."
                 ]
             ),
             Self::LinkViewSettings => guide!(

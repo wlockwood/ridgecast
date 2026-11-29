@@ -1,73 +1,282 @@
 # Share an online network
 
-An online network lets people open the same set of sites in RidgeCast. A
-publisher uses a token that can manage every network on the host. A
-publisher or network administrator issues links
-that guests can open without an account. Each computer calculates its own
-links and coverage with its terrain, clutter, and propagation settings.
+An online network lets people open the same set of radio sites in RidgeCast.
+The host stores the shared sites and radio settings. RidgeCast keeps a
+working file on each computer so people can reopen their work offline.
+Each computer calculates its own links and coverage.
+
+## Pick the action that matches your goal
+
+**File → Online Networks…** brings the common actions together. The
+individual File menu commands and the usual Open shortcut also work.
+
+| I want to… | Use this RidgeCast action | What I need |
+| --- | --- | --- |
+| Join someone's network | **File → Open Shared Network…** | Their view or edit link. [Open a link](#open-a-link) |
+| Share the sites I already have in a local project | **File → Publish Local Network…** | The host's HTTPS address and publisher token. [Publish an existing local network](#publish-an-existing-local-network) |
+| Start with an empty shared network and make a file that can administer it | **File → New Online Network…** | The host's HTTPS address and publisher token, plus a private place for the admin file. [Create an empty online network](#create-an-empty-online-network) |
+| Continue work on a shared network I opened before | **File → Recent Networks** or **File → Open Network…** | Its saved working file. [Reopen the working file](#reopen-the-working-file) |
+
+The status below the map shows how you opened the network.
+
+| Status role | What it lets you do |
+| --- | --- |
+| **Can view** | View shared sites and run calculations on your computer. |
+| **Can edit** | Also add, edit, or remove sites and assign existing radio systems and groups. |
+| **Administrator** | Manage one network, including its shared settings and invitation links. Anyone holding its private admin file gets this access. |
+| **Publisher** | Manage all networks on that host with its publisher token. The account or person running the host can still manage a network that has its own admin file. |
+
+## Publish an existing local network
+
+Use **Publish Local Network** to put a copy of the network you have open
+on a host. Your original project stays local. If the host operator
+authorized you to publish, use the exact HTTPS address and publisher token
+they gave you. The publisher token can manage every network on that host. To set
+up your own host, follow [Host an online network on Cloudflare](host-an-online-network.md).
+
+1. In Basic or Advanced, open your local network and choose **File →
+   Publish Local Network…**. Enter the host address, publisher token, and
+   the name people should see when they open the network. If you've used this
+   host before, [reuse its saved token](#reuse-or-replace-a-publisher-token).
+2. Review the data described in the dialog. The host receives exact
+   coordinates, including hidden or disabled sites, radio profiles, and
+   groups. Select only the custom fields that every recipient may read.
+   The hosting provider and operator can access the shared data. Terrain,
+   calculated links, coverage results, and overlays stay on your computer.
+3. Choose how you want to manage the copy.
+   - With the host publisher token, choose **Publish**, then **Open
+     Published Copy**.
+   - To issue a private admin file for this network, check **Create a
+     private admin file** in the publish form. Choose **Save Admin File &
+     Publish…** and save it privately. RidgeCast saves the file before
+     creating the network and uploading the reviewed sites. If interrupted,
+     reopen the file to continue. If the host already has changes, RidgeCast
+     keeps the saved publication draft and offers **Review Sync Conflict…**.
+4. Wait for **Your edits uploaded** and check that the shared sites appear.
+   Choose **File → Manage This Network…** to [create a view or edit link](#create-or-revoke-invitations).
+
+Return to the working file through **File → Recent Networks**. You can also
+choose **File → Manage Published Networks…**, [connect with the saved
+token](#reuse-or-replace-a-publisher-token), and select the network by name.
+RidgeCast saves and syncs completed edits to the hosted copy automatically.
+Use **File → Refresh Shared Network** to see changes from other people.
+Continue sharing updates from the online working file. [Keep one shared network current](#keep-one-shared-network-current)
+
+### Keep one shared network current
+
+The local source project and the published network are separate. Changes
+you make in the local source stay in that file. Publishing the source again
+creates another online network. Existing links still open the first network.
+
+Use the online working file to change sites while keeping its invitation
+links. You can edit one site or use the import and update previews below.
+An administrator or publisher can also edit shared radio systems and groups.
+
+### Import a batch of sites or update an existing network
+
+1. Open the online working file. To add new sites, choose **File → Import
+   Sites into Shared Network…**. **Edit → Bulk Add Nodes by Coordinates…**
+   opens the same preview in an online network. An edit invitation is enough.
+   To change existing sites, open as administrator or publisher and choose
+   **File → Update from Local Project…**. Connect to the host and let your
+   earlier edits finish uploading first.
+2. Choose a local RidgeCast JSON or YAML project, choose a CSV or TSV
+   file, or paste a table and select **Preview Pasted Table**. For a table,
+   use **Name**, **Latitude**, and **Longitude** in decimal degrees. Other
+   columns can be shared as custom fields. Table updates change coordinates
+   and any selected custom fields. Project updates can also change the site's
+   radio settings when they use the same shared systems and groups.
+3. Review the sites and the reasons for any skipped entries. RidgeCast
+   matches unique names with the same spelling and capitalization and keeps
+   the existing site IDs. The add-only preview skips sites already present.
+   Expand **Review field changes** before selecting an existing site to
+   update. The update preview leaves existing sites and removals unchecked.
+   Check a removal only if
+   every invitee should lose that site. Check the incoming custom fields
+   you want to share. Existing values remain unless you choose to replace
+   them with incoming values.
+4. Choose **Apply Selected Changes**. RidgeCast saves the changes to your
+   working file and uploads them using the saved site revisions. Wait for
+   **Your edits uploaded**. A collaborator can refresh the same network
+   through their existing invitation to see the result.
+
+Create any needed systems or groups as administrator or publisher before
+importing sites that use them. For imports that also change the project
+catalog, prepare those changes in a local project before first publishing.
+
+## Reuse or replace a publisher token
+
+After you connect as publisher, publish a network, or create an online
+network successfully, RidgeCast saves the token for the exact HTTPS address
+you used, including a custom port. The token goes into Windows Credential
+Manager, macOS Keychain, or a Linux desktop keyring through `secret-tool`.
+It stays with your user account on this computer. RidgeCast remembers the
+last host address separately and keeps publisher tokens out of network files.
+
+After restarting, choose **File → Manage Published Networks…**. Check the
+host address, leave **Publisher token** blank, and choose **Connect**. You
+should see the host's **Published Networks** list. The same blank field
+works in **Publish Local Network…** and **New Online Network…**. RidgeCast
+can also reconnect when you reopen its original publisher working file.
+
+With a publisher working file open, choose **Reconnect as Publisher…**
+below the map when the status requests a token or access ends. RidgeCast
+uses the current file's host and returns you to the same working file.
+You can leave the token field blank to try the saved token. To replace it,
+paste the current token and connect. You can also choose **File → Manage
+Published Networks… → Change or Refresh Host…**. RidgeCast replaces the
+saved token after the host accepts the new one. If the system credential store is
+unavailable, RidgeCast tells you that the token couldn't be saved. You can
+still use the token for this session and try again when the store is available.
+
+To remove a token from this computer, exit RidgeCast first. On Windows,
+open **Credential Manager → Windows Credentials** and remove the generic
+credential named `RidgeCast:OnlinePublisher:` followed by the host address.
+On macOS, open **Keychain Access** and remove the **RidgeCast Online
+Publisher** entry whose account is the host address.
+On Linux, remove the **RidgeCast online network publisher token** entry
+for the host in your desktop keyring. Ask the host operator to rotate the
+token if it should also stop working on other computers.
 
 ## Open a link
 
 1. In Basic or Advanced, choose **File → Open Shared Network…**.
-2. Paste the whole invitation. RidgeCast hides the link in the entry box and
-   shows the host underneath. Check that this is the host you expect, then
-   choose **Open Network**.
+   If offered, choose **Turn Off Work Offline**. Pending downloads and
+   uploads elsewhere in RidgeCast may also resume.
+2. Paste the whole invitation or choose **Paste Invitation from Clipboard**.
+   RidgeCast reads the clipboard once when you choose that button. It hides the link in the entry box and
+   shows the host underneath. Compare the full address RidgeCast shows,
+   including the port if present, with the address your sender gave you. If
+   you have only the link, ask the sender to confirm the host before you choose
+   **Open Network**.
 3. Look at the status below the map. **Can view** lets you inspect sites and
    run local calculations. **Can edit** also allows you to add, change, and
-   delete shared sites. Keep the link somewhere private if you will reopen the
-   network after quitting RidgeCast.
+   delete shared sites. Guests join with the invitation and need no account.
 
-If you click the link in a browser, the host shows a page explaining how to
-open it in RidgeCast. Copy the entire original invitation from the message
-and paste it into RidgeCast, including the part after `#`.
+If you click the link in a browser, the host shows how to open it in
+RidgeCast. On the standard Windows installation, choose
+**Open in RidgeCast** to open the invitation dialog. Use the page's
+**Copy invitation link** button or copy the entire original link from the
+message, including the part after the number sign. Paste the copied link
+into the RidgeCast dialog and verify the displayed host before connecting.
+If the browser cannot open the app or copy the link, open RidgeCast and
+use **File → Open Shared Network…**.
 
-Use **File → Refresh Shared Network** to load changes made by other people.
-RidgeCast asks what to do with any unsaved work before it replaces the open
-data. To keep an independent editable file, choose **File → Save Local
-Copy…**. You can open that file even if the host is offline or the link has
-expired. Changes to the copy stay in the copy.
+### Reopen the working file
 
-## Edit and save
+After the first download, RidgeCast keeps the shared sites, your local
+workspace and pending edits in a `.ridgecast-online` working file. Hover
+the sync badge below the map to see its path. In **File → Recent Networks**,
+opened online files show the network title and your access. Older recent
+entries may show a long filename until you reopen them. Hover a menu entry
+to see the full path when two entries look alike.
 
-Open an edit link and edit the nodes in the usual way. Choose **File → Save
-Online** or press **Ctrl+S** (**Command+S** on macOS). Wait for
-**Saved online** in the status area. Undo and redo apply to the current
-unsaved editing session. A confirmed save starts a fresh session.
+You can also choose **File → Open Network…** and select the file directly.
+In either case, check the host and choose **Open Working File**. The last
+saved project is available offline. Keep a guest or admin working file
+private because it grants the same access as its invitation or admin key.
+If you open a publisher working file from a backup or another location, it
+opens as a local copy. Use **File → Manage Published Networks…** to open
+RidgeCast's connected working file. Export the backup as a local project
+if you need to compare it or reapply edits.
+Use **File → Export Local Copy…** for a standalone JSON or YAML project
+with no connection credentials.
 
-Edits to different existing nodes can save independently. If another editor
-changed or deleted the same node first, RidgeCast keeps your work open and
-reports a conflict. Choose **File → Save Local Copy…**, select a separate
-file, and wait for **Local copy saved**. Confirm the destination exists
-without reopening the copy. Choose **File → Refresh Shared Network** and
-select **Discard Changes** when ready to replace the open draft. Compare and
-reapply your intended edits to the refreshed network. When RidgeCast can
-check the latest records, the message identifies which sites conflicted.
-If two editors added sites with the same ID, add your site again after
-refreshing.
+## Edit, save, and sync
 
-Choosing **Save Local Copy…** from **Unsaved Network Changes** cancels
-the pending switch or refresh. Start it again after the copy is saved.
-Keep a local copy to preserve changes to local coverage settings or
-overlays across sessions. **Save Online** uploads shared edits. If you
-have both kinds of changes, RidgeCast asks again about the local changes
-before continuing.
+With edit access, hold **Shift** and drag a site with the primary mouse
+button. Release it to save the move. To edit its details, double-click the
+site to open its **Edit** window. **Unsynced changes** beside **Site
+Parameters** shows that a change has yet to reach the host. Choose
+**Finish Edit** or close the window. RidgeCast saves completed edits to the working
+file and sends them to the host when connected.
 
-The network administrator and publisher can change the shared frequency,
-system definitions, and group definitions. Before deleting a radio system,
-reassign the sites that use it.
-Editors can apply existing systems and groups to sites. File
-merges and bulk imports that can create catalogs are available in local
-networks. For a large initial import, set up the sites locally before
-publishing.
+The administrator and publisher can change the shared frequency, radio
+systems and group definitions. Editors can assign existing systems and
+groups to sites. Prepare imports that create systems or groups in a
+local network before publishing.
 
-If a response is lost, RidgeCast can retry the same save. A message saying
-the save may have reached the host means its outcome is still unknown.
-Use **Save Online** again to check it. If the retry window has expired,
-save a local copy and refresh before attempting the changes again.
+**File → Save Working File** or **Ctrl+S** (**Command+S** on macOS) writes
+the open project to its existing file. Sync runs automatically after edits.
+Coverage settings and overlays are saved locally. Calculated coverage grids
+use the local cache. Closing an online project normally saves the working
+file, including local workspace changes made while running coverage.
 
-If RidgeCast closes unexpectedly, the recovery dialog lists the online draft
-as **Untitled network**. Restoring it opens a local draft. Save it as a file
-to keep those edits.
+The status below the map shows what happened.
+
+- **Host data loaded** shows when RidgeCast last loaded the shared sites
+  and settings. Hover it to see when the host was last checked.
+- **Host has changes · Refresh** appears when a compatible host reports a
+  newer version. RidgeCast normally checks about once a minute while this
+  network is open and connected. Choose the button to fetch those changes. If it is disabled,
+  hover for the reason, finish any open site edits, and let your upload
+  finish before refreshing. Older hosts still support **File → Refresh
+  Shared Network**.
+- **Your edits uploaded** means your completed shared edits have reached the host.
+  If an open site editor still shows **Unsynced changes**, close it to
+  finish that edit.
+  To see edits from other people, choose **File → Refresh Shared Network**.
+  RidgeCast fetches them on request. If Refresh is disabled while your edits
+  are waiting, close any open site editor, let your edits sync, and try again.
+  If the status shows **Sync conflict**, follow the steps below first.
+- **Changes to sync** means RidgeCast still has edits to send. Close any
+  site editor you are still using. If the status also shows **Offline**,
+  turn off **Settings → Work Offline** and restore your connection. The
+  working file keeps the edits through a restart.
+- **Publisher token needed** means RidgeCast couldn't load a token for
+  that host. Choose **Reconnect as Publisher…** below the map. Enter the
+  current token or leave the field blank to try the saved token.
+- **Edits need attention** means RidgeCast kept the edit locally but could
+  not prepare it to send. Read the message next to the status, correct the
+  named field or size limit, and finish the edit again.
+- **Working file needs attention** means RidgeCast could not write the
+  file. Check the message, then try **File → Save Working File**. If another
+  copy of RidgeCast has changed the file, use **File → Export Local Copy…**
+  to preserve your open draft before reopening the working file.
+- **Access ended** means the host refused the working file's credential.
+  Publishers can [reconnect with the current token](#reuse-or-replace-a-publisher-token)
+  to resume uploads from the same working file. A token change can cause a [sync conflict](#handle-a-sync-conflict)
+  if the host accepted your last upload but RidgeCast missed its reply.
+  For a guest or admin file, ask the sender or host
+  operator for access. If you receive a fresh invitation, it opens its own
+  working file. Export the old draft and reapply any edits you need in the
+  newly opened network.
+
+## Handle a sync conflict
+
+When two people edit the same site before syncing, the host accepts the
+first upload and refuses a later upload that uses the old site data. The
+host keeps its current sites. RidgeCast keeps the entire refused upload in
+the working file, including edits to unrelated sites. Look for **Affected
+sites** near the sync status if RidgeCast was able to identify them. This
+can also happen when people add sites offline and get the same site
+identifier, or when a host restore makes the file's saved data too old to use.
+
+1. Choose **Review Sync Conflict…** below the map, then choose **Load
+   Host Version**. RidgeCast shows the previous shared data, your draft,
+   and the current host data together.
+2. Under **Sites to review**, expand a site and choose **Keep my change**
+   or **Use host version**. Read the preview before keeping a deletion
+   or adding a new site to resolve an ID collision. Sites you leave
+   undecided stay in the working file for later review.
+3. Review the separate shared-settings choice if shown. Under **Unrelated
+   changes**, check **Send these unrelated
+   changes**. You can do this while leaving the conflicting sites
+   undecided.
+4. Choose **Apply Reviewed Changes**. RidgeCast uses the host revisions
+   shown in the preview. If another editor changes a site during review,
+   RidgeCast may ask you to review it again. Wait for **Your edits
+   uploaded** when you have resolved the remaining conflicts.
+
+Choose **Export My Draft…** at any point to save a standalone project.
+Wait for **Local copy saved** before using that export as a backup.
+The [two-site conflict check](host-an-online-network.md#optional-conflict-check)
+walks through sending one edit while leaving another for review.
+
+If the host times out without a reply, RidgeCast keeps the pending changes
+and retries the same upload before sending newer edits. This gives the host
+a chance to return the result it already saved. If the host can no longer
+confirm that result, RidgeCast stops and keeps the draft for review.
 
 ## Create an empty online network
 
@@ -77,8 +286,8 @@ set up or upgrade the host.
 
 1. In Basic or Advanced, choose **File → New Online Network…**. Give the
    network a name and enter the HTTPS host and publisher token. Verify the
-   host shown in the form. RidgeCast can reuse a publisher session for that
-   exact host while the app is open.
+   host shown in the form. Leave the token field blank to use the saved
+   publisher token for that host.
 2. Choose **Save Admin File…** and select a private location for the
    `.ridgecast-online` file. **Anyone with this file can administer this
    network. Keep it private. Use view or edit links to share the network.**
@@ -86,16 +295,15 @@ set up or upgrade the host.
    in storage accessible only to the intended administrators.
 3. Resolve any unsaved changes in the current document when prompted.
    RidgeCast saves the admin file before asking the host to create the
-   network. When the status below the map reads **Online · Administrator**,
-   add sites and choose **Save Online**. Wait for **Saved online** before
-   closing the network.
+   network. When the status below the map reads **Your edits uploaded · Administrator**,
+   add sites and wait for **Your edits uploaded** to confirm they reached the host.
 
 To return as administrator, choose **File → Open Network…**, select the
-admin file, verify the displayed HTTPS host, and choose **Connect**. A copy
-of the admin file grants the same access from another computer. Use
-**File → Save Local Copy…** when you want a standalone network file
-without credentials. RidgeCast waits for you to explicitly reopen an admin
-file after restart.
+working file, verify the displayed HTTPS host, and choose **Open Working
+File**. A copy of the file grants the same access on another computer.
+Use **File → Export Local Copy…** for a standalone project without
+connection credentials. An older admin file first requires **Connect**
+while online, which downloads the data and upgrades the file in place.
 
 If the file is lost or someone else may have copied it, contact the host
 operator. They can [disable access from that file](host-an-online-network.md#disable-access-from-a-lost-or-exposed-admin-file)
@@ -107,30 +315,10 @@ If prompted, enter the host publisher token and choose **Retry Creation**
 to resume with the same admin file. If RidgeCast asks for a host upgrade,
 have the host operator update the Worker before retrying.
 
-## Publish an existing local network
-
-Use the publisher token to put a copy of an existing project on the host.
-
-1. Open the local network and choose **File → Publish Shared Copy…**. Enter
-   the host, publisher token and a name for the shared network. RidgeCast
-   can reuse the publisher token for the same host until you close the app.
-2. Review the data described in the dialog. The copy includes exact
-   coordinates, hidden or disabled nodes, radio profiles, and groups. The
-   custom field review shows the number of sites that have each listed field.
-   Select only fields every recipient may read. Leave contact information and access
-   notes unchecked unless you intend to share them. Terrain,
-   calculated links, coverage results and overlays stay on the local computer.
-   The hosting provider and operator can access the shared data.
-3. Choose **Publish**. Your local project stays open. Select the new network
-   in **Published Networks** to open it as the publisher.
-
-To return as the publisher, open **File → Manage Published Networks…**.
-Connect to the host with the publisher token if prompted and select the network.
-
 ## Create or revoke invitations
 
 1. Open the network as an administrator or publisher. Choose
-   **File → Manage Invitations…**.
+   **File → Manage This Network…**.
 2. Choose **View** or **Edit**, set the lifetime, and optionally enter a
    name to identify the recipient or purpose. RidgeCast assigns a name
    that includes the role and an invitation ID if you leave the field blank.
@@ -140,7 +328,8 @@ Connect to the host with the publisher token if prompted and select the network.
    for revocation. Copying the full link is available only in the session
    where you create it. Share it only with the intended recipient. Anyone
    who gets the link can use or forward it.
-   Tell the recipient the expected hostname through a channel they trust.
+   Tell the recipient the expected HTTPS address, including the port if
+   present, through a channel they trust.
 
 Choose **Refresh Invitations** to reload the list of active invitations,
 their access, and when they expire. To end access for one link, select
@@ -148,9 +337,10 @@ their access, and when they expire. To end access for one link, select
 next request. Other invitations and the admin file keep their access.
 People can still use local copies they have already saved.
 
-**Unpublish…** removes the online network and ends access for its admin
-file and all of its invitations. RidgeCast offers to save the open network
-as a local file during confirmation and after unpublishing.
+**Unpublish…** removes the online network and ends access for its working
+files and invitations. Existing working files can still open offline.
+RidgeCast offers to export a standalone copy during confirmation and
+after unpublishing.
 
 ### Limits for shared networks
 
@@ -163,16 +353,15 @@ data included with the sites or publish a smaller set of sites.
 
 ## When a shared network is unavailable
 
-When offline, you can keep using a network that is already open and save a
-local copy. Turn off **Settings → Work Offline** and choose **File → Refresh
-Shared Network** to reconnect. Opening, refreshing, publishing, and shared
-saving require a connection. If an invitation expires or is revoked, ask
-the person who sent it for a replacement. Use **Save Local Copy…**
-to keep pending work, then use **Paste New Link…** to reconnect.
-For host outages or persistent errors, ask the person who supplied the link.
-RidgeCast connects directly over HTTPS. On a workplace or school network
-that requires an HTTPS proxy, contact the network administrator about
-direct access to the host or try a network that allows it.
+Enable **Settings → Work Offline** to prevent new requests. Reopen the
+working file to view its last saved sites and use any terrain and coverage
+already cached on this computer. When you have edit access, completed
+shared edits remain in the file until RidgeCast can reconnect.
+
+For a host outage or expired invitation, ask the person who supplied the
+link. RidgeCast connects directly over HTTPS. If a workplace or school
+requires a proxy, contact the network administrator about direct HTTPS
+access to the host or try a network that allows it.
 
 **Cancel Open** keeps your current network open and discards the requested
 load. An HTTPS request already in progress may take up to 30 seconds to

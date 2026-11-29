@@ -69,9 +69,9 @@ the history covers and for the few operations that clear it.
 
 ## Save and recover your work
 
-For an invitation-based project, see
-[Share an online network](share-an-online-network.md) for **Save Online**,
-refreshing changes, and making a local copy.
+Online networks save completed edits and workspace changes to a working
+file. See [Edit, save, and sync](share-an-online-network.md#edit-save-and-sync)
+for that workflow. The steps below cover local JSON and YAML projects.
 
 Choose **File → Save** (**Control+S**) to save to the current project file. The
 first Save of an untitled network asks for a location. **Save As…**

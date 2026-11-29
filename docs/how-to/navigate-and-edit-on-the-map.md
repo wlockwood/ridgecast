@@ -117,7 +117,9 @@ When you hold **Shift** and drag a node:
   cell boundary cancels the old preview and starts a new one.
 - When you release the mouse button, the node is dropped at its new geographic
   coordinates. Connected links, path elevations, and coverage overlays
-  recalculate automatically.
+  recalculate automatically. In an [online network](share-an-online-network.md#edit-save-and-sync),
+  RidgeCast also saves the new location to the working file and sends it to the
+  host when connected.
 - If the move was accidental, press **Control+Z** to immediately restore the
   node to its original position.
 

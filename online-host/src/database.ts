@@ -72,6 +72,26 @@ export async function snapshot(db: Database, id: string, actor: Actor, epoch: st
   };
 }
 
+export async function version(db: Database, id: string, actor: Actor, epoch: string) {
+  type VersionRow = { metadata_revision: number } & (
+    { node_id: number; revision: number } | { node_id: null; revision: null }
+  );
+  // Authorization and revisions come from one read, including for an empty network.
+  const { results } = await db.prepare(`
+    SELECT networks.metadata_revision, nodes.id AS node_id, nodes.revision
+    FROM networks LEFT JOIN nodes ON nodes.network_id = networks.id
+    WHERE networks.id = ?1 AND (${grant}) IS NOT NULL
+    ORDER BY nodes.id
+  `).bind(id, actor.kind, actor.key).all<VersionRow>();
+  const [row] = results;
+  if (!row) throw new ApiError(401, "access_denied");
+  return {
+    epoch,
+    metadata_revision: row.metadata_revision,
+    revisions: results.flatMap(({ node_id, revision }) => node_id === null ? [] : [{ id: node_id, revision }]),
+  };
+}
+
 export async function publish(db: Database, id: string, title: string, metadata: Metadata, nodes: SerializedNode[]) {
   const nextId = nodes.reduce((next, { profile }) => Math.max(next, Math.min(profile.id + 1, EXHAUSTED)), 1);
   const nodeBytes = nodes.reduce((total, { byteLength }) => total + byteLength, 0);

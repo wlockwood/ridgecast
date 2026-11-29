@@ -1,8 +1,8 @@
 //! Private credentials for a single online network.
 
 use super::{
-    ADMIN_TOKEN_PREFIX, OnlineError, deserialize_token, origin_text, parse_origin,
-    valid_admin_token, valid_label, valid_uuid,
+    ADMIN_TOKEN_PREFIX, OnlineClient, OnlineError, SharedData, deserialize_token, origin_text,
+    parse_origin, valid_admin_token, valid_label, valid_uuid,
 };
 use crate::network_file::{ONLINE_ADMIN_EXTENSION, is_online_admin_path};
 use ring::rand::{SecureRandom, SystemRandom};
@@ -11,9 +11,10 @@ use std::fmt::{self, Write as _};
 use std::fs::{File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::Path;
+use std::sync::Arc;
 use zeroize::Zeroizing;
 
-const MAX_FILE_BYTES: u64 = 4096;
+const MAX_FILE_BYTES: u64 = super::MAX_REQUEST_BYTES + 4096;
 const VERSION: u8 = 1;
 // The state is a single byte so updating it never replaces the credential file.
 const PENDING: &str = "p";
@@ -33,9 +34,11 @@ struct Record<'a> {
     )]
     admin_token: Zeroizing<String>,
     creation_state: &'a str,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    initial_sites: Option<Arc<SharedData>>,
 }
 
-fn serialize_token<S: Serializer>(
+pub(super) fn serialize_token<S: Serializer>(
     token: &Zeroizing<String>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
@@ -96,7 +99,18 @@ impl OwnerFile {
             title: title.to_owned(),
             admin_token,
             creation_state: PENDING,
+            initial_sites: None,
         }))
+    }
+
+    pub(crate) fn with_initial_sites(mut self, sites: SharedData) -> Result<Self, OnlineError> {
+        OnlineClient::prepare_publication(self.title(), &sites)?;
+        self.0.initial_sites = Some(Arc::new(sites));
+        Ok(self)
+    }
+
+    pub(crate) fn initial_sites(&self) -> Option<&SharedData> {
+        self.0.initial_sites.as_deref()
     }
 
     pub(crate) fn origin(&self) -> &str {
@@ -123,7 +137,6 @@ impl OwnerFile {
         &self.0.admin_token
     }
 
-    #[cfg(test)]
     pub(crate) fn matches(&self, other: &Self) -> bool {
         self.0.creation_state == other.0.creation_state && self.same_details(other)
     }
@@ -133,6 +146,7 @@ impl OwnerFile {
             && self.id() == other.id()
             && self.title() == other.title()
             && self.admin_token() == other.admin_token()
+            && self.0.initial_sites == other.0.initial_sites
     }
 
     pub(crate) fn load(path: &Path) -> Result<Self, OnlineError> {
@@ -163,13 +177,15 @@ impl OwnerFile {
             .as_file()
             .sync_all()
             .map_err(|_| OnlineError::OwnerFileUnavailable)?;
-        persist_owner_file(temporary.into_temp_path(), &destination, &parent).map_err(|error| {
-            if error.kind() == ErrorKind::AlreadyExists {
-                OnlineError::OwnerFileExists
-            } else {
-                OnlineError::OwnerFileUnavailable
-            }
-        })?;
+        persist_private_file(temporary.into_temp_path(), &destination, &parent, false).map_err(
+            |error| {
+                if error.kind() == ErrorKind::AlreadyExists {
+                    OnlineError::OwnerFileExists
+                } else {
+                    OnlineError::OwnerFileUnavailable
+                }
+            },
+        )?;
         Ok(())
     }
 
@@ -215,8 +231,8 @@ impl OwnerFile {
             .map_err(|_| OnlineError::OwnerFileUnavailable)
     }
 
-    fn read(file: &mut File) -> Result<(Self, u64), OnlineError> {
-        let mut bytes = Zeroizing::new(Vec::with_capacity(MAX_FILE_BYTES as usize + 1));
+    pub(super) fn read(file: &mut File) -> Result<(Self, u64), OnlineError> {
+        let mut bytes = Zeroizing::new(Vec::with_capacity(4096));
         file.take(MAX_FILE_BYTES + 1)
             .read_to_end(&mut bytes)
             .map_err(|_| OnlineError::OwnerFileUnavailable)?;
@@ -242,6 +258,12 @@ impl OwnerFile {
             UNPUBLISHED => UNPUBLISHED,
             _ => return Err(OnlineError::InvalidOwnerFile),
         };
+        if let Some(initial_sites) = &record.initial_sites {
+            OnlineClient::prepare_publication(&record.title, initial_sites)
+                .map_err(|_| OnlineError::InvalidOwnerFile)?;
+        } else if bytes.len() > 4096 {
+            return Err(OnlineError::InvalidOwnerFile);
+        }
         // Serde borrows the state from the JSON input without interpreting any
         // escapes. Keep its exact byte position for the in-place state update.
         let state_offset = (record.creation_state.as_ptr().addr() - bytes.as_ptr().addr()) as u64;
@@ -256,23 +278,28 @@ impl OwnerFile {
 }
 
 #[cfg(not(windows))]
-fn persist_owner_file(
+pub(super) fn persist_private_file(
     temporary: tempfile::TempPath,
     destination: &Path,
     parent: &Path,
+    replace: bool,
 ) -> io::Result<()> {
     let directory = File::open(parent)?;
-    temporary
-        .persist_noclobber(destination)
-        .map_err(|error| error.error)?;
+    if replace {
+        temporary.persist(destination)
+    } else {
+        temporary.persist_noclobber(destination)
+    }
+    .map_err(|error| error.error)?;
     directory.sync_all()
 }
 
 #[cfg(windows)]
-fn persist_owner_file(
+pub(super) fn persist_private_file(
     mut temporary: tempfile::TempPath,
     destination: &Path,
     _: &Path,
+    replace: bool,
 ) -> io::Result<()> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::{
@@ -289,27 +316,67 @@ fn persist_owner_file(
     }
 
     let source = wide_path(&temporary)?;
-    let destination = wide_path(destination)?;
-    // SAFETY: both paths are nul-terminated and remain alive through the calls.
-    // Clear FILE_ATTRIBUTE_TEMPORARY before the durable, exclusive rename.
-    unsafe {
-        if SetFileAttributesW(source.as_ptr(), FILE_ATTRIBUTE_NORMAL) == 0
-            || MoveFileExW(
+    // SAFETY: the path is nul-terminated and remains alive through the call.
+    if unsafe { SetFileAttributesW(source.as_ptr(), FILE_ATTRIBUTE_NORMAL) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if replace {
+        // The destination stays locked during replacement. Windows' classic
+        // MoveFileExW rejects an open destination. std::fs::rename falls back
+        // to the Windows rename mode that allows this through DELETE sharing.
+        let written = OpenOptions::new().write(true).open(&temporary)?;
+        std::fs::rename(&temporary, destination)?;
+        temporary.disable_cleanup(true);
+        written.sync_all()?;
+    } else {
+        let destination = wide_path(destination)?;
+        // SAFETY: both nul-terminated paths remain alive through the call.
+        if unsafe {
+            MoveFileExW(
                 source.as_ptr(),
                 destination.as_ptr(),
                 MOVEFILE_WRITE_THROUGH,
-            ) == 0
+            )
+        } == 0
         {
             return Err(io::Error::last_os_error());
         }
+        temporary.disable_cleanup(true);
     }
-    temporary.disable_cleanup(true);
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn initial_sites_survive_creation_state_changes() {
+        let mut mesh = crate::graph::routing::MeshNetwork::new();
+        mesh.add_node(crate::graph::models::NodeProfile {
+            id: 1,
+            name: "Ridge site".into(),
+            lat: 45.0,
+            lon: -122.0,
+            ..Default::default()
+        });
+        let data = SharedData::capture_for_publication(&mesh.to_state()).unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("initial.ridgecast-online");
+        let mut file = OwnerFile::new("https://mesh.example.test", "New network")
+            .unwrap()
+            .with_initial_sites(data)
+            .unwrap();
+        file.write_new(&path).unwrap();
+        assert!(file.matches(&OwnerFile::load(&path).unwrap()));
+        file.mark_active(&path).unwrap();
+        let reopened = OwnerFile::load(&path).unwrap();
+        assert!(file.matches(&reopened));
+        assert_eq!(
+            reopened.initial_sites().unwrap().nodes[0].name,
+            "Ridge site"
+        );
+    }
 
     const ID: &str = "b26a49db-2f78-46f1-af92-822b530a421a";
     const TOKEN: &str = "rcadm_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";

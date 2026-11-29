@@ -1,8 +1,10 @@
 # Configure network nodes
 
 On an [online network](share-an-online-network.md), a view link permits
-inspection. An edit link allows node edits and shared saves, including
-custom attributes. The network administrator and host publisher can also
+inspection. With an edit link, RidgeCast saves a site after you release
+it on the map, choose **Finish Edit**, or close its **Edit** window. It syncs completed edits when
+connected. Look for **Unsynced changes** beside **Site Parameters** and
+**Your edits uploaded** below the map. The administrator and host publisher can also
 edit shared systems and groups.
 
 Use this guide to configure radio equipment, antenna height and patterns, coverage range, network roles, and visual range circles for individual sites or across bulk selections in RidgeCast.
@@ -11,7 +13,8 @@ Use this guide to configure radio equipment, antenna height and patterns, covera
 
 Radio nodes represent repeaters or user terminals. Marker nodes annotate
 locations. Set the project's shared frequency under **Settings → Network
-Frequency…**. Nodes inherit baseline settings from their [Radio System Profile](../reference/nodes-and-systems.md#systems).
+Frequency…**. In an online network, this control requires administrator or
+publisher access. Nodes inherit baseline settings from their [Radio System Profile](../reference/nodes-and-systems.md#systems).
 Use site-specific overrides for equipment or coverage values that differ at
 one site.
 
@@ -31,8 +34,9 @@ Both editor windows include an integrated **Guide** button that opens floating s
 
 In both modes, **Site Parameters** shows the inherited transmit power, antenna
 gain, and height. Checking **Override** starts with the profile value. Single
-site edits update the open project as you work. Save the network to write them
-to the file.
+site edits update the open project as you work. For a local JSON or YAML
+project, use **File → Save**. For an online network, closing the editor
+saves completed changes to the working file automatically.
 
 ---
 
@@ -70,7 +74,7 @@ to the file.
 ### 3. System profile inheritance vs. site overrides
 
 Nodes inherit radio parameters from their assigned **System Profile**:
-- **System Profile**: Choose an existing network system or a built-in profile (e.g., *Basic - Single-Story*, *Moderate - Second Story*, *Tower*, *Pocket Node*). Selecting a built-in automatically materializes an editable copy in your network document.
+- **System Profile**: Choose an existing system. In a local project or with administrator or publisher access, you can also choose a built-in profile, such as *Basic - Single-Story* or *Pocket Node*, to create an editable system. If you opened an edit invitation, assign an existing system or set site-specific overrides.
 - **Transmit Power (TX Power)**: Check **Override** to set site-specific transmitter output power in dBm (0 to 50 dBm). The editor calculates and displays the equivalent wattage or milliwatts live.
 - **Receiver Sensitivity (RX Sensitivity)**: Check **Override** to set minimum received power in dBm (-120 to 0 dBm) required for successful reception.
 - **Antenna Gain**: Check **Override** to configure peak antenna gain in isotropic decibels (0 to 30 dBi).
@@ -100,6 +104,9 @@ Nodes inherit radio parameters from their assigned **System Profile**:
 ### Node groups
 
 Every node (including Radio and Marker nodes) can belong to multiple **Node Groups** simultaneously:
+
+An edit invitation lets you assign existing groups. Creating or managing
+shared groups requires administrator or publisher access.
 
 - In either node editor, type in **Filter groups…** to find groups by name. Checked groups stay selected while hidden by the filter. Click **Clear** to remove the name filter.
 - **Single Node Editor**: The **Node Groups** section starts in **Member groups** for nodes with memberships and starts collapsed for ungrouped nodes. Click the header to cycle through the views. Ungrouped nodes switch between collapsed and **All groups**. Removing the last membership in **Member groups** switches to **All groups**. In either open view, toggle a group checkbox, type a new group name and click **+ Add Group**, or click **Manage Groups…**.

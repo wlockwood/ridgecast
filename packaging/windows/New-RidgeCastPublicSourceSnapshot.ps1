@@ -30,6 +30,7 @@ try {
     $archive = Join-Path $scratch 'source.zip'
     $privatePaths = @(
         '.review',
+        'docs/private',
         'docs/development',
         'docs/superpowers',
         'docs/review/mcp-limitations.md'
@@ -42,10 +43,6 @@ try {
 
     Invoke-Git clone --no-local --no-checkout --no-tags --single-branch --branch main --template= -- $PublicRepository $destinationPath
     $publicCommit = (Invoke-Git -C $destinationPath rev-parse HEAD).Trim()
-    $publicSource = @(Invoke-Git -C $destinationPath ls-tree --name-only $publicCommit -- Cargo.toml src)
-    if ($publicSource -contains 'Cargo.toml' -and $publicSource -contains 'src') {
-        throw 'Public main already contains source. Use the normal release process.'
-    }
     Invoke-Git -C $destinationPath reset --quiet --mixed HEAD
     Expand-Archive -LiteralPath $archive -DestinationPath $destinationPath
     Invoke-Git -C $destinationPath add --force --all -- .

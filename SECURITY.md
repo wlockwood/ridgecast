@@ -47,11 +47,18 @@ secrets, and other sensitive values before sharing a report.
 - **Online networks.** An invitation grants access to the uploaded site
   data. Anyone holding it can use or forward it. Edit links can create,
   change, or delete nodes. Cloudflare and the host operator can access the
-  stored data. The application keeps invitations and publisher tokens in
-  the active session. A `.ridgecast-online` admin file contains a token for
-  one network. Anyone who has the file can administer that network. Keep it
-  private and share view or edit invitations. Revocation stops future
-  requests and leaves already delivered copies usable.
+  stored data. A `.ridgecast-online` working file stores site data, unsynced
+  edits, and its admin or invitation credential in plain text. Keep the file
+  private. Anyone who has it can use the access granted by that credential.
+  RidgeCast saves host-wide publisher tokens in the user's OS credential
+  store when available, scoped to the exact HTTPS origin. It keeps those
+  tokens out of network files. Revocation stops future
+  requests and leaves downloaded data available offline.
+  The Windows browser shortcut opens RidgeCast's invitation form using a
+  fixed action. Copy the invitation separately and confirm the exact host
+  in RidgeCast before connecting. The copied link grants its listed access.
+  Review selected site changes, field values, and deletions before sending
+  an import or resolving a conflict.
   [Online networks](docs/how-to/share-an-online-network.md)
 - **Windows updates.** A release check requires an explicit request. In-app
   installation requires a trusted key pinned into the build and a matching

@@ -1,21 +1,16 @@
 //! Opening and creating networks with a portable administrator file.
 
+use super::publisher::PublisherCredential;
 use super::{
-    DocumentTransition, Job, NetworkLoadRequest, OnlineClient, OnlineError, OnlineTarget, Opened,
-    OwnerFile, Reply, RidgeCastApp, Snapshot, loaded_document_baseline, ui,
+    Job, MeshNetwork, NetworkLoadRequest, OnlineClient, OnlineError, OwnerFile, Reply,
+    RidgeCastApp, SharedData, WorkingConnection, WorkingFile, ui, working_session,
 };
-use crate::graph::routing::MeshNetwork;
+use crate::app::document_save::DocumentCapture;
 use egui::Context;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use zeroize::Zeroizing;
-
-#[derive(Clone)]
-enum PublisherCredential {
-    Typed(Zeroizing<String>),
-    Session(OnlineClient),
-}
 
 #[derive(Clone)]
 pub(crate) struct OwnerCreation {
@@ -23,6 +18,14 @@ pub(crate) struct OwnerCreation {
     path: PathBuf,
     credential: PublisherCredential,
     retry: bool,
+}
+
+struct OwnerRequest {
+    origin: String,
+    title: String,
+    token: Zeroizing<String>,
+    retry: Option<(OwnerFile, PathBuf)>,
+    source: Option<(DocumentCapture, BTreeSet<String>)>,
 }
 
 impl RidgeCastApp {
@@ -41,6 +44,10 @@ impl RidgeCastApp {
             move || match OwnerFile::load(&path) {
                 Ok(file) if file.is_unpublished() => Reply::Failed(OnlineError::NetworkUnpublished),
                 Ok(file) => Reply::OwnerSelected(file, path),
+                Err(OnlineError::InvalidOwnerFile) => match WorkingFile::load(&path) {
+                    Ok(file) => Reply::WorkingSelected(Box::new(file), path),
+                    Err(error) => Reply::Failed(error),
+                },
                 Err(error) => Reply::Failed(error),
             },
         );
@@ -54,43 +61,87 @@ impl RidgeCastApp {
         token: Zeroizing<String>,
         retry: Option<(OwnerFile, PathBuf)>,
     ) {
+        self.request_owned_network(
+            ctx,
+            OwnerRequest {
+                origin,
+                title,
+                token,
+                retry,
+                source: None,
+            },
+        );
+    }
+
+    pub(super) fn request_publish_with_admin_file(
+        &mut self,
+        ctx: &Context,
+        origin: String,
+        title: String,
+        token: Zeroizing<String>,
+        included_fields: BTreeSet<String>,
+    ) {
+        let source = Some((self.capture_document(), included_fields));
+        self.request_owned_network(
+            ctx,
+            OwnerRequest {
+                origin,
+                title,
+                token,
+                retry: None,
+                source,
+            },
+        );
+    }
+
+    fn request_owned_network(&mut self, ctx: &Context, request: OwnerRequest) {
         if !self.start_online_action() {
             return;
         }
-        let credential = if token.is_empty() {
-            let Some(publisher) = self
-                .online_networks
-                .publisher
-                .as_ref()
-                .filter(|publisher| publisher.origin() == origin)
-            else {
-                self.record_online_error("Enter the publisher token for this host.".into());
-                return;
-            };
-            PublisherCredential::Session(publisher.clone())
-        } else {
-            PublisherCredential::Typed(token)
-        };
-        if let Some((file, path)) = retry {
-            if !file.is_pending() || file.origin() != origin {
-                return;
-            }
-            self.request_document_transition(
-                ctx,
-                DocumentTransition::Online(OnlineTarget::Create(Box::new(OwnerCreation {
-                    file,
-                    path,
-                    credential,
-                    retry: true,
-                }))),
-            );
-            return;
-        }
+        let OwnerRequest {
+            origin,
+            title,
+            token,
+            retry,
+            source,
+        } = request;
+        let session = self.online_networks.publisher.clone();
         self.online_networks.spawn(
             ctx,
             self.network_document.epoch,
             Job::OwnerPath,
             move || {
+                let credential = match PublisherCredential::resolve(&origin, token, session) {
+                    Ok(credential) => credential,
+                    Err(error) => return Reply::Failed(error),
+                };
+                if let Some((file, path)) = retry {
+                    if !file.is_pending() || file.origin() != origin {
+                        return Reply::Failed(OnlineError::InvalidOwnerFile);
+                    }
+                    return Reply::OwnerPath(Box::new(OwnerCreation {
+                        file,
+                        path,
+                        credential,
+                        retry: true,
+                    }));
+                }
+                let file = OwnerFile::new(&origin, &title).and_then(|file| {
+                    let Some((capture, fields)) = source else {
+                        return Ok(file);
+                    };
+                    let mut mesh = MeshNetwork::from_state((*capture.authored_state()).clone());
+                    // This publication has new IDs. Allocate them in order so the saved
+                    // draft stays within a new host network's allocation window.
+                    mesh.compact_node_ids();
+                    let mut data = SharedData::capture_for_publication(&mesh.to_state())?;
+                    super::ui::filter_publish_attributes(&mut data, &fields);
+                    file.with_initial_sites(data)
+                });
+                let file = match file {
+                    Ok(file) => file,
+                    Err(error) => return Reply::Failed(error),
+                };
                 let selected = pollster::block_on(
                     rfd::AsyncFileDialog::new()
                         .set_title("Save Private Network Admin File")
@@ -107,15 +158,12 @@ impl RidgeCastApp {
                 } else {
                     path.to_path_buf()
                 };
-                match OwnerFile::new(&origin, &title) {
-                    Ok(file) => Reply::OwnerPath(Box::new(OwnerCreation {
-                        file,
-                        path,
-                        credential,
-                        retry: false,
-                    })),
-                    Err(error) => Reply::Failed(error),
-                }
+                Reply::OwnerPath(Box::new(OwnerCreation {
+                    file,
+                    path,
+                    credential,
+                    retry: false,
+                }))
             },
         );
     }
@@ -162,24 +210,13 @@ fn create_owner_network(creation: OwnerCreation, cancel: &AtomicBool) -> Reply {
     if cancel.load(Ordering::Relaxed) {
         return Reply::Cancelled;
     }
-    let publisher = match credential {
-        PublisherCredential::Session(client) => Ok(client),
-        PublisherCredential::Typed(token) => OnlineClient::for_publisher(file.origin(), &token),
-    };
-    let prepared = publisher.and_then(|publisher| {
-        if !retry {
-            file.write_new(&path)?;
-        }
-        Ok(publisher)
-    });
-    let publisher = match prepared {
-        Ok(publisher) => publisher,
-        Err(error) => return Reply::OwnerCreateFailed { error, saved: None },
-    };
+    if !retry && let Err(error) = file.write_new(&path) {
+        return Reply::OwnerCreateFailed { error, saved: None };
+    }
     if cancel.load(Ordering::Relaxed) {
         return Reply::Cancelled;
     }
-    if let Err(error) = publisher.create_owned(&file) {
+    if let Err(error) = credential.client.create_owned(&file) {
         if error == OnlineError::NetworkUnpublished {
             let mut file = file;
             let _ = file.mark_unpublished(&path);
@@ -190,7 +227,8 @@ fn create_owner_network(creation: OwnerCreation, cancel: &AtomicBool) -> Reply {
             saved: Some((file, path)),
         };
     }
-    open_owner_file(file, path, cancel)
+    let session = credential.remember_verified();
+    Reply::OwnerCreated(session, Box::new(open_owner_file(file, path, cancel)))
 }
 
 pub(super) fn open_owner_file(file: OwnerFile, path: PathBuf, cancel: &AtomicBool) -> Reply {
@@ -209,43 +247,45 @@ pub(super) fn open_owner_file(file: OwnerFile, path: PathBuf, cancel: &AtomicBoo
     }
     match result {
         Ok((client, snapshot)) => {
-            let warning = mark_owner_file_active(&mut file, &path);
-            Reply::Opened(Box::new(open_owned_snapshot(
-                client, snapshot, path, warning,
-            )))
+            if file.is_pending()
+                && let Err(error) = file.mark_active(&path)
+            {
+                return Reply::Failed(error);
+            }
+            let mut state = snapshot.data.clone().into_mesh_state(snapshot.next_node_id);
+            let mut notice = None;
+            let mut needs_review = false;
+            if let Some(sites) = file.initial_sites() {
+                let next_id = sites
+                    .nodes
+                    .iter()
+                    .map(|site| site.id.saturating_add(1))
+                    .max()
+                    .unwrap_or(snapshot.next_node_id)
+                    .max(snapshot.next_node_id);
+                state = sites.clone().into_mesh_state(next_id);
+                needs_review = !snapshot.data.nodes.is_empty()
+                    || snapshot.metadata_revision != 1
+                    || snapshot.next_node_id > 1;
+                if needs_review {
+                    notice = Some("The host already has changes. RidgeCast kept the saved publication draft. Use Review Sync Conflict to compare it with the host before uploading.".to_owned());
+                }
+            }
+            let connection = WorkingConnection::for_admin(file.clone());
+            let mut working = working_session::new_file(connection, snapshot, state);
+            working.sync_blocked = needs_review;
+            match working.upgrade(&path, &file) {
+                Ok(()) => {
+                    let mut opened =
+                        working_session::open_file(working, path, Some(client), true, false);
+                    opened.credential_notice = notice;
+                    Reply::Opened(Box::new(opened))
+                }
+                Err(error) => Reply::Failed(error),
+            }
         }
         Err(OnlineError::Denied) if file.is_pending() => Reply::ResumeOwner(file, path),
         Err(error) => Reply::Failed(error),
-    }
-}
-
-fn mark_owner_file_active(file: &mut OwnerFile, path: &Path) -> Option<String> {
-    if file.is_pending() {
-        file.mark_active(path).err().map(|error| {
-            format!("The network is open, but RidgeCast could not update its admin file. {error}")
-        })
-    } else {
-        None
-    }
-}
-
-fn open_owned_snapshot(
-    client: OnlineClient,
-    snapshot: Snapshot,
-    path: PathBuf,
-    warning: Option<String>,
-) -> Opened {
-    let mesh =
-        MeshNetwork::from_state(snapshot.data.clone().into_mesh_state(snapshot.next_node_id));
-    Opened {
-        client,
-        snapshot: Arc::new(snapshot),
-        baseline: loaded_document_baseline(&mesh),
-        local_baseline: None,
-        mesh,
-        refresh: false,
-        owner_path: Some(path),
-        owner_file_warning: warning,
     }
 }
 
@@ -254,10 +294,13 @@ mod tests {
     use super::*;
 
     fn creation(file: OwnerFile, path: PathBuf, retry: bool) -> OwnerCreation {
+        let credential =
+            PublisherCredential::resolve(file.origin(), Zeroizing::new("a".repeat(64)), None)
+                .unwrap();
         OwnerCreation {
             file,
             path,
-            credential: PublisherCredential::Typed(Zeroizing::new("a".repeat(64))),
+            credential,
             retry,
         }
     }

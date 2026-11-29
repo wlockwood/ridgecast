@@ -235,11 +235,12 @@ The desktop sends publisher, admin and invitation credentials to a
 user-approved HTTPS origin. RidgeCast registers the scoped admin token in
 the creation request and sends bearer credentials in authorization headers.
 The client disables redirects and proxies and bounds responses. A
-`.ridgecast-online` file contains a plaintext token for administering one
-network. Any holder can exercise that authority after confirming the host.
-Publisher and invitation credentials stay in the desktop session. Ordinary
-local copies and recovery drafts can contain downloaded site data. They omit
-the admin credential. The hosting provider and its operators can access site
+`.ridgecast-online` working file stores a local draft, server baseline, and
+any unconfirmed sync request. Guest and admin files store the scoped
+credential in plain text. RidgeCast validates the connection and checks for
+stale writers before replacing a file. Publisher tokens stay in the desktop
+session. Standalone exports and recovery drafts can contain downloaded site
+data and omit credentials. The hosting provider and its operators can access site
 locations and user-selected custom fields on the server.
 
 The Worker checks the requested origin, route, and role. D1 binds each

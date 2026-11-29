@@ -31,6 +31,8 @@ mod coverage_queue;
 pub mod coverage_run;
 pub mod coverage_terrain;
 pub mod coverage_workspace;
+#[cfg(windows)]
+mod desktop_activation;
 pub mod display;
 pub mod export_job;
 pub mod gis_export;
@@ -67,6 +69,30 @@ use eframe::egui;
 /// This is the only entry point that registers a UI thread. See
 /// [`engine::terrain::register_main_thread`] for why a headless caller must not.
 pub fn run_desktop() -> Result<(), String> {
+    run_desktop_for_launch(false, false)
+}
+
+/// Opens the desktop after its working directory is prepared by the executable.
+#[doc(hidden)]
+pub fn run_desktop_for_launch(
+    from_invitation: bool,
+    installed_default_workspace: bool,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    let signal = if installed_default_workspace {
+        match desktop_activation::claim(from_invitation) {
+            Ok(desktop_activation::Activation::Forwarded) => return Ok(()),
+            Ok(desktop_activation::Activation::Start(signal)) => signal,
+            Err(error) if from_invitation => return Err(error.to_string()),
+            // A normal desktop launch still works if browser activation is unavailable.
+            Err(_) => None,
+        }
+    } else {
+        None
+    };
+    #[cfg(not(windows))]
+    let _ = installed_default_workspace;
+
     println!("RidgeCast {}", version::short());
     crate::engine::terrain::register_main_thread();
     let mut inner_size = [1024.0, 768.0];
@@ -98,10 +124,22 @@ pub fn run_desktop() -> Result<(), String> {
         ..Default::default()
     };
 
+    #[cfg(windows)]
+    let mut watcher = None;
     eframe::run_native(
         "RidgeCast",
         native_options,
-        Box::new(|cc| Ok(Box::new(app::RidgeCastApp::new(cc)))),
+        Box::new(|cc| {
+            #[cfg(windows)]
+            if let Some(signal) = signal {
+                watcher = Some(desktop_activation::watch(signal, cc.egui_ctx.clone())?);
+            }
+            let mut app = app::RidgeCastApp::new(cc);
+            if from_invitation {
+                app.open_shared_network_form();
+            }
+            Ok(Box::new(app))
+        }),
     )
     .map_err(|error| error.to_string())
 }

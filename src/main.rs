@@ -4,18 +4,20 @@
 //! clients can link the engine without the event loop; see `src/lib.rs`.
 
 fn main() {
+    let argument = std::env::args_os().nth(1);
+    let command = argument.as_deref().and_then(std::ffi::OsStr::to_str);
     // The `--rollback-verified-update` and `--apply-verified-update` modes are internal: the
     // updater launches a copy of the executable from outside the install directory (Windows
     // locks a running exe) to replace the installed files. They are absent from `--help`, and
     // they run before `startup_guard` because they must work while an update is half-applied.
-    if std::env::args().nth(1).as_deref() == Some("--rollback-update") {
+    if command == Some("--rollback-update") {
         if let Err(error) = ridgecast::update::launch_rollback() {
             eprintln!("Cannot start rollback: {error}");
             std::process::exit(1)
         }
         return;
     }
-    if std::env::args().nth(1).as_deref() == Some("--rollback-verified-update") {
+    if command == Some("--rollback-verified-update") {
         let path = std::env::args_os().nth(2);
         let outcome = path
             .as_ref()
@@ -30,7 +32,7 @@ fn main() {
         }
         return;
     }
-    if std::env::args().nth(1).as_deref() == Some("--apply-verified-update") {
+    if command == Some("--apply-verified-update") {
         let arguments: Vec<_> = std::env::args_os().skip(2).collect();
         let outcome = match arguments.as_slice() {
             [installation, staging] => ridgecast::update::apply_helper(
@@ -48,7 +50,7 @@ fn main() {
         }
         return;
     }
-    match std::env::args().nth(1).as_deref() {
+    match command {
         Some("--version" | "-V") => {
             println!("RidgeCast {}", ridgecast::version::short());
             return;
@@ -65,11 +67,17 @@ fn main() {
         eprintln!("Cannot start RidgeCast: {error}");
         std::process::exit(1);
     }
-    if let Err(error) = ridgecast::installed_layout::prepare_workspace() {
-        eprintln!("Cannot prepare the installed workspace: {error}");
-        std::process::exit(1);
-    }
-    if let Err(error) = ridgecast::run_desktop() {
+    // The installer passes a fixed switch. Invitation URLs are pasted in the form.
+    let from_invitation = command == Some("--open-shared-network");
+    let installed_default =
+        match ridgecast::installed_layout::prepare_workspace_for_desktop_launch(from_invitation) {
+            Ok(installed_default) => installed_default,
+            Err(error) => {
+                eprintln!("Cannot prepare the installed workspace: {error}");
+                std::process::exit(1);
+            }
+        };
+    if let Err(error) = ridgecast::run_desktop_for_launch(from_invitation, installed_default) {
         eprintln!(
             "Failed to initialize the graphical user interface: {}",
             error

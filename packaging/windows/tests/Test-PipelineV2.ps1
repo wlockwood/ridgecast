@@ -59,8 +59,10 @@ Assert (-not ($global:fixtureCommands -match '^git push|^gh ')) 'CheckOnly conta
 Assert ($global:fixtureCommands.Contains("ancestry $global:fixturePublicSha $global:fixtureSha")) 'CheckOnly skipped cached main ancestry.'
 Assert ($global:fixtureCommands.Contains("validate $global:fixtureSha $global:fixturePublicSha v1.2.3")) 'CheckOnly skipped validation of the cached publication range.'
 Expect-Failure { & $pipeline -Tag v1.2.4 -Title 'Terrain and Network Planning' -CheckOnly } 'version must match'
-Expect-Failure { & $pipeline -Tag v1.2.3 -Title 'Too Short' -CheckOnly } '3–6 words'
-Expect-Failure { & $pipeline -Tag v1.2.3 -Title 'One Two Three Four Five Six Seven' -CheckOnly } '3–6 words'
+Expect-Failure { & $pipeline -Tag v1.2.3 -Title '' -CheckOnly } 'empty string'
+foreach ($title in @('X', 'One Two Three Four Five Six Seven', ('x' * 121), ' ', "line`nbreak")) {
+    & $pipeline -Tag v1.2.3 -Title $title -CheckOnly
+}
 $global:fixtureDirty = $true
 Expect-Failure { & $pipeline -Tag v1.2.3 -Title 'Terrain and Network Planning' } 'checkout is not clean'
 $global:fixtureDirty = $false

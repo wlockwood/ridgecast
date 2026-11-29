@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import * as database from "../dist/database.js";
 import { parseSave } from "../dist/input.js";
@@ -145,7 +146,7 @@ test("an existing publication keeps working after applying the owned-network mig
   }
 });
 
-test("invitation URLs show the same static, private instructions for any browser visitor", async () => {
+test("invitation URLs show the same private browser handoff and manual instructions", async () => {
   const invitePath = "/v1/networks/00112233-4455-6677-8899-aabbccddeeff";
   const anotherPath = "/v1/networks/8899aabb-ccdd-0011-2233-445566778899";
   const tokenFragment = "e".repeat(64);
@@ -156,13 +157,44 @@ test("invitation URLs show the same static, private instructions for any browser
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("referrer-policy"), "no-referrer");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
-  assert.match(response.headers.get("content-security-policy"), /default-src 'none'/);
+  const policy = response.headers.get("content-security-policy");
+  assert.match(policy, /default-src 'none'/);
   const html = await response.text();
-  assert.match(html, /Open Shared Network/);
+  assert.match(html, /File → Open Shared Network…/);
+  assert.match(html, /<strong>Open Network<\/strong>/);
   assert.match(html, /address bar/);
-  assert.doesNotMatch(html, /<script|src=|href=/i);
+  assert.match(html, /including everything after <b>#<\/b>/);
+  assert.match(html, /<svg[^>]*aria-hidden="true"/);
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1];
+  assert.match(style, /prefers-color-scheme: light/);
+  const styleHash = createHash("sha256").update(style).digest("base64");
+  assert.ok(policy.includes(`style-src 'sha256-${styleHash}'`));
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  const scriptHash = createHash("sha256").update(script).digest("base64");
+  assert.ok(policy.includes(`script-src 'sha256-${scriptHash}'`));
+  assert.deepEqual(Array.from(html.matchAll(/href="([^"]+)"/g), (match) => match[1]), ["ridgecast://open-shared-network"]);
+  assert.doesNotMatch(html, /\ssrc=|<form\b/i);
   assert.ok(!html.includes(invitePath.split("/").at(-1)) && !html.includes(tokenFragment) && !html.includes(origin));
   assert.equal(await (await call(anotherPath, { accept })).text(), html);
+
+  // Run the isolated browser script without navigation, networking or clipboard reads.
+  const writes = [];
+  const location = new URL(origin + invitePath + "#" + tokenFragment);
+  const button = { hidden: true, addEventListener(name, listener) { assert.equal(name, "click"); this.click = listener; } };
+  const status = {};
+  const document = { getElementById: (id) => ({ "copy-invitation": button, "clipboard-status": status })[id] };
+  runInNewContext(script, { document, location, navigator: { clipboard: { writeText: async (value) => writes.push(value) } } });
+  assert.equal(button.hidden, false);
+  assert.deepEqual(writes, []);
+  await button.click();
+  assert.deepEqual(writes, [location.href]);
+  assert.doesNotMatch(status.textContent, new RegExp(tokenFragment));
+  for (const href of [`${origin}${invitePath}`, `${origin}${invitePath}?#${tokenFragment}`, `${origin}${invitePath}#bad`]) {
+    location.href = href;
+    await button.click();
+    assert.equal(writes.length, 1);
+  }
 });
 
 test("the invitation help requires an unauthenticated HTML GET to the canonical endpoint", async () => {
@@ -182,6 +214,32 @@ test("the invitation help requires an unauthenticated HTML GET to the canonical 
   await result(call(`${path}/invites`, { accept: "text/html" }), 401);
   await result(call(`${path}?next=extra`, { accept: "text/html" }), 400);
   await result(call(path, { accept: "text/html", base: "https://other.example.test" }), 401);
+});
+
+test("authenticated versions summarize current revisions without returning network data", async () => {
+  const empty = await publish([]);
+  const network = await publish([node(7), node(1)]);
+  const view = await invite(network, "view");
+  const edit = await invite(network, "edit");
+  const owned = ownerDetails();
+  await result(createOwner(owned), 200);
+  const versionOf = (current) => ({ epoch: current.epoch, metadata_revision: current.metadata_revision, revisions: current.revisions });
+  const version = (id, token) => call(`/v1/networks/${id}/version`, { token });
+  assert.deepEqual(await result(version(empty.id, publisher), 200), versionOf(empty));
+  for (const token of [publisher, view.token, edit.token]) {
+    assert.deepEqual(await result(version(network.id, token), 200), versionOf(network));
+  }
+  assert.deepEqual(await result(version(owned.id, owned.admin_token), 200), versionOf(await result(fetchNetwork(owned), 200)));
+  await result(version(network.id), 401);
+  await result(version(network.id, owned.admin_token), 401);
+  await result(version(empty.id, view.token), 401);
+  await result(save(network, edit.token, { changes: [{ kind: "delete", id: 7, revision: 1 }] }), 200);
+  const current = await result(fetchNetwork(network), 200);
+  assert.deepEqual(current.revisions, [{ id: 1, revision: 1 }]);
+  assert.deepEqual(await result(version(network.id, view.token), 200), versionOf(current));
+  await result(call(`/v1/networks/${network.id}/invites/${view.id}`, { method: "DELETE", token: publisher }), 200);
+  await result(version(network.id, view.token), 401);
+  await result(call(`/v1/networks/${network.id}/version`, { method: "DELETE", token: publisher }), 405);
 });
 
 test("publisher, view, and edit are scoped and revocable", async () => {
@@ -410,7 +468,8 @@ test("one stale change aborts the whole save and a receipt is scoped to fresh ac
     save(network, edit.token, body), save(network, edit.token, body),
   ]);
   const expected = { rows: [{ id: 1, revision: 2 }, { id: 5, revision: 1 }], metadata_revision: 1, next_node_id: 6 };
-  for (const response of responses) assert.deepEqual(await result(response, 200), expected);
+  // Miniflare can share a response for identical, concurrent requests. Read a clone per assertion.
+  for (const response of responses) assert.deepEqual(await result(response.clone(), 200), expected);
   const otherEdit = await invite(network, "edit");
   await result(save(network, otherEdit.token, body), 409);
   await result(save(network, edit.token, { ...body, changes: [changes[1]] }), 409);

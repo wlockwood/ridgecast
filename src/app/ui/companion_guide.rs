@@ -87,7 +87,7 @@ const fn viewport_steps(advanced_map: bool, advanced_layers: bool) -> [Companion
         },
         CompanionGuideStep {
             title: "Move nodes with Shift-drag",
-            detail: "Hold Shift and drag a node to a new location. Coverage can preview the new position while you drag, with CPU fallback. Release the mouse button to commit the move and request updated links and coverage. Use Control+Z to undo.",
+            detail: "Hold Shift and drag a node to a new location. Coverage can preview the new position while you drag, with CPU fallback. Release the mouse button to commit the move and request updated links and coverage. In an online network, RidgeCast saves the new location to the working file and syncs it when connected. Use Control+Z to undo.",
         },
         CompanionGuideStep {
             title: "Inspect links and path profiles",
@@ -198,7 +198,7 @@ pub(crate) const NODE_EDITOR_GUIDE: CompanionGuideSpec = CompanionGuideSpec {
     caveats: &[
         "RF property edits request background link and selected-site coverage calculations. Check their completion and any missing-data warnings before interpreting the results.",
         "Single-node edits apply as you make them and close as one undo step. Bulk changes apply when you choose Apply to N nodes.",
-        "Use File → Save for a local project. For a shared network choose File → Save Online, then check for Saved online. View links allow inspection and local calculations. Edit links can change sites and assign existing profiles and groups. The publisher manages shared definitions.",
+        "Use File → Save for a local project. In an online network, choose Finish Edit or close the editor to save your changes to its working file. Your edits uploaded confirms they reached the host. Use File → Refresh Shared Network to fetch other people's edits. View links allow inspection and local calculations. Edit links can change sites and assign existing profiles and groups.",
     ],
     documentation_label: "Configure network nodes",
     documentation_route: "docs/how-to/configure-network-nodes.md",
@@ -221,7 +221,7 @@ const fn bulk_editor_steps(advanced: bool) -> [CompanionGuideStep; 3] {
         },
         CompanionGuideStep {
             title: "Apply the edit",
-            detail: "Choose Apply to N nodes. The changes form one undo step. Use File → Save for a local project or File → Save Online to send permitted changes to a shared network.",
+            detail: "Choose Apply to N nodes. The changes form one undo step. Use File → Save for a local project. RidgeCast saves and syncs changes to an online network automatically.",
         },
     ]
 }

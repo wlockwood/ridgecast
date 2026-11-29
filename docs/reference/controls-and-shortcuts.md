@@ -181,14 +181,19 @@ when another network replaces the document. Node deletion is undoable.
 | Open a network, replacing the current document | **File → Open Network…**, **Control+O** |
 | Create an empty shared network and save its private admin file | **File → New Online Network…** |
 | Open an invitation in Basic or Advanced | **File → Open Shared Network…** |
+| Choose between joining, opening, or sharing a network | **File → Online Networks…** |
+| Reopen the saved data for an online network | **File → Open Network…** or **File → Recent Networks**, then **Open Working File** |
 | Save the current project; choose a location for an untitled document | **File → Save**, **Control+S** |
 | Save to a different project file | **File → Save As…**, **Control+Shift+S** |
-| Save changed nodes to an editable shared network | **File → Save Online**, **Control+S** |
-| Save a standalone file from a shared network | **File → Save Local Copy…**, **Control+Shift+S** |
-| Fetch current shared data | **File → Refresh Shared Network** |
-| Upload a separate shared copy of a local network | **File → Publish Shared Copy…** |
+| Write the open online document to its working file | **File → Save Working File**, **Control+S** |
+| Export a standalone project from an online network | **File → Export Local Copy…**, **Control+Shift+S** |
+| Fetch changes from the host after your own edits finish syncing | **File → Refresh Shared Network** |
+| Find and resolve an upload conflict | **Review Sync Conflict…** below the map |
+| Preview new shared sites from a local project or table | **File → Import Sites into Shared Network…** |
+| Review updates from a local project without replacing invitation links | **File → Update from Local Project…** as administrator or publisher |
+| Upload a separate shared copy of a local network | **File → Publish Local Network…**, then **Open Published Copy** |
 | Reopen a published network with its publisher credential | **File → Manage Published Networks…** |
-| Name, create, or revoke invitations as administrator or publisher | **File → Manage Invitations…** |
+| Manage invitations or remove a network from its host | **File → Manage This Network…** as administrator or publisher |
 | Reopen the retained recovery-snapshot list | **File → Recover Unsaved Work…** |
 
 The title's `*` and the persistent **Unsaved changes** status identify edits
@@ -198,9 +203,11 @@ when it fails. A new empty document shows **Untitled**. **Recovery saved** and
 **Recovery failed** report the independent recovery snapshot; recovery does not
 make the project file current. Hover the status for the destination or error.
 
-Before replacing or closing unsaved work, **Save** writes it and continues only
-after success, **Discard Changes** continues without saving it, and **Cancel** keeps
-it open. A canceled save-file chooser also keeps the document open.
+Before replacing or closing an unsaved local project, **Save** writes it and
+continues only after success, **Discard Changes** continues without saving it,
+and **Cancel** keeps it open. A canceled save-file chooser keeps the document
+open. When you close or switch from an online network, RidgeCast saves its
+working file. Completed edits sync separately. See [sync status and recovery](../how-to/share-an-online-network.md#edit-save-and-sync).
 **Closing RidgeCast…** appears during shutdown cleanup.
 See [saving and recovery](../how-to/create-and-configure-a-network.md#save-and-recover-your-work).
 

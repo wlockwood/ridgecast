@@ -10,7 +10,7 @@ interface Env {
   RIDGECAST_INVITE_HMAC_KEY?: string;
 }
 
-const networkPath = new RegExp(`^/v1/networks/(${UUID})(?:/(save|invites)(?:/(${UUID}))?)?$`);
+const networkPath = new RegExp(`^/v1/networks/(${UUID})(?:/(save|invites|version)(?:/(${UUID}))?)?$`);
 const bytes = new TextEncoder();
 const readyDatabases = new WeakSet<database.Database>();
 const privateHeaders = {
@@ -18,23 +18,158 @@ const privateHeaders = {
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 };
+// Match the RidgeCast website palette and typography without fetching any assets.
+const invitationStyles = `
+:root {
+  color-scheme: dark;
+  --background: #11151b;
+  --surface: #191f28;
+  --text: #eef2f6;
+  --muted: #b7c2d0;
+  --border: #2a3340;
+  --accent: #58bfff;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --background: #ffffff;
+    --surface: #f6f8fa;
+    --text: #1b222c;
+    --muted: #4b5563;
+    --border: #d0d7de;
+    --accent: #005fa3;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+.shell {
+  width: min(100% - 2rem, 70rem);
+  margin-inline: auto;
+}
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding-block: .8rem;
+  font-weight: 700;
+}
+main { padding-block: clamp(2rem, 7vw, 4.5rem); }
+h1 {
+  max-width: 20ch;
+  margin: 0 0 .7rem;
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  line-height: 1.12;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.intro { margin: 0 0 1.5rem; color: var(--muted); }
+.card {
+  max-width: 43rem;
+  padding: clamp(1.15rem, 4vw, 1.6rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+}
+.card > p:first-child { margin-block-start: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.actions > * {
+  padding: .35rem .65rem;
+  border: 1px solid var(--accent);
+  border-radius: .35rem;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.actions > :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#clipboard-status:empty { display: none; }
+.manual { margin-block: 1rem .5rem; }
+ol { margin: 0; padding-inline-start: 1.55rem; }
+li { padding-inline-start: .35rem; }
+li + li { margin-block-start: .85rem; }
+li::marker { color: var(--accent); font-weight: 700; }
+.note {
+  margin: 1.2rem 0 0;
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+}
+`;
+const invitationScript = `
+(() => {
+  const copy = document.getElementById("copy-invitation");
+  const status = document.getElementById("clipboard-status");
+  if (!navigator.clipboard?.writeText) return;
+  copy.hidden = false;
+  copy.addEventListener("click", async () => {
+    const { href, origin, pathname, hash } = location;
+    const isInvite = /^\\/v1\\/networks\\/${UUID}$/.test(pathname) && /^#[0-9a-f]{64}$/.test(hash);
+    if (!isInvite || href !== origin + pathname + hash) {
+      status.textContent = "Copy the full link from the original invitation.";
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(href);
+      status.textContent = "Invitation copied. Paste it into RidgeCast and check the host.";
+    } catch {
+      status.textContent = "Clipboard access was unavailable. Copy the link manually.";
+    }
+  });
+})();
+`;
 const invitationHelpPage = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open a shared RidgeCast network</title>
+<style>${invitationStyles}</style>
 </head>
 <body>
-<main>
+<header>
+<div class="shell brand">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="28" height="28" aria-hidden="true">
+<path d="M36 16h56l24 48-24 48H36L12 64z" fill="#10151c" stroke="#2d3748" stroke-width="3" stroke-linejoin="round"/>
+<path d="M36 16h56l24 48-24 48H36L12 64l24-48v96M92 16 64 64l28 48" fill="none" stroke="#7c8796" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#0098ff" stroke="#0f141b" stroke-width="3">
+<circle cx="36" cy="16" r="10"/><circle cx="92" cy="16" r="10"/><circle cx="116" cy="64" r="10"/>
+<circle cx="92" cy="112" r="10"/><circle cx="36" cy="112" r="10"/><circle cx="12" cy="64" r="10"/>
+<circle cx="64" cy="64" r="11"/>
+</g>
+</svg>
+RidgeCast
+</div>
+</header>
+<main class="shell">
 <h1>Open a shared RidgeCast network</h1>
+<p class="intro">This invitation opens in the RidgeCast desktop app.</p>
+<div class="card">
+<p>If you used the Windows installer, copy the invitation link before opening RidgeCast.</p>
+<div class="actions">
+<button type="button" id="copy-invitation" hidden>Copy invitation link</button>
+<a href="ridgecast://open-shared-network" rel="noreferrer">Open in RidgeCast</a>
+</div>
+<p id="clipboard-status" role="status"></p>
+<p class="manual">You can open the invitation manually on any platform.</p>
 <ol>
-<li>Copy the complete invitation link from the address bar.</li>
-<li>In RidgeCast, choose <strong>File → Open Shared Network…</strong>.</li>
-<li>Paste the link and select <strong>Open Network</strong>.</li>
+<li>Copy the full link from the original invitation or the address bar, including everything after <b>#</b>.</li>
+<li>In RidgeCast, choose <strong>File → Open Shared Network…</strong></li>
+<li>Paste the link, check that the host is the one you expected, and select <strong>Open Network</strong>.</li>
 </ol>
-<p>Share the link only with people you want to give access.</p>
+<p class="note">Anyone with this link can use it. Share it only with people you want to have access.</p>
+</div>
 </main>
+<script>${invitationScript}</script>
 </body>
 </html>`;
 
@@ -74,7 +209,8 @@ function invitationHelp() {
     headers: {
       ...privateHeaders,
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "Content-Security-Policy": "default-src 'none'; style-src 'sha256-C0NmrUBytQZ0E2Esd0ShhQJwn/LQlavoJnoTCItvDmM='; script-src 'sha256-PHyT50rqL0RKvVw2MhkwsMFg8fmzVAWIR8Gi0j6IZEw='; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "Permissions-Policy": "clipboard-read=(), clipboard-write=(self)",
       "Vary": "Accept, Authorization",
       "X-Frame-Options": "DENY",
     },
@@ -196,6 +332,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
   } else if (!resource && request.method === "GET") {
     return json(await database.snapshot(db, id, actor, await networkEpoch(key, id)));
+  } else if (resource === "version") {
+    if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");
+    return json(await database.version(db, id, actor, await networkEpoch(key, id)));
   } else if (resource === "save" && request.method === "POST") {
     // Reject unauthorized requests before reading their bodies. The D1
     // trigger checks grant freshness again with the save and receipt.

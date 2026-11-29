@@ -18,6 +18,7 @@ pub mod map;
 pub(crate) mod map_attribution;
 pub(crate) mod map_layers;
 pub mod menu_bar;
+pub(crate) mod menu_tooltip;
 pub(crate) mod network_panel;
 mod node_tooltip;
 pub mod open_path;

@@ -1,7 +1,5 @@
 //! The native client for Sink's authenticated application-link endpoint.
 
-mod credentials;
-
 use std::io::Read as _;
 use std::time::Duration;
 
@@ -9,6 +7,8 @@ use reqwest::blocking::{Client, RequestBuilder};
 use reqwest::{StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
+
+use crate::app::credential_store::{Store, StoreError};
 
 pub(in crate::app) const DEFAULT_ORIGIN: &str = "https://go.ridgecast.org";
 const ENDPOINT: &str = "/api/link/shorten";
@@ -44,7 +44,13 @@ impl SinkOrigin {
         if !valid_token(token) {
             return Err("Enter a valid Sink Application Links create token.".into());
         }
-        credentials::save(&self.name(), token)
+        Store::Sink
+            .save(&self.name(), token)
+            .map_err(sink_store_error)
+    }
+
+    fn load_token(&self) -> Result<Zeroizing<String>, String> {
+        Store::Sink.load(&self.name()).map_err(sink_store_error)
     }
 
     pub(in crate::app) fn shorten(&self, destination: &str) -> Result<String, String> {
@@ -53,7 +59,7 @@ impl SinkOrigin {
         if control_state() == DownloadControlState::Offline {
             return Err("Turn off Work Offline to create a short link.".into());
         }
-        let token = credentials::load(&self.name())?;
+        let token = self.load_token()?;
         if !valid_token(&token) {
             return Err(
                 "Replace the saved token with a valid Sink Application Links create token.".into(),
@@ -123,6 +129,22 @@ impl SinkOrigin {
         }
         Ok(response.short_link)
     }
+}
+
+fn sink_store_error(error: StoreError) -> String {
+    match error {
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+        StoreError::Missing => "Save a Sink Application Links create token for this server in Short-link settings.",
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+        StoreError::Read => "Could not read the create token from the OS credential store.",
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+        StoreError::Write => "Could not save the create token in the OS credential store.",
+        #[cfg(target_os = "linux")]
+        StoreError::MissingHelper => "Install secret-tool and unlock your desktop keyring to use a Sink create token.",
+        #[cfg(not(any(windows, target_os = "linux")))]
+        StoreError::Unsupported => "RidgeCast short links require Windows Credential Manager or a Linux Secret Service keyring.",
+    }
+    .into()
 }
 
 fn native_client() -> Result<Client, String> {
@@ -275,7 +297,8 @@ mod tests {
     // so that a server-side allowlist regression cannot pass locally.
     fn assert_deployed_allowlist_denies(destination: &str) {
         let origin = SinkOrigin::parse(DEFAULT_ORIGIN).unwrap();
-        let token = credentials::load(&origin.name())
+        let token = origin
+            .load_token()
             .expect("save the go.ridgecast.org create token first");
         let client = native_client().unwrap();
         let response = origin

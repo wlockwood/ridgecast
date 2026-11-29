@@ -48,7 +48,7 @@ guided tour of the interface.
 - [Evaluate a radio link](how-to/evaluate-a-radio-link.md)
 - [Generate and export a coverage map](how-to/generate-and-export-coverage.md)
 - [Share an interactive map](how-to/share-an-interactive-map.md) with coverage, site details, and link profiles.
-- [Share an online network](how-to/share-an-online-network.md) with view or edit invitations.
+- [Share an online network](how-to/share-an-online-network.md), reopen its working file offline, or resolve a sync conflict.
 - [Host an online network on Cloudflare](how-to/host-an-online-network.md).
 - [Rank nodes by covered population or area](how-to/create-coverage-reports.md)
 - [Find and validate a candidate site](how-to/find-and-validate-a-site.md)

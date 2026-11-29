@@ -19,7 +19,7 @@ function Invoke-Git {
 }
 
 function Assert-PublicPaths([string[]]$Paths) {
-    $blocked = '^(?:target|amateur|networks|output|worldpop_tiles|chatgpt-tunnel-client|\.(?:feature-work|review)|docs/(?:development|superpowers))/' +
+    $blocked = '^(?:target|amateur|networks|output|worldpop_tiles|chatgpt-tunnel-client|\.(?:feature-work|review)|docs/(?:development|superpowers|private))/' +
         '|^(?:tools/worldpop\.py|docs/review/mcp-limitations\.md|node_sources\.json|links\.csv|ridgecast_export_[^/]+|[^/]+\.zip)$' +
         '|(?:^|/)(?:\.aws|\.ssh)(?:/|$)' +
         '|(?:^|/)(?:network\.(?:json|yaml)|(?:terrain|window)_config\.json|amateur\.sqlite(?:-shm|-wal)?)$' +

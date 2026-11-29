@@ -567,7 +567,6 @@ impl RidgeCastApp {
             let cache_revision = self.document_save.cache_revision;
             let capture = self.capture_document();
             let saved = self.network_document.saved.clone();
-            let online = self.online_networks.baseline();
             let authored_selections = self.network_document.authored_selections();
             let (tx, rx) = mpsc::channel();
             self.document_save.assessment = Some(rx);
@@ -576,19 +575,9 @@ impl RidgeCastApp {
                 let cache = capture.0.network_link_cache.clone();
                 let mut state = capture.authored_state();
                 Arc::make_mut(&mut state).network_link_cache = cache;
-                let dirty = if let Some(online) = online {
-                    super::online_networks::online_document_changes(
-                        &state,
-                        &online,
-                        saved.as_deref(),
-                        &authored_selections,
-                    )
-                    .any()
-                } else {
-                    saved
-                        .as_ref()
-                        .is_none_or(|saved| !same_document(&state, saved, &authored_selections))
-                };
+                let dirty = saved
+                    .as_ref()
+                    .is_none_or(|saved| !same_document(&state, saved, &authored_selections));
                 let _ = tx.send(Assessment {
                     cache_revision,
                     epoch: stamp.0,
@@ -607,7 +596,11 @@ impl RidgeCastApp {
         let record = RecoveryRecord {
             version: 1,
             document_id: self.document_save.recovery_id.clone(),
-            original_path: self.current_network_path.clone(),
+            original_path: if self.is_online_network() {
+                None
+            } else {
+                self.current_network_path.clone()
+            },
             captured_unix_ms: crate::timestamp::now_unix_seconds().saturating_mul(1000),
             state: assessment.state,
             saved_state: if self.is_online_network() {

@@ -16,6 +16,7 @@ mod coverage_report;
 pub mod coverage_stats;
 mod coverage_visual;
 mod coverage_workspace;
+mod credential_store;
 mod document_save;
 mod drag_preview;
 mod file_commands;
@@ -36,6 +37,7 @@ mod node_list;
 mod node_sort_scores;
 mod node_source_import;
 mod online_api;
+pub(crate) use online_api::Access as OnlineAccess;
 mod online_networks;
 pub(crate) mod packet_delivery;
 mod project_bundle;
@@ -1051,7 +1053,7 @@ pub struct RidgeCastApp {
     pub(crate) global_snr_threshold: f64,
     pub(crate) link_sort_mode: LinkSortMode,
     pub(crate) node_sort_mode: NodeSortMode,
-    pub(crate) recent_networks: Vec<std::path::PathBuf>,
+    pub(crate) recent_networks: Vec<crate::config::RecentNetwork>,
 
     // === Undo / Redo ===
     pub(crate) undo_stack: Vec<NetworkCommand>,
@@ -1462,6 +1464,16 @@ pub struct RidgeCastApp {
 
 impl eframe::App for RidgeCastApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(windows)]
+        if !self.document_ui_sealed() && crate::desktop_activation::take_request(ctx) {
+            if self.open_shared_network_form() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            } else {
+                crate::desktop_activation::defer_request(ctx);
+                ctx.request_repaint_after(std::time::Duration::from_millis(250));
+            }
+        }
         if self.network_document.allow_close
             || !ctx.input(|input| input.viewport().close_requested())
         {
@@ -1507,12 +1519,6 @@ impl eframe::App for RidgeCastApp {
         self.poll_new_network(ui.ctx());
         self.poll_menu_files(ui.ctx());
         self.poll_node_health(ui.ctx());
-        if self.online_networks.access_ended() && !self.document_ui_sealed() {
-            self.observe_document(ui.ctx());
-            self.show_online_dialog(ui.ctx());
-            self.show_new_network_confirm(ui);
-            return;
-        }
         if self.document_ui_sealed() {
             // Independent egui windows do not inherit the root Ui's disabled
             // state. Stop rendering authored controls once closing is sealed.
@@ -1650,6 +1656,7 @@ impl eframe::App for RidgeCastApp {
         }
 
         self.handle_selection_change(ui);
+        self.poll_online_workspace(ui.ctx());
         self.maybe_start_selected_ham_link_analysis(ui.ctx().clone());
         self.save_window_config(ui);
         self.observe_document(ui.ctx());

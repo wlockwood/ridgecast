@@ -32,7 +32,7 @@ try {
         }
     }
     foreach ($root in @((Join-Path $portable 'docs'), $documentation)) {
-        foreach ($privatePath in @('superpowers', 'development', 'coverage-cache-implementation-plan.md', 'review/mcp-limitations.md')) {
+        foreach ($privatePath in @('superpowers', 'development', 'private', 'coverage-cache-implementation-plan.md', 'review/mcp-limitations.md')) {
             if (Test-Path -LiteralPath (Join-Path $root $privatePath)) {
                 throw "Internal documentation was bundled: $privatePath"
             }

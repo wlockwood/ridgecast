@@ -18,72 +18,15 @@ impl Hover {
     }
 
     pub(super) fn show(self, menu_rect: egui::Rect) {
-        let ctx = &self.response.ctx;
-        let style = ctx.global_style();
-        // egui's standard hover tooltips are suppressed on the parent row
-        // while its submenu is open. Keep the usual delay for every row.
-        let (pointer_down, idle) = ctx.input(|input| {
-            (
-                input.pointer.any_down(),
-                input
-                    .pointer
-                    .time_since_last_movement()
-                    .min(input.pointer.time_since_last_click())
-                    .min(input.time_since_last_scroll()),
-            )
-        });
-        if pointer_down {
-            return;
-        }
-        if idle < style.interaction.tooltip_delay {
-            ctx.request_repaint_after_secs(style.interaction.tooltip_delay - idle);
-            return;
-        }
-
         let menus = self
             .submenu_rect
             .map_or(menu_rect, |submenu| menu_rect.union(submenu));
-        let padded = menus.expand(8.0);
-        let screen = ctx.content_rect().shrink(1.0); // Leave room for pixel rounding.
-        let spaces = [
-            egui::Rect::from_min_max(egui::pos2(screen.min.x, padded.max.y), screen.max),
-            egui::Rect::from_min_max(screen.min, egui::pos2(screen.max.x, padded.min.y)),
-            egui::Rect::from_min_max(egui::pos2(padded.max.x, screen.min.y), screen.max),
-            egui::Rect::from_min_max(screen.min, egui::pos2(padded.min.x, screen.max.y)),
-        ];
-        let frame = egui::Frame::popup(&style);
-        let margins = frame.total_margin().sum();
-        let font = egui::TextStyle::Body.resolve(&style);
-        let painter = ctx.layer_painter(self.response.layer_id);
-        for space in spaces {
-            let width = (space.width() - margins.x).min(style.spacing.tooltip_width);
-            if width < font.size || space.height() < font.size + margins.y {
-                continue;
-            }
-            let galley = painter.layout(
-                self.text.into(),
-                font.clone(),
-                style.visuals.text_color(),
-                width,
-            );
-            let size = galley.size() + margins;
-            if size.x > space.width() || size.y > space.height() {
-                continue;
-            }
-            let pos = menus.min.clamp(space.min, space.max - size);
-            egui::Area::new(self.id())
-                .order(egui::Order::Tooltip)
-                .info(egui::UiStackInfo::new(egui::UiKind::Tooltip))
-                .fixed_pos(pos)
-                .constrain(false) // The measured size already fits here.
-                .interactable(false)
-                .default_size(size)
-                .show(ctx, |ui| {
-                    ui.shrink_clip_rect(space.expand(1.0));
-                    frame.show(ui, |ui| ui.add(egui::Label::new(galley).selectable(false)));
-                });
-            break;
-        }
+        crate::app::ui::menu_tooltip::show_outside_menu(
+            &self.response,
+            self.text,
+            menus,
+            self.id(),
+        );
     }
 }
 
