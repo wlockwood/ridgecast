@@ -72,7 +72,7 @@ jobs:
       - name: Build per-user installer
         shell: pwsh
         run: |
-          choco install innosetup --version=6.7.3 --yes --no-progress
+          choco install innosetup --version=6.7.1 --yes --no-progress
           $version = ((Get-Content Cargo.toml -Raw) -split 'version = "')[1].Split('"')[0]
           ./packaging/windows/Build-RidgeCastInstaller.ps1 -StagingDirectory "$env:RELEASE_ROOT/RidgeCast" -OutputDirectory "$env:RUNNER_TEMP" -Version $version
       - uses: actions/upload-artifact@v4

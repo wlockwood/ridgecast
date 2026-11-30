@@ -43,6 +43,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ inputs.commit }}
       - name: Validate source identity
         shell: pwsh
         run: |
@@ -70,7 +71,7 @@ jobs:
       - name: Install Inno Setup
         shell: pwsh
         run: |
-          choco install innosetup --version=6.7.3 --yes --no-progress
+          choco install innosetup --version=6.7.1 --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build and package release
         shell: pwsh
