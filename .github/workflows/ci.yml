@@ -27,6 +27,8 @@ jobs:
 
   test:
     strategy:
+      # Report every platform; one platform's failure must not cancel the others.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
