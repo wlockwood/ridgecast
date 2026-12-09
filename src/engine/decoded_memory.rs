@@ -269,29 +269,29 @@ fn system_memory() -> Option<SystemMemory> {
         available: field("MemAvailable:")?,
     };
     // Account for cgroup v2 container/service limits, including parent limits.
-    if let Ok(groups) = std::fs::read_to_string("/proc/self/cgroup") {
-        if let Some(group) = groups.lines().find_map(|line| line.strip_prefix("0::")) {
-            let root = std::path::Path::new("/sys/fs/cgroup");
-            let relative = std::path::Path::new(group.trim_start_matches('/'));
-            if !relative
-                .components()
-                .any(|part| matches!(part, std::path::Component::ParentDir))
-            {
-                let mut path = root.join(relative);
-                loop {
-                    let max = std::fs::read_to_string(path.join("memory.max"))
-                        .ok()
-                        .and_then(|s| s.trim().parse::<u64>().ok());
-                    let used = std::fs::read_to_string(path.join("memory.current"))
-                        .ok()
-                        .and_then(|s| s.trim().parse::<u64>().ok());
-                    if let (Some(max), Some(used)) = (max, used) {
-                        memory.total = memory.total.min(max);
-                        memory.available = memory.available.min(max.saturating_sub(used));
-                    }
-                    if path == root || !path.pop() {
-                        break;
-                    }
+    if let Ok(groups) = std::fs::read_to_string("/proc/self/cgroup")
+        && let Some(group) = groups.lines().find_map(|line| line.strip_prefix("0::"))
+    {
+        let root = std::path::Path::new("/sys/fs/cgroup");
+        let relative = std::path::Path::new(group.trim_start_matches('/'));
+        if !relative
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+        {
+            let mut path = root.join(relative);
+            loop {
+                let max = std::fs::read_to_string(path.join("memory.max"))
+                    .ok()
+                    .and_then(|s| s.trim().parse::<u64>().ok());
+                let used = std::fs::read_to_string(path.join("memory.current"))
+                    .ok()
+                    .and_then(|s| s.trim().parse::<u64>().ok());
+                if let (Some(max), Some(used)) = (max, used) {
+                    memory.total = memory.total.min(max);
+                    memory.available = memory.available.min(max.saturating_sub(used));
+                }
+                if path == root || !path.pop() {
+                    break;
                 }
             }
         }
