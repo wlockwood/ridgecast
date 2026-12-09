@@ -1205,7 +1205,7 @@ void DllExport ItmCall area(long ModVar, double deltaH, double tht_m, double rht
   eno = eno_ns_surfref;
   prop.dh = deltaH;
   prop.hg[0] = tht_m;  prop.hg[1] = rht_m;
-  propv.klim = (__int32) radio_climate;
+  propv.klim = (int) radio_climate;
   prop.ens = eno;
   prop.kwx = 0;
   ivar = (long) ModVar;

@@ -237,7 +237,7 @@ mod platform {
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use security_framework::passwords::{generic_password, set_generic_password};
+    use security_framework::passwords::{get_generic_password, set_generic_password};
 
     use super::{Store, StoreError, Zeroizing};
 
@@ -255,7 +255,7 @@ mod platform {
         if matches!(store, Store::Sink) {
             return Err(StoreError::Unsupported);
         }
-        let bytes = Zeroizing::new(generic_password(SERVICE, origin).map_err(|error| {
+        let bytes = Zeroizing::new(get_generic_password(SERVICE, origin).map_err(|error| {
             if error.code() == ITEM_NOT_FOUND {
                 StoreError::Missing
             } else {
