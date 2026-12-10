@@ -3853,6 +3853,16 @@ mod missing_terrain_run_tests {
 
     /// Runs one offline coverage for `algorithm` and `model` over sloped terrain with forest land
     /// cover, and folds every cell's position and fade margin into one digest.
+    /// Coordinates are pinned to 1e-9 degrees (about 0.1 mm) and SNR to 1e-6 dB. Exact float
+    /// bits differ between platforms' math libraries and compilers (for example fused
+    /// multiply-add on arm64), which says nothing about the solver changing.
+    const DEGREE_QUANTUM: f64 = 1e9;
+    const DB_QUANTUM: f64 = 1e6;
+
+    fn quantize(value: f64, scale: f64) -> i64 {
+        (value * scale).round() as i64
+    }
+
     fn coverage_digest(
         algorithm: CoverageAlgorithm,
         model: crate::engine::propagation::PropagationModel,
@@ -3955,7 +3965,11 @@ mod missing_terrain_run_tests {
         while let Ok(update) = rx.recv_timeout(std::time::Duration::from_secs(60)) {
             cells.extend(update.hexes.into_iter().map(|cell| {
                 let (lat, lon) = cell.center();
-                (lat.to_bits(), lon.to_bits(), cell.snr_db.to_bits())
+                (
+                    quantize(lat, DEGREE_QUANTUM),
+                    quantize(lon, DEGREE_QUANTUM),
+                    quantize(cell.snr_db, DB_QUANTUM),
+                )
             }));
         }
         worker.join().unwrap();
@@ -3965,7 +3979,7 @@ mod missing_terrain_run_tests {
         cells
             .iter()
             .flat_map(|&(lat, lon, snr)| [lat, lon, snr])
-            .flat_map(u64::to_le_bytes)
+            .flat_map(i64::to_le_bytes)
             .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
                 (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
             })
@@ -3982,32 +3996,32 @@ mod missing_terrain_run_tests {
             (
                 CoverageAlgorithm::VertexGrid,
                 ItmLongleyRice,
-                11458329425059959221,
+                2930076539960457537,
             ),
             (
                 CoverageAlgorithm::VertexGrid,
                 ItuRP1812,
-                1443498181500319559,
+                13064684082364607063,
             ),
             (
                 CoverageAlgorithm::VertexGrid,
                 ItuRP1812Complete,
-                5872120381976865485,
+                2624417367697236586,
             ),
             (
                 CoverageAlgorithm::RadialSweep,
                 ItmLongleyRice,
-                1604161453496273448,
+                13036806536832353943,
             ),
             (
                 CoverageAlgorithm::RadialSweep,
                 ItuRP1812,
-                4023871270034252721,
+                15204288827058253769,
             ),
             (
                 CoverageAlgorithm::RadialSweep,
                 ItuRP1812Complete,
-                6698533565702061824,
+                6741297083083622735,
             ),
         ];
         assert_eq!(

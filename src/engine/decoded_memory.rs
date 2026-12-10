@@ -299,7 +299,58 @@ fn system_memory() -> Option<SystemMemory> {
     Some(memory)
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
+#[cfg(target_os = "macos")]
+fn system_memory() -> Option<SystemMemory> {
+    use std::ffi::{CStr, c_char, c_int, c_void};
+    unsafe extern "C" {
+        // libSystem, always linked on macOS.
+        fn sysctlbyname(
+            name: *const c_char,
+            oldp: *mut c_void,
+            oldlenp: *mut usize,
+            newp: *mut c_void,
+            newlen: usize,
+        ) -> c_int;
+    }
+    // Reads an integer sysctl that the kernel reports as either 32 or 64 bits.
+    fn read(name: &CStr) -> Option<u64> {
+        let mut value = 0u64;
+        let mut length = std::mem::size_of::<u64>();
+        // `value` is a writable 8-byte buffer and `length` holds its size; the
+        // name is NUL-terminated. macOS is little-endian, so a 4-byte result
+        // lands in the low half of the zeroed `value`.
+        let status = unsafe {
+            sysctlbyname(
+                name.as_ptr(),
+                (&mut value as *mut u64).cast(),
+                &mut length,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        (status == 0 && (length == 4 || length == 8)).then_some(value)
+    }
+    let total = read(c"hw.memsize")?;
+    let page = read(c"hw.pagesize")?;
+    // Free and speculative pages are immediately usable; file-backed and
+    // purgeable pages are reclaimed on demand, as for Linux's MemAvailable.
+    let free = read(c"vm.page_free_count")?;
+    let reclaimable: u64 = [
+        c"vm.page_speculative_count",
+        c"vm.page_pageable_external_count",
+        c"vm.page_purgeable_count",
+    ]
+    .into_iter()
+    .filter_map(read)
+    .sum();
+    let available = free
+        .saturating_add(reclaimable)
+        .saturating_mul(page)
+        .min(total);
+    Some(SystemMemory { total, available })
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn system_memory() -> Option<SystemMemory> {
     None
 }

@@ -14189,6 +14189,29 @@ mod tests {
         vec![120.0; points]
     }
 
+    /// `pair_survives_bare_terrain` against default settings. The tests below must not
+    /// read the process-global model, which other tests change while they run.
+    fn pair_survives_with_default_settings(
+        freq_mhz: f64,
+        tx_height_agl_m: f64,
+        rx_height_agl_m: f64,
+        step_m: f64,
+        bare_profile: &[f64],
+        budget_db: f64,
+        threshold_db: f64,
+    ) -> bool {
+        pair_survives_bare_terrain_with_settings(
+            &crate::engine::propagation::PropagationSettings::default(),
+            freq_mhz,
+            tx_height_agl_m,
+            rx_height_agl_m,
+            step_m,
+            bare_profile,
+            budget_db,
+            threshold_db,
+        )
+    }
+
     #[test]
     fn configured_itm_can_reject_a_bare_earth_failure_before_lidar() {
         let mut settings = crate::engine::propagation::PropagationSettings::default();
@@ -14226,7 +14249,7 @@ mod tests {
     fn a_pair_that_closes_over_bare_ground_is_kept_for_lidar() {
         // 600 m of flat ground with a generous budget: nothing about landform
         // rules this out, so it must reach the point-cloud plan.
-        assert!(pair_survives_bare_terrain(
+        assert!(pair_survives_with_default_settings(
             911.0,
             10.0,
             8.0,
@@ -14248,7 +14271,7 @@ mod tests {
                 *height += 220.0;
             }
         }
-        assert!(!pair_survives_bare_terrain(
+        assert!(!pair_survives_with_default_settings(
             911.0, 10.0, 8.0, 30.0, &profile, 95.0, 10.0,
         ));
     }
@@ -14259,19 +14282,27 @@ mod tests {
         // coarse and the terminals move once clutter is known, so refusing to
         // fetch here would be an irreversible decision made on a rough number.
         let profile = flat_profile(21);
-        let loss =
-            crate::engine::propagation::calculate_path_loss(911.0, 10.0, 8.0, 30.0, &profile)
-                .path_loss_db;
+        let loss = crate::engine::propagation::calculate_path_loss_with_settings(
+            &crate::engine::propagation::PropagationSettings::default(),
+            911.0,
+            10.0,
+            8.0,
+            30.0,
+            &profile,
+        )
+        .path_loss_db;
         let threshold = 10.0;
         // A budget that lands the pair 3 dB below the threshold.
         let budget = loss + threshold - 3.0;
         assert!(
-            pair_survives_bare_terrain(911.0, 10.0, 8.0, 30.0, &profile, budget, threshold),
+            pair_survives_with_default_settings(
+                911.0, 10.0, 8.0, 30.0, &profile, budget, threshold
+            ),
             "a pair {BARE_TERRAIN_PRUNE_MARGIN_DB} dB of slack should have kept was dropped"
         );
         // Far enough below and it goes.
         let hopeless = loss + threshold - BARE_TERRAIN_PRUNE_MARGIN_DB - 10.0;
-        assert!(!pair_survives_bare_terrain(
+        assert!(!pair_survives_with_default_settings(
             911.0, 10.0, 8.0, 30.0, &profile, hopeless, threshold,
         ));
     }
@@ -14279,7 +14310,7 @@ mod tests {
     #[test]
     fn a_profile_too_short_to_judge_is_never_pruned() {
         // Nothing to learn from two points; let the full pass decide.
-        assert!(pair_survives_bare_terrain(
+        assert!(pair_survives_with_default_settings(
             911.0,
             10.0,
             8.0,
@@ -14288,7 +14319,7 @@ mod tests {
             0.0,
             99.0
         ));
-        assert!(pair_survives_bare_terrain(
+        assert!(pair_survives_with_default_settings(
             911.0,
             10.0,
             8.0,
