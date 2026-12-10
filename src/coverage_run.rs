@@ -4036,12 +4036,6 @@ mod missing_terrain_run_tests {
             2 * crate::engine::propagation::PropagationModel::ALL.len(),
             "a new model needs a pinned digest"
         );
-        for (algorithm, model, _) in expected {
-            eprintln!(
-                "DIGEST {algorithm:?} {model:?} {}",
-                coverage_digest(algorithm, model)
-            );
-        }
         for (algorithm, model, digest) in expected {
             assert_eq!(
                 coverage_digest(algorithm, model),
