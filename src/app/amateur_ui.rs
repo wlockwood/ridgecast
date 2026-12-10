@@ -3182,7 +3182,18 @@ mod tests {
 
     impl Drop for TempCacheRoot {
         fn drop(&mut self) {
-            match std::fs::remove_dir_all(&self.path) {
+            // A background thread (database, workers) may still be writing into the
+            // directory as the test ends, which makes the first removal fail with
+            // "Directory not empty". Give it a moment before treating that as an error.
+            let mut result = std::fs::remove_dir_all(&self.path);
+            for _ in 0..50 {
+                if result.is_ok() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                result = std::fs::remove_dir_all(&self.path);
+            }
+            match result {
                 Ok(()) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => {
