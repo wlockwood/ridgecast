@@ -3982,11 +3982,6 @@ mod missing_terrain_run_tests {
         worker.join().unwrap();
         assert!(!cells.is_empty());
         cells.sort_unstable();
-        // TEMP-DIAG
-        eprintln!("CELLS {algorithm:?} {model:?} n={}", cells.len());
-        for (lat, lon, snr) in &cells {
-            eprintln!("C {lat} {lon} {snr}");
-        }
         // FNV-1a over the sorted cells, so the pinned values do not depend on the Rust version.
         cells
             .iter()
