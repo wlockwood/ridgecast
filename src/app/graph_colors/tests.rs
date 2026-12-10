@@ -439,11 +439,13 @@ fn retained_sources_and_warm_base_survive_palette_switches_evict_lru_and_clear_o
     // Warm base in background while another palette (`None`) is active.
     let ctx = egui::Context::default();
     cache.warm_base(&mesh, &doc, 0.0, &ctx);
-    assert!(cache.warming);
+    // The worker can finish before these checks on a fast machine, and polling it then
+    // retains the base and clears `warming`. Either state shows the warm-up was not lost.
+    assert!(cache.warming || cache.retained_base.is_some());
     let inactive = frame(&mut cache, None, &mesh, &mut jobs);
     assert!(!inactive.pending());
     assert!(
-        cache.warming,
+        cache.warming || cache.retained_base.is_some(),
         "switching/staying on another palette must not cancel warm_base"
     );
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);

@@ -3853,11 +3853,18 @@ mod missing_terrain_run_tests {
 
     /// Runs one offline coverage for `algorithm` and `model` over sloped terrain with forest land
     /// cover, and folds every cell's position and fade margin into one digest.
-    /// Coordinates are pinned to 1e-9 degrees (about 0.1 mm) and SNR to 1e-6 dB. Exact float
-    /// bits differ between platforms' math libraries and compilers (for example fused
-    /// multiply-add on arm64), which says nothing about the solver changing.
+    /// Coordinates are kept to 1e-9 degrees (about 0.1 mm) and SNR to 1e-6 dB, then SNR is
+    /// hashed at 0.01 dB. Exact float bits differ between platforms: ITM on macOS arm64
+    /// differs from Windows and Linux by about 3e-4 dB in a couple of cells. That says
+    /// nothing about the solver changing, while any real change moves a result by far more.
     const DEGREE_QUANTUM: f64 = 1e9;
     const DB_QUANTUM: f64 = 1e6;
+    /// 0.01 dB in `DB_QUANTUM` units.
+    const DB_HASH_STEP: i64 = 10_000;
+
+    fn round_to_hash_step(snr: i64) -> i64 {
+        (snr + DB_HASH_STEP / 2).div_euclid(DB_HASH_STEP)
+    }
 
     fn quantize(value: f64, scale: f64) -> i64 {
         (value * scale).round() as i64
@@ -3983,7 +3990,7 @@ mod missing_terrain_run_tests {
         // FNV-1a over the sorted cells, so the pinned values do not depend on the Rust version.
         cells
             .iter()
-            .flat_map(|&(lat, lon, snr)| [lat, lon, snr])
+            .flat_map(|&(lat, lon, snr)| [lat, lon, round_to_hash_step(snr)])
             .flat_map(i64::to_le_bytes)
             .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
                 (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
@@ -4001,32 +4008,32 @@ mod missing_terrain_run_tests {
             (
                 CoverageAlgorithm::VertexGrid,
                 ItmLongleyRice,
-                2930076539960457537,
+                1328042428828084204,
             ),
             (
                 CoverageAlgorithm::VertexGrid,
                 ItuRP1812,
-                13064684082364607063,
+                16655958332444039606,
             ),
             (
                 CoverageAlgorithm::VertexGrid,
                 ItuRP1812Complete,
-                2624417367697236586,
+                9216029754237527696,
             ),
             (
                 CoverageAlgorithm::RadialSweep,
                 ItmLongleyRice,
-                13036806536832353943,
+                4643189908577481097,
             ),
             (
                 CoverageAlgorithm::RadialSweep,
                 ItuRP1812,
-                15204288827058253769,
+                14329581129926338510,
             ),
             (
                 CoverageAlgorithm::RadialSweep,
                 ItuRP1812Complete,
-                6741297083083622735,
+                8494338902432624193,
             ),
         ];
         assert_eq!(
@@ -4034,6 +4041,12 @@ mod missing_terrain_run_tests {
             2 * crate::engine::propagation::PropagationModel::ALL.len(),
             "a new model needs a pinned digest"
         );
+        for (algorithm, model, _) in expected {
+            eprintln!(
+                "DIGEST {algorithm:?} {model:?} {}",
+                coverage_digest(algorithm, model)
+            );
+        }
         for (algorithm, model, digest) in expected {
             assert_eq!(
                 coverage_digest(algorithm, model),
