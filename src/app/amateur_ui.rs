@@ -3184,9 +3184,10 @@ mod tests {
         fn drop(&mut self) {
             // A background thread (database, workers) may still be writing into the
             // directory as the test ends, which makes the first removal fail with
-            // "Directory not empty". Give it a moment before treating that as an error.
+            // "Directory not empty" (or a sharing violation on Windows). Give it time before
+            // treating that as an error: a stalled CI runner can hold a handle for seconds.
             let mut result = std::fs::remove_dir_all(&self.path);
-            for _ in 0..50 {
+            for _ in 0..300 {
                 if result.is_ok() {
                     break;
                 }

@@ -51,7 +51,13 @@ fn state() -> AmateurUiState {
     let mut state = AmateurUiState::new(Some(
         &std::env::temp_dir().join("ridgecast-pa10-nonexistent-fixture"),
     ));
-    let _ = state.event_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    // A ceiling, not a delay: the event arrives in milliseconds, but a CI runner that stalls
+    // for several seconds (all four of one run's failures landed in the same second) must not
+    // turn that into a test failure.
+    let _ = state
+        .event_rx
+        .recv_timeout(Duration::from_secs(60))
+        .unwrap();
     state.metadata_loaded = true;
     state.markers.publish(Arc::new(vec![marker(), marker()]));
     state.candidate_links.publish(Arc::new(vec![link()]));
@@ -455,6 +461,6 @@ fn scheduler_holds_view_retirement_until_replacement_or_cancel_then_destroys_on_
         } else {
             state.cancel_site_score_request();
         }
-        assert_ne!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), ui_thread);
+        assert_ne!(rx.recv_timeout(Duration::from_secs(60)).unwrap(), ui_thread);
     }
 }
