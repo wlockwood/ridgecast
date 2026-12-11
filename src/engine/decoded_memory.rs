@@ -178,7 +178,7 @@ where
             .name("decoded-cache-memory".into())
             .spawn(|| {
                 loop {
-                    BUDGET.refresh(system_memory());
+                    BUDGET.refresh(sampled_memory());
                     // Drop the participant lock before entering any cache/ledger lock.
                     let callbacks = {
                         let mut participants = BUDGET
@@ -219,8 +219,27 @@ pub(crate) fn snapshot() -> Snapshot {
     }
 }
 
+/// What the background sampler feeds the budget. Unit tests get a fixed machine instead of the
+/// host's live figures: free memory on a long-running or busy developer machine varies by
+/// gigabytes between runs, which made the LiDAR working-set tests pass or fail with it.
+/// `host_memory` itself is still exercised by `native_memory_reading_is_sane_when_supported`.
+fn sampled_memory() -> Option<SystemMemory> {
+    #[cfg(test)]
+    {
+        const GIB: u64 = 1024 * MIB;
+        Some(SystemMemory {
+            total: 16 * GIB,
+            available: 12 * GIB,
+        })
+    }
+    #[cfg(not(test))]
+    {
+        host_memory()
+    }
+}
+
 #[cfg(windows)]
-fn system_memory() -> Option<SystemMemory> {
+fn host_memory() -> Option<SystemMemory> {
     // MEMORYSTATUSEX: https://learn.microsoft.com/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex
     #[repr(C)]
     #[derive(Default)]
@@ -254,7 +273,7 @@ fn system_memory() -> Option<SystemMemory> {
 }
 
 #[cfg(target_os = "linux")]
-fn system_memory() -> Option<SystemMemory> {
+fn host_memory() -> Option<SystemMemory> {
     let text = std::fs::read_to_string("/proc/meminfo").ok()?;
     let field = |name: &str| -> Option<u64> {
         text.lines().find_map(|line| {
@@ -300,7 +319,7 @@ fn system_memory() -> Option<SystemMemory> {
 }
 
 #[cfg(target_os = "macos")]
-fn system_memory() -> Option<SystemMemory> {
+fn host_memory() -> Option<SystemMemory> {
     use std::ffi::{CStr, c_char, c_int, c_void};
     unsafe extern "C" {
         // libSystem, always linked on macOS.
@@ -351,7 +370,8 @@ fn system_memory() -> Option<SystemMemory> {
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-fn system_memory() -> Option<SystemMemory> {
+#[cfg_attr(test, allow(dead_code))]
+fn host_memory() -> Option<SystemMemory> {
     None
 }
 
@@ -448,9 +468,9 @@ mod tests {
 
     #[test]
     fn native_memory_reading_is_sane_when_supported() {
-        #[cfg(any(windows, target_os = "linux"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         {
-            let memory = system_memory().expect("native memory query");
+            let memory = host_memory().expect("native memory query");
             assert!(memory.total > 0);
             assert!(memory.available <= memory.total);
             println!(
