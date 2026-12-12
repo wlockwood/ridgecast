@@ -27,6 +27,8 @@ jobs:
 
   test:
     strategy:
+      # Report every platform; one platform's failure must not cancel the others.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -46,10 +48,13 @@ jobs:
   package-windows:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: windows-latest
-    env:
-      RELEASE_ROOT: ${{ runner.temp }}\ridgecast-release
     steps:
       - uses: actions/checkout@v4
+      # The runner context is not available in job-level env, so derive the path here.
+      - name: Set release staging path
+        shell: pwsh
+        run: |
+          "RELEASE_ROOT=$env:RUNNER_TEMP\ridgecast-release" | Add-Content -LiteralPath $env:GITHUB_ENV
       - uses: dtolnay/rust-toolchain@stable
       - name: Build RidgeCast
         shell: pwsh

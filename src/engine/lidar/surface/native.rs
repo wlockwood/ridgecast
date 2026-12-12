@@ -805,7 +805,7 @@ mod tests {
                     let crops = [(-1.0, 2.0, -1.0, 2.0)];
                     let mut expected = None;
                     for allowance in [256 * 1024 * 1024, 1024 * 1024 * 1024] {
-                        memory::with_available(allowance, || {
+                        memory::with_exact_available(allowance, || {
                             let mut input = reader(std::io::Cursor::new(bytes.clone())).unwrap();
                             assert_eq!(input.parallel, allowance > 256 * 1024 * 1024);
                             let mut output = Vec::new();
@@ -858,16 +858,21 @@ mod tests {
             return;
         }
         let bytes = cloud(100_003, true);
-        runtime::with_config(
+        // `install` runs this closure on a rayon worker. A panic there is printed to the worker's
+        // output sink, which belongs to whichever test first created the pool, so the failure
+        // would surface with no message. Observe inside, assert on the test thread.
+        let observed = runtime::with_config(
             runtime::CompileConfig {
                 backend: runtime::SurfaceBackend::Cpu,
                 workers: 2,
             },
             || {
-                memory::with_available(1024 * 1024 * 1024, || {
-                    runtime::install(&AtomicBool::new(false), || {
+                runtime::install(&AtomicBool::new(false), || {
+                    // Exact, on the worker that decodes: the process-global decoded-cache limit
+                    // (changed by other tests) otherwise decides serial versus parallel.
+                    memory::with_exact_available(1024 * 1024 * 1024, || {
                         let mut input = reader(std::io::Cursor::new(bytes)).unwrap();
-                        assert!(input.parallel);
+                        let parallel = input.parallel;
                         let frame = LocalFrame::centered(0.0, 0.0);
                         let rings = [vec![(-1.0, -1.0), (2.0, -1.0), (2.0, 2.0), (-1.0, 2.0)]];
                         let cancel = AtomicBool::new(false);
@@ -887,13 +892,21 @@ mod tests {
                                 Ok(())
                             },
                         );
-                        assert_eq!(result.unwrap_err().code, SurfaceErrorCode::Canceled);
-                        assert_eq!(published, memory::CHUNK_POINTS);
-                        Ok(())
+                        Ok((
+                            parallel,
+                            result.map_err(|e| (e.code, e.to_string())),
+                            published,
+                        ))
                     })
-                    .unwrap();
-                });
+                })
+                .unwrap()
             },
         );
+        let (parallel, result, published) = observed;
+        assert!(parallel, "the fixture must use the parallel decoder");
+        let (code, detail) =
+            result.expect_err("a cancel after the first chunk must fail the decode");
+        assert_eq!(code, SurfaceErrorCode::Canceled, "{detail}");
+        assert_eq!(published, memory::CHUNK_POINTS);
     }
 }

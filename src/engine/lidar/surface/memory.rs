@@ -51,9 +51,33 @@ pub(crate) fn admit_bytes(bytes: u64) -> SurfaceResult<()> {
 /// Bytes the current thread may still admit within the configured decoded-memory budget.
 /// The service updates that budget in the background; this reads atomics only.
 pub(crate) fn available() -> u64 {
+    #[cfg(test)]
+    if let Some(bytes) = EXACT.with(Cell::get) {
+        return bytes.min(AVAILABLE.with(Cell::get));
+    }
     AVAILABLE
         .with(Cell::get)
         .min(crate::engine::itm_dsm::decoded_cache_limit())
+}
+
+#[cfg(test)]
+thread_local! { static EXACT: Cell<Option<u64>> = const { Cell::new(None) }; }
+
+/// Runs `work` with exactly `bytes` available on this thread, ignoring the process-global
+/// decoded-cache limit. `with_available` can only lower the allowance, so a test that needs a
+/// given admission decision (parallel or serial decode) otherwise depends on whichever other
+/// test last changed that global. Call it on the thread that does the work: a rayon worker
+/// does not inherit it.
+#[cfg(test)]
+pub(crate) fn with_exact_available<T>(bytes: u64, work: impl FnOnce() -> T) -> T {
+    struct Restore(Option<u64>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            EXACT.with(|v| v.set(self.0));
+        }
+    }
+    let _restore = Restore(EXACT.with(|v| v.replace(Some(bytes))));
+    work()
 }
 
 /// Admit an encoded buffer before allocating, including its old allocation

@@ -812,7 +812,7 @@ mod tests {
         #[cfg(windows)]
         let symlink_created = std::os::windows::fs::symlink_dir(&secret_dir, &link_dir).is_ok();
         #[cfg(unix)]
-        let symlink_created = std::os::unix::fs::symlink_dir(&secret_dir, &link_dir).is_ok();
+        let symlink_created = std::os::unix::fs::symlink(&secret_dir, &link_dir).is_ok();
 
         if symlink_created {
             let allowed = AllowedDirs::new(vec![allowed_dir.clone()]).unwrap();

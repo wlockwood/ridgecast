@@ -417,7 +417,9 @@ mod tests {
                 dense: false,
                 jobs: 6,
                 trials: 5,
-                budget: Duration::from_secs(60),
+                // A ceiling, not a delay: the run takes about 9 s alone, but the whole suite
+                // competing for CPU on a CI runner stretched it past the old 60 s.
+                budget: Duration::from_secs(600),
             },
             &AtomicBool::new(false),
             &mut |_| {},

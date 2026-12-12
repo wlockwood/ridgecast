@@ -178,7 +178,7 @@ where
             .name("decoded-cache-memory".into())
             .spawn(|| {
                 loop {
-                    BUDGET.refresh(system_memory());
+                    BUDGET.refresh(sampled_memory());
                     // Drop the participant lock before entering any cache/ledger lock.
                     let callbacks = {
                         let mut participants = BUDGET
@@ -219,8 +219,27 @@ pub(crate) fn snapshot() -> Snapshot {
     }
 }
 
+/// What the background sampler feeds the budget. Unit tests get a fixed machine instead of the
+/// host's live figures: free memory on a long-running or busy developer machine varies by
+/// gigabytes between runs, which made the LiDAR working-set tests pass or fail with it.
+/// `host_memory` itself is still exercised by `native_memory_reading_is_sane_when_supported`.
+fn sampled_memory() -> Option<SystemMemory> {
+    #[cfg(test)]
+    {
+        const GIB: u64 = 1024 * MIB;
+        Some(SystemMemory {
+            total: 16 * GIB,
+            available: 12 * GIB,
+        })
+    }
+    #[cfg(not(test))]
+    {
+        host_memory()
+    }
+}
+
 #[cfg(windows)]
-fn system_memory() -> Option<SystemMemory> {
+fn host_memory() -> Option<SystemMemory> {
     // MEMORYSTATUSEX: https://learn.microsoft.com/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex
     #[repr(C)]
     #[derive(Default)]
@@ -254,7 +273,7 @@ fn system_memory() -> Option<SystemMemory> {
 }
 
 #[cfg(target_os = "linux")]
-fn system_memory() -> Option<SystemMemory> {
+fn host_memory() -> Option<SystemMemory> {
     let text = std::fs::read_to_string("/proc/meminfo").ok()?;
     let field = |name: &str| -> Option<u64> {
         text.lines().find_map(|line| {
@@ -269,29 +288,29 @@ fn system_memory() -> Option<SystemMemory> {
         available: field("MemAvailable:")?,
     };
     // Account for cgroup v2 container/service limits, including parent limits.
-    if let Ok(groups) = std::fs::read_to_string("/proc/self/cgroup") {
-        if let Some(group) = groups.lines().find_map(|line| line.strip_prefix("0::")) {
-            let root = std::path::Path::new("/sys/fs/cgroup");
-            let relative = std::path::Path::new(group.trim_start_matches('/'));
-            if !relative
-                .components()
-                .any(|part| matches!(part, std::path::Component::ParentDir))
-            {
-                let mut path = root.join(relative);
-                loop {
-                    let max = std::fs::read_to_string(path.join("memory.max"))
-                        .ok()
-                        .and_then(|s| s.trim().parse::<u64>().ok());
-                    let used = std::fs::read_to_string(path.join("memory.current"))
-                        .ok()
-                        .and_then(|s| s.trim().parse::<u64>().ok());
-                    if let (Some(max), Some(used)) = (max, used) {
-                        memory.total = memory.total.min(max);
-                        memory.available = memory.available.min(max.saturating_sub(used));
-                    }
-                    if path == root || !path.pop() {
-                        break;
-                    }
+    if let Ok(groups) = std::fs::read_to_string("/proc/self/cgroup")
+        && let Some(group) = groups.lines().find_map(|line| line.strip_prefix("0::"))
+    {
+        let root = std::path::Path::new("/sys/fs/cgroup");
+        let relative = std::path::Path::new(group.trim_start_matches('/'));
+        if !relative
+            .components()
+            .any(|part| matches!(part, std::path::Component::ParentDir))
+        {
+            let mut path = root.join(relative);
+            loop {
+                let max = std::fs::read_to_string(path.join("memory.max"))
+                    .ok()
+                    .and_then(|s| s.trim().parse::<u64>().ok());
+                let used = std::fs::read_to_string(path.join("memory.current"))
+                    .ok()
+                    .and_then(|s| s.trim().parse::<u64>().ok());
+                if let (Some(max), Some(used)) = (max, used) {
+                    memory.total = memory.total.min(max);
+                    memory.available = memory.available.min(max.saturating_sub(used));
+                }
+                if path == root || !path.pop() {
+                    break;
                 }
             }
         }
@@ -299,8 +318,60 @@ fn system_memory() -> Option<SystemMemory> {
     Some(memory)
 }
 
-#[cfg(not(any(windows, target_os = "linux")))]
-fn system_memory() -> Option<SystemMemory> {
+#[cfg(target_os = "macos")]
+fn host_memory() -> Option<SystemMemory> {
+    use std::ffi::{CStr, c_char, c_int, c_void};
+    unsafe extern "C" {
+        // libSystem, always linked on macOS.
+        fn sysctlbyname(
+            name: *const c_char,
+            oldp: *mut c_void,
+            oldlenp: *mut usize,
+            newp: *mut c_void,
+            newlen: usize,
+        ) -> c_int;
+    }
+    // Reads an integer sysctl that the kernel reports as either 32 or 64 bits.
+    fn read(name: &CStr) -> Option<u64> {
+        let mut value = 0u64;
+        let mut length = std::mem::size_of::<u64>();
+        // `value` is a writable 8-byte buffer and `length` holds its size; the
+        // name is NUL-terminated. macOS is little-endian, so a 4-byte result
+        // lands in the low half of the zeroed `value`.
+        let status = unsafe {
+            sysctlbyname(
+                name.as_ptr(),
+                (&mut value as *mut u64).cast(),
+                &mut length,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        (status == 0 && (length == 4 || length == 8)).then_some(value)
+    }
+    let total = read(c"hw.memsize")?;
+    let page = read(c"hw.pagesize")?;
+    // Free and speculative pages are immediately usable; file-backed and
+    // purgeable pages are reclaimed on demand, as for Linux's MemAvailable.
+    let free = read(c"vm.page_free_count")?;
+    let reclaimable: u64 = [
+        c"vm.page_speculative_count",
+        c"vm.page_pageable_external_count",
+        c"vm.page_purgeable_count",
+    ]
+    .into_iter()
+    .filter_map(read)
+    .sum();
+    let available = free
+        .saturating_add(reclaimable)
+        .saturating_mul(page)
+        .min(total);
+    Some(SystemMemory { total, available })
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+#[cfg_attr(test, allow(dead_code))]
+fn host_memory() -> Option<SystemMemory> {
     None
 }
 
@@ -397,9 +468,9 @@ mod tests {
 
     #[test]
     fn native_memory_reading_is_sane_when_supported() {
-        #[cfg(any(windows, target_os = "linux"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         {
-            let memory = system_memory().expect("native memory query");
+            let memory = host_memory().expect("native memory query");
             assert!(memory.total > 0);
             assert!(memory.available <= memory.total);
             println!(

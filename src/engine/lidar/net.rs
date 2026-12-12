@@ -1589,6 +1589,16 @@ mod controlled_tests {
         }
 
         fn with_destination(reply: Reply, destination: Option<String>) -> Self {
+            Self::with_read_timeout(reply, destination, Duration::from_millis(200))
+        }
+
+        /// `read_timeout` bounds each socket read, so a client that connects and then stalls
+        /// longer than this is dropped. Tests that deliberately delay their request raise it.
+        fn with_read_timeout(
+            reply: Reply,
+            destination: Option<String>,
+            read_timeout: Duration,
+        ) -> Self {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             listener.set_nonblocking(true).unwrap();
             let url = format!("http://{}/test", listener.local_addr().unwrap());
@@ -1609,9 +1619,7 @@ mod controlled_tests {
                             // Winsock accept inherits the listener's mode.
                             // Timeouts must govern reads, not an early WouldBlock.
                             socket.set_nonblocking(false).unwrap();
-                            socket
-                                .set_read_timeout(Some(Duration::from_millis(200)))
-                                .unwrap();
+                            socket.set_read_timeout(Some(read_timeout)).unwrap();
                             socket
                                 .set_write_timeout(Some(Duration::from_millis(200)))
                                 .unwrap();
@@ -1918,7 +1926,9 @@ mod controlled_tests {
         let _guard = super::super::cache::TEST_ROOT_GUARD
             .lock()
             .unwrap_or_else(|error| error.into_inner());
-        let server = Server::new();
+        // The client deliberately holds its request back; a loaded runner can stall it for
+        // longer than the default 200 ms header read, which would drop the connection.
+        let server = Server::with_read_timeout(Reply::Immediate, None, Duration::from_secs(2));
         let address = server
             .url
             .strip_prefix("http://")
