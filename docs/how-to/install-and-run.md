@@ -35,9 +35,11 @@ directory. The adjacent `ridgecast-mcp` supplies automation, and `docs/` holds t
 the Help menu opens. To check a download, run `sha256sum -c` (Linux) or `shasum -a 256 -c` (macOS) on the
 `.sha256` file beside the archive. To update, extract a newer archive into a new directory.
 
-- **Linux:** needs a desktop session with X11 (or XWayland) and the runtime libraries behind the GTK and xkbcommon
-  development packages listed under [source prerequisites](#source-prerequisites). The archive is built on
-  Ubuntu 22.04, so a much older distribution may lack a new enough C library.
+- **Linux:** needs a desktop session with X11 (or XWayland) and working graphics drivers. The program itself links only
+  the C and C++ runtime libraries; the display, input and graphics libraries are loaded at run time from your
+  desktop installation. If it does not start, run it from a terminal to see which library is missing. The archive
+  is built on Ubuntu 22.04 and needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or later); older distributions
+  such as Debian 11 or Ubuntu 20.04 are too old.
 - **macOS:** the programs are not signed or notarized. If macOS refuses to open them, remove the quarantine
   attribute from the extracted directory: `xattr -dr com.apple.quarantine RidgeCast`.
 
