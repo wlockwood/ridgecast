@@ -24,6 +24,35 @@ Publisher Authenticode signing also signs/verifies the installer before hashing.
 The compiler fixture regression is `tests/Test-BuildRidgeCastInstaller.ps1`;
 installation/upgrade smoke tests should also run in a disposable nonadmin account.
 
+## The `package-linux` and `package-macos` jobs
+
+Run for the same triggers as `package-windows` (version tags and manual dispatch). Each:
+
+1. builds `ridgecast` and `ridgecast-mcp` in release mode with locked dependencies;
+2. runs [`unix/New-RidgeCastUnixPackage.ps1`](unix/New-RidgeCastUnixPackage.ps1), which stages the same payload as
+   the Windows ZIP (both executables, `LICENSE`, `README.md`, `THIRD_PARTY_NOTICES.md` and the offline `docs/`
+   tree, selected by the same manifest through `windows/Copy-RidgeCastDocumentation.ps1`) under one `RidgeCast/`
+   directory, and writes `RidgeCast-<version>-<platform>.tar.gz` plus a SHA-256 file;
+3. extracts the archive elsewhere and checks that the checksum verifies, that both executables start with
+   `--version`, and that `docs/README.md` is present; Linux also fails on any unresolved shared library;
+4. uploads the archive and checksum as the `RidgeCast-linux-x64` or `RidgeCast-macos-arm64` workflow artifact.
+
+Linux is built on `ubuntu-22.04`, the oldest supported image, to keep the binary's glibc requirement low; macOS
+is Apple silicon only. Both packages are portable: there is no installer, no installed-layout marker (the
+application finds `docs/` by walking up from its executable) and no signing or notarization. They are workflow
+artifacts only. **Release v2 publishes the Windows assets alone**; attaching these archives to a release means
+extending its bundle allowlist and manifest checks, and the signed update manifest binds the Windows x64 platform.
+
+`unix/tests/Test-NewRidgeCastUnixPackage.ps1` runs the packaging script against this checkout with stand-in
+executables and unpacks the result; the `quality` job runs it on every push. To rehearse locally with real binaries:
+
+```powershell
+cargo build --release --locked --package ridgecast --package ridgecast-mcp
+./packaging/unix/New-RidgeCastUnixPackage.ps1 -Platform linux-x64 `
+    -ApplicationExecutable target/release/ridgecast `
+    -McpExecutable target/release/ridgecast-mcp -OutputDirectory target/package
+```
+
 ## Signed update manifests
 
 Automatic updating is disabled when the application has no approved trust key.

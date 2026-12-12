@@ -23,6 +23,24 @@ For portable use, extract the ZIP into a writable directory and run
 [assistant setup](drive-ridgecast-from-an-ai-assistant.md). Both executables accept
 `--help` and `--version`. A source checkout and Rust are unnecessary for packages.
 
+## Linux and macOS packages
+
+When a version tag is pushed or the CI workflow is run by hand, it also builds a portable archive for Linux
+(`RidgeCast-VERSION-linux-x64.tar.gz`) and for macOS on Apple silicon (`RidgeCast-VERSION-macos-arm64.tar.gz`),
+each with a `.sha256` checksum file. They are downloaded from that workflow run's artifacts; they are not attached
+to GitHub releases, and there is no installer.
+
+Extract the archive into a directory you can write to and run `./ridgecast` from the extracted `RidgeCast`
+directory. The adjacent `ridgecast-mcp` supplies automation, and `docs/` holds the offline documentation that
+the Help menu opens. To check a download, run `sha256sum -c` (Linux) or `shasum -a 256 -c` (macOS) on the
+`.sha256` file beside the archive. To update, extract a newer archive into a new directory.
+
+- **Linux:** needs a desktop session with X11 (or XWayland) and the runtime libraries behind the GTK and xkbcommon
+  development packages listed under [source prerequisites](#source-prerequisites). The archive is built on
+  Ubuntu 22.04, so a much older distribution may lack a new enough C library.
+- **macOS:** the programs are not signed or notarized. If macOS refuses to open them, remove the quarantine
+  attribute from the extracted directory: `xattr -dr com.apple.quarantine RidgeCast`.
+
 ## Requested update checks
 
 Open **Help → Check for Updates** and choose **Check now**. No check runs by

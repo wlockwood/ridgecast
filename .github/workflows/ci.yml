@@ -21,6 +21,9 @@ jobs:
       - name: Check local documentation links
         shell: pwsh
         run: ./tools/check-doc-links.ps1
+      - name: Test the Linux and macOS packaging script
+        shell: pwsh
+        run: ./packaging/unix/tests/Test-NewRidgeCastUnixPackage.ps1
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo doc --workspace --no-deps --document-private-items --locked
@@ -88,4 +91,90 @@ jobs:
             ${{ runner.temp }}\RidgeCast-windows-x64.zip.sha256
             ${{ runner.temp }}\RidgeCast-*-windows-x64-setup.exe
             ${{ runner.temp }}\RidgeCast-*-windows-x64-setup.exe.sha256
+          if-no-files-found: error
+
+  # Portable Linux and macOS archives, built for the same triggers as package-windows. Unlike
+  # the Windows job there is no installer: the archive is extracted and run in place. They are
+  # CI artifacts only; Release v2 still publishes the Windows assets.
+  package-linux:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    # The oldest supported Ubuntu image, so the binary's glibc requirement stays as low as it can.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libxkbcommon-dev libgtk-3-dev libclang-dev
+      - name: Build RidgeCast
+        run: cargo build --release --locked --package ridgecast --package ridgecast-mcp
+      - name: Package
+        shell: pwsh
+        run: >-
+          ./packaging/unix/New-RidgeCastUnixPackage.ps1
+          -Platform linux-x64
+          -ApplicationExecutable target/release/ridgecast
+          -McpExecutable target/release/ridgecast-mcp
+          -OutputDirectory "$env:RUNNER_TEMP/package"
+      - name: Check the archive runs from where it is extracted
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/package"
+          sha256sum -c RidgeCast-*-linux-x64.tar.gz.sha256
+          extract="$(mktemp -d)"
+          tar -xzf RidgeCast-*-linux-x64.tar.gz -C "$extract"
+          app="$extract/RidgeCast"
+          echo '--- shared libraries the desktop application needs'
+          ldd "$app/ridgecast"
+          if ldd "$app/ridgecast" "$app/ridgecast-mcp" | grep -q 'not found'; then
+            echo 'An executable has an unresolved shared library.'; exit 1
+          fi
+          "$app/ridgecast" --version
+          "$app/ridgecast-mcp" --version
+          test -f "$app/docs/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RidgeCast-linux-x64
+          path: |
+            ${{ runner.temp }}/package/RidgeCast-*-linux-x64.tar.gz
+            ${{ runner.temp }}/package/RidgeCast-*-linux-x64.tar.gz.sha256
+          if-no-files-found: error
+
+  package-macos:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    # Apple silicon. Intel Macs are not packaged.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Require an Apple silicon runner
+        run: test "$(uname -m)" = arm64
+      - name: Build RidgeCast
+        run: cargo build --release --locked --package ridgecast --package ridgecast-mcp
+      - name: Package
+        shell: pwsh
+        run: >-
+          ./packaging/unix/New-RidgeCastUnixPackage.ps1
+          -Platform macos-arm64
+          -ApplicationExecutable target/release/ridgecast
+          -McpExecutable target/release/ridgecast-mcp
+          -OutputDirectory "$env:RUNNER_TEMP/package"
+      - name: Check the archive runs from where it is extracted
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/package"
+          shasum -a 256 -c RidgeCast-*-macos-arm64.tar.gz.sha256
+          extract="$(mktemp -d)"
+          tar -xzf RidgeCast-*-macos-arm64.tar.gz -C "$extract"
+          app="$extract/RidgeCast"
+          echo '--- libraries the desktop application links'
+          otool -L "$app/ridgecast"
+          "$app/ridgecast" --version
+          "$app/ridgecast-mcp" --version
+          test -f "$app/docs/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RidgeCast-macos-arm64
+          path: |
+            ${{ runner.temp }}/package/RidgeCast-*-macos-arm64.tar.gz
+            ${{ runner.temp }}/package/RidgeCast-*-macos-arm64.tar.gz.sha256
           if-no-files-found: error
