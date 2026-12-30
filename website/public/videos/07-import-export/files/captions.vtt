@@ -1,0 +1,712 @@
+WEBVTT
+
+00:00:00.247 --> 00:00:02.939 line:72%,end align:center
+These files all say SeattleNet.
+
+00:00:02.969 --> 00:00:06.727 line:72%,end align:center
+Which one lets me move a radio,
+which one shows me the signal,
+
+00:00:06.757 --> 00:00:09.002 line:72%,end align:center
+and which one can I send to the club?
+
+00:00:10.205 --> 00:00:12.298 line:91%,end align:center
+Find Green Lake in Seattle.
+
+00:00:12.328 --> 00:00:16.160 line:91%,end align:center
+Just to the west, on the ridge,
+is our imaginary Phinney Hub.
+
+00:00:16.580 --> 00:00:18.460 line:91%,end align:center
+Here it is in RidgeCast.
+
+00:00:18.490 --> 00:00:22.160 line:91%,end align:center
+I can change its position,
+or try a different antenna height.
+
+00:00:22.580 --> 00:00:24.960 line:91%,end align:center
+Here's that same name in a browser.
+
+00:00:24.990 --> 00:00:28.935 line:91%,end align:center
+I can inspect the height. I can't
+move the club's radio from here.
+
+00:00:29.372 --> 00:00:31.314 line:91%,end align:center
+And here it is in a spreadsheet.
+
+00:00:31.344 --> 00:00:35.477 line:91%,end align:center
+Someone gave me a name and a pair
+of coordinates. Where's the height?
+
+00:00:36.247 --> 00:00:37.827 line:91%,end align:center
+First, what should change?
+
+00:00:37.857 --> 00:00:39.802 line:91%,end align:center
+Then, who needs the result?
+
+00:00:40.247 --> 00:00:42.489 line:91%,end align:center
+Let's start with the copy in your kit.
+
+00:00:42.519 --> 00:00:47.202 line:91%,end align:center
+Under File, choose Open Network
+and pick the SeattleNet YAML file.
+
+00:00:48.080 --> 00:00:50.973 line:91%,end align:center
+Check the list on the left. Three radios.
+
+00:00:51.003 --> 00:00:55.185 line:91%,end align:center
+Crown Hill is hidden, so counting
+dots would give us the wrong answer.
+
+00:00:55.622 --> 00:00:57.889 line:91%,end align:center
+Switch to Advanced at the top right.
+
+00:00:57.919 --> 00:01:01.027 line:91%,end align:center
+Now we can see every
+import and open bundles.
+
+00:01:01.455 --> 00:01:04.060 line:91%,end align:center
+Make a clean starting point with Save As.
+
+00:01:04.090 --> 00:01:07.210 line:91%,end align:center
+I'll give my working copy
+the RidgeCast extension.
+
+00:01:07.622 --> 00:01:09.964 line:91%,end align:center
+Check the document name in the title bar.
+
+00:01:09.994 --> 00:01:13.052 line:91%,end align:center
+From now on, Save writes to that copy.
+
+00:01:13.455 --> 00:01:16.585 line:91%,end align:center
+This build writes YAML
+inside a RidgeCast file.
+
+00:01:16.615 --> 00:01:20.635 line:91%,end align:center
+You can also choose plain YAML,
+or use JSON for a script.
+
+00:01:21.080 --> 00:01:24.572 line:91%,end align:center
+All three can carry radios,
+settings and groups.
+
+00:01:24.602 --> 00:01:28.810 line:91%,end align:center
+A calculated coverage grid lives
+separately, in your local cache.
+
+00:01:29.205 --> 00:01:31.960 line:91%,end align:center
+Now the south team sends a second project.
+
+00:01:31.990 --> 00:01:35.035 line:91%,end align:center
+It has Fremont Relay,
+and another Phinney Hub.
+
+00:01:35.955 --> 00:01:39.622 line:91%,end align:center
+Look closely at the two heights.
+They sent 42 meters.
+
+00:01:39.652 --> 00:01:43.135 line:91%,end align:center
+Ours is 18 meters. I want to keep ours.
+
+00:01:43.538 --> 00:01:47.356 line:91%,end align:center
+Under File, Import,
+open Target Group for Imports.
+
+00:01:47.386 --> 00:01:50.743 line:91%,end align:center
+Enter South so we'll know
+where the new radio came from.
+
+00:01:51.163 --> 00:01:54.631 line:91%,end align:center
+Choose Merge Network and pick
+the south team's JSON.
+
+00:01:54.661 --> 00:01:58.218 line:91%,end align:center
+Unlike Open, this adds
+to the network we're looking at.
+
+00:01:59.122 --> 00:02:01.264 line:91%,end align:center
+Read the report before closing it.
+
+00:02:01.294 --> 00:02:05.952 line:91%,end align:center
+One site imported, already in South.
+One name was already here.
+
+00:02:06.872 --> 00:02:09.152 line:91%,end align:center
+Phinney Hub kept its original height.
+
+00:02:09.182 --> 00:02:13.552 line:91%,end align:center
+Fremont joined the list. Four sites
+now, and just one Phinney Hub.
+
+00:02:13.997 --> 00:02:15.939 line:91%,end align:center
+Different rooftops with the same name?
+
+00:02:15.969 --> 00:02:18.052 line:91%,end align:center
+Rename one before merging.
+
+00:02:18.455 --> 00:02:22.385 line:91%,end align:center
+Back on a fresh copy, suppose
+this single line is all I have.
+
+00:02:22.415 --> 00:02:25.585 line:91%,end align:center
+Fremont Relay, latitude, then longitude.
+
+00:02:26.580 --> 00:02:30.535 line:91%,end align:center
+Choose Legacy Site List.
+Pick the file and check the count.
+
+00:02:30.565 --> 00:02:34.560 line:91%,end align:center
+One added. That row didn't tell
+us anything about the antenna.
+
+00:02:34.997 --> 00:02:36.452 line:91%,end align:center
+Need the team name too?
+
+00:02:36.482 --> 00:02:38.427 line:91%,end align:center
+Let's try a blank network.
+
+00:02:38.830 --> 00:02:42.435 line:91%,end align:center
+Under Edit, choose Bulk
+Add Nodes by Coordinates.
+
+00:02:42.465 --> 00:02:46.560 line:91%,end align:center
+Select Table Columns and paste
+the rows, including the headings.
+
+00:02:46.997 --> 00:02:49.789 line:91%,end align:center
+The first three columns
+have sensible matches.
+
+00:02:49.819 --> 00:02:53.627 line:91%,end align:center
+Look at Team. Skip means
+that column would disappear.
+
+00:02:54.038 --> 00:02:56.593 line:91%,end align:center
+Keep unmapped headers as attributes.
+
+00:02:56.623 --> 00:03:00.443 line:91%,end align:center
+Now Team is a custom attribute,
+and the preview says South.
+
+00:03:00.872 --> 00:03:02.227 line:91%,end align:center
+Add that one row.
+
+00:03:02.257 --> 00:03:06.852 line:91%,end align:center
+The saved site carries South as text.
+It hasn't joined a radio group.
+
+00:03:07.247 --> 00:03:11.189 line:91%,end align:center
+Radio Mobile is different again.
+These four files are a set.
+
+00:03:11.219 --> 00:03:14.277 line:91%,end align:center
+Keep the shared name
+and put them in one folder.
+
+00:03:14.705 --> 00:03:19.460 line:91%,end align:center
+Unit has the names and locations.
+System defines the radios.
+
+00:03:19.490 --> 00:03:23.810 line:91%,end align:center
+Net Data connects units to systems,
+roles and antenna heights.
+
+00:03:24.247 --> 00:03:25.902 line:91%,end align:center
+Network is optional.
+
+00:03:25.932 --> 00:03:29.927 line:91%,end align:center
+It identifies visible nets,
+which can affect the system choice.
+
+00:03:30.330 --> 00:03:33.385 line:91%,end align:center
+In a blank project,
+choose Radio Mobile Units.
+
+00:03:33.415 --> 00:03:36.810 line:91%,end align:center
+Pick one member.
+RidgeCast finds the others.
+
+00:03:37.205 --> 00:03:40.460 line:91%,end align:center
+Six sites came in,
+including a disabled spare.
+
+00:03:40.490 --> 00:03:46.060 line:91%,end align:center
+Read the warning. Phinney belonged to
+multiple systems. Only one was retained.
+
+00:03:46.497 --> 00:03:50.889 line:91%,end align:center
+For a snapshot from a directory,
+choose Nodes from Online Sources.
+
+00:03:50.919 --> 00:03:54.777 line:91%,end align:center
+I'm using a private simulation
+with two invented entries.
+
+00:03:55.663 --> 00:03:57.906 line:91%,end align:center
+Force Fresh asks the source again.
+
+00:03:57.936 --> 00:04:02.243 line:91%,end align:center
+Here a local file stands in for
+its reply. Check the two matches.
+
+00:04:02.663 --> 00:04:05.143 line:91%,end align:center
+Close that preview and try Use Cache.
+
+00:04:05.173 --> 00:04:09.868 line:91%,end align:center
+See the message? It read the saved
+response. That copy can be older.
+
+00:04:10.288 --> 00:04:12.956 line:91%,end align:center
+So far, our four sites are still here.
+
+00:04:12.986 --> 00:04:16.318 line:91%,end align:center
+Watch what happens when I
+choose Use Imported Network.
+
+00:04:16.997 --> 00:04:20.864 line:91%,end align:center
+RidgeCast checks for unsaved
+work. Cancel backs out.
+
+00:04:20.894 --> 00:04:23.977 line:91%,end align:center
+Only discard changes
+you can afford to lose.
+
+00:04:25.122 --> 00:04:29.352 line:91%,end align:center
+I've saved my example, so I'll
+discard this temporary selection.
+
+00:04:29.382 --> 00:04:33.277 line:91%,end align:center
+Now we have two radios.
+The other network was replaced.
+
+00:04:33.705 --> 00:04:36.648 line:91%,end align:center
+Tomorrow's edits won't
+arrive automatically.
+
+00:04:36.677 --> 00:04:39.435 line:91%,end align:center
+That takes a shared
+network and a connection.
+
+00:04:39.830 --> 00:04:43.010 line:91%,end align:center
+Return to our four sites.
+Let's add a walking route.
+
+00:04:43.040 --> 00:04:47.110 line:91%,end align:center
+Under Import, choose Vector
+Overlays and open the walk file.
+
+00:04:48.038 --> 00:04:51.856 line:91%,end align:center
+Follow the blue line.
+Four radios before, four after.
+
+00:04:51.886 --> 00:04:54.518 line:91%,end align:center
+A bend on that path isn't a transmitter.
+
+00:04:54.913 --> 00:04:59.231 line:91%,end align:center
+GeoJSON describes features
+with geometry and properties.
+
+00:04:59.261 --> 00:05:03.818 line:91%,end align:center
+A GPX track records a sequence
+of positions along a route.
+
+00:05:04.247 --> 00:05:06.939 line:91%,end align:center
+KML carries places and paths.
+
+00:05:06.969 --> 00:05:09.852 line:91%,end align:center
+KMZ packages them with compression.
+
+00:05:10.247 --> 00:05:14.414 line:91%,end align:center
+Legacy Terrain takes
+a compatible BIL elevation tile.
+
+00:05:14.444 --> 00:05:18.952 line:91%,end align:center
+This copy went into the terrain cache.
+The radio count didn't change.
+
+00:05:19.372 --> 00:05:22.252 line:91%,end align:center
+Save As again.
+I'll call this project Club,
+
+00:05:22.282 --> 00:05:24.602 line:91%,end align:center
+keeping our clean copy intact.
+
+00:05:25.038 --> 00:05:27.668 line:91%,end align:center
+Our next volunteer wants to move Fremont.
+
+00:05:27.698 --> 00:05:30.418 line:91%,end align:center
+Will an editable project
+include our route?
+
+00:05:31.330 --> 00:05:34.310 line:91%,end align:center
+A project can point
+to files on your computer.
+
+00:05:34.340 --> 00:05:38.810 line:91%,end align:center
+Choose Project Bundle under Export
+to take those references along.
+
+00:05:39.205 --> 00:05:43.160 line:91%,end align:center
+Open the archive inventory.
+There's the network, the walk,
+
+00:05:43.190 --> 00:05:47.160 line:91%,end align:center
+and the small local elevation
+grid I registered for Seattle.
+
+00:05:47.580 --> 00:05:52.010 line:91%,end align:center
+The manifest records assumptions,
+including our propagation model.
+
+00:05:52.040 --> 00:05:56.010 line:91%,end align:center
+Downloaded tiles and calculation
+caches stay behind.
+
+00:05:56.455 --> 00:06:01.748 line:91%,end align:center
+Let's test that on a clean profile.
+In Advanced, choose Open Project Bundle.
+
+00:06:01.778 --> 00:06:04.335 line:91%,end align:center
+Pick the archive and a parent folder.
+
+00:06:04.747 --> 00:06:08.589 line:91%,end align:center
+Review the model settings before
+opening the extracted project.
+
+00:06:08.619 --> 00:06:10.277 line:91%,end align:center
+I'll adopt them here.
+
+00:06:10.705 --> 00:06:13.910 line:91%,end align:center
+There's Fremont, there's the walk,
+and Phinney's still here.
+
+00:06:13.940 --> 00:06:16.660 line:91%,end align:center
+Select the hub and let coverage finish.
+
+00:06:17.538 --> 00:06:22.781 line:91%,end align:center
+We have 462 cells. We're predicting
+from the hub to a test radio,
+
+00:06:22.811 --> 00:06:27.893 line:91%,end align:center
+out to 2.3 kilometers, with ground
+elevation and no building model.
+
+00:06:28.288 --> 00:06:30.631 line:91%,end align:center
+We haven't measured reception on the walk.
+
+00:06:30.661 --> 00:06:32.893 line:91%,end align:center
+Tell the club these are predictions.
+
+00:06:33.330 --> 00:06:36.860 line:91%,end align:center
+If the newsletter needs a picture,
+choose Coverage Image.
+
+00:06:36.890 --> 00:06:41.060 line:91%,end align:center
+Frame the area first, then check
+the labels and output size.
+
+00:06:41.955 --> 00:06:44.148 line:91%,end align:center
+Save a PNG or JPEG.
+
+00:06:44.177 --> 00:06:46.660 line:91%,end align:center
+Click Phinney Hub. Nothing opens.
+
+00:06:47.788 --> 00:06:50.931 line:91%,end align:center
+For the meeting,
+try Interactive Map instead.
+
+00:06:50.961 --> 00:06:55.318 line:91%,end align:center
+I'm including all visible sites,
+coverage and the link profiles.
+
+00:06:55.747 --> 00:06:58.764 line:91%,end align:center
+Check the scope. Three
+visible sites, two pairs.
+
+00:06:58.794 --> 00:07:00.627 line:91%,end align:center
+Crown Hill is missing.
+
+00:07:01.038 --> 00:07:04.181 line:91%,end align:center
+Save the HTML. Both profiles are ready.
+
+00:07:04.211 --> 00:07:06.993 line:91%,end align:center
+Open it in a browser without RidgeCast.
+
+00:07:07.413 --> 00:07:09.243 line:91%,end align:center
+Now click that same hub.
+
+00:07:09.273 --> 00:07:13.268 line:91%,end align:center
+The map changes and you can read
+the antenna height right beside it.
+
+00:07:13.663 --> 00:07:17.168 line:91%,end align:center
+Choose the link to Ballard.
+There's the ground between them.
+
+00:07:17.198 --> 00:07:20.068 line:91%,end align:center
+You can even check the two
+directions separately.
+
+00:07:20.788 --> 00:07:24.818 line:91%,end align:center
+This browser is offline.
+The included results still work.
+
+00:07:24.848 --> 00:07:27.818 line:91%,end align:center
+The background map needs
+an internet connection.
+
+00:07:28.247 --> 00:07:32.477 line:91%,end align:center
+For a quick preview,
+there's also the geojson.io Link.
+
+00:07:32.507 --> 00:07:35.902 line:91%,end align:center
+Choose what to include,
+then create the link locally.
+
+00:07:36.330 --> 00:07:38.985 line:91%,end align:center
+Our coverage became just 16 areas.
+
+00:07:39.015 --> 00:07:43.735 line:91%,end align:center
+The overview can be simplified.
+The URL itself carries the data.
+
+00:07:44.497 --> 00:07:48.977 line:91%,end align:center
+I've decoded it locally. Anyone with
+the link could read these locations.
+
+00:07:49.007 --> 00:07:51.177 line:91%,end align:center
+I won't shorten it or send it.
+
+00:07:51.580 --> 00:07:54.466 line:91%,end align:center
+For a mapping volunteer, choose GIS Data
+
+00:07:54.496 --> 00:07:56.535 line:91%,end align:center
+after coverage finishes.
+
+00:07:57.455 --> 00:08:01.435 line:91%,end align:center
+Selecting sites and links can
+narrow that part of the export.
+
+00:08:01.465 --> 00:08:05.160 line:91%,end align:center
+It doesn't crop the coverage
+or filter the reference layers.
+
+00:08:05.580 --> 00:08:08.722 line:91%,end align:center
+I included the walk and left
+the selection limit off.
+
+00:08:08.752 --> 00:08:10.710 line:91%,end align:center
+Let's inspect the files.
+
+00:08:11.122 --> 00:08:15.289 line:91%,end align:center
+Open the KMZ. Inside is the KML document.
+
+00:08:15.319 --> 00:08:17.877 line:91%,end align:center
+Find Phinney Hub and check its position.
+
+00:08:18.288 --> 00:08:21.943 line:91%,end align:center
+In GeoJSON, the point has
+a name and a height in meters.
+
+00:08:21.973 --> 00:08:26.068 line:91%,end align:center
+Notice the order here.
+Longitude first, then latitude.
+
+00:08:26.497 --> 00:08:28.864 line:91%,end align:center
+For a grid, choose GeoTIFF.
+
+00:08:28.894 --> 00:08:32.339 line:91%,end align:center
+Unlike the newsletter picture,
+this file tells mapping software
+
+00:08:32.369 --> 00:08:34.077 line:91%,end align:center
+where to put its pixels.
+
+00:08:34.497 --> 00:08:37.264 line:91%,end align:center
+I'll read the same pixel in two exports.
+
+00:08:37.294 --> 00:08:41.802 line:91%,end align:center
+Color Categories gives us green.
+That's the band we saw on the map.
+
+00:08:42.205 --> 00:08:47.048 line:91%,end align:center
+Fade Margin gives us about
+71.1 dB at that pixel.
+
+00:08:47.078 --> 00:08:50.535 line:91%,end align:center
+That's predicted headroom
+above the receiver threshold.
+
+00:08:51.205 --> 00:08:53.235 line:91%,end align:center
+Missing doesn't mean zero.
+
+00:08:53.265 --> 00:08:57.060 line:91%,end align:center
+Square pixels also approximate
+the original hexagons.
+
+00:08:57.497 --> 00:08:59.789 line:91%,end align:center
+Three spreadsheets. Three jobs.
+
+00:08:59.819 --> 00:09:02.277 line:91%,end align:center
+Read the first line before importing.
+
+00:09:03.163 --> 00:09:06.456 line:91%,end align:center
+Links to CSV needs calculated links.
+
+00:09:06.486 --> 00:09:09.156 line:91%,end align:center
+Source and target identify the direction.
+
+00:09:09.186 --> 00:09:12.118 line:91%,end align:center
+Reverse the trip and you
+get a separate row.
+
+00:09:12.538 --> 00:09:14.731 line:91%,end align:center
+One to two, then two back to one.
+
+00:09:14.761 --> 00:09:16.993 line:91%,end align:center
+This run produced eight rows.
+
+00:09:17.413 --> 00:09:21.193 line:91%,end align:center
+Repeaters to CHIRP CSV
+has a different job.
+
+00:09:21.223 --> 00:09:25.043 line:91%,end align:center
+It makes subscriber memories
+from enabled repeater records.
+
+00:09:25.455 --> 00:09:28.022 line:91%,end align:center
+Look for Name, Frequency and Offset.
+
+00:09:28.052 --> 00:09:30.660 line:91%,end align:center
+Two memories, including hidden Crown Hill.
+
+00:09:30.690 --> 00:09:33.460 line:91%,end align:center
+Check the settings before any real use.
+
+00:09:33.913 --> 00:09:36.631 line:91%,end align:center
+Analysis Results opens five tools.
+
+00:09:36.661 --> 00:09:38.643 line:91%,end align:center
+Each needs a finished run.
+
+00:09:39.538 --> 00:09:42.881 line:91%,end align:center
+I selected Ballard and Phinney
+for two-way coverage.
+
+00:09:42.911 --> 00:09:47.143 line:91%,end align:center
+In Coverage Reports, rank by
+area and generate the report.
+
+00:09:47.538 --> 00:09:51.343 line:91%,end align:center
+Phinney leads with
+16.28 square kilometers.
+
+00:09:51.373 --> 00:09:54.743 line:91%,end align:center
+Without population data,
+we can't rank by people.
+
+00:09:55.163 --> 00:09:57.818 line:91%,end align:center
+Save this HTML for printing.
+
+00:09:57.848 --> 00:10:02.643 line:91%,end align:center
+It records the ranking and assumptions.
+Clicking a name won't open a map.
+
+00:10:03.080 --> 00:10:05.860 line:91%,end align:center
+Site Finder looks for possible locations.
+
+00:10:05.890 --> 00:10:09.660 line:91%,end align:center
+Scan a small area. We kept 49 candidates.
+
+00:10:10.080 --> 00:10:13.548 line:91%,end align:center
+Save the scan as JSON
+to reopen it in Results.
+
+00:10:13.578 --> 00:10:17.660 line:91%,end align:center
+A picture is useful in a slide,
+but it won't restore the scan.
+
+00:10:18.080 --> 00:10:22.848 line:91%,end align:center
+Export candidates as CSV for a table,
+or GeoJSON for a map.
+
+00:10:22.878 --> 00:10:26.385 line:91%,end align:center
+A high score doesn't tell us
+whether we can use that rooftop.
+
+00:10:26.955 --> 00:10:30.485 line:91%,end align:center
+Height Study needs a transmitter.
+I used Phinney again.
+
+00:10:30.515 --> 00:10:34.410 line:91%,end align:center
+Choose the lower and upper heights,
+and the step between frames.
+
+00:10:34.830 --> 00:10:38.323 line:91%,end align:center
+Six predictions,
+from 18 meters to 43 meters.
+
+00:10:38.353 --> 00:10:41.110 line:91%,end align:center
+Play the GIF. Watch the southern edge.
+
+00:10:42.538 --> 00:10:46.781 line:91%,end align:center
+For Packet Delivery, I started at
+Ballard and ran the network map.
+
+00:10:46.811 --> 00:10:51.018 line:91%,end align:center
+The mean across reached
+cells was 95.6 percent.
+
+00:10:51.455 --> 00:10:53.660 line:91%,end align:center
+That's a prediction for one origin.
+
+00:10:53.690 --> 00:10:56.060 line:91%,end align:center
+We haven't counted real messages.
+
+00:10:56.455 --> 00:10:59.810 line:91%,end align:center
+Analysis Table opens
+a choice of calculations.
+
+00:10:59.840 --> 00:11:04.785 line:91%,end align:center
+I chose Radio Checks. Notice the
+four radios with unknown traffic.
+
+00:11:05.205 --> 00:11:10.385 line:91%,end align:center
+Both tools can copy tables as
+CSV or a fuller report as JSON.
+
+00:11:10.415 --> 00:11:15.385 line:91%,end align:center
+Save the copied text separately.
+A report won't reopen as a project.
+
+00:11:15.830 --> 00:11:19.685 line:91%,end align:center
+One last test. Compare the
+original and reopened runs.
+
+00:11:19.715 --> 00:11:22.460 line:91%,end align:center
+The numeric grids match, byte for byte.
+
+00:11:23.872 --> 00:11:26.714 line:91%,end align:center
+So send the editor the project or bundle.
+
+00:11:26.744 --> 00:11:30.652 line:91%,end align:center
+Give the club the interactive map,
+or a picture for the newsletter.
+
+00:11:31.080 --> 00:11:33.160 line:91%,end align:center
+The spreadsheet lists locations.
+
+00:11:33.190 --> 00:11:36.010 line:91%,end align:center
+The numeric grid gives you signal margin.
+
+00:11:36.413 --> 00:11:40.193 line:91%,end align:center
+Try this with the kit.
+Merge South into a clean copy.
+
+00:11:40.223 --> 00:11:44.093 line:91%,end align:center
+Can you find Fremont and prove that
+Phinney kept its original height?
+
+00:11:55.970 --> 00:11:58.650 line:91%,end align:center
+Where would you put the next radio?
+

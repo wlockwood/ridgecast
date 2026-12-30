@@ -231,19 +231,20 @@ try {
     $packageScripts = Join-Path $buildSource 'packaging/windows'
     $applicationExecutable = Join-Path $buildTargetDirectory 'release/ridgecast.exe'
     $mcpExecutable = Join-Path $buildTargetDirectory 'release/ridgecast-mcp.exe'
+    $cliExecutable = Join-Path $buildTargetDirectory 'release/ridgecast-cli.exe'
     Assert-NoRustSource -Root (Join-Path $buildSource 'docs')
     Push-Location -LiteralPath $buildSource
     try {
-        Invoke-ExternalCommand -FilePath cargo -ArgumentList @('build', '--release', '--locked', '--package', 'ridgecast', '--package', 'ridgecast-mcp')
+        Invoke-ExternalCommand -FilePath cargo -ArgumentList @('build', '--release', '--locked', '--package', 'ridgecast', '--package', 'ridgecast-mcp', '--package', 'ridgecast-cli')
         if ($CertificateThumbprint) {
-            foreach ($signedExecutable in @($applicationExecutable, $mcpExecutable)) {
+            foreach ($signedExecutable in @($applicationExecutable, $mcpExecutable, $cliExecutable)) {
                 Invoke-ExternalCommand -FilePath signtool.exe -ArgumentList @('sign', '/sha1', $CertificateThumbprint, '/fd', 'SHA256', '/tr', $TimestampServer, '/td', 'SHA256', $signedExecutable)
                 Invoke-ExternalCommand -FilePath signtool.exe -ArgumentList @('verify', '/pa', '/v', $signedExecutable)
             }
         }
         & (Join-Path $packageScripts 'Stage-RidgeCastRelease.ps1') `
             -ApplicationExecutable $applicationExecutable `
-            -McpExecutable $mcpExecutable `
+            -McpExecutable $mcpExecutable -CliExecutable $cliExecutable `
             -OutputDirectory $stagingDirectory `
             -IncludeDocumentation
 
@@ -259,7 +260,7 @@ try {
         "$hash  $releaseName.zip" | Set-Content -LiteralPath $checksum -NoNewline -Encoding ascii
         if ($ReleaseSigningKeyPath) {
             $signedManifest = Join-Path $releaseRoot 'RidgeCast-update-manifest.json'
-            & (Join-Path $packageScripts 'New-SignedReleaseManifest.ps1') -AssetPath $archive -Version $Tag -SigningKeyPath $ReleaseSigningKeyPath -PublicKeyHex $ReleasePublicKeyHex -SignerExecutable (Join-Path $buildTargetDirectory 'release/ridgecast-release-manifest.exe') -OutputPath $signedManifest -NotesFile $NotesFile -ApplicationExecutable $applicationExecutable -McpExecutable $mcpExecutable
+            & (Join-Path $packageScripts 'New-SignedReleaseManifest.ps1') -AssetPath $archive -Version $Tag -SigningKeyPath $ReleaseSigningKeyPath -PublicKeyHex $ReleasePublicKeyHex -SignerExecutable (Join-Path $buildTargetDirectory 'release/ridgecast-release-manifest.exe') -OutputPath $signedManifest -NotesFile $NotesFile -ApplicationExecutable $applicationExecutable -McpExecutable $mcpExecutable -CliExecutable $cliExecutable
         }
         if ($IncludeInstaller) {
             $installed = & (Join-Path $packageScripts 'Build-RidgeCastInstaller.ps1') -StagingDirectory $stagingDirectory -OutputDirectory $releaseRoot -Version $Tag -CompilerPath $InstallerCompilerPath -CertificateThumbprint $CertificateThumbprint -TimestampServer $TimestampServer
@@ -311,6 +312,7 @@ Assert-LiveReleaseTag -Checkout $sourceRoot -ExpectedTagObject $tagObject
 $releaseArguments = @('release', 'create', $Tag,
     (Join-Path $stagingDirectory 'ridgecast.exe'),
     (Join-Path $stagingDirectory 'ridgecast-mcp.exe'),
+    (Join-Path $stagingDirectory 'ridgecast-cli.exe'),
     $archive,
     $checksum,
     $documentationArchive,

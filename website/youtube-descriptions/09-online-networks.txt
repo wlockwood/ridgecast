@@ -1,0 +1,15 @@
+One volunteer moves a repeater north offline. Another moves it south. Follow two editors as they publish a RidgeCast plan, choose View and Edit access, resolve the conflicting moves, and save an independent local project. The demo uses a private test host.
+
+Download the local projects, field card, and conflict rehearsal: https://ridgecast.org/videos/09-online-networks/
+
+Where Would You Put the Next Radio? · Episode 09
+
+00:00 One island, two drafts
+00:27 Choose how to open the network
+01:10 Review before publishing
+02:29 Invitations and access
+03:23 Check the host and the role
+04:15 Finish an edit and check the other screen
+04:53 Two moves before the next refresh
+05:47 Resolve the conflict
+07:18 Save an independent plan

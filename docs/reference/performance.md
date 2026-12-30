@@ -21,9 +21,66 @@ uses the selected propagation model. Their mechanisms are explained below.
 
 This page describes the implemented optimizations and the development-computer
 measurements recorded on **2026-10-08**, with map-layer measurements added on
-**2026-10-13** and a CPU-scaling smoke check added on **2026-11-13**. The measurements use synthetic inputs;
+**2026-10-13**, a CPU-scaling smoke check added on **2026-11-13**, and
+planning measurements after the engine extraction. The measurements use synthetic inputs and
 they do not predict every survey or measure RF accuracy. Detailed benchmark
 reports linked below retain the tested scope, source identity and validation.
+
+## Planning and rendering measurements after engine extraction
+
+These Windows development runs used the Rust test profile with debug symbols
+disabled. Each entry is the median of three runs. A run warms the operation,
+then takes the median of nine timed samples. Times are milliseconds per
+operation. The tests use synthetic data and exclude file acquisition.
+Report the workload alongside the time when comparing machines.
+
+| Operation | Before | After | Change in time |
+|---|---:|---:|---:|
+| Viewshed traversal on a 257 × 257 grid | 72.101 | 5.602 | −92.2% |
+| Drive log with 128 observations at 16 repeated locations | 11.451 | 1.576 | −86.2% |
+| 3D coverage raster with 1,024 cells at 512 × 512 pixels | 13.312 | 5.980 | −55.1% |
+| Cold 3D Fresnel mesh for one accepted profile | 0.346 | 0.344 | −0.5% |
+| 3D terrain tile with 33 × 33 vertices | 1.544 | 1.571 | +1.8% |
+| CPU coverage vertex grid | 51.285 | 53.064 | +3.5% |
+| CPU coverage radial sweep | 13.806 | 14.108 | +2.2% |
+| 100,000 measured azimuth lookups, 3,600 regular knots, follow-up comparison | 11.812 | 2.977 | −74.8% |
+
+The first seven comparisons bracket the changes in `4957a031`. The viewshed
+distributes independent rows across CPU workers. Drive comparisons reuse a
+successful prediction only within the same job for an identical path.
+The coverage raster fills contiguous spans of fresh pixels together. Tests check
+visibility and unknown cells, drive residuals, raster ownership, and terrain
+coordinates. Cache reuse depends on the input. A moving receiver may never
+repeat a location.
+
+The unchanged pattern lookup initially varied from 9.283 to 10.848 ms across
+the two sets. The last row comes from a separate comparison of binary search
+with a checked estimate of the adjacent samples. Irregular or shifted cuts
+can fall back to binary search. Both paths use the same linear interpolation
+in dB. Tests compare interval choices at knots and on both sides of them.
+
+For 50,000 paths of 64 terrain samples each, the propagation example measured
+258.4 to 257.9 ms for serial ITM and 11.6 to 10.8 ms with Rayon. On an NVIDIA
+GeForce RTX 4070 Ti using Vulkan, the approximate GPU model took 1.72 to
+1.58 ms and GPU line of sight took 1.69 to 1.57 ms. Parallel CPU line of
+sight took 0.71 to 0.79 ms. These are single batch timings. Machine load
+varied substantially during the review. Small differences and single batches
+do not establish a speed change. The full desktop benchmark also completed
+in 55 seconds with local scratch data.
+
+To repeat these checks in PowerShell, run from the repository root in a
+fresh session. The final command explicitly opts into the longer benchmark.
+
+```powershell
+$env:CARGO_PROFILE_DEV_DEBUG = "0"
+$env:CARGO_PROFILE_TEST_DEBUG = "0"
+$env:RIDGECAST_BENCH = "1"
+1..3 | ForEach-Object {
+    cargo test --workspace --locked --lib -- planning_bench_ overlay_uses_the_accepted_profile --test-threads=1 --nocapture
+}
+cargo run --locked --example propagation_bench
+cargo test --workspace --locked --lib standard_benchmark_measures_representative_workloads -- --ignored --nocapture
+```
 
 ## Link and coverage calculations
 
@@ -256,10 +313,16 @@ preserving the meaning of a cached prediction. See
 ### Share decoded rasters and freeze each calculation's inputs
 
 Site Finder retains the managed terrain and land-cover decoded caches instead
-of creating another full working set for each scan. Refinement retains the scan's
-captured source and radio assumptions. Shared surface contexts also retain the
-prepared rasters needed by their calculation, with memory accounting that counts
-shared buffers once.
+of creating another full working set for each scan. Scans pin an immutable,
+lock-free rectangular terrain view (`prepare_bounds`) covering the candidate and
+target footprint within the 64 MiB pin budget — falling back to smaller batch or
+candidate pins, or per-thread `CachedWorkerTerrainSampler` instances, without
+taking global configuration locks per sample. When land-cover clutter or canopy
+origin sampling is enabled, spans up to 100 1°×1° cells also capture an
+immutable `LoadedLandCoverSnapshot`. Refinement retains the scan's captured
+source and radio assumptions. Shared surface contexts also retain the prepared
+rasters needed by their calculation, with memory accounting that counts shared
+buffers once.
 
 This avoids repeated decompression and allocation and reduces disk reads. It
 also keeps settings changes from silently changing an existing scan's radio and
@@ -337,13 +400,12 @@ consistent. Failed or unsupported device work falls back to CPU. On this machine
 the finishing stage was too small to offset transfers and required CPU replay.
 
 To supply calibration, open **Settings → Performance & Calibration…** from an
-Advanced **Top Menu Bar**, select **LiDAR preparation**, keep **CPU** selected,
-include **GPU** when available,
-and start the benchmark after other calculations finish. Successful benchmark
-records feed automatic selection for matching production builds; ordinary
-calculations do not automatically run this comparison experiment. **Stages and
-storage details** shows measured scopes and unavailable reasons, while LiDAR
-build progress identifies the active backend/stage when available.
+Advanced **Top Menu Bar** and press **Start benchmark** after other calculations
+finish. The standard test includes CPU LiDAR preparation and compares GPU
+preparation when an adapter is available. Successful records feed automatic
+selection for matching production builds. The benchmark details show measured
+scopes and unavailable work, and LiDAR build progress identifies the active
+backend and stage when available.
 
 Automatic GPU use requires a qualifying CPU baseline and at least five
 matching complete paired trials. The fastest matching warm CPU time divided by
@@ -352,9 +414,9 @@ worker allowance, grid, return density, execution slots and storage scope must
 match. RidgeCast checks these scopes automatically: build
 means executable identity; grid includes dimensions and cell spacing; return
 density uses supported sparse/dense classes based on accepted return counts.
-The current probes cover square 256/1024/2048 grids at 0.9144 m spacing. Other
-geometry or an unknown density class does not qualify. Result details show the
-measured scopes, rather than a complete explanation of every production mismatch.
+The desktop benchmark uses one isolated sparse 1024 × 1024 tile at 0.9144 m
+spacing with the captured CPU worker allowance capped at 64. Other geometry,
+batch sizes and density classes require matching measurements.
 Unmatched or noisy measurements keep CPU execution.
 This allows a different CPU/GPU ratio to produce a different decision without
 assuming the development computer's result applies everywhere.
@@ -362,18 +424,28 @@ assuming the development computer's result applies everywhere.
 ### Keep Full quality and Fast Site Finder separate
 
 **Full quality (CPU)** evaluates the captured propagation model, including full
-ITM when selected. **Fast (CPU + GPUs)** uses a separate versioned approximation:
-free-space loss, up to three knife-edge diffraction contributions and a two-ray
-loss floor. CPU workers and GPUs run matching Fast arithmetic. A Fast scan never
-mixes full ITM scores with approximate scores, and choosing Fast does not change
-the Full quality evaluator.
+ITM when selected, processing 16-candidate chunks (64 in **Target points**) with
+nested `(candidate, ray)` Rayon parallelism so small batches and refinement passes
+keep CPU workers busy without per-candidate barriers. When radios are
+omnidirectional, Fast, Full CPU, and Target points skip per-sample bearing and
+vertical elevation-angle trigonometry. With **Require minimum fade margin** active
+on compatible Target points scans, an exact free-space ceiling gate (`1.0 dB`
+tolerance) prunes impossible candidates before profile sampling and orders
+surviving targets hardest-first so failing candidates bail early. **Fast (CPU +
+GPUs)** uses a separate versioned approximation: free-space loss, up to three
+knife-edge diffraction contributions and a two-ray loss floor. CPU workers and
+GPUs run matching Fast arithmetic. A Fast scan never mixes full ITM scores with
+approximate scores, and choosing Fast does not change the Full quality evaluator.
 
-Fast has a shared CPU worker pool and an independent queue for each initialized,
-distinct GPU exposed by the selected compute backend. Discovery prefers Vulkan
-and avoids counting the same physical card through several APIs. CPU work claims
-one candidate at a time; GPU queues claim batches of eight. Each queue claims
-more work as it finishes, which adapts allocation to device throughput without
-assuming a fixed CPU/GPU ratio.
+Fast has a shared CPU worker pool and an independent queue for each cached,
+distinct GPU exposed by the selected compute backend (invalidating the adapter
+cache if a device fails). Discovery prefers Vulkan and avoids counting the same
+physical card through several APIs. CPU and GPU batch sizes are respectively 1
+and 8 candidates below 64, or 8 and 32 at 64 or more when GPUs are available;
+CPU-only scans use batches of up to 16. GPU lanes prepare the next batch ahead of
+execution when the scan has at least twice the GPU batch size in candidates. Each queue claims more
+work dynamically from a shared atomic counter, which adapts allocation to device
+throughput without assuming a fixed CPU/GPU ratio.
 
 Completed batches publish promptly; final tie ordering remains stable. Near
 quality-grade boundaries, the matching CPU approximation resolves tiny GPU
@@ -409,18 +481,18 @@ calculations block calibration; the dialog names the blocker and offers enabled
 navigation to its progress. This avoids timing competing application work while
 leaving the user a useful action.
 
-Propagation and LiDAR are measured separately. LiDAR measurements include cache
-writes, reload and publication, rather than timing only a shader. Bounded storage
-diagnostics compare file operations and compression without changing production
-compression policy or claiming to flush the OS cache. Hardware/build/model keys,
-worker sweeps and recorded unavailable combinations prevent unsupported
-extrapolation. The existing single-device propagation calibration does not yet
-qualify Fast mixed-device whole-scan estimates. See
+One desktop run measures propagation and LiDAR stages in about a minute and
+reports representative Coverage, Site Finder and LiDAR preparation times.
+LiDAR preparation includes cache writes, reload and publication. The separate
+`lidar_surface_bench` developer example explores more fixture classes, worker
+counts and storage diagnostics. Hardware, build and workload keys scope
+each calibration. Fast mixed-device whole-scan estimates use their own
+approximation. See
 [benchmark this computer](../how-to/benchmark-this-computer.md).
 
 ## Calibration file and selection rules (for maintainers)
 
-Source: `src/performance.rs`, `src/performance/lidar.rs`.
+Source: `crates/ridgecast-engine/src/performance.rs`, `crates/ridgecast-engine/src/performance/lidar.rs`.
 
 ### `performance-calibration.json`
 
@@ -440,11 +512,11 @@ measurements and 64 LiDAR probes; a larger or newer-version file is rejected wit
 an error and the app keeps working without calibration. When saving would exceed
 1 MiB, the oldest measurement of either kind is dropped until it fits.
 
-On load, records from another machine are discarded (machine identity is the
-computer name, CPU identifier, logical processor count, and a build string that
-includes the version, git hash, OS, architecture, debug/release and a SHA-256 of
-the executable, so any new build starts without calibration). LiDAR probes that
-carry no storage identity are kept only for the session that measured them.
+On load, the active snapshot includes compatible records for this machine and
+build. Identity includes the computer name, CPU identifier, logical processor
+count, version, git hash, OS, architecture, debug/release and a SHA-256 of the
+executable. Other records remain in the bounded archive. LiDAR probes without a
+storage identity apply only to the session that measured them.
 
 A propagation record is trusted only if it passes strict checks, because the
 file is user-editable: the fixture version matches (currently 2); it contains
@@ -455,8 +527,8 @@ the total ran for at least 0.1 s with finite, positive, plausible rates (at most
 range/grid envelope equals the probes'. A record that fails is ignored, not
 repaired.
 
-Benchmark time budgets are 30 s (Quick) and 120 s (Extended), split evenly
-between the selected workloads.
+The standard desktop run shares a roughly one-minute budget across setup and
+measurement stages. A batch already in progress can extend the elapsed time.
 
 ### LiDAR probes and CPU/GPU selection
 
@@ -465,8 +537,9 @@ spacing, sparse or dense returns, cohort of 1 or 6 jobs, one or two pipeline
 slots, worker count (1 to 64), GPU adapter name, storage identity, warm or
 first-use, compiler version (currently 2) and fixture version (currently 3). It
 holds up to 15 trials; each must have been correctness-verified against the CPU
-reference and have finite, positive times. Quick runs gather 5 warm trials per
-probe and Extended runs 7.
+reference and have finite, positive times. The desktop benchmark targets five
+warm trials within its time budget. The developer example's Quick and Extended
+modes target five and seven warm trials per probe, respectively.
 
 `select_lidar_execution` is deliberately conservative and uses no vendor or
 utilisation heuristic:
@@ -495,7 +568,7 @@ utilisation heuristic:
 
 ### Mixed-device diagnostics
 
-`benchmark_mixed` (`src/performance/lidar/mixed.rs`) runs separate experiment
+`benchmark_mixed` (`crates/ridgecast-engine/src/performance/lidar/mixed.rs`) runs separate experiment
 cohorts, never used for selection: CPU-only at 1 to N slots, each adapter paired
 with a CPU lane, and, with two or more adapters, every device together. Inputs
 are bounded: grid side 256, 1024 or 2048; 1 to 128 jobs, more than the number of
@@ -521,3 +594,160 @@ validating the complete model independently. Current GPU knife-edge diffraction
 does not provide full ITM. CPU Full quality preserves the selected complete
 propagation model; these performance measurements do not establish either
 mode's real-world prediction accuracy.
+
+
+## Interactive preview and viewshed
+
+Set `RIDGECAST_BENCH=1` and run
+`cargo test --workspace --lib --locked -- --nocapture fused_preview_differential viewshed_gpu_matches`.
+One debug run on a GeForce RTX 4070 Ti (Vulkan 610.88) measured the following
+warm compute times with inputs already sampled. These exclude file access,
+terrain preparation, rendering and any subsequent CPU ridge refinement.
+
+| Fixture | CPU | Previous GPU | New GPU |
+| --- | ---: | ---: | ---: |
+| 15,360 directional rings, clear, median of nine | 1.678 ms | 0.620 ms (separate dispatches) | 0.461 ms |
+| 66,049 viewshed cells | 4.883 ms | CPU only | 2.530 ms |
+
+Packing the original horizontal and vertical cuts for both endpoints into
+one texture lets the propagation dispatch interpolate measured gain. The
+maximum difference from the matching CPU approximation was 0.000041 dB
+(p95 at most 0.000028 dB) over flat, single-ridge, multiple-ridge, clutter
+and directional fixtures of 60 samples each. Against full CPU propagation,
+unrefined ridge errors reached 37.35 dB. After CPU refinement the largest
+maximum and p95 across fixtures were 0.814 and 0.540 dB rounded up.
+Viewshed classifications agreed including missing cells. Expect smaller
+speedups or slower previews where many obstructed paths require CPU work.
+
+## Planning and radio benchmarks
+
+For a repeatable debug comparison set `RIDGECAST_BENCH=1` and run
+`cargo test --workspace --lib --locked -- --nocapture --test-threads=1 portfolio:: carrier_overhead_on_matched_sites`.
+The first row includes terrain sampling and directional link budgets. The
+second isolates search using synthetic masks with nonuniform weights.
+Both permit up to five additions. The repeat column includes verification
+after a pin and ban on the same matrix.
+
+| Configurations × targets | Preparation | Search | Verification | Repeat |
+| --- | ---: | ---: | ---: | ---: |
+| 100 × 2,000 offline terrain | 1,145.8 ms | 29.9 ms | 1.5 ms | 24.8 ms |
+| 500 × 15,000 weighted masks | Prebuilt | 419.1 ms | 6.2 ms | 301.9 ms |
+
+Scoring only the new coverage and new backup in each proposed bundle
+cut the larger fixture's search from 832.4 ms. The previous repeat took
+736.8 ms. These numbers describe these fixtures. Large inventories with
+multiple configurations, dense relay graphs or higher site budgets can
+take longer, particularly during terrain preparation.
+
+The Urban LoRa timing case tunes all six radios to one carrier, switching
+between implicit legacy nodes and an explicitly grouped pair and channel
+assignments at identical positions. Both produced ten two-way pairs and
+851 covered cells. Medians over ten alternating runs after two warmups
+include worker startup. Each first run used a fresh session and coverage
+cache with resident source rasters.
+
+| Profile representation | First links | First coverage | Repeat links | Repeat coverage |
+| --- | ---: | ---: | ---: | ---: |
+| Implicit | 112.95 ms | 29.82 ms | 62.72 ms | 4.77 ms |
+| Explicit | 118.36 ms | 28.56 ms | 56.20 ms | 5.05 ms |
+
+First link time increased by 4.8% on this run. The direction reversed on
+repeat. The small differences include scheduling and cache variability.
+
+## Offline desktop journeys
+
+Run `cargo test -p ridgecast --lib --locked offline_desktop_journeys -- --nocapture`.
+The harness creates a clean temporary workspace for each window size.
+It exercises 44 steps at each size, including the real application logic,
+layout, pointer and keyboard events, worker results and error dialogs.
+It uses fixture paths for native pickers, checks the offline invitation
+form without contacting a server and constructs the 3D scene without
+submitting frames to a display.
+
+| Window | Frames | Median | 95th percentile | Slowest |
+| --- | ---: | ---: | ---: | ---: |
+| 1024 × 768 | 686 | 2.68 ms | 8.56 ms | 45.12 ms |
+| 1920 × 1080 | 664 | 3.85 ms | 9.81 ms | 62.66 ms |
+
+These debug measurements include egui shape collection. The number of
+frames varies with worker completion. The stall guard is deliberately
+loose for shared CI machines. Check swapchain presentation, native file
+dialogs and actual input latency on the intended desktop separately.
+
+## Traffic simulation scale check
+
+Run the offline comparison from the repository root. The second command
+also runs two opt-in measurements. It uses the desktop test harness for
+the frame sample and the engine's offline terrain fixture for preparation.
+
+```sh
+cargo test -p ridgecast-engine --locked simulation_indexed_oracle
+cargo test --workspace --lib --locked -- --ignored --nocapture --test-threads=1 simulation_desktop_scale_matrix simulation_terrain_preparation
+```
+
+The indexed worker groups matching radio profiles for coupling and advances
+through local arrivals in time order. Signals outside the current half-open
+interval contribute exactly zero power. All overlapping signals enter the same
+transmitter-ID-ordered calculation as the exhaustive worker, including weak
+interferers, incompatible traffic and uncertain bounds. The worker can fall
+back to rebuilding the slice if the index cannot fit or an arrival would end
+inside the window. Independent seeds can run two at a time when each trial's
+memory allowance is at most 128 MiB and two workers are available. Larger
+allowances keep the trials serial. Limits and the order of reported pairs
+stay unchanged.
+
+### Synthetic measurements on 2026-12-12
+
+Windows build 26300, AMD Ryzen 9 9950X (16 cores, 32 logical processors),
+unoptimized Rust test profile on a shared development machine. Each run uses
+two simulated seconds, 8-byte MeshCore group payloads, one designated listener
+and 300 m paths at −100 dBm. Quiet sends five messages from one companion
+400 ms apart. Burst starts all other radios together once. Saturated queues
+eight such bursts 10 ms apart. Every report was compared with the exhaustive
+result before timing. A 500-radio manifest was rejected during validation
+in 15.5 µs, before building paths. The 64-radio ceiling remains in place.
+
+- **Speed** is simulated seconds per wall second from the middle sorted time
+  of at least three indexed runs per case. It includes synthetic path setup
+  and report generation after manifest validation. Compare repeated runs
+  before inferring any timing effect from tracing.
+- **Peak bytes** is the worker budget high-water mark, including conservative
+  map and scratch reservations and overlapping buffers during growth. This
+  excludes shared inputs, allocator overhead, global caches and UI memory.
+  It does not measure process resident memory.
+- **Frame** is p95 over at least 40 headless egui frames while the worker
+  runs. These measurements used the earlier 840 × 1300 point panel with
+  a four-radio example running. They predate the project traffic panel
+  and its terrain preparation. GPU presentation, the map and native input
+  latency are outside this test.
+- **Cancel** is p95 over 20 in-flight cancellations per case, from requesting
+  cancellation to the return of `simulate_indexed`. The timer stops before
+  report cleanup and thread teardown. The harness requests cancellation as
+  the clock begins integrating after the first access boundary. The proposed
+  event-loop target is **250 ms p95**, separate from preparation. The warm offline
+  five-radio terrain build took 6.2447 ms (median of five). That fixture
+  uses a flat 2 × 2 synthetic elevation tile with one radio outside coverage.
+- **Trace** gives retained rows with a 16,384-row cap. A dash means tracing
+  was off. An asterisk indicates truncated detail. Event counts cover the
+  complete run in every row.
+
+| Radios | Traffic | Trace | Events | Speed | Peak bytes | Frame (ms) | Cancel (ms) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | Quiet | — | 96 | 1028.81 | 355656 | 0.897 | 0.019 |
+| 8 | Quiet | 255 | 96 | 1000.45 | 429288 | 0.801 | 0.013 |
+| 8 | Burst | — | 85 | 1247.58 | 360920 | 0.788 | 0.014 |
+| 8 | Burst | 168 | 85 | 1190.97 | 433752 | 0.945 | 0.016 |
+| 8 | Saturated | — | 673 | 464.21 | 368280 | 0.769 | 0.018 |
+| 8 | Saturated | 1687 | 673 | 380.87 | 957112 | 0.896 | 0.019 |
+| 32 | Quiet | — | 336 | 140.21 | 2072456 | 0.765 | 0.123 |
+| 32 | Quiet | 1095 | 336 | 137.38 | 2661224 | 0.767 | 0.153 |
+| 32 | Burst | — | 1117 | 125.61 | 2139608 | 0.914 | 0.141 |
+| 32 | Burst | 2976 | 1117 | 90.00 | 3302360 | 0.839 | 0.212 |
+| 32 | Saturated | — | 8929 | 37.85 | 2225464 | 0.927 | 0.243 |
+| 32 | Saturated | 16384\* | 8929 | 22.85 | 6903096 | 0.835 | 0.209 |
+| 64 | Quiet | — | 656 | 43.09 | 6427016 | 0.911 | 0.509 |
+| 64 | Quiet | 2215 | 656 | 42.89 | 7604328 | 0.749 | 0.838 |
+| 64 | Burst | — | 4285 | 33.31 | 6684888 | 0.783 | 0.693 |
+| 64 | Burst | 12096 | 4285 | 20.06 | 11328728 | 0.806 | 0.938 |
+| 64 | Saturated | — | 34273 | 8.82 | 6980152 | 0.944 | 0.750 |
+| 64 | Saturated | 16384\* | 34273 | 6.94 | 11534904 | 0.901 | 0.805 |

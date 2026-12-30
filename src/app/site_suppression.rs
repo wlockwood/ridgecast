@@ -213,6 +213,7 @@ mod tests {
         SiteFinderResult {
             explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
                 calculation: None,
+                target_points: None,
                 diversity: None,
                 evaluated_origin: None,
             }),

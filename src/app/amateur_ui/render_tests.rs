@@ -1,4 +1,6 @@
+use super::site_scores::MAX_SITE_SCORE_WORKERS;
 use super::*;
+use std::time::Duration;
 
 fn marker() -> HamMarker {
     HamMarker {

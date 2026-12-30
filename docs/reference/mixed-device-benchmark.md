@@ -53,8 +53,9 @@ released between cohorts so an idle card cannot prevent another card's memory
 admission. Kernels and OS cache can be warm while a card's buffers need allocating
 again. Compare the slowest mixed
 observation with the fastest CPU-only observation across the available worker
-counts and concurrency levels. A small or noisy median gain is insufficient
-evidence to enable production routing.
+counts and concurrency levels: a shorter mixed time is faster. This experiment
+is exploratory and does not itself set a production-routing pass/fail threshold;
+a small or noisy median gain is insufficient evidence to enable production routing.
 
 First observations are not physical cold-cache measurements. The budget is
 checked between complete cohorts; fixture setup, device initialization and the
@@ -67,19 +68,16 @@ busy time or physical disk activity is needed.
 
 ## Site Finder model requirements
 
-Current CPU and GPU Site Finder evaluation both use 360 rays and 64 terrain
-points. CPU evaluation invokes the captured propagation model, including full
-configured ITM. The GPU shader combines free-space loss, up to three diffraction
-edges and a two-ray floor. It does not implement full ITM, and its existing test
-tolerances do not establish score equivalence. Terminal height conventions can
-also differ under clutter.
+Site Finder offers **Full quality (CPU)** using the captured propagation model,
+and **Fast (CPU + GPUs)** using a shared approximation across CPU workers and
+available GPUs. The approximation combines free-space loss, diffraction and a
+two-ray floor; it is not full ITM and can rank candidates differently. See the
+[Fast Site Finder benchmark](site-finder-fast-benchmark.md) and [Site Finder
+workflow](../how-to/find-and-validate-a-site.md) for its scope and limitations.
 
-A future mixed-device Site Finder must use the same model and terminal
-conventions for every candidate in a ranked set. A CPU reference for the GPU
-approximation would permit comparable CPU/GPU scores, while retaining an explicit
-approximate mode. Another experiment could screen on GPUs and rescore a broad
-shortlist with CPU ITM; shortlist recall must be measured against exhaustive CPU
-evaluation, since approximate screening can omit strong full-ITM candidates.
+One possible future experiment is to screen on GPUs and rescore a broad shortlist
+with CPU ITM. Shortlist recall must be measured against exhaustive CPU evaluation,
+since approximate screening can omit strong full-ITM candidates.
 
 A full-quality GPU ITM implementation needs the complete horizon, terrain
 irregularity, line-of-sight, diffraction, troposcatter and variability algorithms,

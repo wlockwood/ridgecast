@@ -12,7 +12,54 @@ coverage records stay in the HTML.
 The shared sites, links, coverage, and profiles also work offline on a plain
 background.
 
+## Share coverage without site records
+
+Choose **Coverage only** when readers need to see where coverage is predicted.
+**Coverage shapes can suggest site locations**, especially when a single radio
+contributes. Anyone with the HTML can read the geographic boundaries and band
+of every shared cell. Review the footprint before sending the file.
+
+1. Choose **All visible sites** or **Selected sites**. Only enabled, visible
+   radios in that group contribute. RidgeCast prepares the coverage in the
+   background and may download terrain under your desktop settings.
+2. Leave **Allow OpenFreeMap background** off to prevent remote tile requests.
+   If you allow it, readers still start on a plain background. Turning on
+   **Basemap** in the browser sends requests to OpenFreeMap that reveal the
+   area in view and the reader's IP address. Hosting the HTML also requires
+   the browser to request the file from the host.
+3. Review **Map contents** for the direction, actual grid radius, cutoff,
+   cell count, extent, legend with counts and exact HTML size. **Choose file…**
+   suggests `ridgecast-coverage.html`. Use a neutral filename, since recipients
+   can see it. Click **Export map** and open the result to check the coverage.
+   When source data changes during preparation, RidgeCast refreshes the estimate.
+   If repeated changes pause the estimate, close and reopen the dialog to retry,
+   or choose a smaller coverage scope.
+   If another change is detected before publishing, RidgeCast keeps the previous
+   file. Review the refreshed contents before exporting again.
+
+The map groups the strongest predicted fade margin in each cell into discrete
+bands in dB, even when the desktop uses smooth colors. Purple **Unknown** cells
+have no estimate. A blank area has no shared cell. A positive margin alone
+does not guarantee reception. The browser fits the view to the exported cells.
+Use **RF coverage**, **Opacity**, pan, zoom and **Fit** as usual.
+
+The HTML omits the project title, sites and their coordinates, radio names,
+IDs, custom fields, overlays, links, profiles, per-radio results, serving-site
+colors, exact margins and Google credentials. Site and link controls are
+unavailable. Switching between export types clears the destination so you
+can choose a suitable filename for each audience.
+
+Exports require at least one cell and support up to 100,000 cells and 24 MiB
+of HTML. For a smaller file, choose fewer radios, shorten the coverage range
+or increase the cell radius. **Cancel export** keeps any previous file.
+Before replacing a file, RidgeCast checks that the network and coverage inputs
+still match the preview, even if you closed the dialog. If you switch networks,
+move a contributing radio or change the cutoff during export, review the
+updated map and export again. Renaming a site alone leaves the coverage valid.
+
 ## Choose what to share
+
+Leave **Coverage only** off for a network map with clickable sites.
 
 1. For a map with calculated links, wait for RidgeCast to finish calculating
    them. To start a network-wide calculation in Basic, use **Settings →
@@ -61,17 +108,17 @@ before sharing the file.
 
 - Click a site or choose it in the site list to see its coordinates and
   details. The map shows only that radio’s coverage, colored by how far
-  the predicted signal is above the level needed for reception. A marker,
+  the predicted signal is above the receiver noise floor. A positive margin
+  does not guarantee the radio can decode it. A marker,
   disabled radio, or site with no available coverage still shows details.
 - Use **Best serving site** above the map, or click empty space, to clear
   the selection. Each covered area is colored by the radio that serves it
   best. The network view also marks areas with unavailable terrain.
 - Click a link or choose it in the link list to see the available directions
   and the exported path profile. The chart shows terrain and clutter along
-  the link and the clearance around the radio path. The stored link margin
-  compares predicted signal with the radio's minimum receive level. The
-  profile margin compares signal with the estimated receiver noise level.
-  Profile preparation can also use newer terrain data, so the stored and
+  the link and the clearance around the radio path. The stored link and
+  profile margins compare predicted signal with the receiver noise
+  floor. Profile preparation can use newer terrain data, so the stored and
   profile numbers can differ. The viewer shows the profile source and
   preparation time and reports unavailable profiles.
   Links that cross 180° longitude keep their map lines and stored results.

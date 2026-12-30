@@ -12,6 +12,8 @@ cargo test --workspace --locked
 pwsh -NoProfile -File tools/check-doc-links.ps1
 ```
 
+Follow the [test data cleanup rules in AGENTS.md](AGENTS.md#test-data-cleanup) for every run.
+
 ## Code Conventions
 
 - Prefer small domain types over long positional argument lists.

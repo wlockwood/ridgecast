@@ -6,6 +6,14 @@ use crate::engine::{
 };
 use crate::map::opacity_test_support::{compare, count, id, opacities, raster, wait_tile};
 fn fixture(tile: TileId) -> PropagationSettings {
+    surface(
+        tile,
+        (0..16)
+            .map(|i| if i == 5 { f32::NAN } else { i as f32 * 3. })
+            .collect(),
+    )
+}
+fn surface(tile: TileId, heights: Vec<f32>) -> PropagationSettings {
     let (west, north) = DsmTiles::tile_to_lonlat(tile.x, tile.y, tile.zoom);
     let (east, south) = DsmTiles::tile_to_lonlat(tile.x + 1, tile.y + 1, tile.zoom);
     let bounds = RasterBounds {
@@ -18,9 +26,7 @@ fn fixture(tile: TileId) -> PropagationSettings {
         "pa08-height",
         RasterRole::ObstructionHeight,
         bounds,
-        (0..16)
-            .map(|i| if i == 5 { f32::NAN } else { i as f32 * 3. })
-            .collect(),
+        heights,
     );
     let ground = raster(
         "pa08-ground",
@@ -70,7 +76,38 @@ fn pa08_dsm_all_modes_alpha_and_nodata_match_frozen_renderer() {
                 &content,
                 opacity,
                 true,
+                super::opacity_oracle::render(id, opacity, mode, version.clone(), 0).unwrap(),
+            );
+            compare(
+                &content,
+                opacity,
+                true,
                 DsmTiles::render_tile(id, opacity, mode, version.clone(), 0, &settings).unwrap(),
+            );
+        }
+    }
+}
+#[test]
+fn uniform_surface_matches_frozen_opacity_and_shading() {
+    let _guard = crate::engine::lidar::cache::TEST_ROOT_GUARD
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let _restore = TestSurfaceStoreRestore::isolate();
+    let id = id(-31.23, 14.72, 11);
+    let version = Arc::new(AtomicUsize::new(0));
+    // The old renderer interpolated latitude linearly. A uniform surface
+    // isolates alpha and shading from the change to Mercator sampling.
+    let settings = surface(id, vec![16.; 16]);
+    let _constant = enter_settings_snapshot(settings.clone());
+    for mode in DsmDrawMode::ALL {
+        let content = DsmTiles::render_tile(id, 1., mode, version.clone(), 0, &settings).unwrap();
+        assert!(content.pixels.iter().any(|p| p.a() == 255));
+        for opacity in [0., 0.001, 0.5, 1.] {
+            compare(
+                &content,
+                opacity,
+                true,
+                super::opacity_oracle::render(id, opacity, mode, version.clone(), 0).unwrap(),
             );
         }
     }

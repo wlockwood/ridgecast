@@ -2,7 +2,7 @@
 
 `ridgecast-mcp` exposes RidgeCast's planning engine over the
 [Model Context Protocol](https://modelcontextprotocol.io). It runs headless and
-shares the desktop application's caches. To set it up, see
+shares the desktop application's caches with the [CLI](command-line.md). To set it up, see
 [Drive RidgeCast from an AI assistant](../how-to/drive-ridgecast-from-an-ai-assistant.md).
 
 Distances are metres, frequencies MHz, power dBm, gain dBi, and margins dB
@@ -17,7 +17,7 @@ See [scenario inputs and policies](interference-scenarios.md). The ordinary
 `configure_atmospheric_noise(session_id, enabled, month, utc_hour)` selects
 verified bundled P.372 14.3 atmospheric coefficients for 20–30 MHz with measured
 floors retaining precedence. `change_settings` accepts
-`propagation_model: "p1812_complete"` plus validated `p1812_complete` inputs for
+`propagation_model: "itu_r_p1812_7_outdoor"` plus validated `p1812_complete` inputs for
 the complete outdoor P.1812 CPU backend. Exact revisions, supported inputs and
 scientific gates are documented in [optional scientific CPU models](scientific-models.md).
 
@@ -45,6 +45,11 @@ configuration. If the server is started in a folder you do not control, pass
 `--workspace` naming one you do. The server prints which workspace files it
 loaded to standard error at startup, and `server_capabilities` reports them.
 
+A saved Work Offline setting in the workspace also locks downloads off.
+When a separate cache is named, the performance log is kept under that root.
+The process exits with code 2 for argument errors and 1 for startup or runtime
+failures. Tool errors are returned over MCP while the server is running.
+
 The limitation-log path is relative to the server's working directory, not the
 executable. The same default applies to source and packaged servers. Parent
 directories are created on first report; an unwritable path makes that report
@@ -57,7 +62,7 @@ error, so nothing the engine prints can corrupt the protocol stream.
 
 The server never calls `register_main_thread`. A thread registered there skips
 terrain downloads and solves links serially, which would silently produce empty
-results; see `src/engine/terrain/mod.rs`.
+results. See `crates/ridgecast-engine/src/engine/terrain.rs`.
 
 ## Allowed folders and path safety
 
@@ -67,11 +72,15 @@ Every path and directory argument passed to any tool is validated against a shar
 - **Network and device path rejection**: Network paths and device namespaces are rejected outright (`\\host`, `\\?\`, `\\.\`, `/dev`, `/proc`, and Windows reserved DOS device names such as `CON`, `NUL`, `AUX`, `COM1`–`COM9`, `LPT1`–`LPT9`).
 - **Real path resolution and containment**: All paths are resolved to their canonical real paths (the parent folder for new writes). The resolved location must sit strictly inside an allowed folder, preventing directory traversal and symlink or junction escapes.
 - **Extension allowlists per tool**: Tools enforce strict extension allowlists on files they read or write:
-  - `open_network`, `save_network`, `merge_network`: `.json`, `.yaml`, `.yml` only.
+  - `open_network`, `save_network`, `merge_network`: `.ridgecast`, `.json`, `.yaml`, `.yml` only.
   - `export_links_csv`: `.csv` only.
   - `save_coverage_artifact`, `load_coverage_artifact`: `.rccov` only.
   - `export_site_candidates`: `.json` for `source_path`; `.csv` or `.geojson`/`.json` for `destination`.
   - `import_radio_mobile`: path prefix without extension or `.csv`.
+  - `import_site_list`: `.txt`, `.csv`. `import_vector_layer`: `.kml`, `.kmz`, `.geojson`, `.json`, `.gpx`.
+  - `import_antenna_pattern`: `.csv`, `.msi`, `.pln`, `.ant`, `.adf`. `import_legacy_terrain`: `.bil`.
+  - `export_project_bundle`, `open_project_bundle`: `.rcbundle`.
+  - `export_chirp_csv`: `.csv`. `export_geojson_link`: `.txt`. `start_site_finder` `results_path`: `.json`.
 
 ## Sessions
 
@@ -100,8 +109,9 @@ A session is one network held in memory, addressed by an opaque handle.
 | `describe_network` | `session_id`, `include_nodes?`, `include_links?` | Totals, extent, system profiles, and optionally nodes and links |
 | `save_network` | `session_id`, `path`, `overwrite?` | Written path (.json, .yaml, .yml only; inside allowed directory). Fails on an existing file unless `overwrite` is true |
 | `close_session` | `session_id` | Whether unsaved changes were discarded |
-| `merge_network` | `session_id`, `path` | Counts, plus notes on skipped names, renamed profiles and frequency mismatch |
+| `merge_network` | `session_id`, `path`, `groups?` | Counts, plus notes on skipped names, renamed profiles and frequency mismatch |
 
+`describe_network` also lists the network's `vector_layers`.
 `include_nodes` defaults to true; `include_links` to false. Opening a network
 restores any directed links saved in that file. A newly created network has no
 calculated links. Saved links may reflect older radio inputs or model settings;
@@ -356,6 +366,8 @@ on a coverage map of the same network.
 | `independent_routes` | Node, edge, or shared-risk independent routes and cuts | `source`, `destination` |
 | `node_failure` | What losing one node would cut off | A backbone hub, `failed_node` |
 | `full_n_minus_one` | Every node's failure in turn, ranked by impact | A backbone hub |
+| `compare_builds` | [Compare builds](network-analysis.md#compare-builds) on fixed links and service masks, with all candidates removed from the baseline | 1–10 distinct enabled nonhub repeater `candidates`, all-radio two-way `coverage_id`, baseline hub and solved links unless local |
+| `group_outage` | [Shared dependency outages](network-analysis.md#shared-dependency-outages) with exact member IDs and service losses | A backbone hub, `risk_groups` and current all-radio two-way `coverage_id` |
 | `throughput` | End-to-end rate along the best route | `source`, `destination`, `phy_rate_bps` |
 | `facility_service` | Named facility service before and after an optional node failure | A backbone hub, authored facility inventory |
 | `rank_candidates` | Coverage, population, resilience, route, and facility gains from each candidate independently | A noncandidate backbone hub, `candidates` |
@@ -374,9 +386,15 @@ Shared arguments:
 | `latency_ms_per_hop` | Saved profile, otherwise unknown | Uniform assumed delay in ms/hop; zero is a real zero cost |
 | `latency_unknown` | `false` | Explicitly override saved uniform delay with unknown |
 | `service_direction` | Saved profile, otherwise `two_way` | `two_way`, `downlink`, or `uplink` |
-| `exact_contention`, `sweep_articulation_only` | Saved profile, otherwise false | Bounded exact contention and reduced failure-sweep scope |
-| `coverage_id` | — | Measured coverage/population for `full_n_minus_one` or `rank_candidates` |
-| `as_job` | `false` | Return a cancellable job handle; facility service and candidate ranking always run as jobs |
+| `exact_contention`, `sweep_articulation_only` | Saved profile, otherwise false | Bounded exact contention and fast N-1. Fast N-1 tests every enabled site when an accepted link between enabled sites is one-way. |
+| `coverage_id` | — | Required for `group_outage` and `compare_builds` with current two-way coverage of all enabled radios together. Optional for `full_n_minus_one`, `facility_service` with a failed node or `rank_candidates`. |
+| `placement` | — | For `compare_builds` only, optional [Site Finder constraints](../how-to/find-and-validate-a-site.md#placement-constraints). Omit for an unscreened comparison. |
+| `kit_budget` | 2 | For `compare_builds`, include all combinations through this many kits (0, 1 or 2). A zero-kit run still requires proposals to define the baseline. |
+| `build_objective` | `cells` | For `compare_builds`, rank gains by `cells`, `population` or `facilities`. Incomplete objectives leave `ranking_available` false and rows ordered by kit count and IDs. |
+| `local_service` | `false` | For `compare_builds`, skip inter-site links and count local repeater service. The coverage requirement still applies. |
+| `risk_groups` | — | For `group_outage`, an array of 1–64 unique case-sensitive labels, e.g. `["Feed A", "Tower B"]` |
+| `joint_outage` | `false` | Set true to remove all selected groups together. Otherwise each group gets its own row. |
+| `as_job` | `false` | Return a cancellable job handle. Build comparisons, group outages, facility service and candidate ranking always run as jobs. |
 
 Explicit arguments override saved assumptions, including zero and false. The
 report includes `resolved_profile` and the authored directed inputs, so its
@@ -424,15 +442,37 @@ nonhub targets over identical baseline-node failures. Optional `source` and
 facility gain; coverage data enables coverage/population. Scores normalize the
 available dimensions within the run and use the saved profile's
 `candidate_weights` (all default to one). Raw gains remain in each row. The
-candidate cap is 512.
+candidate cap is 512. Supply distinct enabled radios and exclude every
+backbone hub. Set both route endpoints outside the candidate set or omit
+both. Invalid IDs, disabled radios, markers and duplicate candidates are
+rejected before a job is launched.
 
-`coverage_id` annotates; it does not re-rank. Rows stay ordered by topological
-severity - how many nodes a failure strands - so the failure that costs the most
-*people* may not be first. Sort on `population_lost` when that is the question.
+For `full_n_minus_one`, topology determines row order. Use the `service`
+object on each row, on each candidate or on a facility result. The shared
+`service_study` (schema 2) records direction, margin in tenths of a dB,
+contributor IDs, extent and the calculation receipt including method, actual
+radius in metres and input and data digests. `eligible_cells` plus
+`unknown_cells` equals `study_cells` for a validated grid. `area_km2`
+covers confirmed changes only.
 
-Without a `coverage_id` the population figures come back absent rather than zero.
-That distinction is deliberate: an absent figure says nobody counted, where a
-zero would claim the failure strands nobody.
+For three affected cells with samples of 0, 12 and one missing,
+`known_population` is 12, `population_known_cells` is 2,
+`population_missing_cells` is 1 and `population_status` is `partial`.
+`population_lost` stays `null`. Three measured zeros give 0. Three missing
+samples give `known_population: null` and status `unavailable`. A partial
+radio or population result is a lower bound. Load the relevant population
+tiles. If `omitted_contributors` lists IDs or paths are missing, check the
+terrain cache and run `start_coverage` in `two_way` mode for all enabled
+radios. Re-run `analyze_network` with the resulting `coverage_id`.
+
+Candidate schema 2 permits `null` for unavailable raw and normalized gains.
+When one candidate's gain is unknown, the normalized score for that
+dimension is `null` for every candidate because the maximum is uncertain.
+Known raw gains remain available.
+If a weighted input is incomplete, `ranking_available` is false,
+`composite_score` is `null` and rows use ID order. Supply the missing
+inputs or set unwanted weights to zero. Local footprint gain alone
+does not establish backbone reachability.
 
 Nodes are named in results, not indexed. Analyses that reason about reachability
 are defined relative to the backbone, so with no node marked `is_backbone` they
@@ -466,9 +506,12 @@ gateway with `is_backbone` for the ranking to mean what you expect.
 
 Pass a `coverage_id` to turn "how many nodes lose service" into "how many people
 lose service", which is usually the number that decides anything. The coverage
-must retain per-node margins: use `best_unit`, `redundancy`, or `unique`, and
-check `has_node_margins`. A `max_margin` run lacks that record and is refused
-rather than silently reporting no service loss.
+must evaluate both directions at each site. Run `start_coverage` with
+`"direction": "two_way"` and omit the transmitter list to include all
+enabled radios, including hidden ones. Any display merge can retain this
+evidence. Pass the completed job’s `coverage_id` to `analyze_network`.
+A candidate-only run or missing reverse paths leave complete service totals
+unavailable. You can still use the graph results.
 `measured_service_loss` in the result says which of the two you got.
 
 #### Throughput
@@ -478,6 +521,161 @@ hops sharing a medium. It needs `phy_rate_bps`; without one the estimate is
 `null` rather than zero, because "the rate was never supplied" and "this route
 carries nothing" are different claims. `limiting_hop` names the two sites the
 bottleneck lies between.
+
+## Traffic simulation
+
+> **Experimental.** Traffic simulation, channel planning, network optimization, interference scenarios, `compare_builds`, `node_failure`, `full_n_minus_one` and `group_outage` are experimental. Verify their results before acting on them.
+
+Use `simulate_traffic` to ask whether a relay changes the fraction of intended
+recipients reached by their deadline. The independent protocol models use
+synthetic directional powers. They run offline without firmware or radios.
+For analytical route probabilities, use the desktop Packet Delivery workbench.
+
+This example sends a group message along a line of four radios. In the
+alternative, the second repeater becomes a receiving companion. Only adjacent
+radios can decode, so disabling that relay changes delivery from 100% to 0%.
+
+```json
+{
+  "scenarios": [{"scenario_id":"relay-v1"}, {"scenario_id":"relay-off-v1"}],
+  "seeds": [11, 22, 33],
+  "detail_cap": 200
+}
+```
+
+Pass one scenario for a batch or two for a comparison, baseline first.
+The two must have the same scheduled messages, recipients, deadlines,
+observation and drain. Seeds are distinct unsigned 64-bit integers and replace
+the manifest seed in both variants. Each seed runs once per variant. The
+maximum is 32 runs and 512 million declared work units across the job.
+`detail_cap` defaults to zero. The cap applies per run, must fit each manifest's
+`trace_rows` limit and can total at most 16,384 rows across the job.
+
+Poll `get_simulation_result` with the returned `job_id`, for example
+`{"job_id":"simulate_traffic-1"}`. The [job states](#jobs) and `cancel_job`
+also apply. On success, check `result.complete` before using the study. A
+computation limit leaves diagnostic summaries with an `Incomplete` status,
+no trace artifact and no paired estimate. Cancellation returns no result.
+
+`result.summary` schema 1 lists trials in seed order and runs in scenario
+order. Each run records the ruleset, time window in microseconds, scenario,
+traffic and propagation SHA-256 digests, status, counts and trace limits.
+The per-trial `delta` is alternative minus baseline on-time delivery rate.
+The `paired_delta` is the mean across seeds, so −1 means a drop of 100
+percentage points. Missing evidence, censored delivery, no intended recipients
+or any incomplete pair leaves the estimate unavailable (`null`).
+With at least two complete trials, `interval_95` gives bootstrap percentiles
+from 2,000 resamples of whole paired trials. Copies of a broadcast stay
+together. Few seeds give limited evidence even when the interval has zero
+width. This measures run-to-run variation only. It cannot establish that
+the propagation or protocol assumptions match field conditions.
+
+To request detail, call `get_simulation_result` again with a page selection.
+
+```json
+{"job_id":"simulate_traffic-1","trace":{"trial":0,"variant":1,"offset":0,"limit":50}}
+```
+
+Indexes start at zero. Read `trace.rows` and continue with `trace.next_offset`
+until it is `null`. A page holds 1–100 rows. The server retains the last
+eight completed batches with detail, in memory. Radio and message numbers
+are local aliases. A truncated trace cannot rule out later events.
+
+### Local traffic inputs
+
+Replace either scenario ID object with `{"path":"study.json","sha256":"…"}`.
+Supply the 64 hexadecimal SHA-256 digits of the exact file bytes. The regular
+JSON file must be inside an allowed directory and at most 4 MiB. The server
+verifies and freezes both inputs before enqueue. Supply a full alternative
+including updated powers for changed paths. Live network edits do not alter
+a running experiment.
+
+The artifact has three fields, `schema` (1), `scenario` (a v1 manifest) and
+`paths`. Supply one path per ordered pair of distinct radios, for example
+`{"tx":1,"rx":2,"range_m":300,"power":{"Known":-100}}`. Power in dBm
+can also be `{"Bounded":{"lower_dbm":-115,"upper_dbm":-105}}` or
+`"Unknown"`. Use opaque positive IDs and byte counts. Keep message contents,
+keys and real identifiers out of the file.
+
+| Manifest field | Meaning |
+| --- | --- |
+| `schema`, `ruleset`, `seed` | Schema 1. Ruleset 1 covers group traffic. Ruleset 2 also supports direct traffic and background load. |
+| `endpoints` | 1–64 entries with `id`, `firmware`, `firmware_digest`, `role`, `rebroadcast`, `initial_seen` (empty for cold start) and `radio` containing `profile_digest`, positive `channel` and optional `tx_power_dbm`. |
+| `traffic` | Up to 4,096 entries with `id`, `source`, `recipients`, `packet`, `payload_bytes`, `at_us` and `deadline_us`. For unaddressed group load use `background: true` and no recipients. |
+| `observation` | `start_us`, `end_us`, `drain_us`. Warm-up precedes the start. End plus drain is at most 600,000,000 µs. |
+| `limits` | Maximums are `events` 1,000,000, `pending_events` 100,000, `trace_rows` 100,000, `memory_bytes` 268,435,456 and `work_units` 64,000,000. |
+
+Digest fields are arrays of 32 byte values. Convert the following hex
+strings with `list(bytes.fromhex(value))` in Python. The shared radio profile
+is `278c9ddd5e028fb7fc6d68d73810ba9eddbac1cee37923c704752ddff64a02a0`.
+
+- `meshcore-1.18.0` uses `6f08cb3c37a2ffa1008fe0907ba3ed1576ea6663736d1772656a044405d81c2a`.
+  Use `companion` or `simple_repeater`, null rebroadcast and `group_flood`.
+- `meshtastic-2.7.16.a597230` uses `03cee51f70212d6ef43c88e17c331ec59414d80ef905bd17a11456e1c476bbe9`.
+  Use `client` or `router`, rebroadcast `all` and `broadcast`. Meshtastic
+  broadcast and direct message IDs must fit the unsigned 32-bit packet
+  field, from 1 to 4,294,967,295. The server rejects larger IDs before enqueue.
+
+For `packet: "direct"`, specify one recipient and the matching `direct`
+object, for example `{"mesh_core":{"path":null,"retry":"none"}}` or
+`{"meshtastic":{"next_hop":null}}`. Check confirmation separately from
+delivery because the reply can be lost.
+
+### Pair local traffic inputs with a saved build
+
+Use `build_pair` when two local scenario files represent a project's current
+build and one of its saved alternatives. This checks which radios participated.
+The project supplies **no** simulated power, channel, timing, receiver or
+traffic data. Prepare and review both sets of profiles and directional paths
+independently, including any paths affected by a moved or added radio.
+
+1. Save the project with the alternative, then open it with `open_network`.
+   Keep its `session_id` and the alternative's numeric `id` from
+   `config.alternatives`. Use an unchanged session for this comparison.
+2. When preparing the files locally, obtain the two authored digests with
+   the engine's preview. The following Rust example assumes a loaded
+   `MeshNetwork` named `mesh` and a chosen `alternative_id`.
+
+   ```rust
+   use ridgecast_engine::analysis::alternative::{baseline_digest, preview_apply};
+   let saved = mesh.config.alternatives.iter()
+       .find(|a| a.id == alternative_id).ok_or("Unknown alternative")?;
+   let preview = preview_apply(&mesh, saved).map_err(|_| "Review the saved edits")?;
+   let baseline = saved.baseline;
+   let alternative = baseline_digest(&preview.network, &|| false)?;
+   ```
+
+3. For each file, use **every** enabled non-marker radio's numeric node ID
+   as its endpoint ID, including hidden radios. For additions, use the
+   assigned project ID from `preview.assigned` (proposal ID, project ID).
+   Names, map positions, group IDs and proposal IDs cannot substitute for
+   radio IDs. Explicitly set `radio.tx_power_dbm` on every endpoint.
+4. Pass both files in baseline-first order with their usual `path` and
+   `sha256` fields. Add the following object to the same `simulate_traffic`
+   request alongside `scenarios` and `seeds`. Replace the placeholders with
+   the two 32-byte arrays above and the matching 64-digit file hashes.
+
+   ```json
+   {
+     "build_pair": {
+       "session_id": "example-1",
+       "alternative_id": 7,
+       "mapping": "enabled_radio_ids",
+       "baseline": {"authored_digest": ["…"], "artifact_sha256": "…"},
+       "alternative": {"authored_digest": ["…"], "artifact_sha256": "…"}
+     }
+   }
+   ```
+
+This mode accepts up to 64 project nodes per build, including disabled nodes
+and markers, and a 4 MiB budget for the authored snapshot, including loaded
+geometry and the saved catalog. The server freezes the session before enqueue.
+The job checks the saved baseline and expected edits, previews the changes
+in memory and rejects mismatched digests or participant sets before any trial.
+No edits are applied to the session or file. A successful `result.build_pair`
+includes the alternative ID, mapping and verified associations. The file
+hashes pin the supplied synthetic evidence. They cannot establish its RF
+accuracy. Omit `build_pair` for a standalone study or the named examples.
 
 ## Coverage
 
@@ -489,16 +687,64 @@ bottleneck lies between.
 | --- | --- | --- |
 | `nodes` | every enabled node | Transmitters to compute, by ID, name or shortname |
 | `points` | — | Transmitters given as locations rather than nodes. See [Coverage from a place that is not a node](#coverage-from-a-place-that-is-not-a-node) |
-| `resolution_m` | 100 | 10–5000. Cell size, and the dominant cost |
+| `resolution_m` | 100 | 1–5000. Cell radius, and the dominant cost |
 | `range_m` | 8000 | 500–500 000 |
 | `angular_resolution_deg` | 1 | 0.1–30. Coarser leaves gaps between rays at long range |
 | `direction` | `tx` | See [Transmit and receive coverage](#transmit-and-receive-coverage) |
 | `merge_mode` | `max_margin` | Also `best_unit`, `redundancy`, `unique` |
+| `merge_modes` | — | Several distinct modes or `["all"]`. The completed job returns `results` with a `coverage_id` for each mode |
+| `unique_target` | — | Node ID, name or shortname to highlight in the unique view. The other selected transmitters establish what overlaps it |
+| `algorithm` | `radial_sweep` | Use `vertex_grid` to evaluate the hex vertices directly |
+| `cell_budget` | — | Exact requested hex radius, with up to 2,000,000 estimated node-cells across all modes |
 | `receiver_antenna_height_m` | 1.5 | The assumed receiver, which changes the answer substantially |
 | `receiver_antenna_gain_dbi` | 0 | Shared test receiver; system loss is 2 dB |
 | `receiver_tx_power_dbm` | 22 | Shared test receiver power, used for uplink coverage |
 | `accept_terrain_budget` | false | Proceed past the decoded-terrain budget |
 | `include_cells` | false | Return every cell as well as the summary |
+| `use_saved_workspace` | false | Replay the selected radios, test radio, direction, coverage algorithm, and RF settings saved in the project |
+
+Use `use_saved_workspace: true` with a saved desktop coverage selection and
+omit explicit coverage inputs. The replay uses the current MCP terrain and
+propagation settings and checks that the project's registered land-cover rasters
+match the engine's. Results report the selected algorithm, direction, merge
+mode, and test radio. Desktop visual styling and calculations for selected FCC
+locations are outside the saved RF workspace replay.
+
+Coverage limits use each participating radio's effective range, including the
+comparison radios in a saved Unique Coverage run. `range_m` in the result is
+the project or request default. `minimum_effective_range_m` and
+`maximum_effective_range_m` give the actual range limits across the radios.
+
+To compare all views in one run, pass `merge_modes: ["all"]` instead of
+`merge_mode`. The server uses one network snapshot and returns four independent
+results for export. It computes the modes in order and retains them together
+when the comparison completes.
+
+### Exact headless coverage
+
+Supply `cell_budget` to run beyond the normal 250,000-cell and 40,000 km²
+request limits at the requested resolution. The estimate counts each node's
+footprint, even where nodes overlap, and counts each requested merge mode.
+The server reports the estimate before the worker starts. If the estimate
+exceeds the supplied budget, the server refuses the request instead of
+coarsening it. For example, one mid-latitude radio at 100 km range and a 100 m
+hex radius can fit within `cell_budget: 2000000`. Actual radio range overrides
+still apply. Exact runs support effective ranges up to 500 km and footprints
+below 89° latitude in either hemisphere.
+
+Use `job_status` and `cancel_job` for long runs. For continuous fine detail,
+choose `algorithm: vertex_grid`; closely spaced hexes alone won't fix gaps
+between radial rays. `include_cells` is unavailable with `cell_budget` or
+`merge_modes`. Use the retained IDs to export full-resolution GeoJSON or save a
+coverage archive. Pictures and web map overlays have their own pixel budgets.
+Terrain preparation is budgeted separately.
+
+Coverage area sums the geographic area of the cells. Population totals are
+`null` when no relevant cell has a usable population sample. A total of `0`
+can reflect sampled cells with zero population. Each band's
+`population_sampled_cells` and the overall `covered_population_sampled_cells`
+show how many cells contributed. Compare those counts with the reported cell
+counts to identify partial population totals.
 
 | Merge mode | Meaning | Retains serving margins for analysis? |
 | --- | --- | --- |
@@ -554,9 +800,9 @@ would be absurd.
 
 Retention is bounded by total cells held, not by a count of results: runs vary by
 three orders of magnitude, so a count would either waste memory on large ones or
-evict small ones needlessly. Past 600 000 cells the oldest are dropped. The result
-just stored is never the one evicted, even if it alone exceeds the budget - a
-caller that waited minutes for a run must get it back.
+evict small ones needlessly. Past 600 000 cells the oldest are dropped. The
+newest result or comparison is retained together, including exact jobs that
+by themselves exceed that threshold.
 
 `has_node_margins` in a listing says whether a result can drive the analyses that
 need a coverage index. Here the Best Unit family means `best_unit`, `redundancy`,
@@ -570,7 +816,7 @@ The default answer is a summary, not the raster: cells per band, area per band,
 population reached per band, the extent covered, and a count of cells that could
 not be answered because terrain was missing while downloads were off. Those last
 are holes in the map that are **not** necessarily uncovered ground. Pass
-`include_cells` only when the raw map is needed; a run can produce 150 000 cells.
+`include_cells` only when the raw map is needed for a small single-mode run.
 
 Areas are hexagonal cell counts times cell area, so they overstate a ragged edge
 by up to one cell all round. A cell at or below the marginal threshold is not
@@ -665,13 +911,57 @@ there would produce.
 | `factor_in_noise` | false | Models each candidate's own noise environment |
 | `water_weight` | 0 | 0–1, value of open water relative to land |
 | `keep_best` | 15 | 1–200 results returned |
+| `results_path` | — | Also save every scored cell as a Site Finder results `.json`, which the desktop app and `export_site_candidates` open. The job result reports it as `results_file` |
+| `overwrite_results` | false | Replace an existing file at `results_path` |
 | `use_gpu` | false | Legacy ITM environment and compatible radio responses; unsupported inputs fall back to CPU |
 | `exclude_coverage_from` | — | A `coverage_id`; ranks candidates by coverage **added** |
 | `already_served_at` | `fair` | `marginal`, `fair` or `good` |
+| `target_points` | — | Score direct paths to 1–64 targets using the Full quality CPU backend |
+| `placement` | — | Optional [placement constraints](../how-to/find-and-validate-a-site.md#placement-constraints), also available on `start_repeater_chain` |
 
-A scan is refused before anything downloads if it would evaluate more than
-400 000 cells, with the count and the advice to raise `resolution_m`. The
-coverage thresholds must decrease: good above fair above marginal.
+Both commands and `analyze_network` with `analysis: "compare_builds"`
+accept a `placement` object. The optional `include`, `exclude`,
+`hosts` and `roads` values are vector layer IDs in the selected session.
+Use `sample_mode` of `center` for exact host points in Site Finder.
+With a host layer, `estimated_cells` is null until the worker validates
+distinct points in bounds. The worker applies candidate and directional path
+limits to those points before terrain preparation.
+Other fields are `require_permission` (boolean), `max_access_m`, `max_slope_deg`,
+`max_height_m`, `cost_per_site`, `budget` and `kits`. Omitted limits are off.
+For example, `{"placement":{"max_height_m":12,"kits":2,"cost_per_site":100,"budget":200}}`
+allows two installations at 100 each. Site search reports constraints and a
+digest under `scan_assumptions.placement`. Chain results use `placement`.
+Missing required evidence is counted separately from hard rejections.
+
+For `compare_builds`, supply enabled repeater IDs as usual. Placement uses their
+actual coordinates. For example, `{"kit_budget":2,"placement":{"cost_per_site":60,"budget":100}}`
+allows each single installation and excludes the pair. Both `kit_budget` and
+`placement.kits` apply. A host layer must contain an exact point match for
+each admitted site. With `require_permission` true and no host layer, all
+proposals need review. Neither excluded nor review sites return to the baseline.
+Inspect `report.placement` for settings, eligible IDs, decisions and the
+geometry and terrain receipt for that snapshot. `eligible_sites_match_hosts`
+is true only when at least one site passed and all passing sites matched
+declared host points. This applies to those IDs only. Check `report.exclusions`
+for options left out. Load layers into the session before solving links and
+coverage. Editing project overlays can invalidate the coverage binding.
+The tool accepts layer IDs, never file paths. Re-run after source changes or if an
+edit prevents validation of the final snapshot. Verify finalists independently.
+
+For a target scan, pass a `target_points` object with `targets` containing node
+names or IDs (requires `session_id`), or point objects with `lat`, `lon`, and an
+optional `label`. Choose `direction` (`downlink`, `uplink`, or `two_way`),
+`scoring` (`balanced`, `minimum`, `mean`, or `usable_sum`), and optionally
+`min_fade_margin_db`. The result includes individual path margins and the
+fraction of targets reached. Two-way uses the weaker direction. Target scans
+cannot weight population or exclude ground served by a prior coverage run.
+
+A scan is refused before downloading if its candidate grid exceeds 400,000
+cells. A Target Points scan also has a 400,000 direction-path limit. The
+preflight multiplies the candidate count by the target count and counts two
+directions for `two_way`. Narrow the area, raise `resolution_m`, or select
+fewer targets to fit the limits. The coverage thresholds must decrease from
+good to fair to marginal.
 
 Results carry `score`, per-band cell counts, `covered_fraction`, and a
 `distinct_candidates` total. **Scores compare only within one scan**: they depend
@@ -696,8 +986,12 @@ better" means what it meant when the coverage was computed, not what the scan wo
 have meant by it.
 
 `transmitter_system_id` and `receiver_system_id` copy fully resolved saved
-systems under the session lock. Candidate TX → reference RX is the only scan
-direction; geographic azimuths and tilt remain fixed. Omitting both preserves
+systems under the session lock. The IDs select the candidate and reference
+radio profiles respectively. Area scans and downlink target scans have the
+candidate transmit. In uplink target scans the candidate receives. Two-way
+target scans use both roles. Radio node targets use their own profiles, while
+map points and markers use the reference profile. Geographic azimuths and
+tilt remain fixed. Omitting both preserves
 the historical 10 m TX, 2 m RX, 33 dBm EIRP, 5 dBi receive gain, 2 dB receive
 loss, −100 dBm operating threshold, 6 dB noise figure, and 125 kHz bandwidth.
 Noise factoring adds the existing environmental penalty to the selected RX
@@ -728,7 +1022,8 @@ reach each other directly.
 | `minimum_margin_db` | 0 | −20 to 40, required in both directions |
 | `exclude_land_cover` | — | Class labels or NLCD codes to keep relays off |
 | `allow_land_cover` | — | Replaces the default set entirely |
-| `relay_antenna_height_m` | the source's | 0–1000 |
+| `relay_system_id` | standard omnidirectional repeater | A built-in system ID or a system in the specified session. Uses the selected equipment, mounting height and fixed antenna bearing at each new site. |
+| `relay_antenna_height_m` | selected installation height (6 m by default) | 0–1000. Uses the installation's height reference. |
 | `frequency_mhz` | session's, else 910.525 | |
 | `candidate_source` | `corridor` | `corridor` or `supplied` |
 | `candidate_sites` | — | Explicit `{id,lat,lon,provenance?}` sites, combined with candidate nodes in supplied mode; at most 32 total |
@@ -747,8 +1042,8 @@ Supplied mode searches a bounded general graph, so a valid detour may leave
 the generated corridor or visit candidates in a different order. Candidate IDs
 and provided provenance appear with relays. Explicit exclusions apply to
 intermediate placements, including their boundaries. Missing land cover never
-becomes an allowed site. A direct qualifying endpoint hop reports that no
-repeater is needed.
+becomes an allowed site. A direct qualifying endpoint hop returns an error stating
+that no repeater is needed.
 
 The result lists relays in order with each hop's margin, the route length against
 the straight-line distance, and the `limiting_margin_db` of the weakest hop. If
@@ -761,10 +1056,25 @@ access, or permission to build, which the assumptions state.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `export_gis` | `session_id`, `output_dir`, `base_filename`, format flags, `coverage_id?`, `only_nodes?`, `overwrite?` | Paths and sizes written |
-| `export_coverage` | `coverage_id`, `output_dir`, `base_filename`, `geojson?`, `geotiff?`, `geotiff_mode?`, `overwrite?` | A coverage result on its own |
+| `export_gis` | `session_id`, `output_dir`, `base_filename`, format flags, `coverage_id?`, `only_nodes?`, `include_vector_layers?`, `overwrite?` | Paths and sizes written |
+| `export_coverage` | `coverage_id`, `output_dir`, `base_filename`, `png?`, `jpeg?`, `kmz?`, `html?`, `geojson?`, `geotiff?`, `geotiff_mode?`, `basemap?`, `opacity?`, `image_size?`, `title?`, `include_links?`, `overwrite?` | A coverage result as a map or GIS layer |
 | `export_links_csv` | `session_id`, `path`, `overwrite?` | Row count |
 | `export_site_candidates` | `source_path`, `destination`, `format`, `scope?`, `top_k?`, `selected?`, `overwrite?` | Cancellable job exporting a retained Site Finder JSON scan |
+| `export_chirp_csv` | `session_id`, `path`, `overwrite?` | Repeater count. [CHIRP export](../how-to/coordinate-repeaters.md) is experimental |
+| `export_geojson_link` | `session_id`, `include_links?`, `coverage_id?`, `only_nodes?`, `path?`, `overwrite?` | A geojson.io URL, or the file it was written to |
+| `export_project_bundle` | `session_id`, `path`, `include_inventory_ids?`, `overwrite?` | Written path |
+
+A geojson.io link carries the whole map inside the URL, up to 64 KiB, and
+coarsens coverage to fit. Building it uploads nothing; opening it shows node names
+and positions to geojson.io. Give `path` to keep a long URL out of the reply.
+
+A project bundle holds the network, its vector layers and local rasters, and the
+modelling assumptions in force. It leaves out stored links and, unless
+`include_inventory_ids` is set, inventory IDs. Site Finder assumptions come from
+the saved preference file, or its defaults.
+
+With `include_vector_layers`, enabled vector layers are written into the KML or
+KMZ, and as `{stem}_layers.geojson` beside the GeoJSON.
 
 `export_site_candidates` accepts `format: "csv"` or `"geojson"` and
 `scope: "full"` (default), `"top_k"`, or `"selected"`. Selected scope uses
@@ -798,8 +1108,8 @@ refused, since it would write outside `output_dir`.
 
 A GeoTIFF is a coverage raster, so it needs `coverage_id` and is refused without
 one rather than writing an empty file. `geotiff_mode` selects what each pixel
-stores: `colors` (default, the map's own categories), `snr_db` or `rx_power_dbm`
-as 32-bit floats.
+stores: `colors` (default, the map's own categories) or `snr_db` (fade margin
+as 32-bit floats). Requests for `rx_power_dbm` return an unavailable-mode error.
 
 Written paths are reported as they resolved, not as they were given: a relative
 path, or a POSIX-style one passed to a Windows build, lands somewhere the caller
@@ -822,10 +1132,53 @@ Cells with no prediction are reported in `notes`: they are holes in the raster
 rather than ground known to be uncovered, and a reader of the file cannot tell the
 difference.
 
-**Not available headless:** PNG and animated GIF. RidgeCast renders their labels
-through egui's font stack, so producing one would make this path depend on a font
-rasterizer in order to draw a picture the calling agent cannot look at. Use the
-desktop application.
+### Coverage maps
+
+Pass one node or several in `start_coverage`'s `nodes` list, or omit the list to
+use all enabled radios. Pass the returned `coverage_id` to `export_coverage`.
+New results and coverage archives keep the names and positions captured during
+the calculation, so markers survive later edits, closing the source session,
+and restarting the server. Include solved links by keeping the source network
+open and unchanged.
+
+| Flag | File | Contents |
+| --- | --- | --- |
+| `png`, `jpeg` | `{stem}_coverage_map.png` / `.jpg` | Title, basemap, coverage, site names, legend, scale bar and credit |
+| `kmz` | `{stem}_coverage_map.kmz` | Google Earth overlay, site placemarks and legend |
+| `html` | `{stem}_coverage_map.html` | Interactive page with opacity control |
+
+`merge_mode: best_unit` colours multi-site coverage by serving site. With
+`best_unit` or `redundancy`, `html` and `kmz` also carry up to 64 switchable site
+layers by default. Use `site_layers: ["North Ridge", "7"]` for specific sites,
+`site_layers: ["*"]` for every qualifying retained site layer, or
+`site_layers: []` for the combined layer alone. Individual layers show signal
+strength. They require retained site margins. Large layer sets may be rendered
+at a lower image resolution while the combined map keeps its own size.
+`basemap` is `road`
+(default), `topographic`, `satellite` or `none`.
+`opacity` is 0.1 to 1 (default 0.6) and `image_size` is the longest side, 512 to
+8192 pixels (default 2400). The web page caps the longest side at 4096, and large
+images may be scaled down to fit the pixel budget. `include_links` draws solved
+links between the coverage sites.
+
+Picture basemap tiles come from the selected provider. HTML uses OpenFreeMap
+streets when opened, regardless of the picture provider selected. The provider
+learns the area shown. Exports made offline or with `basemap: none` use a plain
+background for both pictures and the web page. Coverage spanning the
+antimeridian is unsupported. PNG, JPEG and HTML use Web Mercator, which supports
+latitudes up to about 85° north or south.
+
+This web page is simpler than the desktop's Interactive Map: it has no link
+profiles.
+
+**Not available headless:**
+
+- Site Finder images and animated Height Study GIFs.
+- The desktop's HTML exports (Interactive Map, Coverage Report and Height Study
+  web page) and Packet Delivery results. These are built from desktop application
+  state.
+
+Use the desktop application for those.
 
 ## Amateur licenses
 
@@ -878,7 +1231,7 @@ provenance) record the settings that produced them.
 
 | Field | Notes |
 | --- | --- |
-| `propagation_model` | `itm` (default), `p1812` (existing inspired approximation), or `p1812_complete` (validated complete outdoor CPU method). GPU applies only to supported ITM settings. |
+| `propagation_model` | `itm` (default), `p1812` (existing inspired approximation), or `itu_r_p1812_7_outdoor` (validated complete outdoor CPU method). GPU applies only to supported ITM settings. |
 | `itm` | Complete explicit ITM ground, climate, polarization and confidence/reliability object; omission preserves current inputs. |
 | `p1812_complete` | Complete versioned environment object: explicit DN/N0/zone, time/location percentages, polarization, resolution and optional coast distances. Missing required inputs prevent complete-model selection. See [scientific inputs](scientific-models.md). |
 | `p1812_time_percent` | Input accepts 1–99 for compatibility, but the active approximation normalizes it to 50. It does not calculate time variability. |
@@ -900,7 +1253,13 @@ forest and developed land - rather than all twenty.
 | --- | --- | --- |
 | `upsert_system` | `session_id`, `id`, any radio fields | Created or replaced, with the nodes affected |
 | `remove_system` | `session_id`, `id` | Removed |
-| `import_radio_mobile` | `session_id`, `path` | Counts and collisions |
+| `import_radio_mobile` | `session_id`, `path`, `groups?` | Counts and collisions |
+| `import_site_list` | `session_id`, `path`, `groups?` | Added, updated and unchanged counts |
+| `import_node_sources` | `template_session_id?`, `sources?`, filters, role systems, `force_fetch?`, `frequency_mhz?`, `groups?` | A new unsaved session, and the import log |
+| `import_vector_layer` | `session_id`, `path`, `embed?` | The layer added |
+| `import_antenna_pattern` | `session_id`, `path`, `node?` or `system?` | What received the pattern; links are cleared |
+| `import_legacy_terrain` | `path` | The SRTM tile copied into the terrain cache |
+| `open_project_bundle` | `path`, `destination_dir`, `adopt_assumptions?` | A new session, and the bundle's assumptions |
 
 A system profile is the radio settings nodes inherit. Reusing an `id` edits that
 profile and keeps whatever the call does not name, so a partial edit does not
@@ -915,11 +1274,40 @@ with nothing in the output to show why.
 `import_radio_mobile` takes the path prefix without an extension; the importer
 reads the matching files beside it. It changes memory only.
 
+`groups` names node groups for the imported nodes. A name matching an existing
+group reuses it, and any other creates a group. It works on `merge_network` too.
+
+`import_site_list` reads `name,latitude,longitude` rows and skips rows without a
+usable position. Importing a name again updates that node.
+
+`import_node_sources` fetches from the sources in the workspace's
+`node_sources.json`, or the built-in defaults; a client cannot supply a URL. As in
+the desktop app, the result is a network of the imported nodes alone, so it opens
+as a new session and takes only systems, groups and frequency from
+`template_session_id`. Filters are `regions` (with `keep_regionless`), `area`, or
+`near_lat`, `near_lon` and `radius_km`; with none, every node is kept. Repeaters
+are imported by default, while rooms, companions and sensors are skipped unless
+`room_system`, `companion_system` or `sensor_system` is given (an empty string
+selects the default radio). A cached reply is reused whatever its age unless
+`force_fetch` is set.
+
+`import_vector_layer` references the source file unless `embed` is true. A bundle
+or an embedded layer is what travels to another machine.
+
+`import_legacy_terrain` takes a tile named for its south-west corner, such as
+`N47W123.BIL`. It writes to the cache the desktop app also uses.
+
+`open_project_bundle` extracts into a directory that must not exist yet. The
+bundle's assumptions are reported but not used unless `adopt_assumptions` is
+true. Adopting applies propagation, clutter and terrain model inputs to every
+session in this server process without saving preferences; download mirrors and
+Site Finder settings are never taken from the bundle.
+
 ## Weak spots in a service area
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
-| `find_coverage_gaps` | `session_id`, `coverage_id`, area, `threshold_db?` | Weak spots, largest first |
+| `find_coverage_gaps` | `session_id`, `coverage_id`, rectangular area or `area_layer_id`, `threshold_db?` | Ranked gaps for rectangles or a job for polygon totals |
 
 "How much do we cover" is a total and "where should we put a node" is a
 recommendation. This is neither: it locates and ranks the problems, which is what
@@ -940,10 +1328,24 @@ outside is unknown, and reporting it as a hole would invent a problem or hide a
 real one behind a thorough-looking number. Cells whose terrain was unavailable are
 counted separately again, as `no_data_cells`.
 
-A service area that is not rectangular - most ZIP codes, towns and districts - has
-to be approximated by a bounding box, which includes ground outside it. Resolving
-the boundary is the caller's job, as with any place name, and the result should be
-reported with that caveat.
+For a rectangle, the tool still selects cells by centre. For an irregular
+boundary, set `area_layer_id` to the imported vector overlay's `id` in the
+session network. Omit `bounds`, `centre_lat`, `centre_lon` and `radius_m`.
+Use a loaded or embedded polygon layer and current two-way coverage for all
+enabled radios. Historical results without a service receipt require a new
+solve. Poll `job_status` or use `cancel_job`. The polygon job returns a
+summary without ranked clusters. Compare `threshold_db_requested` with
+`area.service_study.minimum_margin_db_tenths` for rounding to 0.1 dB.
+
+Read `area.totals` for the union and its served, unserved, missing and
+outside-domain km². Service is local two-way RF through the same contributor.
+Population assumes uniform density within each partially clipped cell.
+Facility points on exterior edges count and points on hole edges are excluded.
+The [polygon limits and area method](network-analysis.md#polygon-service-area)
+apply, including ±85° latitude, 10° wrapped longitude span, 1,024 polygon
+points and 2 million candidate intersections. An overlay can contain up to
+100,000 features including lines and points. Remove unrelated features or
+split the layer to reduce this count. A coarser grid reduces intersections only.
 
 ## Finding nodes
 
@@ -993,20 +1395,40 @@ versioned archive atomically. It preserves numeric cells, original per-node
 margins, raw directional margins/unknown directions, thresholds, grid settings,
 receiver assumptions, propagation/terrain/clutter inputs and network identity.
 
-`load_coverage_artifact` accepts `path` and optional `session_id`. Poll
-`job_status` for its fresh `coverage_id`; normal retention and eviction budgets
-apply. Loading validates the header/version, expanded/compressed bounds,
-checksum, geometry and margin indices. Limits are 64 MiB compressed, 128 MiB
-expanded and 150,000 cells. Canceling a load adds no retained result; canceling
-a save preserves the previous destination.
+`load_coverage_artifact` accepts `path`, optional `session_id` and optional
+`expected_coverage_id`. With a session, RidgeCast compares the file against
+the project's saved Coverage workspace. For an ad hoc run, supply both
+`session_id` and `expected_coverage_id`. Use the retained `coverage_id` of
+a completed two-way `start_coverage` calculation from that session. The
+server checks the reference against live radio and model inputs, source data
+and the ordered grid. Another loaded archive cannot serve as the reference.
+Without an independent request, the result stays historical.
 
-Omitting `session_id` loads a historical artifact for standalone export. Passing
-a session validates the authored network, node IDs, RF model and source cache
-revisions. Analyses, service-loss calculations, gap finding and coverage-added
-ranking also check this binding. Editing/compacting node IDs or changing the model
-or data rejects reuse and asks for recalculation. Synthetic place transmitters
-cannot bind their per-node margins to current network nodes. A historical image
-or GIS export remains available without asserting it is current.
+Poll `job_status` for the fresh `coverage_id`. Normal retention and eviction budgets
+apply. Loading validates the header/version, expanded/compressed bounds,
+checksum, geometry and margin indices. Limits are 256 MiB compressed, 1 GiB
+expanded, 2,000,000 cells and 4,096 radios. Canceling a load before publication
+adds no retained result. Canceling a staged save preserves the previous file.
+
+Read `attachment` in the completed job result before using its handle. Use
+`radius_m` for the effective cell radius, `requested_radius_m` for the original
+request, `contributors` for the ordered radio IDs and `unavailable_paths`
+for the count of unavailable directions when recorded.
+
+- `current` requires a matching session, resolved radios, radio IDs, RF model,
+  registered data and measured surfaces. The server verifies the ordered
+  contributors, two-way completion receipt, cutoff and effective grid.
+  Analysis rechecks the binding. A later radio or cutoff edit can invalidate
+  the result. Changing opacity, blur or blend mode preserves it.
+- `historical` includes a `reason`. Omitting `session_id`, different inputs,
+  older files without complete evidence, synthetic places and incomplete
+  contributor sets give an export-only handle. To check a different session,
+  load the file again. A historical image or GIS export remains available.
+- A malformed or oversized archive fails the job without creating a handle.
+
+Desktop **Coverage → Results** also [opens these files](files-and-formats.md#portable-coverage).
+Treat them as sensitive. A checksum detects corruption but cannot verify
+who supplied the calculation.
 
 ## Offline task jobs
 
@@ -1037,9 +1459,21 @@ Example terrain/clutter check for one link:
 
 Other geometry variants use `task: "coverage"` with `centers`, `range_m` and
 `resolution_m`, or `task: "site_finder"` with WGS84 `bounds` (`west`, `south`,
-`east`, `north`), `range_m`, `resolution_m` and `refinement`. Optional
-`basemap_zooms: [min,max]` is reported as unsupported for exact certification;
-no all-zoom promise is made. Reports expose ready/missing/partial/unsupported/capped
+`east`, `north`), `range_m`, `resolution_m` and `refinement`. For Target Points
+scans, supply `targets` as an array of `{lat, lon}` objects so the check includes
+direct paths to those locations. If the scan uses a sampling mode other than
+Highest, set `target_sampling` to `HexCenter`, `HexAverage`, or
+`HexHighestLandCover` to match. Measured obstruction surfaces apply to link
+and coverage tasks. Optional
+`basemap_zooms: [min,max]` checks exact tiles over the task rectangle for
+`basemap_source` (Road by default, Topographic, Satellite, or None). The check
+covers up to 512 tiles. Online preparation can fill a Topographic request of up
+to 16 tiles. Road and Satellite check existing cached images. Site Finder
+requests can set `site_water_classification: true` to verify or prepare up to
+256 regional water tiles across the search footprint. MCP Site Finder reads
+prepared detailed water from disk and uses categorical land cover where
+detailed water is unavailable. Both tile rows are
+optional for the RF readiness summary. Reports expose ready/missing/partial/unsupported/capped
 states, valid probes, file inventory and rough download estimates separately from
 calculation-cache reuse. See [offline tasks](../how-to/work-offline-and-manage-caches.md).
 
@@ -1153,8 +1587,8 @@ that was actually used is reported back with the result.
 ### The `.rccov` coverage archive
 
 `save_coverage_artifact` and `load_coverage_artifact` use a versioned binary
-container. It is distinct from the desktop application's per-node cache grids,
-which are also stored in `.rcov` files but in a different format (see
+container. The desktop application's per-node `.rcov` cache grids use
+machine-local `RCCOV002` (see
 [Coverage maps](../concepts/coverage.md#run-internals-and-cache-identity-for-maintainers)).
 
 | Offset | Content |
@@ -1175,9 +1609,14 @@ node ids are part of the identity), SHA-256 of the propagation, terrain and
 clutter settings (download behaviour and cache sizing excluded, so going offline
 does not invalidate a result), the source extent and a fingerprint of the cached
 terrain and land-cover files under it, the transmitters, receiver, direction,
-angular resolution and application version.
+angular resolution and application version. The optional `domain_sha256_v1`
+extension binds the ordered grid, identifiers, policy and completion receipt.
+It also covers `rf_network_v1`, a separate fingerprint of frequency, ambient
+noise and resolved enabled radios. Old readers can skip these extensions
+and still read the original network fingerprint. Missing or inconsistent
+evidence limits an MCP load to historical use even after re-export.
 
-Limits: 64 MiB on disk, 128 MiB expanded, 150,000 cells, 4,096 nodes per cell.
+Limits are 256 MiB on disk, 1 GiB expanded, 2,000,000 cells and 4,096 nodes per cell.
 Every sequence is read with a bound so a hostile file cannot make the reader
 allocate past it. A load checks, in order, the file size, magic, length,
 checksum, payload version, counts, finite positive dimensions and thresholds,

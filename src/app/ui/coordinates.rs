@@ -510,9 +510,63 @@ pub(crate) fn parse_dialog_coordinates(lat_str: &str, lon_str: &str) -> Result<(
     resolve_pair(c1, c2).map_err(str::to_string)
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct CoordinateWarnings {
+    pub zero_latitude: bool,
+    pub zero_longitude: bool,
+    pub distant: bool,
+}
+
+pub(crate) fn coordinate_warnings(
+    lat: f64,
+    lon: f64,
+    nodes: impl Iterator<Item = (f64, f64)>,
+) -> CoordinateWarnings {
+    let mut any = false;
+    let mut nearby = false;
+    for (node_lat, node_lon) in nodes {
+        any = true;
+        if crate::engine::terrain::haversine_distance_m(lat, lon, node_lat, node_lon) <= 500_000.0 {
+            nearby = true;
+            break;
+        }
+    }
+    CoordinateWarnings {
+        zero_latitude: lat == 0.0,
+        zero_longitude: lon == 0.0,
+        distant: any && !nearby,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coordinate_warnings_check_zero_and_nearest_existing_node() {
+        assert_eq!(
+            coordinate_warnings(0.0, 0.0, std::iter::empty()),
+            CoordinateWarnings {
+                zero_latitude: true,
+                zero_longitude: true,
+                distant: false,
+            }
+        );
+        assert!(coordinate_warnings(45.0, -120.0, [(50.0, -120.0)].into_iter()).distant);
+        assert!(
+            !coordinate_warnings(45.0, -120.0, [(50.0, -120.0), (45.1, -120.0)].into_iter())
+                .distant
+        );
+        assert!(!coordinate_warnings(45.0, -120.0, std::iter::empty()).distant);
+        assert!(!coordinate_warnings(1.0, 1.0, [(5.49, 1.0)].into_iter()).distant);
+        assert!(coordinate_warnings(1.0, 1.0, [(5.51, 1.0)].into_iter()).distant);
+        assert_eq!(
+            parse_dialog_coordinates("45.8383 N", "123°56'19\"W")
+                .unwrap()
+                .0,
+            45.8383
+        );
+    }
 
     const fn expected_lat() -> f64 {
         45.0 + 57.0 / 60.0 + 10.0 / 3600.0

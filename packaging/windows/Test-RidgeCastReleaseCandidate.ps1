@@ -58,7 +58,7 @@ try {
         }
         if ($Tag) {
             $metadata = (Invoke-ReleaseCheck cargo @('metadata', '--locked', '--no-deps', '--format-version', '1') | Out-String) | ConvertFrom-Json
-            foreach ($name in @('ridgecast', 'ridgecast-mcp')) {
+            foreach ($name in @('ridgecast', 'ridgecast-engine', 'ridgecast-mcp', 'ridgecast-cli')) {
                 $packages = @($metadata.packages | Where-Object { $_.name -eq $name })
                 if ($packages.Count -ne 1 -or "v$($packages[0].version)" -cne $Tag) { throw "$name package version must match $Tag." }
             }

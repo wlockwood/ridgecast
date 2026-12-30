@@ -50,8 +50,12 @@ test('canonical page and source-file links share the build revision and internal
 
   const tutorial = manifest.pages.find((page) => page.source === 'docs/tutorials/plan-your-first-network.md');
   const tutorialOut = transformDocument(tutorial, manifest, repoRoot);
+  assert.ok(tutorialOut.includes(`](${buildUrl}example-seattlenet.yaml)`));
+
+  const rmImport = manifest.pages.find((page) => page.source === 'docs/how-to/import-radio-mobile-network.md');
+  const rmImportOut = transformDocument(rmImport, manifest, repoRoot);
   for (const name of ['Unit', 'System', 'NetData', 'Network']) {
-    assert.ok(tutorialOut.includes(`](${buildUrl}example-rm-imports/seattlenet_${name}.csv)`));
+    assert.ok(rmImportOut.includes(`](${buildUrl}example-rm-imports/seattlenet_${name}.csv)`));
   }
 
   const coverage = manifest.pages.find((page) => page.source === 'docs/concepts/coverage.md');

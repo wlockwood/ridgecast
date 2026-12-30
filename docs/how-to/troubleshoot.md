@@ -45,12 +45,24 @@ if RidgeCast has paused the upload.
 Confirm that current graphics drivers and a desktop session are available.
 RidgeCast cannot display its native UI directly in a headless shell or container.
 
-## The map or an overlay is blank
+## The map is blank or a data download failed
 
 Click the bottom-right downloads indicator, which reads **Downloads: idle**
 when idle, to open **Downloads**. Check **Settings → Work Offline**, also
 available in Downloads. With it enabled, RidgeCast uses cached basemap tiles.
 If you're online, try another basemap or overlay and inspect failed downloads.
+Hover a failed row for details. For supported terrain and land-cover failures,
+use **Retry** on the row or **Retry supported failures** when offered. Turn off
+Work Offline and resume paused downloads first. Other failures have their own
+recovery actions; see [Work offline and manage cached data](work-offline-and-manage-caches.md).
+After retrying, wait for Downloads to finish and repeat the affected calculation
+or revisit the map. If it fails again, inspect the new failure details and check
+that the relevant source is enabled and reachable before retrying. In Advanced,
+open **Settings → Terrain & Geodata Settings → Terrain Data Sources** to check
+enabled terrain datasets; source tests are available in the geodata settings.
+If a source remains unreachable, check your connection and any network restrictions,
+then try an enabled fallback where it covers the area. See the
+[elevation source cascade](../reference/data-sources-and-caches.md#elevation-source-cascade).
 
 ## A calculation appears to be waiting
 
@@ -70,7 +82,7 @@ this step can run for several minutes.
 ## Coverage or Site Finder takes too long
 
 Reduce the visible area or range, then choose a coarser resolution. Confirm the
-area with **Draft** coverage (or **Fast** scan quality in Site Finder) before refining it.
+area with a coarser **Hex radius** (or **Fast** scan quality in Site Finder) before refining it.
 
 ## The cache is too large or on the wrong disk
 

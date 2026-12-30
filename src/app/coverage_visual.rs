@@ -50,12 +50,18 @@ impl CoverageVisualStyle {
     }
 }
 
-/// Smoothing options for [`process_coverage_hexes`]; `1` and `0` disable cluster filtering and
-/// blur respectively.
+/// Smoothing options for [`process_coverage_hexes_cancellable`]. A minimum cluster size of
+/// one disables filtering and a radius of zero disables blur.
 pub(super) struct CoverageVisualSettings {
     pub min_cluster_size: usize,
     pub blur_radius: usize,
     pub style: CoverageVisualStyle,
+}
+
+pub(super) struct ProcessedCoverage {
+    pub cells: Vec<HexCell>,
+    /// Original margins in display ordinal order, retained when blur changes the displayed values.
+    pub solved_margins: Vec<f64>,
 }
 
 /// Returns visible coverage with small clusters removed, then blurred.
@@ -68,32 +74,46 @@ pub(super) fn process_coverage_hexes(
     hexes: &[HexCell],
     settings: CoverageVisualSettings,
 ) -> Vec<HexCell> {
-    process_coverage_hexes_cancellable(hexes, settings, &AtomicBool::new(false))
+    process_coverage_hexes_cancellable(hexes, settings, false, &AtomicBool::new(false))
         .expect("an unset cancel flag never cancels")
+        .cells
 }
 
 /// How many cells a smoothing loop handles between looks at the cancel flag.
 const CANCEL_CHECK_INTERVAL: usize = 2048;
 
-/// [`process_coverage_hexes`] that gives up with `None` once `cancel` is set, so a superseded
+/// Filters clusters and blurs the surviving cells. Returns `None` on cancellation so a superseded
 /// smoothing pass (blur radius up to 20 visits over a thousand neighbors per cell) stops
 /// instead of running to completion for a result nobody will read.
 pub(super) fn process_coverage_hexes_cancellable(
     hexes: &[HexCell],
     settings: CoverageVisualSettings,
+    retain_solved_margins: bool,
     cancel: &AtomicBool,
-) -> Option<Vec<HexCell>> {
+) -> Option<ProcessedCoverage> {
     let min_cluster = settings.min_cluster_size;
     let blur_radius = settings.blur_radius;
     let style = settings.style;
     let cov_res = style.resolution_m;
-    let (mut unavailable, mut processed): (Vec<_>, Vec<_>) = hexes
-        .iter()
-        .filter(|cell| cell.unavailable_offline || cell.color_rgba.3 > 0)
-        .cloned()
-        .partition(|cell| cell.unavailable_offline);
+    let apply_filtering = min_cluster > 1 || blur_radius > 0;
+    let mut unavailable = Vec::new();
+    let mut processed = Vec::new();
+    let mut solved_margins = Vec::new();
+    for (i, cell) in hexes.iter().enumerate() {
+        if apply_filtering
+            && i.is_multiple_of(CANCEL_CHECK_INTERVAL)
+            && cancel.load(Ordering::Relaxed)
+        {
+            return None;
+        }
+        if cell.unavailable_offline {
+            unavailable.push(cell.clone());
+        } else if cell.color_rgba.3 > 0 {
+            processed.push(cell.clone());
+        }
+    }
 
-    if min_cluster > 1 || blur_radius > 0 {
+    if apply_filtering {
         let mut hex_map = std::collections::HashMap::new();
         for (i, hex) in processed.iter().enumerate() {
             let (lat, lon) = hex.center();
@@ -163,6 +183,14 @@ pub(super) fn process_coverage_hexes_cancellable(
             hex_map = new_hex_map;
         }
 
+        if blur_radius > 0 && retain_solved_margins {
+            solved_margins = processed
+                .iter()
+                .chain(&unavailable)
+                .map(|cell| cell.snr_db)
+                .collect();
+        }
+
         // Blur
         if blur_radius > 0
             && !blur_coverage_hexes(
@@ -181,7 +209,10 @@ pub(super) fn process_coverage_hexes_cancellable(
     }
 
     processed.append(&mut unavailable);
-    Some(processed)
+    Some(ProcessedCoverage {
+        cells: processed,
+        solved_margins,
+    })
 }
 
 /// Whether fills come from the fade-margin color scale. Ownership and redundancy fills encode
@@ -515,13 +546,51 @@ mod tests {
             },
         };
         let cancelled = AtomicBool::new(true);
-        assert!(process_coverage_hexes_cancellable(&cells, settings(3, 1), &cancelled).is_none());
-        assert!(process_coverage_hexes_cancellable(&cells, settings(0, 2), &cancelled).is_none());
+        assert!(
+            process_coverage_hexes_cancellable(&cells, settings(3, 1), true, &cancelled).is_none()
+        );
+        assert!(
+            process_coverage_hexes_cancellable(&cells, settings(0, 2), true, &cancelled).is_none()
+        );
         // Nothing to smooth means nothing to cancel.
-        assert!(process_coverage_hexes_cancellable(&cells, settings(0, 1), &cancelled).is_some());
+        assert!(
+            process_coverage_hexes_cancellable(&cells, settings(0, 1), true, &cancelled).is_some()
+        );
         let live = AtomicBool::new(false);
-        let done = process_coverage_hexes_cancellable(&cells, settings(1, 2), &live).unwrap();
-        assert_eq!(done.len(), 3);
+        let done = process_coverage_hexes_cancellable(&cells, settings(1, 2), true, &live).unwrap();
+        assert_eq!(done.cells.len(), 3);
+    }
+
+    #[test]
+    fn solved_margins_follow_visual_ordinals_after_filtering_and_blur() {
+        let fill = (127, 91, 20, 180);
+        let mut missing = cell(2, -999.0, crate::coverage_bands::MISSING_TERRAIN_RGBA);
+        missing.unavailable_offline = true;
+        let cells = [
+            missing,
+            cell(0, 10.0, fill),
+            cell(20, 99.0, fill),
+            cell(1, 20.0, fill),
+            cell(3, 40.0, (0, 0, 0, 0)),
+        ];
+        let visual = process_coverage_hexes_cancellable(
+            &cells,
+            CoverageVisualSettings {
+                min_cluster_size: 2,
+                blur_radius: 1,
+                style: CoverageVisualStyle {
+                    resolution_m: 100.0,
+                    color_scale: Some(SCALE),
+                },
+            },
+            true,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(visual.solved_margins, [10.0, 20.0, -999.0]);
+        let displayed: Vec<_> = visual.cells.iter().map(|cell| cell.snr_db).collect();
+        assert_eq!(displayed, [15.0, 15.0, -999.0]);
+        assert!(visual.cells[2].unavailable_offline);
     }
 
     #[test]

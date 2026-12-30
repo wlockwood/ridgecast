@@ -101,14 +101,37 @@ function distanceToLine(x, y, x0, y0, x1, y1) {
     return Math.hypot(x - x0 - t * dx, y - y0 - t * dy);
 }
 
+// Keep projected coordinates near the origin to preserve small cells at high zoom.
+// Drawing one compound path per band also avoids seams between adjacent hexes.
+function coveragePaths({ bounds, cells, legend }) {
+    if (!cells) return;
+    const [west, north] = project([bounds[0][0], bounds[1][1]]);
+    const [east] = project(bounds[1]);
+    const bands = new Map(legend.map(({ band, rgba: [r, g, b, a] }) => [
+        band, { path: new Path2D(), fill: 'rgba(' + [r, g, b, a / 255].join(',') + ')' },
+    ]));
+    for (const { polygon, band } of cells) {
+        const { path } = bands.get(band);
+        for (let i = 0; i < polygon.length; i++) {
+            const [x, y] = project(polygon[i]);
+            const dx = x - west + (x < west ? 1 : 0);
+            if (i === 0) path.moveTo(dx, y - north);
+            else path.lineTo(dx, y - north);
+        }
+        path.closePath();
+    }
+    return { west, east, north, bands };
+}
+
 function createNetworkMap(canvas, controls, model, describe, select) {
     const ctx = canvas.getContext('2d');
     const { basemapToggle, coverageToggle, coverageOpacity, siteToggle, linkToggle, hover } = controls;
     const basemap = createBasemap(controls.basemap, controls.status);
     const features = {
-        sites: model.sites.map((site) => ({ site, point: project(site.position) })),
-        lines: model.pairs.flatMap((pair) => pair.lines.map((line) => ({ pair, points: line.map(project) }))),
+        sites: (model.sites ?? []).map((site) => ({ site, point: project(site.position) })),
+        lines: (model.pairs ?? []).flatMap((pair) => pair.lines.map((line) => ({ pair, points: line.map(project) }))),
     };
+    const coverage = coveragePaths(model);
     let rasters = [];
     function setCoverage(records) {
         rasters = records.map((record) => {
@@ -195,6 +218,19 @@ function createNetworkMap(canvas, controls, model, describe, select) {
         }
         if (coverageToggle.checked) {
             ctx.globalAlpha = Number(coverageOpacity.value) / 100;
+            if (coverage) {
+                const { west, east, north, bands } = coverage;
+                copies(west, east, (offset) => {
+                    ctx.save();
+                    ctx.translate(...location([west + offset, north], size));
+                    ctx.scale(size, size);
+                    for (const { fill, path } of bands.values()) {
+                        ctx.fillStyle = fill;
+                        ctx.fill(path);
+                    }
+                    ctx.restore();
+                });
+            }
             for (const { image, northwest, southeast } of rasters) {
                 if (!image.naturalWidth) continue;
                 const [west, north] = northwest;

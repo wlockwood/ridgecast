@@ -1,0 +1,13 @@
+Could you calculate the same link again after taking your laptop offline? Follow one path in the Cascade foothills, check which elevation, land-cover, and LiDAR files RidgeCast used, then prepare the missing data and refresh the profile offline.
+
+Get the practice project, readiness reports, and data setup checklist: https://ridgecast.org/videos/08-terrain-geodata/
+
+Where Would You Put the Next Radio? · Episode 08
+
+00:00 A trip to the foothills
+00:42 Read the cross section
+02:01 Where the heights come from
+03:53 Change one choice
+05:06 Which trees get measured?
+06:16 Pack for the right job
+07:58 Repeat the trip offline

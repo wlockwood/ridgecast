@@ -29,15 +29,27 @@ pub(super) struct WebCoverageSettings {
 }
 
 impl WebCoverageSettings {
+    /// The owner palette, owner cutoff and smooth color ramp are not shared.
+    pub(super) fn same_aggregate_settings(&self, other: &Self) -> bool {
+        self.mode == other.mode
+            && self.algorithm == other.algorithm
+            && self.test_radio.resolve(None) == other.test_radio.resolve(None)
+            && self.hex_resolution_m == other.hex_resolution_m
+            && self.range_m == other.range_m
+            && self.angular_resolution_deg == other.angular_resolution_deg
+            && self.threshold_db == other.threshold_db
+            && self.band_thresholds == other.band_thresholds
+    }
+
     pub(super) fn from_app(app: &RidgeCastApp) -> Self {
         let config = &app.mesh.config;
         Self {
-            mode: app.coverage_mode,
-            algorithm: app.coverage_algorithm,
-            test_radio: app.test_node.clone(),
-            hex_resolution_m: app.coverage_hex_resolution_m,
-            range_m: app.coverage_range_m,
-            angular_resolution_deg: app.coverage_angular_resolution_deg,
+            mode: app.coverage_settings.mode,
+            algorithm: app.coverage_settings.algorithm,
+            test_radio: app.coverage_settings.test_node.clone(),
+            hex_resolution_m: app.coverage_settings.hex_resolution_m,
+            range_m: app.coverage_settings.range_m,
+            angular_resolution_deg: app.coverage_settings.angular_resolution_deg,
             threshold_db: app.global_snr_threshold,
             best_unit_threshold_db: config.best_unit_threshold,
             band_thresholds: [

@@ -40,12 +40,12 @@ impl Drop for GeoJsonLinkDialog {
 
 impl RidgeCastApp {
     pub(in crate::app) fn open_geojson_link_export(&mut self) {
-        if let Some(dialog) = &mut self.geojson_link_dialog
+        if let Some(dialog) = &mut self.gis.geojson_link_dialog
             && dialog.epoch == self.network_document.epoch
         {
             dialog.visible = true;
         } else {
-            self.geojson_link_dialog = Some(GeoJsonLinkDialog {
+            self.gis.geojson_link_dialog = Some(GeoJsonLinkDialog {
                 epoch: self.network_document.epoch,
                 visible: true,
                 selected_only: false,
@@ -66,7 +66,7 @@ impl RidgeCastApp {
     }
 
     pub(in crate::app) fn show_geojson_link_export(&mut self, ctx: &egui::Context) {
-        let Some(mut dialog) = self.geojson_link_dialog.take() else {
+        let Some(mut dialog) = self.gis.geojson_link_dialog.take() else {
             return;
         };
         if dialog.epoch != self.network_document.epoch {
@@ -78,7 +78,7 @@ impl RidgeCastApp {
             self.save_interface_preferences();
         }
         if !dialog.visible {
-            self.geojson_link_dialog = Some(dialog);
+            self.gis.geojson_link_dialog = Some(dialog);
             return;
         }
 
@@ -101,7 +101,7 @@ impl RidgeCastApp {
             }
         }
 
-        let cells = &self.coverage_cache;
+        let cells = &self.coverage_display.cache;
         let coverage = self.current_full_coverage().filter(|_| !cells.is_empty());
         let running = dialog.pending.is_some();
         let short_busy = dialog.short_link.busy();
@@ -120,10 +120,10 @@ impl RidgeCastApp {
             ui.label("Anyone with the link can view the exported node names, locations, and included RF results.");
             let editable = !running && !short_busy;
             let mut changed = ui.add_enabled(editable, egui::Checkbox::new(&mut dialog.selected_only, "Selected nodes only"))
-                .on_hover_text("Limit the export to selected nodes. Hidden nodes are excluded in either scope.")
+                .on_hover_text("Limit the export to selected nodes. Hidden nodes are excluded in either scope.").on_disabled_hover_text("Wait for the map link to finish before changing which nodes to include.")
                 .changed();
             changed |= ui.add_enabled(editable, egui::Checkbox::new(&mut dialog.include_links, "Include calculated links"))
-                .on_hover_text("Include each calculated link direction whose endpoints are both exported. Large networks can need more URL space for link lines.")
+                .on_hover_text("Include each calculated link direction whose endpoints are both exported. Large networks can need more URL space for link lines.").on_disabled_hover_text("Wait for the map link to finish before changing the link lines.")
                 .changed();
             changed |= ui.add_enabled(editable && (coverage.is_some() || dialog.include_coverage), egui::Checkbox::new(&mut dialog.include_coverage, "Include RF coverage overview"))
                 .on_hover_text("Merge matching coverage cells into areas. If the URL is too large, RidgeCast tries larger hexes, which can smooth over small gaps and patches. Include every contributing site.")
@@ -139,7 +139,7 @@ impl RidgeCastApp {
                 Some("A link is being created.")
             } else if short_busy {
                 Some("Wait for the short-link request to finish.")
-            } else if dialog.selected_only && self.selected_nodes.is_empty() {
+            } else if dialog.selected_only && self.selection.selected_nodes.is_empty() {
                 Some("Select nodes on the map first.")
             } else if dialog.include_coverage && coverage.is_none() {
                 Some("Calculate RF coverage or deselect coverage.")
@@ -153,7 +153,7 @@ impl RidgeCastApp {
                     .clicked();
                 close = ui.button("Close").on_hover_text("Close this window. Local export stops, while a short-link request can finish in the background. Reopen to see its result.").clicked();
                 if running {
-                    if ui.add_enabled(!dialog.control.canceled(), egui::Button::new("Cancel export"))
+                    if ui.add_enabled(!dialog.control.canceled(), egui::Button::new("Cancel export")).on_disabled_hover_text("The export is already stopping.")
                         .on_hover_text("Stop preparing the link and keep this window open.").clicked()
                     {
                         dialog.control.cancel();
@@ -205,13 +205,18 @@ impl RidgeCastApp {
 
         if create {
             let mesh = self.mesh.analysis_source_snapshot();
-            let selected = dialog.selected_only.then(|| self.selected_nodes.clone());
+            let selected = dialog
+                .selected_only
+                .then(|| self.selection.selected_nodes.clone());
             let include_links = dialog.include_links;
             let coverage = coverage.filter(|_| dialog.include_coverage).map(|run| {
-                let style = self.coverage_visual_style.unwrap_or(CoverageVisualStyle {
-                    resolution_m: run.grid_resolution_m,
-                    color_scale: None,
-                });
+                let style = self
+                    .coverage_display
+                    .visual_style
+                    .unwrap_or(CoverageVisualStyle {
+                        resolution_m: run.grid_resolution_m,
+                        color_scale: None,
+                    });
                 (Arc::clone(cells), Arc::clone(&run.nodes), style)
             });
             let (tx, rx) = mpsc::channel();
@@ -224,7 +229,8 @@ impl RidgeCastApp {
                     .map(|(cells, contributors, style)| Coverage {
                         cells,
                         contributors,
-                        style: *style,
+                        resolution_m: style.resolution_m,
+                        color_scale: style.color_scale,
                     });
                 let result = geojson_link::build(
                     &mesh,
@@ -248,14 +254,14 @@ impl RidgeCastApp {
         }
 
         if open && !close {
-            self.geojson_link_dialog = Some(dialog);
+            self.gis.geojson_link_dialog = Some(dialog);
         } else {
             dialog.short_link.clear_draft(ctx);
             if dialog.short_link.busy() {
                 // A POST may already have committed. Keep polling the same job
                 // when the user hides the dialog, and show its result on reopen.
                 dialog.visible = false;
-                self.geojson_link_dialog = Some(dialog);
+                self.gis.geojson_link_dialog = Some(dialog);
             }
         }
     }

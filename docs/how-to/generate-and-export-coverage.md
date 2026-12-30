@@ -1,7 +1,8 @@
 # Generate and export a coverage map
 
 Use this guide to calculate coverage for one or more sites and export the result
-for use in GIS software.
+for use in GIS software. First [create and configure a network](create-and-configure-a-network.md)
+with at least one enabled radio site.
 
 Coverage asks how a configured hypothetical far-end radio - the **Test Node** - would
 fare around each selected site. Set its radio and antenna parameters under
@@ -11,7 +12,9 @@ interface mode. In **Basic**, choose a preset, range, and direction. Expand
 **Default test radio** or **Custom test radio** to inspect the active settings
 and switch to Advanced to edit them. Use **TX** when the selected site transmits
 to that radio, **RX** for the reverse direction, and **Two-way** when the test
-radio and the same site must reach each other.
+radio and the same site must reach each other. Match the test radio's height,
+power, antenna, and receiver settings to the device you want to model; the
+default is a starting point, not a description of every radio.
 
 ## Calculate coverage
 
@@ -25,15 +28,16 @@ leaves its saved auto-show preference unchanged.
    Enabled, visible radio sites qualify for coverage. Changing the selection starts
    or updates the background calculation automatically.
 2. In the right-hand settings panel, open **Coverage** and set
-   the **Default evaluation radius around a site** for the area you need, then
-   begin with **Draft**. The requested cell radius measures from the center of
-   a map cell to its corner. RidgeCast may use larger cells for a large run.
+   the **Default evaluation radius around a site** for the area you need. Start
+   near the **Coarsest** end of **Hex radius** for a quick check.
+   Type a radius or drag the scale. The limits update with the default
+   evaluation radius. RidgeCast may use larger cells for a large run.
 3. In Advanced, open **Calculation options** and choose **Vertex Grid** for continuous output or **Radial Sweep** for a faster
    exploratory result.
 4. Choose **TX** (`selected node → Test Node`) to show where the
    selected nodes can be heard, or **RX** (`Test Node → selected node`)
    to show where they can hear the configured Test Node.
-5. Select at least two eligible sites to show **Multi-site coverage** in Basic
+5. To compare multiple sites, select at least two eligible sites to show **Multi-site coverage** in Basic
    or Advanced. Choose **Strongest signal / fade margin** (`Max Fade Margin`),
    **Best serving site** (`Best Unit`), or **Coverage redundancy** (`Redundancy`).
    With one selected network radio and no amateur-license locations, Advanced
@@ -42,19 +46,26 @@ leaves its saved auto-show preference unchanged.
    **Strongest signal / fade margin** when the saved choice is unavailable.
 6. Check **Results** for progress, completion, and data gaps. Open
    **Calculation Progress…** while the run is active for more detail. If the
-   draft covers the intended area, try a finer preset or adjust sampling in
-   Advanced. Smaller cells add detail, and smaller angular steps add rays
+   map covers the intended area, choose a radius closer to **Finest**. Smaller
+   cells add detail, and smaller angular steps add rays
    for Radial Sweep.
 
 **Results** names the scope of the completed calculation. In Basic, **Settings
 → Recalculate All Links & Coverage** can evaluate every eligible network radio
 even if only one site is selected.
-The estimate above Results and the map range rings describe the current
-selection. Results also identifies a drag preview, retained map, cancellation,
+The estimate above Results describes a fresh calculation for one site at the
+default radius, assuming the required geodata is already available. Individual
+site radius overrides and reused coverage results can take a different amount of
+time. The map range rings describe the current selection. Results also identifies a drag preview, retained map, cancellation,
 terrain gaps, or a run with no cells that met the selected question's criteria.
 Open **Run details** for the completed run's solver, test radio, actual grid,
 and data limitations. **Coverage map key** explains the colors, range rings,
 and link arrows. Reports and saved HTML use the same run details.
+When recorded, **Measured surface unavailable for … radios** is a run-level
+count of radios that fell back; it does not show the source at each location or
+prove that every other point had measured data. The task readiness checker can
+also sample measured-surface availability before a run; see
+[preparing a specific task](work-offline-and-manage-caches.md#prepare-a-specific-calculation-task).
 
 On a first run, RidgeCast queues missing terrain, land-cover, and enabled LiDAR
 data for the full evaluation area. Overlapping sites share tile requests. Coverage
@@ -76,7 +87,8 @@ propagation. Changing the selection or settings cancels the previous run as usua
 The window's **Preparing terrain** and **Fetching LiDAR** steps can remain active
 while **Sampling terrain** or **Solving coverage** progresses for ready sites.
 
-Purple cells marked `?` mean required terrain was unavailable. A colored cell
+In TX or RX coverage, purple cells mean required terrain was unavailable; with coverage patterns enabled,
+the 2D map also marks them `?`. A colored cell
 can still have untested paths from other radios, which count toward the terrain
 gaps reported in **Results**. Offline cache misses require an online download. Online source
 failures need inspection in **Downloads**, and blank/NoData pixels may require
@@ -99,6 +111,20 @@ The population estimate shows **Unavailable** if no usable population pixels
 cover the result and **partial** when some cells have data. Population bands use
 one sample per covered cell. Their free-space shares require complete population
 sampling of both footprints.
+
+## Expand the evaluation range automatically
+
+In **Experimental** mode, turn on **Settings → Adaptive Coverage Range (experimental)**
+before starting a full RF coverage calculation. RidgeCast increases a site's
+evaluation radius by 50% when at least 80% of that site's hexes meet the coverage
+cutoff and checks again, with up to three expansions and a 500 km radius limit.
+Hexes with missing estimates count toward the total. For two-way coverage,
+both directions must meet the cutoff in the same hex.
+
+An expanded calculation can need more terrain data, more time, and larger hexes.
+Hover over the site's evaluation circle to compare the configured and evaluated
+distances. To produce a coverage archive or service analysis tied to the saved
+project radii, turn the option off and recalculate.
 
 ## Reopen coverage in a later session
 
@@ -133,11 +159,11 @@ GIS export is available in Basic and Advanced.
 
 1. Choose **File → Export → GIS Data (KML, GeoJSON, GeoTIFF)…**.
 2. Select **KML (.kml)**, **KMZ (.kmz)**, **GeoJSON (.geojson)**, or
-   **GeoTIFF (.tif)**. The formats include the available data described in
+   **GeoTIFF (.tif)**. KML, KMZ, and GeoJSON include available sites, links,
+   and coverage; GeoTIFF contains coverage as a raster. See
    [Export network and coverage data](import-overlays-and-export-gis.md#export-network-and-coverage-data).
 3. For GeoTIFF, choose **Color Categories (Default)** or **Fade Margin (dB)**.
-   **Receive Power (dBm; unavailable)** produces a raster marked NoData because
-   the coverage result stores margin values.
+   Coverage results store fade margin rather than absolute received power.
 4. Optionally check **Include Custom Vector Reference Layers** or **Export Selected Nodes & Links Only**.
 5. Set **Base Filename** and **Output Directory** (click **Browse…**), then click **Export** and wait for the background export to finish.
 
@@ -154,7 +180,8 @@ preserving their colors, opacity, blending, and contours. Wait for those layers
 to finish drawing before exporting. The coverage fill uses the map's opacity,
 blend mode, and accessibility patterns.
 
-RF image export uses the current completed run. When Packet Delivery
+RF image export uses the current completed run, which ordinarily covers the
+selected sites. When Packet Delivery
 probabilities are on the map, choose **Show RF coverage** in the export
 dialog. The image will show RF coverage and the Packet Delivery results will
 stay available in their workbench. Use the active Height Study impact map
@@ -169,10 +196,14 @@ and result. Canceled jobs do not copy a newly rendered image to the clipboard.
 1. Choose **File → Export → Coverage Image…**. If Packet Delivery is showing,
    click **Show RF coverage**. If there is no completed RF result, calculate
    coverage for the intended sites, then return to the export dialog.
-2. Pan and zoom the map to frame the area you want to save. **Fit to Selection
-   Range** frames the current selection's evaluation ranges. **Fit to Visible
-   Coverage** frames the coverage or height-study layer you are saving.
+2. Leave **Fit Coverage** selected to crop the image to a rectangle around the
+   visible coverage cells, including coverage outside the current view. The
+   crop leaves a small margin. Choose **Current Map** to frame the image by
+   panning and zooming. In that mode, **Fit to Selection Range** frames the
+   evaluation ranges and **Fit to Visible Coverage** frames the active overlay
+   on the map.
 3. Select an output resolution multiplier (**1x**, **2x**, **4x**, or **8x**).
+   Check **Output** for the resulting pixel dimensions.
 4. Optionally toggle **Show links** to draw the calculated links between sites
    over the coverage, colored the way they are on the map:
    - The link colors and the distance and minimum fade-margin filters are the
@@ -221,7 +252,7 @@ Which sites are captioned:
 
 - For RF coverage, the legend uses the radios evaluated by the exported run.
 - For Height Study images, the legend uses the current selection or the visible
-  sites in the viewport when the selection is empty.
+  sites inside the image when the selection is empty.
 - At most 24 sites are captioned. The dialog reports how many were found, so a
   larger network shows the cap before you export.
 
@@ -293,7 +324,7 @@ coverage run and the population inside it. Either or both can be on.
 
 **Evaluated totals include Poor cells and hidden fills.** They sum cells with
 usable terrain across the whole current coverage run, including cells outside
-the exported image's viewport. These totals measure the evaluation footprint;
+the exported image. These totals measure the evaluation footprint;
 use the per-band figures to distinguish signal quality. For example, 10 km²
 Good, 5 km² Fair, 3 km² Marginal, and 2 km² Poor produce a 20 km² evaluated
 footprint, with 18 km² in the three positive coverage bands. Per-site figures
@@ -347,8 +378,8 @@ for that ground.
 
 ## Compare transmitter heights
 
-1. Choose **File → Export → Analysis Results → Height Study GIF…** in either
-   mode, or **Analysis → Planning → Transmitter Height Impact…** in Advanced.
+1. Choose **File → Export → Analysis Results → Height Study GIF…** or
+   **Height Study Web Page…** in either mode, or **Analysis → Planning → Transmitter Height Impact…** in Advanced.
    Pick an enabled, visible radio under **Transmitter**.
 2. Enter **Lower height** and **Higher height** in your selected height units
    (m or ft). These heights use the transmitter's configured **Ground** or
@@ -358,7 +389,7 @@ for that ground.
    current map direction. In Advanced, use **Coverage → Edit test radio**
    to change that radio before running the study. The study captures that radio and **Settings → Fade
    Margin Settings → Visible Link Threshold (dB)** when it starts.
-3. Choose one of two study modes:
+3. Choose one of three study modes:
    - **Height impact map**: choose this option and click **Calculate** to compare
      the lower and higher heights directly. Green cells gain
      coverage at the higher height and red cells lose coverage. The captured
@@ -373,6 +404,15 @@ for that ground.
      Optionally include the current basemap and an SNR color legend. The basemap
      is fetched once before encoding and requires an active basemap and online
      mode.
+   - **Web page**: choose this option, set **Height step**, and click
+     **Calculate** to save one HTML file. See
+     [The web page](#the-height-study-web-page). The basemap option works as it
+     does for a GIF. **Note for readers** adds your own sentence under the page's
+     title. Two options are checked by default. **Include two-way view**
+     also calculates where the receiver can reach back, which adds a second
+     coverage run at every height. **Name other radios** marks and names the
+     other enabled, visible radios on the page's maps. After saving, **Open** and
+     **Show in folder** find the file.
 
 4. Optionally check any of the following before clicking **Calculate**. All
    start unchecked.
@@ -385,15 +425,15 @@ for that ground.
      links with at each height, in either direction, and how many of those links
      work both ways.
    - **Show links**: on the height impact map, draws the transmitter's links in
-     place of its usual ones: green gained, red lost, white unchanged. In a GIF,
-     draws them on each frame in the SNR legend's colors, without other radios'
-     links. **File → Export → Coverage Image…** with **Show links** includes the
+     place of its usual ones: green gained, red lost, white unchanged. In a GIF
+     or web page, draws them at each height in the SNR legend's colors, without
+     other radios' links. **File → Export → Coverage Image…** with **Show links** includes the
      height impact links.
    - **Covered area** (GIF only): stamps the area on each frame. The study window
      always reports it.
 
    **Covered population** and **Link count** also appear on a card on each GIF
-   frame. Checking **Link count** or **Show links** solves links at every
+   frame and beside each web page map. Checking **Link count** or **Show links** solves links at every
    calculated height, which adds time, and the study window then reports the
    link counts.
 
@@ -414,6 +454,40 @@ cannot use different assumptions. Use **Cancel**
 to stop an in-progress study. If the required terrain exceeds the configured
 cache budget, the study pauses for your decision before downloading it.
 
+### The height study web page
+
+The page opens in a web browser and works offline: its maps and numbers are
+inside the one file, and it runs no scripts. It is written for readers who may
+not know RidgeCast. It states the antenna's saved height, shows your note if you
+typed one, and gives a plain verdict: how much area the range of heights adds,
+which step adds the most, and the height by which 90% of the gain is in place.
+Pick a height, or use the arrow keys.
+
+- **Can hear it / Two-way** switches direction and keeps the chosen height.
+  **Can hear it** is where the receiver picks up the transmitter. **Two-way** is
+  where the transmitter also picks up the receiver, judged by the weaker of the
+  two directions using the Test Node's transmit power. Blue cells hear the
+  transmitter but cannot reach back. If height helps two-way much more than
+  hearing, the verdict says so.
+- **Each height** shows the coverage map with a color key, covered area, the
+  change from the height below it, any population figures and linked radios, and
+  a chart with the saved height and the viewed height marked. Radio counts and
+  link lines follow the chosen direction: radios that hear the transmitter, or
+  radios it can talk with.
+- **The changes view** compares the lowest height with the highest: green ground
+  is gained, red is lost, and pale gray is covered at both. A very small number
+  of small cells is circled. With **Show links**, new links are green, lost
+  links red and unchanged links gray.
+- **Missing terrain** is shown in dark gray and left out of every figure.
+- **Below the maps** are a table of every height, a CSV download with cell
+  counts as well, and, under **How this was modeled**, the frequency, threshold,
+  receiver, range and cell size.
+
+The page holds radio names and their positions on the map, so check it before
+sharing. Clear **Name other radios** to mark only the studied transmitter. When
+the page has a two-way view, the study window also reports and charts two-way
+area. The height impact map and GIF cover the outbound direction only.
+
 ### Height study rules and limits
 
 - **Which transmitters.** The study lists enabled, visible nodes that are not
@@ -422,17 +496,18 @@ cache budget, the study pauses for your decision before downloading it.
 - **Height range.** The lower height must be at least 0.1 m (0.3 ft), the higher
   height at most 1,000 m (3,281 ft), and the higher must exceed the lower. A
   **Height impact map** always compares exactly those two heights.
-- **GIF frames.** A GIF needs a positive step and holds at most **20** heights.
-  Frames run from the lower height in steps; the higher height is always the
+- **GIF frames and web page views.** Both need a positive step and hold at most
+  **20** heights. They run from the lower height in steps; the higher height is always the
   final frame even if the step does not divide the span evenly (so the last
   interval can be shorter), and a range needing more than 20 heights is refused
   rather than thinned. Each frame is shown for 0.7 seconds and is labeled with
   its height.
-- **GIF size.** The output is the current map viewport at one pixel per screen
+- **Image size.** Each GIF frame or web page map is the current map viewport at one pixel per screen
   pixel and may hold at most **4,000,000 pixels** (4 megapixels); a larger
   window is refused with a message to zoom in or shrink the window. The GIF is
   written beside the chosen destination and renamed into place, so a failed or
-  canceled export never damages an existing file. The SNR legend is drawn only
+  canceled export never damages an existing file; the web page is saved the same
+  way. The GIF's SNR legend is drawn only
   when the viewport is big enough for its card, and the export reports when it
   was omitted.
 - **Unavailable terrain.** A cell whose terrain was unavailable in *either*

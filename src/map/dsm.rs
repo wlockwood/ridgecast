@@ -275,8 +275,9 @@ impl DsmTiles {
         &self,
         tile_id: TileId,
         rect: egui::Rect,
+        opacity: f32,
     ) -> Option<egui::PaintCallback> {
-        self.tiles.multiply_callback(tile_id, rect)
+        self.tiles.multiply_callback(tile_id, rect, opacity)
     }
 
     pub fn multiply_callback_uv(
@@ -284,8 +285,9 @@ impl DsmTiles {
         tile_id: TileId,
         rect: egui::Rect,
         uv: egui::Rect,
+        opacity: f32,
     ) -> Option<egui::PaintCallback> {
-        self.tiles.multiply_callback_uv(tile_id, rect, uv)
+        self.tiles.multiply_callback_uv(tile_id, rect, uv, opacity)
     }
 
     /// North-west corner of Web Mercator tile `(x, y, zoom)`, returned as `(lon, lat)` in
@@ -564,8 +566,7 @@ impl DsmTiles {
         })
     }
 
-    #[cfg(test)]
-    fn render_tile(
+    pub(crate) fn render_tile(
         tile_id: TileId,
         opacity: f32,
         draw_mode: DsmDrawMode,
@@ -724,6 +725,17 @@ impl DsmTiles {
     /// Call once per map frame, before requesting tile pieces. A completed
     /// viewport scale is committed here so drawing cannot mix two scales.
     pub fn set_visible_tiles(&mut self, visible_tiles: HashSet<TileId>) {
+        self.set_viewport_tiles(visible_tiles, HashSet::new());
+    }
+
+    /// As [`Self::set_visible_tiles`], plus a ring of `prefetch_tiles` just outside the view
+    /// that [`Self::prefetch_tile`] may build ahead of need. The relative colour scale is
+    /// still taken from the visible tiles alone.
+    pub fn set_viewport_tiles(
+        &mut self,
+        visible_tiles: HashSet<TileId>,
+        prefetch_tiles: HashSet<TileId>,
+    ) {
         // Rendering restores disk surfaces itself. RAM residency changes must
         // not invalidate the jobs performing those restores or their pixels.
         let revision = itm_dsm::data_revision();
@@ -736,11 +748,42 @@ impl DsmTiles {
         }
         self.relative_scale.set_visible(&visible_tiles);
         self.tiles.set_visible(visible_tiles);
+        self.tiles.set_prefetch(prefetch_tiles);
         self.update_relative_scale();
     }
 
     pub fn get_tile(&self, id: &TileId) -> Option<&walkers::Tile> {
         self.tiles.get_tile(id)
+    }
+
+    /// Fade-in progress of `id` (1 once settled); see `OpacityTiles::fade`.
+    pub fn fade(&self, id: &TileId) -> f32 {
+        self.tiles.fade(id)
+    }
+
+    /// Builds a ring tile declared in [`Self::set_viewport_tiles`] if workers are spare.
+    /// Waits for the relative scale to settle, as drawing does, so tiles never mix scales.
+    pub fn prefetch_tile(&mut self, tile_id: TileId) {
+        if !self.tiles.wants_prefetch(&tile_id) {
+            return;
+        }
+        let mode = self.draw_mode;
+        let alpha = (self.opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
+        let scale = if mode.uses_relative_scale() {
+            let Some(scale) = self.relative_scale.range() else {
+                return;
+            };
+            scale
+        } else {
+            ClutterRange::default()
+        };
+        let settings = self.settings.clone();
+        self.tiles
+            .prefetch(tile_id, alpha, move |version, expected| {
+                let samples =
+                    Self::sample_tile(tile_id, mode, version.clone(), expected, &settings)?;
+                Self::shade_tile(samples, 1.0, mode, scale, version, expected)
+            });
     }
 
     pub fn previous_zoom(&self) -> Option<u8> {
@@ -749,6 +792,18 @@ impl DsmTiles {
 
     pub(crate) fn painted_rgba(&self, id: TileId) -> Option<Arc<[u8]>> {
         self.tiles.painted_rgba(id)
+    }
+}
+
+impl super::raster_overlay::RasterLayer for DsmTiles {
+    fn cache(&self) -> &super::opacity_tiles::OpacityTiles {
+        &self.tiles
+    }
+    fn set_tiles(&mut self, visible: HashSet<TileId>, ring: HashSet<TileId>) {
+        self.set_viewport_tiles(visible, ring);
+    }
+    fn prefetch(&mut self, id: TileId) {
+        self.prefetch_tile(id);
     }
 }
 
@@ -1252,7 +1307,6 @@ mod tests {
 }
 
 #[cfg(test)]
-#[allow(dead_code)]
 #[path = "dsm/opacity_oracle.rs"]
 mod opacity_oracle;
 

@@ -9,13 +9,13 @@ The Windows release artifact is self-contained. Point-cloud parsing (LAZ/EPT) is
 
 Runs for version tags and manual workflow dispatches. It:
 
-1. explicitly builds matching `ridgecast.exe` and `ridgecast-mcp.exe` packages in release mode with locked dependencies;
-2. stages the application, supporting files, and full `docs/` tree;
+1. explicitly builds matching `ridgecast.exe`, `ridgecast-mcp.exe` and `ridgecast-cli.exe` packages in release mode with locked dependencies;
+2. stages the application, supporting files, and approved documentation pages and assets;
 3. creates a portable ZIP and a SHA-256 checksum;
 4. compiles a per-user Inno Setup installer and its checksum.
 
 `Build-RidgeCastInstaller.ps1` requires Inno Setup 6 and the complete staged
-desktop/MCP/documentation payload. It uses a stable application identity,
+desktop/MCP/CLI/documentation payload. It uses a stable application identity,
 `PrivilegesRequired=lowest`, a writable user workspace, Start Menu shortcuts and
 uninstall registration. Upgrade/uninstall preserve projects, preferences and
 caches; portable ZIP staging remains independent. Supply `-IncludeInstaller`
@@ -23,35 +23,6 @@ to the local pipeline or publisher, with `-InstallerCompilerPath` when needed.
 Publisher Authenticode signing also signs/verifies the installer before hashing.
 The compiler fixture regression is `tests/Test-BuildRidgeCastInstaller.ps1`;
 installation/upgrade smoke tests should also run in a disposable nonadmin account.
-
-## The `package-linux` and `package-macos` jobs
-
-Run for the same triggers as `package-windows` (version tags and manual dispatch). Each:
-
-1. builds `ridgecast` and `ridgecast-mcp` in release mode with locked dependencies;
-2. runs [`unix/New-RidgeCastUnixPackage.ps1`](unix/New-RidgeCastUnixPackage.ps1), which stages the same payload as
-   the Windows ZIP (both executables, `LICENSE`, `README.md`, `THIRD_PARTY_NOTICES.md` and the offline `docs/`
-   tree, selected by the same manifest through `windows/Copy-RidgeCastDocumentation.ps1`) under one `RidgeCast/`
-   directory, and writes `RidgeCast-<version>-<platform>.tar.gz` plus a SHA-256 file;
-3. extracts the archive elsewhere and checks that the checksum verifies, that both executables start with
-   `--version`, and that `docs/README.md` is present; Linux also fails on any unresolved shared library;
-4. uploads the archive and checksum as the `RidgeCast-linux-x64` or `RidgeCast-macos-arm64` workflow artifact.
-
-Linux is built on `ubuntu-22.04`, the oldest supported image, to keep the binary's glibc requirement low; macOS
-is Apple silicon only. Both packages are portable: there is no installer, no installed-layout marker (the
-application finds `docs/` by walking up from its executable) and no signing or notarization. They are workflow
-artifacts only. **Release v2 publishes the Windows assets alone**; attaching these archives to a release means
-extending its bundle allowlist and manifest checks, and the signed update manifest binds the Windows x64 platform.
-
-`unix/tests/Test-NewRidgeCastUnixPackage.ps1` runs the packaging script against this checkout with stand-in
-executables and unpacks the result; the `quality` job runs it on every push. To rehearse locally with real binaries:
-
-```powershell
-cargo build --release --locked --package ridgecast --package ridgecast-mcp
-./packaging/unix/New-RidgeCastUnixPackage.ps1 -Platform linux-x64 `
-    -ApplicationExecutable target/release/ridgecast `
-    -McpExecutable target/release/ridgecast-mcp -OutputDirectory target/package
-```
 
 ## Signed update manifests
 
@@ -82,15 +53,15 @@ the quality gates run.** For a rehearsal at the current version, use:
 ```
 
 It checks the documentation links, formatting, clippy, and the test suite, then
-builds `ridgecast.exe` with the locked dependency set, stages it alongside the
-full `docs/` tree, and writes a ZIP plus a SHA-256 checksum to `target/package`.
+builds `ridgecast.exe`, `ridgecast-mcp.exe` and `ridgecast-cli.exe` with the locked dependency set,
+stages them alongside the approved documentation, and writes a ZIP plus a
+SHA-256 checksum to `target/package`.
 By default, each run increments the minor revision (third portion, `0.0.x`) in
 `Cargo.toml`. Pass `-IncrementMinor` to increment the minor version (second
 portion, `0.x.0`) and reset the revision to zero, `-Version` to specify an
 exact version, or `-NoIncrement` to package the current version without bumping.
 
-A version change updates both package manifests (`Cargo.toml` and
-`crates/ridgecast-mcp/Cargo.toml`) and their entries in `Cargo.lock`. The script
+A version change updates the desktop, engine, MCP and CLI manifests and their entries in `Cargo.lock`. The script
 does not require a clean Git tree and does not revert the bump if verification
 or packaging later fails. Start from a known working tree, inspect `git diff`
 after the run, and retain or revert only the intended version edits. Review and
@@ -101,8 +72,9 @@ does not make the output-directory replacement behavior of `-Force` harmless.
 it: a running instance holds the executable open, and the script stops early
 rather than failing the build after the gates have run.
 
-Like CI, the test run skips the four terrain and coverage tests that download
-from third-party mirrors; `-IncludeNetworkTests` runs them too. `-SkipVerification`
+Like CI, the default test run skips tests marked ignored, including tests that
+need network access or staged data. `-IncludeNetworkTests` includes all ignored
+tests, so check their individual prerequisites before using it. `-SkipVerification`
 builds and packages without the quality gates, which is for rehearsing the
 packaging steps rather than for an artifact you intend to distribute.
 
@@ -131,8 +103,7 @@ own terms in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ### Standard stable release
 
-Use Release v2 for an unsigned stable Windows release. Prepare matching desktop
-and MCP package versions, `docs/releases/X.Y.Z.md`, and [the website snapshot](../website/README.md#release-pipeline-v2)
+Use Release v2 for an unsigned stable Windows release. Prepare matching desktop, engine, MCP and CLI package versions, `docs/releases/X.Y.Z.md`, and [the website snapshot](../website/README.md#release-pipeline-v2)
 in the source for the tag. Commit the reviewed source changes in your working
 checkout. Run the publishing command from PowerShell 7.2 or newer.
 
@@ -154,7 +125,7 @@ the committed source and newly public history. Candidate checks use an isolated
 checkout of the exact commit. After those checks pass, the command atomically
 pushes the commit and its new tag, then dispatches Release v2. A read-only job
 builds the release and a separate job publishes the installer, portable ZIP,
-desktop and MCP executables, checksums, and documentation ZIP. The Website
+desktop, MCP and CLI executables, checksums, and documentation ZIP. The Website
 workflow runs after publication. Verify both runs and the Install page.
 
 ### Original transition from the documentation-only repository
@@ -175,8 +146,9 @@ git log --oneline origin/main..HEAD
 git diff --stat origin/main HEAD
 ```
 
-The helper reads the committed Git tree, omits internal plans and review logs,
-and creates and scans one local commit. It leaves the private checkout and
+The helper reads the committed Git tree, omits internal plans, review logs, local
+trailer production files and the private Waev prototype, and creates and scans
+one local commit. It leaves the private checkout and
 remote refs untouched. Review the exact diff, source archive, and staged
 downloads from this checkout before publication. From its `website/`
 directory, run `npm ci`, `npm run test:content`, `npm run check`,
@@ -184,6 +156,36 @@ directory, run `npm ci`, `npm run test:content`, `npm run check`,
 publisher from the new checkout to push only `main` and the new release tag.
 Keep the original release tags and their assets. A public branch, tag, or pull
 request can expose its entire new ancestry.
+
+### Review public changes before making a snapshot
+
+Compare the current public `main` with the proposed source. Review edits to
+files present on both sides by hand, including workflow steps. The helper
+stops before committing any unreviewed removal. Carry a missing contribution
+forward or commit a decision in [public-path-dispositions.tsv](windows/public-path-dispositions.tsv).
+Each line contains three tab-separated fields with no header. Use the public
+blob ID from `git rev-parse origin/main:path` after refreshing the public ref,
+the exact public path, and the new path in the snapshot. Use `DELETE` as the
+third field only for an intentional removal. A changed public blob or missing
+destination needs another review. Retire old rows after the public transition.
+
+The inventory for public tip `6f16a73d` records the engine migration. Every
+removed path has a replacement. For that comparison we retained the following
+public contributions.
+
+- The installer and release workflow corrections from `d6850b01` remain in
+  the Windows jobs together with CLI packaging.
+- The macOS build, memory reporting, Unix symlink test, platform tolerances
+  and CI test fixes through `f0fa094e` follow their modules into the engine
+  and desktop tests. The temporary digest diagnostics stay removed.
+- The Linux and Apple silicon packaging from `6f16a73d` includes the CLI,
+  tutorial network and offline guides. See [Linux and macOS CI artifacts](#linux-and-macos-ci-artifacts).
+
+Run `pwsh -NoProfile -File packaging/windows/tests/Test-SourcePublication.ps1`
+with Gitleaks 8.30 or newer available. The fixture uses local Git repositories.
+The default Waev tests use a synthetic directional sample. The ignored offline
+benchmark takes an authorized dataset via `WAEV_DATASET` and matching terrain
+via `WAEV_TERRAIN_CACHE`.
 
 Use a GitHub tag ruleset that restricts updates and deletions of release tags
 matching `v*`. The publishers recheck the tag just before they publish the
@@ -207,7 +209,7 @@ gh auth setup-git
 ```
 
 The publisher runs the source and history checks before the push. It builds
-the desktop and MCP executables from the exact checked commit with locked dependencies,
+the desktop, MCP and CLI executables from the exact checked commit with locked dependencies,
 retains the application, ZIP, checksum, and documentation ZIP in
 `target/package/<tag>`, then rechecks that the source branch and commit have
 not changed. A normal atomic push publishes the captured source commit and tag
@@ -216,7 +218,7 @@ GitHub release using that verified tag. GitHub's source archives correspond to
 the tagged source commit. A local annotated or signed tag is preserved if it
 points to the built commit. Existing remote tags are rejected, never replaced.
 
-Release assets include `ridgecast.exe`, `ridgecast-mcp.exe`, the Windows ZIP,
+Release assets include `ridgecast.exe`, `ridgecast-mcp.exe`, `ridgecast-cli.exe`, the Windows ZIP,
 its SHA-256 checksum, and the documentation ZIP. The archives include the GPL
 license, third-party notices, the approved website documentation pages and images,
 LiDAR catalog reference files,
@@ -254,3 +256,16 @@ while `main` still points to that commit. If `main` has advanced, rerun the
 original workflow run if one exists, or recover from the verified tag and
 retained or rebuilt assets. The publishers reject an existing remote tag on a
 new release attempt.
+
+## Linux and macOS CI artifacts
+
+The manual and tag jobs in `.github/workflows/ci.yml` run
+`unix/New-RidgeCastUnixPackage.ps1` with an explicit platform, desktop, MCP
+and CLI executable paths, and an output directory. The archive includes
+the tutorial network, notices and the website manifest's offline pages.
+Each job verifies the SHA-256 file, extracts into a separate directory and
+runs all three programs with `--version`. These artifacts stay in CI.
+Release v2 publishes Windows assets only.
+
+Run `pwsh -NoProfile -File packaging/unix/tests/Test-NewRidgeCastUnixPackage.ps1`
+to check archive layout, checksum and staging with stand-in binaries.

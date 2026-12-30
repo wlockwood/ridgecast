@@ -3,12 +3,10 @@
 //! origin sampling, candidate scoring, publication, adapter initialization and UI.
 //! Run `cargo run --release --example site_mixed_bench -- 32 5`.
 
-pub use ridgecast::engine;
-#[allow(dead_code)]
-#[path = "../src/engine/site_fast.rs"]
-mod site_fast;
-
-use engine::gpu::{GpuEngine, ProfileParams};
+use ridgecast_engine::engine::{
+    gpu::{GpuEngine, ProfileParams},
+    site_fast,
+};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 

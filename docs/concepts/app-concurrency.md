@@ -5,10 +5,16 @@ how saves are queued, how crash-recovery snapshots work, how a worker's reply is
 recognised as stale, and the shape shared by the background caches. Written for
 a contributor who is about to add a new background job or persisted setting.*
 
-The rule behind all of it comes from `CLAUDE.md`: nothing that touches the disk,
-the network, terrain, or propagation may block the egui frame. The UI thread
+RidgeCast keeps work that touches the disk,
+the network, terrain or propagation off the egui frame. The UI thread
 only captures cheap state, hands it to a worker, and polls a channel each frame.
-Everything below is about doing that without applying a stale answer.
+At launch, a small desktop wrapper displays **Opening RidgeCast…** while a
+worker reads preferences, prepares the cache and initializes render resources.
+The worker sends a single prepared application through a bounded channel.
+The UI restores the saved window size and any pending invitation when it
+receives that result. Closing the loading window signals cancellation.
+The worker checks between startup phases. File reads already in progress
+can finish before the next check.
 
 ---
 
@@ -67,7 +73,7 @@ shared atomic-write helper, so a crash leaves either the old or the new file.
 ## 3. Crash-recovery snapshots
 
 Recovery records are separate from project files and never touch them
-(`src/network_recovery.rs`, `src/app/document_save.rs`).
+(`crates/ridgecast-engine/src/network_recovery.rs`, `src/app/document_save.rs`).
 
 - **Where:** one `<document id>.json` per open document under the per-user local
   data directory, in `recovery/` (falling back to the system temp directory).
@@ -75,15 +81,20 @@ Recovery records are separate from project files and never touch them
   128 characters are accepted, which keeps an id from escaping the directory.
 - **What:** `RecoveryRecord` version 1: the unsaved authored state, the last
   saved state (so a restored document still knows what is unsaved), the
-  original project path and a capture time. Computed links are not stored.
-- **When:** every frame `observe_document` compares the document's
-  `(epoch, revision)` with the last one it examined. If different and no
+  original project path and a capture time. It can also retain partial
+  link-result evidence, which is trimmed if necessary to fit the recovery size
+  limit; the calculated link graph itself is not stored. See
+  [Partial link results](link-result-cache.md#saving-interruption-and-recovery).
+- **When:** every frame `observe_document` checks the document's
+  `(epoch, revision)` and cache revision. If a checkpoint is due and no
   assessment is running, it captures the document (cheap, on the UI thread) and
   spawns a worker that decides whether the document differs from the saved
   baseline. Only one assessment runs at a time and only the latest revision's
   result is used. A dirty document queues a snapshot write on the 150 ms
-  coalescing queue; a document identical to its baseline queues removal of its
-  record instead, so a clean document leaves no record.
+  coalescing queue. A local document can also retain a checkpoint for link-cache
+  evidence received since its last explicit save, even when authored state is
+  clean; cache-only checkpoint attempts are throttled to two seconds. Otherwise
+  the record is removed.
 - **Validity:** a snapshot is validated (version, and that both states
   serialize) *before* the existing file is replaced, so an unreadable snapshot
   can never overwrite a good one.
@@ -103,8 +114,10 @@ Recovery records are separate from project files and never touch them
 
 - **New document:** `retire_recovery` clears `active` first, then queues the
   deletion under the writer lock; the document receives a fresh id and lifetime.
-- **Explicit save success:** the baseline moves; the next assessment finds the
-  document clean and removes the record.
+- **Explicit save success:** the baseline and saved cache revision advance to
+  the captured save. A later assessment removes the record if neither authored
+  changes nor newer local cache evidence remain; results arriving after capture
+  can keep it eligible for recovery.
 - **Quit / update install:** `begin_document_shutdown` seals the document
   (epoch bump, imports canceled, UI edits stop), clears `active`, then on a
   worker flushes every persistence queue and deletes this document's record. A

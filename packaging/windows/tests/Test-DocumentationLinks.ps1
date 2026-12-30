@@ -7,6 +7,8 @@ $source = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
 $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('ridgecast-docs-test-' + [guid]::NewGuid().ToString('N')))
 try {
     $application = Join-Path $scratch.FullName 'desktop.exe'
+    $cli = Join-Path $scratch.FullName 'cli.exe'
+    Set-Content -LiteralPath $cli -Value 'CLI fixture'
     $mcp = Join-Path $scratch.FullName 'mcp.exe'
     Set-Content -LiteralPath $application -Value 'desktop fixture'
     Set-Content -LiteralPath $mcp -Value 'MCP fixture'
@@ -14,7 +16,7 @@ try {
     $portable = Join-Path $scratch.FullName 'RidgeCast'
     $documentation = Join-Path $scratch.FullName 'documentation-only'
     & (Join-Path $PSScriptRoot '../Stage-RidgeCastRelease.ps1') -ApplicationExecutable $application `
-        -McpExecutable $mcp -OutputDirectory $portable -IncludeDocumentation
+        -McpExecutable $mcp -CliExecutable $cli -OutputDirectory $portable -IncludeDocumentation
     & (Join-Path $PSScriptRoot '../Copy-RidgeCastDocumentation.ps1') -SourceRoot $source -DestinationRoot $documentation
 
     $brokenLayouts = @()
@@ -31,7 +33,37 @@ try {
             throw "Bundled license differs from source: $license"
         }
     }
+    $sampleNetworkHash = (Get-FileHash -LiteralPath (Join-Path $source 'example-seattlenet.yaml')).Hash
+    foreach ($root in @($portable, (Join-Path $portable 'docs'), $documentation)) {
+        $sampleNetwork = Join-Path $root 'example-seattlenet.yaml'
+        if ((Get-FileHash -LiteralPath $sampleNetwork).Hash -ne $sampleNetworkHash) {
+            throw "Bundled tutorial network differs from source: $sampleNetwork"
+        }
+    }
     foreach ($root in @((Join-Path $portable 'docs'), $documentation)) {
+        $fixtures = 'crates/ridgecast-engine/src/simulation/fixtures'
+        foreach ($path in @(
+            'docs/reference/worldpop-inventory-v1.json', 'docs/reference/worldpop-comparison-v1.json',
+            "$fixtures/profiles/meshcore.md", "$fixtures/profiles/meshcore.json",
+            "$fixtures/profiles/meshtastic.md", "$fixtures/profiles/meshtastic.json",
+            "$fixtures/validation/protocol.md", "$fixtures/validation/group.csv"
+        )) {
+            $staged = Join-Path $root ($path -creplace '^docs/', '')
+            if ((Get-FileHash -LiteralPath $staged).Hash -ne (Get-FileHash -LiteralPath (Join-Path $source $path)).Hash) {
+                throw "Bundled evidence differs from source: $path"
+            }
+        }
+        foreach ($profile in 'meshcore', 'meshtastic') {
+            $path = "$fixtures/direct/$profile.md"
+            $matrix = Get-Content -LiteralPath (Join-Path $source $path) -Raw
+            $expected = $matrix.Replace('[direct_tests.rs](../../protocol/direct_tests.rs)', '`direct_tests.rs`')
+            if ((Get-Content -LiteralPath (Join-Path $root $path) -Raw) -cne $expected) {
+                throw "Unexpected change in the bundled profile: $path"
+            }
+        }
+        foreach ($guide in @('reference/command-line.md','reference/radio-checks.md','how-to/inspect-a-viewshed.md','how-to/compare-field-logs.md','how-to/coordinate-repeaters.md')) {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $guide) -PathType Leaf)) { throw "Missing package guide $guide" }
+        }
         foreach ($privatePath in @('superpowers', 'development', 'private', 'coverage-cache-implementation-plan.md', 'review/mcp-limitations.md')) {
             if (Test-Path -LiteralPath (Join-Path $root $privatePath)) {
                 throw "Internal documentation was bundled: $privatePath"

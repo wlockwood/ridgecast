@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::app::{LinkEvaluationIdentity, RidgeCastApp};
 use crate::coverage_bands::{CoverageColorScale, STANDARD_COVERAGE_ALPHA, SignalBand};
 use crate::engine::coverage_cache::CoverageCache;
-use crate::engine::{landcover, population, propagation, terrain};
+use crate::engine::{disk_cache, itm_dsm, landcover, population, propagation, terrain};
 use crate::export_job::ExportControl;
 use crate::graph::models::{HeightReference, NodeId, NodeProfile, ResolvedNodeProfile};
 use crate::graph::routing::{MeshNetwork, NodeListIdentity};
@@ -18,7 +18,7 @@ use super::super::coverage_report::CoverageRunMetadata;
 use super::super::coverage_workspace::coverage_radio_is_eligible;
 use super::coverage::cell_color;
 use super::rf::{self, WebCoverageSettings};
-use super::{WebMapExportError, failed};
+use super::{WebMapExportError, WebMapOptions, failed};
 
 pub(super) const MERCATOR_LATITUDE_LIMIT: f64 = 85.051_128_779_806_6;
 
@@ -52,9 +52,57 @@ pub(crate) struct WebMapSourceIdentity {
     managers: ProfileManagerIdentity,
     terrain_revision: u64,
     worldcover_revision: u64,
+    aggregate_revision: AggregateRevision,
     population_source_identity: [u8; 32],
+    ambient_noise: crate::engine::ambient_noise::AmbientNoiseConfig,
     propagation: propagation::PropagationSettings,
     land_cover: landcover::LandCoverConfig,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AggregateRevision {
+    Off,
+    Checking,
+    Ready(AggregateData),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct AggregateData {
+    terrain: u64,
+    terrain_deleted: u64,
+    terrain_clear: u64,
+    land_cover: usize,
+    crop_generation: u64,
+    land_cover_clear: u64,
+    surface: u64,
+    surface_clear: u64,
+}
+
+impl AggregateData {
+    /// Counter reads only. `ready_data_revision` requests a worker refresh if
+    /// needed. Include the disk generation for crops that were never decoded.
+    fn ready(
+        terrain: &terrain::TerrainManager,
+        land: &Arc<landcover::LandCoverManager>,
+    ) -> Option<Self> {
+        use disk_cache::{CacheCategory, clear_revision, land_cover_crop_generation};
+        let crop_generation = land_cover_crop_generation();
+        let land_cover_clear = clear_revision(CacheCategory::LandCover);
+        let land_cover = land.ready_data_revision()?;
+        let data = Self {
+            terrain: terrain.terrain_data_version(),
+            terrain_deleted: terrain.scene_deletion_revision(),
+            terrain_clear: clear_revision(CacheCategory::Terrain),
+            land_cover,
+            crop_generation,
+            land_cover_clear,
+            surface: itm_dsm::data_revision(),
+            surface_clear: clear_revision(CacheCategory::LidarSurfaces),
+        };
+        (crop_generation == land_cover_crop_generation()
+            && land_cover_clear == clear_revision(CacheCategory::LandCover))
+        .then_some(data)
+    }
 }
 
 #[derive(Clone)]
@@ -73,7 +121,14 @@ impl PartialEq for ProfileManagerIdentity {
 }
 
 impl WebMapSourceIdentity {
-    pub(crate) fn from_app(app: &RidgeCastApp, scope: ExportScope, include_coverage: bool) -> Self {
+    pub(super) fn from_app(app: &RidgeCastApp, options: &WebMapOptions) -> Self {
+        let scope = options.scope;
+        let aggregate_revision = if options.aggregate.is_some() {
+            AggregateData::ready(&app.terrain_manager, &app.land_cover_manager)
+                .map_or(AggregateRevision::Checking, AggregateRevision::Ready)
+        } else {
+            AggregateRevision::Off
+        };
         Self {
             document_epoch: app.network_document.epoch,
             authored_revision: app.network_document.authored_revision(),
@@ -88,14 +143,15 @@ impl WebMapSourceIdentity {
             scope,
             selected: match scope {
                 ExportScope::Visible => BTreeSet::new(),
-                ExportScope::Selected => app.selected_nodes.iter().copied().collect(),
+                ExportScope::Selected => app.selection.selected_nodes.iter().copied().collect(),
             },
-            initial_site: if app.selected_nodes.len() == 1 {
-                app.selected_nodes.iter().next().copied()
+            initial_site: if app.selection.selected_nodes.len() == 1 {
+                app.selection.selected_nodes.iter().next().copied()
             } else {
                 None
             },
-            coverage: include_coverage.then(|| WebCoverageSettings::from_app(app)),
+            coverage: (options.include_coverage || options.aggregate.is_some())
+                .then(|| WebCoverageSettings::from_app(app)),
             frequency_bits: app.mesh.frequency_mhz.to_bits(),
             managers: ProfileManagerIdentity {
                 terrain: Arc::downgrade(&app.terrain_manager),
@@ -104,10 +160,30 @@ impl WebMapSourceIdentity {
             },
             terrain_revision: app.terrain_manager.configuration_revision(),
             worldcover_revision: app.land_cover_manager.worldcover_configuration_revision(),
+            aggregate_revision,
             population_source_identity: app.population_manager.source_identity(),
-            propagation: app.propagation_settings.clone(),
+            ambient_noise: app.mesh.config.ambient_noise.clone(),
+            propagation: app.radio_settings.propagation_settings.clone(),
             land_cover: app.land_cover_config.clone(),
         }
+    }
+
+    pub(super) fn checking_aggregate_sources(&self) -> bool {
+        self.aggregate_revision == AggregateRevision::Checking
+    }
+
+    /// Retry limits follow authored RF inputs, independent of data arrivals,
+    /// refreshed link results or display state.
+    pub(super) fn same_aggregate_request(&self, other: &Self) -> bool {
+        self.document_epoch == other.document_epoch
+            && self.authored_revision == other.authored_revision
+            && self.scope == other.scope
+            && self.selected == other.selected
+            && self.frequency_bits == other.frequency_bits
+            && self.ambient_noise == other.ambient_noise
+            && self.propagation == other.propagation
+            && self.land_cover == other.land_cover
+            && matches!((&self.coverage, &other.coverage), (Some(a), Some(b)) if a.same_aggregate_settings(b))
     }
 }
 
@@ -153,7 +229,7 @@ impl WebMapCapture {
                 coverage: prepared_coverage,
             },
             identity,
-            coverage_cache: include_coverage.then(|| Arc::clone(&app.coverage_cache_mgr)),
+            coverage_cache: include_coverage.then(|| Arc::clone(&app.coverage_display.cache_mgr)),
             terrain: Arc::clone(&app.terrain_manager),
             land_cover: Arc::clone(&app.land_cover_manager),
             population: Arc::clone(&app.population_manager),
@@ -176,9 +252,12 @@ impl WebMapCapture {
             .coverage_nodes(control)
             .map_err(|message| failed(control, message))?;
         if !nodes.is_empty() {
-            self.model.coverage = Some(Arc::new(rf::calculate(
-                self, settings, cache, nodes, control,
-            )?));
+            self.check_aggregate_data(control)?;
+            let coverage = rf::calculate(self, settings, cache, nodes, control)?;
+            // A cold solve can warm the caches. Its original generations can
+            // no longer attest the cells, so the preview retries on a fresh key.
+            self.check_aggregate_data(control)?;
+            self.model.coverage = Some(Arc::new(coverage));
         }
         Ok(())
     }
@@ -240,6 +319,64 @@ impl WebMapCapture {
         identity.has_schedulable_inputs().then_some(identity)
     }
 
+    /// Worker only. Style, site labels, link recomputations and unrelated
+    /// document edits can change revisions without changing the RF grid.
+    pub(super) fn same_aggregate_inputs(
+        &self,
+        candidate: &Self,
+        control: &ExportControl,
+    ) -> Result<bool, String> {
+        let (a, b) = (&self.identity, &candidate.identity);
+        if a.document_epoch != b.document_epoch
+            || a.scope != b.scope
+            || a.frequency_bits != b.frequency_bits
+            || a.managers != b.managers
+            || a.terrain_revision != b.terrain_revision
+            || a.worldcover_revision != b.worldcover_revision
+            || a.aggregate_revision != b.aggregate_revision
+            || a.population_source_identity != b.population_source_identity
+            || a.ambient_noise != b.ambient_noise
+            || a.propagation != b.propagation
+            || a.land_cover != b.land_cover
+            || !matches!((&a.coverage, &b.coverage), (Some(a), Some(b)) if a.same_aggregate_settings(b))
+        {
+            return Ok(false);
+        }
+        let (original, current) = (&self.model, &candidate.model);
+        let mut count = 0;
+        for node in original.mesh.nodes() {
+            control.check()?;
+            if !original.in_coverage_scope(node) {
+                continue;
+            }
+            if !current
+                .mesh
+                .get_node(node.id)
+                .is_some_and(|other| current.in_coverage_scope(other))
+            {
+                return Ok(false);
+            }
+            let (Some(mut previous), Some(mut next)) = (
+                original.mesh.resolve_node(node.id),
+                current.mesh.resolve_node(node.id),
+            ) else {
+                return Ok(false);
+            };
+            previous.name.clear();
+            next.name.clear();
+            if previous != next {
+                return Ok(false);
+            }
+            count += 1usize;
+        }
+        let mut current_count = 0;
+        for node in current.mesh.nodes() {
+            control.check()?;
+            current_count += usize::from(current.in_coverage_scope(node));
+        }
+        Ok(count == current_count)
+    }
+
     /// Live caches may gain data. A settings edit invalidates a chart in preparation.
     pub(super) fn profile_settings_current(&self) -> bool {
         self.identity.terrain_revision.is_multiple_of(2)
@@ -248,6 +385,27 @@ impl WebMapCapture {
             && self.land_cover.worldcover_configuration_revision()
                 == self.identity.worldcover_revision
             && self.population.source_identity() == self.identity.population_source_identity
+    }
+
+    pub(super) fn check_aggregate_data(
+        &self,
+        control: &ExportControl,
+    ) -> Result<(), WebMapExportError> {
+        let current = match self.identity.aggregate_revision {
+            AggregateRevision::Off => true,
+            AggregateRevision::Checking => false,
+            AggregateRevision::Ready(expected) => {
+                self.profile_settings_current()
+                    && AggregateData::ready(&self.terrain, &self.land_cover) == Some(expected)
+            }
+        };
+        if !current {
+            return Err(failed(
+                control,
+                "Coverage sources changed. Review the refreshed map before exporting again.".into(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -392,6 +550,7 @@ pub(crate) struct WebDirection {
 #[derive(Serialize)]
 pub(crate) struct WebCoverageSummary {
     pub(crate) description: String,
+    pub(crate) direction_label: &'static str,
     pub(crate) grid_resolution_m: f64,
     pub(crate) unavailable_paths: usize,
     pub(crate) surface_fallback_radios: usize,
@@ -565,6 +724,7 @@ fn build_model_from(input: &ModelInput, control: &ExportControl) -> Result<WebMa
         );
         Some(WebCoverageSummary {
             description: metadata.description.clone(),
+            direction_label: metadata.direction_label,
             grid_resolution_m: metadata.grid_resolution_m,
             unavailable_paths: metadata.outcome.unavailable_paths,
             surface_fallback_radios: metadata.outcome.surface_fallback_radios,
@@ -691,27 +851,24 @@ fn pair_lines(a: [f64; 2], b: [f64; 2]) -> Vec<[[f64; 2]; 2]> {
 }
 
 #[derive(Default)]
-struct BoundsAccumulator {
+pub(super) struct BoundsAccumulator {
     longitudes: Vec<f64>,
     latitude: Option<(f64, f64)>,
 }
 
 impl BoundsAccumulator {
-    fn add(&mut self, [lon, lat]: [f64; 2]) {
+    pub(super) fn add(&mut self, [lon, lat]: [f64; 2]) {
         self.longitudes.push(wrap_longitude(lon));
         self.latitude = Some(self.latitude.map_or((lat, lat), |(south, north)| {
             (south.min(lat), north.max(lat))
         }));
     }
 
-    fn finish(mut self) -> [[f64; 2]; 2] {
-        let (mut south, mut north) = self.latitude.expect("the export has at least one site");
+    pub(super) fn finish(mut self) -> [[f64; 2]; 2] {
+        let (mut south, mut north) = self.latitude.expect("nonempty export geometry");
         self.longitudes.sort_unstable_by(f64::total_cmp);
         let lowest = self.longitudes[0];
-        let highest = *self
-            .longitudes
-            .last()
-            .expect("the export has at least one site");
+        let highest = *self.longitudes.last().expect("nonempty export geometry");
         let (mut west, mut east, _) = self.longitudes.windows(2).fold(
             (lowest, highest, lowest + 360.0 - highest),
             |best, adjacent| {
@@ -742,6 +899,9 @@ pub(super) fn coverage_fixture(cells: Vec<HexCell>, resolution: f64) -> Coverage
         cells,
         fade_threshold_db: 0.0,
         metadata: CoverageRunMetadata {
+            version: 1,
+            mode: crate::jobs::CoverageMode::TxCoverage,
+            merge: crate::jobs::CoverageMergeMode::MaxFadeMargin,
             contributors: vec![crate::jobs::CoverageNodeSummary {
                 id: 1,
                 name: "Tower".into(),
@@ -752,8 +912,10 @@ pub(super) fn coverage_fixture(cells: Vec<HexCell>, resolution: f64) -> Coverage
                 visible_cells: 11,
                 unavailable_paths: 5,
                 surface_fallback_radios: 1,
+                ..Default::default()
             },
             description: "Completed RF run".into(),
+            direction_label: "Downlink (TX)",
             colors: crate::coverage_bands::CoverageColorScale {
                 good: 20.0,
                 fair: 10.0,

@@ -145,6 +145,387 @@ fn payload(html: &str) -> &str {
         .0
 }
 
+fn aggregate_fixture() -> super::super::CoverageInput {
+    use crate::jobs::{BestUnitCoverage, CoverageNodeMargin, CoverageNodeSummary, HexCell};
+    let mut source = super::super::model::coverage_fixture(Vec::new(), 30.0);
+    source.metadata.description = format!("private-radio-Q75 {HOSTILE_NAME}");
+    source.metadata.contributors = vec![
+        CoverageNodeSummary {
+            id: 958_427_601,
+            name: "private-site-Q71".into(),
+        },
+        CoverageNodeSummary {
+            id: 958_427_602,
+            name: "private-site-Q72".into(),
+        },
+    ]
+    .into();
+    for (index, margin) in [27.92873, 15.0, 7.0, 5.0, 0.0].into_iter().enumerate() {
+        source.cells.push(HexCell {
+            polygon: crate::engine::site_finder::hex_cell_polygon(index as i32, 0, 30.0).to_vec(),
+            color_rgba: (123, 231, 153, 255),
+            snr_db: margin,
+            unavailable_offline: index == 4,
+            best_unit: Some(BestUnitCoverage {
+                nodes: source.metadata.contributors.clone(),
+                winner_index: 1,
+                margins: vec![CoverageNodeMargin {
+                    node_index: 1,
+                    fade_margin_db: 27.92873,
+                }],
+                directional_margins: vec![],
+            }),
+        });
+    }
+    source
+}
+
+#[test]
+fn web_map_aggregate_privacy() {
+    use super::super::aggregate::{AggregateOptions, aggregate_payload};
+    let source = aggregate_fixture();
+    let aggregate = aggregate_payload(
+        &source,
+        &AggregateOptions::default(),
+        &ExportControl::default(),
+    )
+    .unwrap();
+    let decoded_payload = serde_json::to_string(&aggregate).unwrap();
+    let canaries = [
+        "private-site-Q71",
+        "private-site-Q72",
+        "958427601",
+        "958427602",
+        "private-radio-Q75",
+        "27.92873",
+        "winner_index",
+        "margins",
+        "onerror",
+    ];
+    assert!(canaries.iter().all(|s| !decoded_payload.contains(*s)));
+    let data: Value = serde_json::from_str(&decoded_payload).unwrap();
+    let cells = data["cells"].as_array().unwrap();
+    assert_eq!(
+        cells
+            .iter()
+            .map(|cell| cell["band"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["Good", "Fair", "Marginal", "Poor", "Unknown"]
+    );
+    assert_eq!(data["units"], "dB");
+}
+
+fn isolated_aggregate_export() {
+    use super::super::{
+        AggregateOptions, GoogleMapsCredentials, WebMapExportError, WebMapOptions, WebMapSourceKey,
+        export, prepare_preview,
+    };
+    use crate::graph::models::{DirectedLink, NodeProfile};
+    use std::sync::Arc;
+
+    // Keep the desktop's storage and network policy isolated from other tests.
+    const CHILD: &str = "RIDGECAST_AGGREGATE_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .current_dir(dir.path())
+            .env(CHILD, dir.path())
+            .args([
+                "--exact",
+                "app::web_map_export::html::tests::web_map_aggregate_privacy_export",
+                "--nocapture",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            child.status.success() && String::from_utf8_lossy(&child.stdout).contains("1 passed"),
+            "{}",
+            String::from_utf8_lossy(&child.stderr)
+        );
+        return;
+    }
+    let root = std::env::current_dir().unwrap();
+    assert_eq!(
+        root,
+        std::path::PathBuf::from(std::env::var_os(CHILD).unwrap())
+    );
+    assert!(root.starts_with(std::env::temp_dir()));
+    crate::shared_config::TEST_STORAGE
+        .set(root.join("cache"))
+        .unwrap();
+    std::fs::write(
+        "terrain_config.json",
+        serde_json::to_vec(&crate::engine::terrain::TerrainManagerConfig {
+            downloads_offline: true,
+            ..Default::default()
+        })
+        .unwrap(),
+    )
+    .unwrap();
+    let mut app = crate::app::RidgeCastApp::prepare_test_desktop(&egui::Context::default());
+    app.stop_calculations();
+    app.mesh = crate::graph::routing::MeshNetwork::new();
+    app.mesh
+        .config
+        .vector_overlays
+        .push(crate::vector_layers::VectorOverlay {
+            source_path: Some("private-layer-Q76.geojson".into()),
+            ..Default::default()
+        });
+    app.current_network_path = Some("private-project-Q77.rcast".into());
+    app.coverage_settings.test_node.name = "private-radio-Q75".into();
+    app.profile.status = "private-profile-Q78".into();
+    let source = Arc::new(aggregate_fixture());
+    for node in source.metadata.contributors.iter() {
+        app.mesh.add_node(NodeProfile {
+            id: node.id,
+            name: format!("{} {HOSTILE_NAME}", node.name),
+            enabled: true,
+            lat: 11.753926,
+            lon: -35.957214,
+            attributes: [("private-field-Q73".into(), "private-attribute-Q74".into())].into(),
+            ..Default::default()
+        });
+    }
+    app.mesh.add_link(DirectedLink {
+        source_id: 958_427_601,
+        target_id: 958_427_602,
+        snr_db: 22.635917,
+        path_loss_db: 92.0,
+        rsl_dbm: -100.0,
+        receiver_noise: None,
+        provenance: Default::default(),
+    });
+    app.selection.selected_nodes = [958_427_601].into();
+    let canaries = [
+        "private-site-Q71",
+        "private-site-Q72",
+        "958427601",
+        "958427602",
+        "private-field-Q73",
+        "private-attribute-Q74",
+        "private-radio-Q75",
+        "private-layer-Q76",
+        "private-project-Q77",
+        "private-profile-Q78",
+        "private-key-Q79",
+        "private-secret-Q80",
+        "11.753926",
+        "-35.957214",
+        "22.635917",
+        "27.92873",
+        "window.bad=1",
+    ];
+    let path = root.join("coverage.html");
+    for (remote_background, fixture) in [
+        (false, "RIDGECAST_BROWSER_AGGREGATE_FIXTURE"),
+        (true, "RIDGECAST_BROWSER_AGGREGATE_REMOTE_FIXTURE"),
+    ] {
+        let options = WebMapOptions {
+            aggregate: Some(AggregateOptions { remote_background }),
+            include_coverage: false,
+            include_profiles: true,
+            custom_fields: ["private-field-Q73".into()].into(),
+            ..Default::default()
+        };
+        let key = WebMapSourceKey::capture(&app, &options);
+        let mut capture = options.capture(&app, &key, Some(Arc::clone(&source)));
+        let control = ExportControl::default();
+        let preview = prepare_preview(&mut capture, &options, &control).unwrap();
+        assert_eq!(
+            preview.site_count + preview.link_count + preview.pair_count,
+            0
+        );
+        assert_eq!(preview.coverage_cells, 5);
+        assert!(
+            preview.site_labels.is_empty()
+                && preview.custom_fields.is_empty()
+                && preview.coverage_contributors.is_empty()
+        );
+        let credentials = GoogleMapsCredentials {
+            api_key: "private-key-Q79".into(),
+            signing_secret: "private-secret-Q80".into(),
+            satellite: true,
+        };
+        let result = export(
+            &capture,
+            &options,
+            Some(credentials),
+            path.clone(),
+            &control,
+            |_, _, _| {},
+            || Ok(()),
+        )
+        .unwrap();
+        let html = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(result.bytes, html.len() as u64);
+        assert_eq!(result.bytes, preview.estimated_max_bytes);
+        let data: Value = serde_json::from_str(payload(&html)).unwrap();
+        assert_eq!(data.as_object().unwrap().len(), 1);
+        assert_eq!(data["aggregate"]["remote_background"], remote_background);
+        let decoded_payload = data.to_string();
+        assert!(canaries.iter().all(|s| !decoded_payload.contains(*s)));
+        assert!(
+            canaries
+                .iter()
+                .all(|s| !html.contains(s)
+                    && !preview.aggregate_summary.as_ref().unwrap().contains(s))
+        );
+        if let Some(destination) = std::env::var_os(fixture) {
+            std::fs::copy(&path, destination).unwrap();
+        }
+        std::fs::write(&path, "older export").unwrap();
+        let missing = options.capture(&app, &key, None);
+        assert!(matches!(
+            export(
+                &missing,
+                &options,
+                None,
+                path.clone(),
+                &control,
+                |_, _, _| {},
+                || panic!("missing coverage must not reach staging")
+            ),
+            Err(WebMapExportError::Failed(_))
+        ));
+        let canceled = export(
+            &capture,
+            &options,
+            None,
+            path.clone(),
+            &control,
+            |message, _, _| {
+                if message.starts_with("Writing") {
+                    control.cancel();
+                }
+            },
+            || panic!("canceled export must not reach staging"),
+        );
+        assert!(matches!(canceled, Err(WebMapExportError::Canceled)));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "older export");
+    }
+    crate::app::ui::web_map_export::tests::verify_staged_publication(&mut app, source, &path);
+
+    // Calculate fresh coverage with a warm local DEM and real radios.
+    use ridgecast_engine::headless::{Engine, EngineOptions, NetworkAccess, Session, SessionId};
+    let engine = Engine::new(EngineOptions {
+        workspace: Some(root.clone()),
+        cache_dir: Some(root.join("coverage-fixture")),
+        access: NetworkAccess::Offline,
+        ..Default::default()
+    })
+    .unwrap();
+    let mut session = Session {
+        id: SessionId::from_client_string("web-map"),
+        origin: None,
+        dirty: false,
+        migrated_on_load: false,
+        solve_generation: 0,
+        mesh: crate::graph::routing::MeshNetwork::new(),
+    };
+    crate::analysis::fixtures::service_report_network(&mut session, &engine);
+    app.mesh = session.mesh;
+    app.terrain_manager = engine.terrain().clone();
+    app.land_cover_manager = engine.land_cover().clone();
+    app.population_manager = engine.population().clone();
+    app.land_cover_config = engine.land_cover_config();
+    app.land_cover_manager.data_revision();
+    app.radio_settings.propagation_settings = engine.propagation();
+    app.coverage_settings.algorithm = crate::jobs::CoverageAlgorithm::VertexGrid;
+    app.coverage_settings.range_m = 1000.;
+    app.coverage_settings.hex_resolution_m = 100.;
+    let options = WebMapOptions {
+        aggregate: Some(Default::default()),
+        ..Default::default()
+    };
+    let key = WebMapSourceKey::capture(&app, &options);
+    let mut capture = options.capture(&app, &key, None);
+    let fresh = prepare_preview(&mut capture, &options, &ExportControl::default()).unwrap();
+    assert!(fresh.coverage_cells > 0);
+    assert!(fresh.prepared_coverage.is_some());
+    crate::app::ui::web_map_export::tests::verify_aggregate_preview_retry_limit(&mut app);
+}
+
+#[test]
+fn web_map_aggregate_privacy_export() {
+    isolated_aggregate_export();
+}
+
+#[test]
+fn web_map_aggregate_checks_geometry_cutoff_limits_and_cancellation() {
+    use super::super::{WebMapExportError, aggregate::aggregate_payload};
+    let mut source = aggregate_fixture();
+    let control = ExportControl::default();
+    let prepare = |source: &_| aggregate_payload(source, &Default::default(), &control);
+    source.fade_threshold_db = 28.0;
+    source.cells[4]
+        .polygon
+        .iter_mut()
+        .for_each(|point| point.1 += 180.0 - 0.00264);
+    let map = prepare(&source).unwrap();
+    assert_eq!(map.cells.len(), 1);
+    assert_eq!(map.cells[0].band, "Unknown");
+    assert!(map.bounds[0][0] > 179.99 && map.bounds[1][0] > 180.0 && map.bounds[1][0] < 180.01);
+    source.cells.pop();
+    assert!(matches!(
+        prepare(&source),
+        Err(WebMapExportError::Failed(_))
+    ));
+    source.cells[0].snr_db = f64::NAN;
+    assert_eq!(prepare(&source).unwrap().cells[0].band, "Unknown");
+    source.cells[0].polygon.clear();
+    assert!(matches!(
+        prepare(&source),
+        Err(WebMapExportError::Failed(_))
+    ));
+    let mut cell = source.cells.pop().unwrap();
+    cell.best_unit = None;
+    cell.unavailable_offline = true;
+    source.cells = vec![cell; 100_001];
+    assert!(matches!(prepare(&source), Err(WebMapExportError::Limit(_))));
+    source.cells.pop();
+    let map = prepare(&source).unwrap();
+    let start = std::time::Instant::now();
+    assert!(matches!(
+        super::super::write_aggregate_limited(std::io::sink(), &map, &control),
+        Err(WebMapExportError::Limit(_))
+    ));
+    eprintln!("100,000 cell byte limit check {:?}", start.elapsed());
+
+    struct StopAfterChunk<'a> {
+        control: &'a ExportControl,
+        started: Option<std::time::Instant>,
+        bytes: usize,
+    }
+    impl std::io::Write for StopAfterChunk<'_> {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.bytes += bytes.len();
+            if self.bytes > 262_144 {
+                self.started = Some(std::time::Instant::now());
+                self.control.cancel();
+            }
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut writer = StopAfterChunk {
+        control: &control,
+        started: None,
+        bytes: 0,
+    };
+    assert!(matches!(
+        super::super::write_aggregate_limited(&mut writer, &map, &control),
+        Err(WebMapExportError::Canceled)
+    ));
+    eprintln!(
+        "Mid-serialization cancellation {:?}",
+        writer.started.unwrap().elapsed()
+    );
+    assert!(matches!(prepare(&source), Err(WebMapExportError::Canceled)));
+}
+
 #[test]
 fn web_map_html_embeds_only_selected_fields() {
     let html = encode(&fixture_model(), &[]);
@@ -194,10 +575,14 @@ fn web_map_html_embeds_raster_and_accounts_for_fixed_bytes() {
 #[test]
 #[ignore = "writes a synthetic artifact for tools/test-web-map-export.mjs"]
 fn write_browser_fixture() {
+    if std::env::var_os("RIDGECAST_BROWSER_AGGREGATE_FIXTURE").is_some() {
+        isolated_aggregate_export();
+    }
     let path = std::env::var_os("RIDGECAST_BROWSER_FIXTURE").expect("fixture destination");
     let mut model = fixture_model();
     model.coverage = Some(WebCoverageSummary {
         description: "Two-way coverage · Best serving site · 915 MHz · Synthetic radio".into(),
+        direction_label: "Two-way",
         grid_resolution_m: 30.0,
         unavailable_paths: 2,
         surface_fallback_radios: 0,

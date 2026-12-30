@@ -10,7 +10,7 @@
 //! coverage, and a card dropped in a fixed corner lands on top of it as often
 //! as not. So placement is searched rather than fixed. Before anything is
 //! drawn, the rasterized coverage is reduced to a coarse occupancy grid
-//! ([`CoverageMask`]). A box looks for open space across the canvas. Callouts
+//! (`CoverageMask`). A box looks for open space across the canvas. Callouts
 //! look for open space near their markers and route around the other cards.
 //!
 //! The coverage grid uses an integral image so scoring the coverage under a

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "revision": "a59723030a7e15ab53b6fd1cb264ba2eebd4ed46",
+  "mode": "broadcast",
+  "input": {
+    "initial_seen": [],
+    "channel": 1,
+    "identity": [4, 8],
+    "encoded_payload_bytes": 4,
+    "rebroadcast": "all",
+    "transport": "lora",
+    "hop_start": 3,
+    "events": [
+      {"at_us": 0, "node": 4, "role": "client", "event": "create", "hop_limit": 3, "utilization_percent": 0, "draw": 0},
+      {"at_us": 60000, "node": 5, "role": "client", "event": "decode", "hop_limit": 3, "relay": 4, "snr_db": 10, "draw": 0},
+      {"at_us": 60000, "node": 6, "role": "router", "event": "decode", "hop_limit": 3, "relay": 4, "snr_db": 10, "draw": 14},
+      {"at_us": 140000, "node": 5, "role": "client", "event": "decode", "hop_limit": 2, "relay": 9},
+      {"at_us": 140000, "node": 6, "role": "router", "event": "decode", "hop_limit": 2, "relay": 9}
+    ]
+  },
+  "expected": [
+    {"event": 0, "rule": "mt.origin", "action": "queue", "identity": [4, 8], "relay": 4, "bytes": 20, "hop_start": 3, "hop_limit": 3, "delay_bounds_us": [0, 70000], "delay_us": 0},
+    {"event": 1, "rule": "mt.receive", "action": "deliver", "identity": [4, 8]},
+    {"event": 1, "rule": "mt.client", "action": "queue", "identity": [4, 8], "relay": 5, "bytes": 20, "hop_start": 3, "hop_limit": 2, "delay_bounds_us": [160000, 2710000], "delay_us": 160000},
+    {"event": 2, "rule": "mt.receive", "action": "deliver", "identity": [4, 8]},
+    {"event": 2, "rule": "mt.router", "action": "queue", "identity": [4, 8], "relay": 6, "bytes": 20, "hop_start": 3, "hop_limit": 2, "delay_bounds_us": [0, 150000], "delay_us": 140000},
+    {"event": 3, "rule": "mt.cancel", "action": "cancel", "identity": [4, 8]},
+    {"event": 4, "rule": "mt.retain", "action": "drop_duplicate", "identity": [4, 8]}
+  ]
+}

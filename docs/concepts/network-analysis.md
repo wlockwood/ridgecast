@@ -22,6 +22,10 @@ None of those can be answered by looking at one link. They are properties of the
 whole set of links at once, which is why they live in their own menu, their own
 results window, and their own set of stated assumptions.
 
+These results describe the network RidgeCast predicts, not field measurements.
+Coverage is modeled, and affected population is estimated from that coverage
+and the available population data.
+
 Some vocabulary, used consistently below.
 
 - A **node** is one radio installation - an antenna at a place, at a height.
@@ -42,10 +46,11 @@ Some vocabulary, used consistently below.
 ### The one number everything thresholds on
 
 **Fade margin** is how many decibels the signal arriving at a receiver sits
-*above* the minimum that receiver needs to hear it. Twelve dB of margin means the
+*above* its effective noise floor. Twelve dB of margin means the
 signal is about sixteen times stronger than the floor; 0 dB means it is exactly
-at the floor and any rain, foliage, or misalignment takes the link down;
-a negative margin means no link at all.
+at that reference, leaving no modeled headroom for additional loss. A negative
+margin is below the reference; it does not by itself establish whether a real
+radio can decode a signal. Analysis uses a configurable minimum margin.
 
 RidgeCast reports the same quantity as **SNR** in some places and **fade margin**
 in others - including "RF margin" in Best Route's bottleneck list (§7). **They
@@ -55,13 +60,15 @@ is the single scalar per link that every analysis in the menu gates on.
 
 ## 2. What has to exist first
 
-Analysis does not calculate links. It reads links that already exist, so three
-things must be true before it will do anything useful.
+Analysis generally reads links that have already been calculated. The following
+preparation applies to many commands; each command below notes its own needs.
 
-**Links must already be calculated.** If the map is not drawing links, there is
-nothing to analyze. Every graph-based analysis command needs at least two enabled nodes
-with calculated links between them (for **Map Point** origins in **Packet Delivery**,
-see [§14](#14-end-to-end-packet-delivery-from-any-map-point), Stage 1 and Stage 3 still run directly on terrain without pre-calculated links).
+**The link calculation must be complete.** Graph-based analyses generally need
+at least two enabled radio nodes and a completed calculation for the current
+network. A calculation with no viable links can still show disconnected sites;
+hidden map links do not necessarily mean there are no calculated links. For
+**Map Point** origins in **Packet Delivery**, see [§14](#14-end-to-end-packet-delivery-from-any-map-point): Stage 1 and Stage 3 run directly on terrain without pre-calculated links.
+For the controls and a starting workflow, see [Analyze network resilience](../how-to/analyze-network-resilience.md).
 
 **At least one node must be ticked as a Backbone Hub**, in that node's edit
 window. This is not a formality. Half of what this menu measures is *reachability
@@ -127,8 +134,8 @@ happily draw them as ordinary lines.
 Two settings in **Assumptions** decide which edges the graph even contains:
 
 - **Minimum link margin** - links with less fade margin than this are treated as
-  unusable by every analysis. The default is 0 dB, meaning "every link the map is
-  drawing". Raising it to a realistic operating margin frequently changes which
+  unusable by every analysis. The default is 0 dB; map visibility can use different
+  settings and does not determine which links analysis considers. Raising it to a realistic operating margin frequently changes which
   nodes are reachable and which routes exist, which is the point of having it.
 - **Service requires** - whether a node counts as connected when the backbone can
   reach it (downlink), it can reach the backbone (uplink), or both. Two-way is
@@ -181,8 +188,8 @@ value of the command:
 - **Backbone-critical** - its failure costs some other node its path to the
   backbone. This is a real operational risk.
 - **Topology articulation point** - its failure only divides a component that had
-  no backbone service to lose. It looks alarming on a graph and costs nothing in
-  practice.
+  no backbone service to lose. It causes no additional loss of backbone access,
+  but can still disrupt communication within that component.
 
 Use it to decide where redundancy is worth paying for.
 
@@ -191,7 +198,7 @@ Use it to decide where redundancy is worth paying for.
 ## 6. Which loss hurts most?
 
 Critical Nodes answers *whether* a node splits the graph. It does not answer *how
-much that costs*. The **Single-Node Failure Sweep (N-1)** does.
+much that costs*. The **Single-Node Failure Sweep (N-1)** does. It is an Experimental-mode tool.
 
 "N-1" is borrowed from the power industry: it means surviving the loss of any one
 component. The sweep removes each node in turn, recomputes the network without
@@ -206,12 +213,11 @@ Three properties are worth knowing:
 - Its rows are ordered **deterministically regardless of thread count**, so two
   runs over the same network produce byte-identical output. A resilience summary
   in a report can be regenerated and diffed.
-- The **articulation points and backbone only** option in Assumptions restricts
-  the sweep to nodes that can actually strand another. When analyzing connectivity
-  alone, it is much faster and loses nothing, because a node that strands nobody
-  contributes a row of zeroes. When coverage is loaded, however, losing even a
-  non-articulation leaf site can still remove its own ground and population
-  coverage; leave the scope on all nodes if you need those per-site demand rows.
+- **Fast N-1 sweep** tests the backbone sites and articulation points when every
+  accepted link between enabled sites works in both directions. If even one
+  accepted link is one-way, it tests every enabled site to catch failures that
+  interrupt directed routes. Use the full sweep to see every site's own coverage
+  and population impact, including leaf sites on symmetric networks.
 
 Expect the sole backbone hub to top the ranking. That is not a flaw in the sweep;
 losing the only gateway does disconnect everyone.
@@ -231,7 +237,7 @@ The objectives:
 | **Fewest hops** | crosses the fewest links, with stable node-order tie breaking. |
 | **Best margin** | maximises the *worst* link's fade margin along the route. |
 | **Most reliable** | maximises the product of the per-link success probabilities - a *modeled* figure derived from fade margin, not a measurement; see §12 before relying on it. |
-| **Lowest latency** | minimizes accumulated explicit per-hop delay; unknown delays cannot form a latency route. |
+| **Lowest latency** | minimizes accumulated explicit or LoRa-derived per-hop delay; unknown delays cannot form a latency route. |
 
 The objective matters more than it looks. *Fewest hops* will happily take one
 marginal 5 dB link; *best margin* will route around it over two solid ones. They
@@ -248,10 +254,12 @@ Two of those four depend on things this command does not require you to set. The
 **PHY rate** bottleneck reads the assumed rate from Assumptions (§9); with no
 rate set it reports *Not available* (never a zero) and the result carries a missing-rate warning, so treat
 that column as meaningful only once you have entered a rate. Latency totals are
-available only when every hop in the returned route has an explicit delay.
+available only when every hop in the returned route has a known delay.
 
-**Lowest latency** minimizes explicit assumed/measured delays in milliseconds.
-The optional uniform delay is a fallback for missing directed overrides. A
+**Lowest latency** minimizes total hop delay in milliseconds. Explicit directed
+overrides take priority, followed by the optional uniform delay. Otherwise
+the transmitting system's [LoRa packet timing](../reference/radio-checks.md)
+can supply packet airtime plus an extra per-hop delay. A
 positive uniform cost selects the same minimum hop count; an all-zero model
 ties all paths. Unknown delays cannot become zero-cost shortcuts: latency
 routing uses only hops with known costs. These values do not predict queueing,
@@ -272,6 +280,9 @@ number.
 | **Edge-disjoint** | no two routes share a link | one link failing |
 | **Node-disjoint** | no two routes share an intermediate site | one site failing |
 | **Shared-risk-disjoint** | no two routes share a failure domain | "both towers are on the same generator" |
+
+The failure examples require at least two qualifying routes. They do not protect
+against failure of a shared endpoint or an unmodeled common failure.
 
 They are not interchangeable, and RidgeCast will not merge them into a single
 "redundancy" number. Two edge-disjoint routes through the same relay both die
@@ -392,7 +403,7 @@ model any specific MAC, and every result carrying these figures is warned.
 
 ## 10. Who stops being served?
 
-**Simulate Selected Node Failure** shows what losing one specific site would
+**Simulate Selected Node Failure** (Experimental mode) shows what losing one specific site would
 cost: which nodes are stranded, how the network fragments, and how many backbone
 hubs remain. Use it when you are already worried about one particular site,
 rather than sweeping all of them.
@@ -403,16 +414,24 @@ rather than sweeping all of them.
 being served, which drop from two serving sites to one, and how many people live
 under the cells that go dark.
 
-One rule in it is worth stating explicitly: **coverage from a site that has been
-cut off from the backbone is not counted as service.** A repeater nobody can
-reach is not serving anyone, however much ground its coverage overlay paints.
+Population Service, the single-node failure sweep and candidate rankings use
+the actual size of each coverage hexagon. On a uniform population raster at
+the same latitude, four cells with a 50 m radius represent as many people
+as one cell with a 100 m radius. Consider three cells that definitely
+lose service. Samples of 0, 12 and one missing value give a known subtotal
+of 12 over two of three cells. If all three samples are missing, the
+population is unknown. If all three are measured zeros, the total is 0.
 
-Use it to argue for a site in terms decision-makers care about - people, not
-decibels.
+A connected site with two passing margins proves service even if another
+site lacks a return path. If the first site fails, that missing path can
+leave the cell unknown. RidgeCast counts the cell in the study extent but
+excludes it from confirmed losses. This makes the affected area and known
+population lower bounds. A disconnected site's coverage cannot prove service.
 
-*Requires a backbone hub, one node selected, and coverage calculated in **Best
-Unit** merge mode. Without that coverage the demand columns report "Not
-available" rather than zero.*
+Select a radio in a network with a backbone hub. Use
+[**Solve together**](../reference/network-analysis.md#solve-service-coverage-together)
+to include all enabled sites in one two-way solve. Check terrain for
+missing paths, load population data and re-run the analysis.
 
 **Critical Facility Service** evaluates a saved/imported named inventory.
 GraphNode facilities inherit their attached node's selected-policy reachability.
@@ -425,16 +444,28 @@ See the [inventory format](../reference/network-analysis.md#assumptions).
 
 ## 11. Where should the next site go?
 
-**Rank Candidate Sites** ranks selected nodes by measured coverage, population,
+**Rank Candidate Sites (legacy)** ranks selected nodes by modeled coverage, estimated population,
 resilience, route, and facility gains. Each is added alone to a baseline that
 excludes all candidates. A site that duplicates existing coverage can still add
-resilience; the raw gains show why it scored as it did.
+resilience. The raw gains show why it scored as it did.
+
+This score answers a different question from newly connected service. An
+isolated hill may add eight cells to its own footprint and connect none of
+them to a hub. A bridge with just one new cell can reconnect two existing
+relays and bring six cells into service. The legacy coverage and population
+columns count the bridge's own extra footprint. They leave out the area
+served by the reconnected relays.
 
 Use it to choose between several possible sites once you have modeled each as a
 node and calculated its links. Coverage enables the coverage/population dimensions.
 
-Three limits are load-bearing:
+Keep these limits in mind when comparing sites.
 
+- **Local footprint gain** measures extra coverage from the candidate
+  itself. Check backbone reachability separately. Incomplete measurements
+  for a weighted input can change the order, so RidgeCast withholds
+  scores and lists the candidates by ID until you supply the input or set
+  its weight to zero.
 - **Scores are normalized across the selected set.** Each candidate's coverage
   score is its added coverage as a fraction of the best candidate's added
   coverage. They compare candidates *within one run* and are meaningless across
@@ -450,7 +481,7 @@ Three limits are load-bearing:
   A candidate has to be modeled as a node with calculated links first.
 
 *Requires a noncandidate backbone hub and one or more calculated candidate nodes.
-Coverage/population are optional measured dimensions; a route pair and facility
+Coverage/population are optional modeled dimensions; a route pair and facility
 inventory enable their corresponding dimensions. Runs are limited to 512 candidates.*
 
 ## 12. Modeled, assumed, and unavailable
@@ -466,7 +497,7 @@ used:
 | **Assumed PHY rate** | The rate airtime and throughput are computed from. Zero means unavailable. |
 | **Route objective** | Which path *Best Route* considers best. |
 | **Independence** | Which of the three definitions *Independent Routes* counts by. |
-| **N-1 sweep scope** | Every node, or only articulation points and backbone hubs. |
+| **N-1 sweep scope** | Every enabled node, or Fast N-1 with automatic full testing for one-way links. |
 | **Exact contention mode** | Exact maximal-clique enumeration instead of the conservative approximation. |
 
 Two figures in this menu rest on models rather than measurements, and both are
@@ -482,7 +513,7 @@ p = 1 / (1 + exp(-steepness * (margin_dB - midpoint_dB)))
 with a midpoint of 3 dB and a steepness of 1. So a link with exactly 3 dB of
 margin is assumed to succeed half the time, one with 10 dB about 99.9% of the
 time, and one at 0 dB about 5% of the time. That puts the half-success point a
-few dB above the receiver's threshold and reaches three nines by roughly 10 dB of
+few dB above the effective noise floor and reaches three nines by roughly 10 dB of
 margin, which matches the usual engineering rule of thumb without claiming to be
 a measured curve. It is what makes "most reliable" routing meaningful, and it is a
 stated assumption, not a prediction of packet error rate. RidgeCast does not
@@ -492,14 +523,24 @@ predict packet error rate.
 
 And one rule runs through every result in the window: **an input that is
 genuinely unavailable is reported as unavailable, never as a zero.** A population
-figure of 0 means the analysis measured no affected population. It never means
-the analysis could not measure. Coverage-weighted results read the last
-calculated coverage and need the serving margins retained by **Best Unit**,
-**Redundancy**, or **Unique Coverage**. **Max Fade Margin** does not retain them,
-so those columns can report unavailable. Use Best Unit for the usual multi-node
-service analysis. Unique Coverage also evaluates other eligible nodes for
-comparison: the retained margins used by analysis are not restricted to the
-exclusive cells visible on its map.
+figure of 0 means the analysis estimated no affected population. It never means
+the analysis could not produce an estimate.
+
+For coverage-weighted results, use [**Solve together**](../reference/network-analysis.md#solve-service-coverage-together)
+in **Analysis Results** to calculate full **Two-way** coverage for every
+enabled radio, including hidden sites and candidates. Normal map coverage
+skips hidden radios, so unhide them first if you use the map calculation.
+A calculation for just the candidates cannot establish the baseline. All
+display merges retain the per-site margins in both directions. To rank a
+subset, select the candidate rows first and then calculate coverage for the
+whole network. Changing only the display merge keeps that network scope.
+Changing the selection can start a new calculation for just those rows.
+
+Service at a cell requires both directions to qualify through the same site.
+An evaluated footprint can have zero qualifying cells. Missing paths leave a
+negative answer uncertain, even when the map has a signal estimate from another
+site. Analyses requiring complete loss estimates withhold those numbers when
+paths are missing. Graph-only results remain available.
 
 Any result table can be copied as CSV.
 
@@ -519,6 +560,14 @@ Any result table can be copied as CSV.
   network RidgeCast predicted, not the network you will build.
 
 ## 14. End-to-end packet delivery from any map point
+
+[Traffic Simulation](../how-to/analyze-packet-delivery.md#traffic-simulation)
+follows timed transmissions on the open network. It estimates received powers
+in both directions between participating radios, including pairs outside
+the viable link graph. Two radios can interfere at a receiver even when they cannot hear
+each other. A recipient can get a message on time while interference prevents
+the sender from hearing its acknowledgement. The probability analysis below
+keeps its own routes, settings, and map layer.
 
 Route reliability and coverage maps answer two halves of a field question: route
 tables ask how well fixed nodes reach one another, while coverage maps ask which
@@ -547,13 +596,16 @@ an existing node:
    mode, all hexels inside the drawn circle—including unreached `0%` hexels—are
    summarized alongside reached-only averages.
 
+Stage 3's independence assumption also applies when repeaters share upstream
+paths, so its combined percentage can overstate reliability in that situation.
+
 ---
 
 ## Where else to look
 
 - **[Coverage maps](coverage.md)** - where the coverage that Population Service,
-  the N-1 sweep, and candidate ranking read comes from, and why **Best Unit** is
-  the merge mode they need.
+  the N-1 sweep, and candidate ranking read comes from, and why they need
+  **Two-way** coverage.
 - **[From transmit power to fade margin](link-budget-and-noise.md)** - where the
   fade margin every analysis thresholds on actually comes from.
 - **[Finding sites](site-finder.md)** - choosing a location before it is a node,

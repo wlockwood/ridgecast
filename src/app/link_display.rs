@@ -245,6 +245,7 @@ pub(crate) struct LinkDisplaySettings {
     pub hop_retention: f64,
     distance_cache: std::cell::RefCell<Option<CachedLinkDistances>>,
     style_cache: [std::cell::RefCell<StyledLinkCache>; 4],
+    scene_style_cache: [std::cell::RefCell<StyledLinkCache>; 4],
 }
 
 impl Default for LinkDisplaySettings {
@@ -261,6 +262,7 @@ impl Default for LinkDisplaySettings {
             hop_retention: 0.5,
             distance_cache: std::cell::RefCell::new(None),
             style_cache: Default::default(),
+            scene_style_cache: Default::default(),
         }
     }
 }
@@ -275,6 +277,17 @@ pub(crate) struct DisplayLink<'a> {
 pub(crate) struct DisplayLinks<'a> {
     pub links: Vec<DisplayLink<'a>>,
     pub range: ColorRange,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LinkStyleScene {
+    Flat { moving_node: bool },
+    Terrain,
+}
+
+struct LinkPreparation<'a> {
+    cancel: &'a CancellationToken,
+    canonical: bool,
 }
 
 impl LinkDisplaySettings {
@@ -407,6 +420,43 @@ impl LinkDisplaySettings {
         moving_node: bool,
         ctx: &egui::Context,
     ) -> Option<Arc<StyledLinks>> {
+        self.styled_links_for_scene(
+            mesh,
+            mode,
+            threshold,
+            connectivity,
+            LinkStyleScene::Flat { moving_node },
+            ctx,
+        )
+    }
+
+    pub(crate) fn styled_links_3d(
+        &self,
+        mesh: &MeshNetwork,
+        mode: LinkViewMode,
+        threshold: f64,
+        connectivity: Option<&Arc<ConnectivityScores>>,
+        ctx: &egui::Context,
+    ) -> Option<Arc<StyledLinks>> {
+        self.styled_links_for_scene(
+            mesh,
+            mode,
+            threshold,
+            connectivity,
+            LinkStyleScene::Terrain,
+            ctx,
+        )
+    }
+
+    fn styled_links_for_scene(
+        &self,
+        mesh: &MeshNetwork,
+        mode: LinkViewMode,
+        threshold: f64,
+        connectivity: Option<&Arc<ConnectivityScores>>,
+        scene: LinkStyleScene,
+        ctx: &egui::Context,
+    ) -> Option<Arc<StyledLinks>> {
         if mode == LinkViewMode::Hidden {
             return None;
         }
@@ -422,7 +472,13 @@ impl LinkDisplaySettings {
             fortuity: (mode == LinkViewMode::Fortuity).then_some(self.fortuity_scale),
             connectivity: connectivity.map(Arc::downgrade),
         };
-        let mut entry = self.style_cache[mode as usize].borrow_mut();
+        let canonical = scene == LinkStyleScene::Terrain;
+        let cache = if canonical {
+            &self.scene_style_cache
+        } else {
+            &self.style_cache
+        };
+        let mut entry = cache[mode as usize].borrow_mut();
         let same = entry
             .stamp
             .as_ref()
@@ -430,7 +486,7 @@ impl LinkDisplaySettings {
         if same && entry.ready.is_some() {
             return entry.ready.clone();
         }
-        if moving_node {
+        if matches!(scene, LinkStyleScene::Flat { moving_node: true }) {
             // Motion changes the topology revision every frame. Keep the last matching
             // display while endpoints are projected at their new positions and pause workers
             // so a drag doesn't repeatedly trigger a full graph copy-on-write.
@@ -464,7 +520,10 @@ impl LinkDisplaySettings {
                     mode,
                     threshold,
                     connectivity.map(Arc::as_ref),
-                    &CancellationToken::default(),
+                    LinkPreparation {
+                        cancel: &CancellationToken::default(),
+                        canonical,
+                    },
                 )
                 .map(Arc::new);
             return entry.ready.clone();
@@ -512,7 +571,10 @@ impl LinkDisplaySettings {
                     mode,
                     threshold,
                     connectivity.as_deref(),
-                    &cancel,
+                    LinkPreparation {
+                        cancel: &cancel,
+                        canonical,
+                    },
                 );
                 drop(snapshot);
                 let _ = tx.send(result);
@@ -540,10 +602,16 @@ impl LinkDisplaySettings {
         mode: LinkViewMode,
         threshold: f64,
         connectivity: Option<&ConnectivityScores>,
-        cancel: &CancellationToken,
+        options: LinkPreparation<'_>,
     ) -> Option<StyledLinks> {
-        let prepared =
-            self.prepare_cancellable(mesh, mode, threshold, &HashSet::new(), connectivity, cancel)?;
+        let prepared = self.prepare_cancellable(
+            mesh,
+            mode,
+            threshold,
+            &HashSet::new(),
+            connectivity,
+            options,
+        )?;
         let distances_m = self.distance_cache.borrow().as_ref()?.distances_m.clone();
         let links = prepared
             .links
@@ -577,7 +645,10 @@ impl LinkDisplaySettings {
             threshold,
             selected,
             connectivity,
-            &CancellationToken::default(),
+            LinkPreparation {
+                cancel: &CancellationToken::default(),
+                canonical: false,
+            },
         )
         .expect("an unset cancellation token cannot cancel link preparation")
     }
@@ -589,8 +660,9 @@ impl LinkDisplaySettings {
         threshold: f64,
         selected: &HashSet<NodeId>,
         connectivity: Option<&ConnectivityScores>,
-        cancel: &CancellationToken,
+        options: LinkPreparation<'_>,
     ) -> Option<DisplayLinks<'a>> {
+        let LinkPreparation { cancel, canonical } = options;
         if mode == LinkViewMode::Hidden {
             return Some(DisplayLinks {
                 links: Vec::new(),
@@ -605,6 +677,15 @@ impl LinkDisplaySettings {
             .as_ref()
             .expect("distance cache populated for current mesh");
         let settings = self.mode(mode);
+        let mut latest_by_pair = std::collections::HashMap::new();
+        if canonical {
+            for (index, link) in mesh.links().enumerate() {
+                if index.is_multiple_of(1024) && cancel.is_canceled() {
+                    return None;
+                }
+                latest_by_pair.insert((link.source_id, link.target_id), link);
+            }
+        }
         let eligible: Vec<_> = mesh
             .links()
             .zip(cached_distances.distances_m.iter().copied())
@@ -612,6 +693,11 @@ impl LinkDisplaySettings {
             .take_while(|(index, _)| !index.is_multiple_of(1024) || !cancel.is_canceled())
             .map(|(_, entry)| entry)
             .filter_map(|(link, distance)| {
+                if canonical
+                    && !std::ptr::eq(latest_by_pair[&(link.source_id, link.target_id)], link)
+                {
+                    return None;
+                }
                 let source = mesh.get_node(link.source_id)?;
                 let target = mesh.get_node(link.target_id)?;
                 if source.hidden || target.hidden {
@@ -720,6 +806,33 @@ mod tests {
             });
         }
         mesh
+    }
+
+    #[test]
+    fn terrain_styling_filters_the_last_record_in_each_direction() {
+        let mut mesh = network();
+        let replacement = DirectedLink {
+            snr_db: -5.0,
+            ..mesh.directed_link(1, 2).unwrap().clone()
+        };
+        mesh.add_link(replacement);
+        let display = LinkDisplaySettings::default();
+        let ctx = egui::Context::default();
+        let flat = display
+            .styled_links(&mesh, LinkViewMode::FadeMargin, 0.0, None, false, &ctx)
+            .unwrap();
+        let terrain = display
+            .styled_links_3d(&mesh, LinkViewMode::FadeMargin, 0.0, None, &ctx)
+            .unwrap();
+        let contains = |links: &StyledLinks, source, target| {
+            links
+                .links
+                .iter()
+                .any(|link| link.source_id == source && link.target_id == target)
+        };
+        assert!(contains(&flat, 1, 2));
+        assert!(!contains(&terrain, 1, 2));
+        assert!(contains(&terrain, 2, 1));
     }
 
     #[test]

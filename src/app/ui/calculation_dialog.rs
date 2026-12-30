@@ -65,21 +65,8 @@ fn show_coverage_row(ui: &mut egui::Ui, name: &str, badge: &str, description: &s
 }
 
 impl RidgeCastApp {
-    pub(super) fn coverage_progress_meter(&self) -> (f32, String) {
-        let (done, total) = self.coverage_node_progress;
-        if total == 0 {
-            return (0.0, "Working…".into());
-        }
-        if done >= total {
-            // The final percent is reserved for publication of the finished map.
-            return (0.99, "Assembling map".into());
-        }
-        let progress = (done as f32 / total as f32).min(0.99);
-        (progress, overall_text(progress, self.coverage_start_time))
-    }
-
     pub(super) fn coverage_engine_name(&self) -> &'static str {
-        self.coverage_backend.label()
+        self.coverage_run.backend.label()
     }
 
     /// Draws the Calculation Progress window with a stop control for the active jobs.
@@ -95,8 +82,9 @@ impl RidgeCastApp {
                 let mut close_dialog = false;
                 let mut stop = false;
                 let ham_links_active = self.amateur.is_calculating_candidate_links();
-                let any_calculation_active =
-                    self.is_calculating || self.is_calculating_coverage || ham_links_active;
+                let any_calculation_active = self.link_run.is_calculating
+                    || self.coverage_run.is_calculating_coverage
+                    || ham_links_active;
 
                 window_layout::fit_to_contents(
                     egui::Window::new("Calculation Progress")
@@ -169,32 +157,36 @@ impl RidgeCastApp {
             ui.add_space(4.0);
         }
 
-        if self.is_calculating {
+        if self.link_run.is_calculating {
             ui.group(|ui| {
                 ui.horizontal(|ui| {
                     ui.heading("Network Links")
                         .on_hover_text("Recalculating links between enabled nodes.");
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add(egui::Label::new(&self.calc_status).truncate())
-                            .on_hover_text(&self.calc_status);
+                        ui.add(egui::Label::new(&self.link_run.status).truncate())
+                            .on_hover_text(&self.link_run.status);
                     });
                 });
 
-                super::progress_steps::segmented_progress(ui, &self.link_phases);
+                super::progress_steps::segmented_progress(ui, &self.link_run.link_phases);
                 if super::interface_level::shows(crate::app::InterfaceLevel::Advanced)
                     && let Some(notice) = self
+                        .link_run
                         .link_lidar_storage
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .clone()
+                        .try_lock()
+                        .ok()
+                        .and_then(|notice| notice.clone())
                 {
                     show_lidar_storage(ui, &notice);
                 }
 
                 ui.add_space(2.0);
                 ui.add(
-                    egui::ProgressBar::new(self.calc_progress)
-                        .text(overall_text(self.calc_progress, self.calc_start_time))
+                    egui::ProgressBar::new(self.link_run.progress)
+                        .text(overall_text(
+                            self.link_run.progress,
+                            self.link_run.start_time,
+                        ))
                         .desired_width(ui.available_width()),
                 )
                 .on_hover_text("Link pairs evaluated across the run and estimated time left.");
@@ -202,7 +194,7 @@ impl RidgeCastApp {
             ui.add_space(8.0);
         }
 
-        if self.is_calculating_coverage {
+        if self.coverage_run.is_calculating_coverage {
             ui.group(|ui| self.show_coverage_job(ui));
             ui.add_space(8.0);
         }
@@ -230,7 +222,7 @@ impl RidgeCastApp {
             .on_hover_text("Recalculating coverage for the nodes in this run.");
         let work = self
             .node_work
-            .coverage_summary(self.active_coverage_version);
+            .coverage_summary(self.coverage_run.active_coverage_version);
         let engine = self.coverage_engine_name();
         let activity = format!(
             "{} solving ({engine}) · {} preparing · {} waiting for downloads · {} queued",
@@ -239,18 +231,19 @@ impl RidgeCastApp {
         ui.add(egui::Label::new(&activity).truncate())
             .on_hover_text(activity);
 
-        super::progress_steps::segmented_progress(ui, &self.coverage_phases);
+        super::progress_steps::segmented_progress(ui, &self.coverage_run.phases);
         if super::interface_level::shows(crate::app::InterfaceLevel::Advanced)
             && let Some(notice) = self
-                .coverage_lidar_storage
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .clone()
+                .coverage_run
+                .lidar_storage
+                .try_lock()
+                .ok()
+                .and_then(|notice| notice.clone())
         {
             show_lidar_storage(ui, &notice);
         }
 
-        let (progress, text) = self.coverage_progress_meter();
+        let (progress, text) = self.coverage_run.coverage_progress_meter();
         ui.add_space(2.0);
         ui.add(
             egui::ProgressBar::new(progress)
@@ -260,7 +253,7 @@ impl RidgeCastApp {
         .on_hover_text("Progress through the nodes in this run, followed by map assembly.");
 
         const PAGE_SIZE: usize = 16;
-        let version = self.active_coverage_version;
+        let version = self.coverage_run.active_coverage_version;
         let page_id = ui.make_persistent_id("coverage-progress-page");
         let mut first = ui
             .data(|data| data.get_temp::<(u64, crate::graph::models::NodeId)>(page_id))
@@ -297,6 +290,7 @@ impl RidgeCastApp {
             ui.horizontal(|ui| {
                 if ui
                     .add_enabled(previous.is_some(), egui::Button::new("Previous nodes"))
+                    .on_disabled_hover_text("This is the first group of nodes.")
                     .on_hover_text("Show the previous group of nodes in this coverage calculation.")
                     .clicked()
                 {
@@ -304,6 +298,7 @@ impl RidgeCastApp {
                 }
                 if ui
                     .add_enabled(next.is_some(), egui::Button::new("Next nodes"))
+                    .on_disabled_hover_text("This is the last group of nodes.")
                     .on_hover_text("Show the next group of nodes in this coverage calculation.")
                     .clicked()
                 {
@@ -312,6 +307,21 @@ impl RidgeCastApp {
             });
         }
         ui.data_mut(|data| data.insert_temp(page_id, (version, first)));
+    }
+}
+
+impl crate::app::state::CoverageRunState {
+    pub(super) fn coverage_progress_meter(&self) -> (f32, String) {
+        let (done, total) = self.node_progress;
+        if total == 0 {
+            return (0.0, "Working…".into());
+        }
+        if done >= total {
+            // The final percent is reserved for publication of the finished map.
+            return (0.99, "Assembling map".into());
+        }
+        let progress = (done as f32 / total as f32).min(0.99);
+        (progress, overall_text(progress, self.start_time))
     }
 }
 

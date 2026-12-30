@@ -1,0 +1,475 @@
+WEBVTT
+
+00:00:00.375 --> 00:00:03.711
+We can add one repeater.
+Should it reach the most land,
+
+00:00:03.725 --> 00:00:06.266
+the most people, or these three places?
+
+00:00:07.167 --> 00:00:10.693
+We're on the east side of
+Puget Sound, in West Seattle.
+
+00:00:10.707 --> 00:00:13.958
+Imagine you're helping with
+a neighborhood bike ride.
+
+00:00:14.500 --> 00:00:19.096
+There's a volunteer at Alki Beach
+Park, another at Delridge Playfield,
+
+00:00:19.110 --> 00:00:22.041
+and a third at the
+Fauntleroy Ferry Terminal.
+
+00:00:22.458 --> 00:00:26.014
+They've each got a little
+radio. A repeater can listen on
+
+00:00:26.028 --> 00:00:29.724
+one hill and pass a message
+along. Which hill would you try?
+
+00:00:32.250 --> 00:00:33.896
+Keep your eye on the park.
+
+00:00:33.910 --> 00:00:38.141
+Here it is in RidgeCast, near our
+fictional station, North base.
+
+00:00:38.958 --> 00:00:43.254
+Coverage is complete. These colors
+predict where a pocket radio could
+
+00:00:43.268 --> 00:00:48.174
+hear North base. Green is good.
+Yellow is fair. Orange is marginal.
+
+00:00:48.958 --> 00:00:51.694
+See how the color breaks
+up as we head south?
+
+00:00:51.708 --> 00:00:56.399
+A blank patch could be below the cutoff,
+or outside the distance we tested.
+
+00:00:57.167 --> 00:00:59.143
+Let's search between the stops.
+
+00:00:59.157 --> 00:01:03.133
+I've zoomed in on two long ridges
+with lower ground between them.
+
+00:01:03.917 --> 00:01:06.303
+In Advanced mode, open Analysis.
+
+00:01:06.317 --> 00:01:09.483
+Move down to Planning,
+then choose Site Finder.
+
+00:01:10.292 --> 00:01:11.768
+Lock the current area.
+
+00:01:11.782 --> 00:01:15.333
+Now I can pull back without
+changing which hills we test.
+
+00:01:16.125 --> 00:01:20.401
+Each hexagon gets a turn. With
+a radius of two hundred meters,
+
+00:01:20.415 --> 00:01:24.916
+neighboring centers are about three
+hundred and forty-six meters apart.
+
+00:01:25.708 --> 00:01:29.434
+Under Advanced scan options,
+I've picked the highest sampled
+
+00:01:29.448 --> 00:01:33.249
+ground in each tile. That can
+be well away from center.
+
+00:01:34.000 --> 00:01:35.876
+Exclude fully water tiles.
+
+00:01:35.890 --> 00:01:41.241
+Without detailed water outlines or land
+cover, uncertain tiles stay eligible.
+
+00:01:42.042 --> 00:01:46.568
+On the receiving end, open water gets
+as little as ten percent credit.
+
+00:01:46.582 --> 00:01:48.908
+Near shore, that weight rises.
+
+00:01:49.708 --> 00:01:55.104
+Open the radio settings. Our imaginary
+relay has an antenna fifteen meters
+
+00:01:55.118 --> 00:02:00.024
+above ground. The volunteer carries
+a pocket radio just one meter up.
+
+00:02:00.792 --> 00:02:04.918
+Both transmit at the
+same power, on 915 MHz.
+
+00:02:04.932 --> 00:02:09.608
+For each hill, we'll look out six
+kilometers in every direction.
+
+00:02:10.417 --> 00:02:13.153
+We're modeling terrain
+without adding trees,
+
+00:02:13.167 --> 00:02:16.058
+buildings, or local noise to these scans.
+
+00:02:16.833 --> 00:02:18.809
+Choose Geographic coverage.
+
+00:02:18.823 --> 00:02:23.174
+How often does a receiver around
+each hill get a useful signal?
+
+00:02:23.958 --> 00:02:28.594
+See Fast up here? That's a shortcut
+for the size and detail of the search.
+
+00:02:28.608 --> 00:02:32.499
+Down at the bottom, choose Full
+quality for the calculation.
+
+00:02:34.375 --> 00:02:38.051
+Sixty-eight tiles made the list.
+With Neighborhood at zero,
+
+00:02:38.065 --> 00:02:41.291
+nearby candidates don't
+reduce each other's scores.
+
+00:02:42.750 --> 00:02:46.086
+Here’s the first pin. It’s
+over on the east side,
+
+00:02:46.100 --> 00:02:49.591
+just beyond Delridge Playfield.
+Did you pick that one?
+
+00:02:50.958 --> 00:02:54.204
+The winner sits about seventy
+meters above sea level.
+
+00:02:54.218 --> 00:02:57.574
+The runner-up sits over a
+hundred and twenty meters up.
+
+00:02:57.588 --> 00:02:59.799
+So why didn't the taller hill win?
+
+00:03:01.333 --> 00:03:05.689
+Open Score details. Imagine spokes
+running out from the antenna.
+
+00:03:05.703 --> 00:03:09.874
+RidgeCast checks spots along
+each one, following the ground.
+
+00:03:10.667 --> 00:03:13.093
+Good signals get full credit on land.
+
+00:03:13.107 --> 00:03:18.223
+Fair gets half, marginal gets a tenth,
+and an unserved spot costs a tenth.
+
+00:03:18.237 --> 00:03:21.558
+A ridge in the way can cost
+you many spots at once.
+
+00:03:22.375 --> 00:03:25.331
+Greener tiles rank
+higher within this scan.
+
+00:03:25.345 --> 00:03:28.991
+Each color describes a
+possible transmitter location.
+
+00:03:29.750 --> 00:03:33.536
+Before running again, save
+the results with Export JSON.
+
+00:03:33.550 --> 00:03:36.866
+That keeps the settings and
+the locations together.
+
+00:03:37.667 --> 00:03:39.233
+Switch to Population.
+
+00:03:39.247 --> 00:03:42.208
+Do you think the pin will move
+toward the middle of town?
+
+00:03:44.083 --> 00:03:48.009
+Check the country. The U.S.
+WorldPop grid is loaded.
+
+00:03:48.023 --> 00:03:51.999
+Ready means it spans our search
+and the extra six kilometers.
+
+00:03:52.792 --> 00:03:54.768
+Some pixels have no estimate.
+
+00:03:54.782 --> 00:03:58.158
+They add nothing, even where
+people might be present.
+
+00:03:58.172 --> 00:04:02.458
+If the file's missing altogether,
+check for a geographic fallback.
+
+00:04:03.250 --> 00:04:07.636
+That table still shows the old
+result. Run Full quality again.
+
+00:04:07.650 --> 00:04:11.716
+This time all sixty-eight
+candidates have population scores.
+
+00:04:12.500 --> 00:04:17.106
+The score weights signal quality by
+the population in each sampled area.
+
+00:04:17.120 --> 00:04:21.966
+Those areas can overlap. So don't
+read that big number as a head count.
+
+00:04:22.750 --> 00:04:27.566
+There's a small geographic tie breaker,
+too. Compare the winning coordinates.
+
+00:04:29.250 --> 00:04:33.406
+It’s the very same spot. I’m
+putting a second label on that pin.
+
+00:04:33.420 --> 00:04:36.641
+Two different questions
+have given us one location.
+
+00:04:37.417 --> 00:04:41.603
+Now for the bike ride. Save the
+results and choose Target points.
+
+00:04:41.617 --> 00:04:43.908
+Our three stops are already marked.
+
+00:04:44.708 --> 00:04:48.914
+Select the three markers together,
+then click Add selected nodes.
+
+00:04:48.928 --> 00:04:53.249
+Check their names. Each marker
+borrows the pocket radio settings.
+
+00:04:54.042 --> 00:04:58.398
+Choose Two-way. Can the volunteer
+hear the relay? Can the relay hear
+
+00:04:58.412 --> 00:05:02.133
+the volunteer? RidgeCast keeps
+the weaker answer for each pair.
+
+00:05:02.917 --> 00:05:07.373
+Fade margin is the room between the
+predicted signal and the level the radio
+
+00:05:07.387 --> 00:05:12.333
+needs. Above zero, there's room to
+spare. Below zero, we're short.
+
+00:05:13.125 --> 00:05:17.541
+Choose Minimum fade margin. That
+puts the weakest stop in charge.
+
+00:05:17.555 --> 00:05:20.201
+One wonderful signal
+across the street can't
+
+00:05:20.215 --> 00:05:22.891
+make up for a missed call at the ferry.
+
+00:05:23.667 --> 00:05:28.093
+Let's require at least 0 dB at
+every stop, in both directions.
+
+00:05:28.107 --> 00:05:31.433
+Keep your hill in mind.
+Will anything qualify?
+
+00:05:34.458 --> 00:05:38.284
+Nothing did. All sixty-eight fell
+short. We have path data for
+
+00:05:38.298 --> 00:05:43.049
+every candidate, so missing terrain
+doesn't explain this empty list.
+
+00:05:45.042 --> 00:05:48.958
+Clear the requirement and rerun
+to see which hill came closest.
+
+00:05:48.972 --> 00:05:51.483
+We still need all three paths to work.
+
+00:05:52.292 --> 00:05:54.868
+This time, look at the opposite corner.
+
+00:05:54.882 --> 00:05:58.883
+The best of the sixty-eight is on
+the west side, closer to Alki.
+
+00:06:00.542 --> 00:06:05.858
+Open the details. Delridge is the
+easiest. Alki is close to the bottom.
+
+00:06:05.872 --> 00:06:10.283
+And the ferry sets the
+score, at minus 21.1 dB.
+
+00:06:11.083 --> 00:06:14.729
+Here are both directions from
+the export. At the ferry,
+
+00:06:14.743 --> 00:06:18.849
+the call out and the reply both
+miss by about twenty-one decibels.
+
+00:06:19.625 --> 00:06:23.961
+Our eastern winner does much better
+at Delridge, but misses Alki by
+
+00:06:23.975 --> 00:06:28.566
+forty-eight decibels. That's why I'd
+investigate the western hill first.
+
+00:06:29.375 --> 00:06:30.851
+Remember North base?
+
+00:06:30.865 --> 00:06:35.516
+Let's return to Geographic coverage
+and give that station some credit.
+
+00:06:36.292 --> 00:06:41.658
+Switch on Skip Existing Coverage. I'll
+use Fair or better. That leaves out
+
+00:06:41.672 --> 00:06:46.783
+receiver samples already served by North
+base with at least 10 dB to spare.
+
+00:06:47.583 --> 00:06:51.949
+This needs completed coverage.
+Hiding the colors doesn't erase it.
+
+00:06:51.963 --> 00:06:54.399
+Target points ignores this option.
+
+00:06:55.167 --> 00:06:58.823
+Run again. The eastern hill
+still wins, with less credit.
+
+00:06:58.837 --> 00:07:00.533
+What would it actually add?
+
+00:07:01.333 --> 00:07:06.274
+Here's North base alone. Watch the
+right side, just east of the playfield.
+
+00:07:08.208 --> 00:07:12.184
+Now add the eastern site. Over
+two thousand additional grid
+
+00:07:12.198 --> 00:07:16.799
+locations reach fair or better.
+That's useful for general coverage.
+
+00:07:18.292 --> 00:07:21.928
+Back in our three-stop scan,
+select the western winner.
+
+00:07:21.942 --> 00:07:24.583
+Choose Refine using saved inputs.
+
+00:07:26.000 --> 00:07:30.396
+Seven smaller tiles, each with
+half the radius. The best sampled
+
+00:07:30.410 --> 00:07:34.966
+point is just beyond the original
+northern edge. Check access there.
+
+00:07:35.750 --> 00:07:40.886
+Alki now sets the limit. The weakest
+margin improves by about one decibel.
+
+00:07:40.900 --> 00:07:43.266
+It's still twenty decibels short.
+
+00:07:44.083 --> 00:07:49.099
+Look at the evaluated origin. That's
+where RidgeCast actually put the antenna.
+
+00:07:49.113 --> 00:07:53.724
+Create a node there, check the
+frozen radio settings, and confirm.
+
+00:07:54.500 --> 00:07:58.416
+With North base off, here's
+ordinary CPU coverage from our
+
+00:07:58.430 --> 00:08:02.616
+finalist to the same pocket
+receiver. Look around Alki.
+
+00:08:03.917 --> 00:08:06.443
+I've put matching radios at the markers.
+
+00:08:06.457 --> 00:08:11.283
+Open Link Profile between our relay and
+the park. Follow the straight line.
+
+00:08:12.042 --> 00:08:16.658
+Jump to the limiting obstruction.
+That hump cuts right across the path.
+
+00:08:17.958 --> 00:08:20.654
+Link Profile includes modeled noise.
+
+00:08:20.668 --> 00:08:25.204
+It raises the receiving threshold
+compared with our simple scan. Now we're
+
+00:08:25.218 --> 00:08:30.124
+short about twenty-six decibels going
+out, and twenty-four coming back.
+
+00:08:31.500 --> 00:08:35.476
+I'd investigate the refined western
+site, but I wouldn't count on
+
+00:08:35.490 --> 00:08:39.241
+it for the ride. Could we get
+permission for a taller mast there?
+
+00:08:40.833 --> 00:08:43.289
+On your map, keep the equipment fixed.
+
+00:08:43.303 --> 00:08:47.474
+Change just one objective, and see
+if you'd still pick the same hill.
+
+00:08:55.970 --> 00:08:58.400
+Where would you put the next radio?

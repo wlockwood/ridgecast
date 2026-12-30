@@ -8,6 +8,7 @@ pub mod amateur_ui;
 mod background_cache;
 pub(crate) mod bulk_parse;
 mod connectivity;
+mod coverage_archive;
 pub mod coverage_export;
 mod coverage_hover;
 pub mod coverage_legend;
@@ -35,9 +36,10 @@ mod network_document;
 mod node_health;
 mod node_list;
 mod node_sort_scores;
-mod node_source_import;
 mod online_api;
+mod starters;
 pub(crate) use online_api::Access as OnlineAccess;
+mod field_log;
 mod online_networks;
 pub(crate) mod packet_delivery;
 mod project_bundle;
@@ -57,6 +59,7 @@ pub(crate) mod units;
 mod updates;
 mod vector_import;
 mod vector_render;
+pub(crate) mod waev_comparison;
 mod web_map_export;
 
 // The planning code these once wrapped now lives at the crate root, headless.
@@ -72,6 +75,8 @@ pub use crate::{
     },
     offline_area, site_export,
 };
+
+mod state;
 
 use eframe::egui;
 use std::sync::Arc;
@@ -106,8 +111,12 @@ pub(crate) fn repaint_wake(ctx: &egui::Context) -> crate::jobs::Wake {
 // Commands are kept inline because the history is deliberately shallow and
 // boxing every node snapshot would complicate the mutation paths without a
 // meaningful reduction in retained application memory.
-#[allow(clippy::large_enum_variant, dead_code)]
+#[allow(clippy::large_enum_variant)]
 pub enum NetworkCommand {
+    AlternativesChanged {
+        before: crate::analysis::alternative::Catalog,
+        after: crate::analysis::alternative::Catalog,
+    },
     /// Coupled authored edits (for example removing a selected node).
     Compound(Vec<NetworkCommand>),
     NodeAdded(NodeProfile),
@@ -154,8 +163,8 @@ pub enum NetworkCommand {
         after: NetworkSettings,
     },
     CoverageWorkspaceChanged {
-        before: crate::coverage_workspace::CoverageWorkspace,
-        after: crate::coverage_workspace::CoverageWorkspace,
+        before: CoverageEdit,
+        after: CoverageEdit,
     },
     /// The per-site coverage ranges before they were reset to the workspace default.
     NodeCoverageRangesReset(Vec<(crate::graph::models::NodeId, f64)>),
@@ -174,14 +183,12 @@ pub enum NetworkCommand {
 /// The network-wide settings an undo entry has to restore together: they live
 /// in two different places on [`MeshNetwork`] but the user edits them as one
 /// set of network properties.
-#[allow(dead_code)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct NetworkSettings {
     pub frequency_mhz: f64,
     pub config: crate::graph::routing::NetworkConfig,
 }
 
-#[allow(dead_code)]
 impl NetworkSettings {
     /// Reads the current settings off `mesh`.
     pub fn capture(mesh: &MeshNetwork) -> Self {
@@ -471,6 +478,7 @@ pub(crate) enum IoMessage {
         u64,
     ),
     LinksExported(std::path::PathBuf),
+    ChirpExported(std::path::PathBuf, usize),
     ImportError(String),
 }
 
@@ -582,6 +590,8 @@ pub(crate) struct DraggingNodeState {
 
 /// A network file read and parsed on an I/O worker.
 pub(crate) struct LoadedNetwork {
+    pub(crate) disk_revision: crate::network_file::NetworkRevision,
+    pub(crate) requested_path: std::path::PathBuf,
     /// How long the worker took to read and parse the file.
     pub(crate) duration: std::time::Duration,
     /// Absolute path of the file.
@@ -846,19 +856,7 @@ impl LinkViewMode {
     }
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
-pub enum NodeSourceType {
-    LetsMeshApi,
-    CoreScopeApi,
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct NodeSource {
-    pub name: String,
-    pub url: String,
-    pub source_type: NodeSourceType,
-    pub enabled: bool,
-}
+pub use ridgecast_engine::node_sources::{NodeSource, NodeSourceType};
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug)]
 pub struct WindowConfig {
@@ -878,13 +876,38 @@ pub struct PendingCoverageRequest {
     pub estimate: crate::engine::terrain::CoverageCacheEstimate,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct VisibleLandCoverAvailability {
+    bounds: crate::engine::terrain::RasterBounds,
+    missing: usize,
+    capped: bool,
+    applicable: bool,
+}
+
+pub(crate) struct VisibleTerrainAvailability {
+    areas: Vec<crate::engine::terrain::RasterBounds>,
+    missing: usize,
+    capped: bool,
+    applicable: bool,
+}
+
+/// A preset also changes the project grid, which is stored outside the
+/// workspace for compatibility with older files. Undo must restore both.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoverageEdit {
+    workspace: crate::coverage_workspace::CoverageWorkspace,
+    resolution_m: f64,
+    range_m: f64,
+}
+
 pub struct RidgeCastApp {
-    // === Core Mapping and Network Data ===
     pub(crate) map_manager: MapManager,
     pub(crate) terrain_manager: Arc<TerrainManager>,
     pub(crate) mesh: MeshNetwork,
     pub(crate) current_network_path: Option<std::path::PathBuf>,
     pub(crate) last_window_title: String,
+    starter: Option<starters::Active>,
+    loading_starter: Option<starters::Loading>,
     pub(crate) network_document: network_document::NetworkDocumentState,
     pub(crate) document_save: document_save::DocumentSaveState,
     pub(crate) online_networks: online_networks::OnlineNetworks,
@@ -894,572 +917,112 @@ pub struct RidgeCastApp {
     pub(crate) network_close_rx:
         Option<std::sync::mpsc::Receiver<network_document::NetworkCloseReply>>,
     pub(crate) amateur: AmateurUiState,
-
-    // === UI State and Selections ===
-    pub(crate) selected_nodes: std::collections::HashSet<crate::graph::models::NodeId>,
-    pub(crate) prev_selected_nodes: std::collections::HashSet<crate::graph::models::NodeId>,
-    /// Current selected nodes ordered from earliest to most recently selected.
-    pub(crate) selected_node_recency: Vec<crate::graph::models::NodeId>,
-    pub(crate) prev_selected_hams: std::collections::HashSet<i64>,
-    pub(crate) evaluate_link: Option<(
-        crate::graph::models::NodeId,
-        crate::graph::models::NodeId,
-        Option<Arc<LinkEvaluation>>,
-    )>,
-    /// (original id, editor working copy, last state synced with the mesh).
-    /// The third element lets the edit window distinguish its own edits from
-    /// external changes to the node (drag, reset buttons, undo) so it can
-    /// adopt them instead of clobbering the mesh with a stale copy.
-    pub(crate) editing_node: Option<(crate::graph::models::NodeId, NodeProfile, NodeProfile)>,
-    /// The node's profile as the single-node editor found it, kept outside
-    /// `editing_node` because the map can close or retarget that editor after
-    /// the window has already drawn for the frame. Everything one editing
-    /// session writes through then still commits as a single undo entry.
-    pub(crate) node_edit_baseline: Option<(crate::graph::models::NodeId, NodeProfile)>,
-    pub(crate) node_attribute_edit:
-        Option<crate::app::ui::windows::node_attributes::NodeAttributeEdit>,
-    /// The system table as the Systems Manager found it. That window writes
-    /// straight through to the mesh, so this is what a run of edits in it is
-    /// measured against when the interaction settles.
-    pub(crate) systems_edit_baseline:
-        Option<Arc<std::collections::HashMap<String, crate::graph::models::SystemProfile>>>,
-    /// Working state of the bulk (multi-node) editor, if it is open. Unlike the
-    /// single-node editor this never writes through live: the batch is applied
-    /// as one undoable command when the user confirms it.
-    pub(crate) bulk_editing_nodes: Option<crate::app::ui::windows::BulkNodeEdit>,
-    pub(crate) hovered_link: Option<(crate::graph::models::NodeId, crate::graph::models::NodeId)>,
-    /// Set when `hovered_link` names the provisional link rather than one the
-    /// mesh actually contains, so hover and click handling can tell them apart.
-    pub(crate) hovered_link_is_preview: bool,
-    pub(crate) selected_link: Option<(crate::graph::models::NodeId, crate::graph::models::NodeId)>,
-    pub(crate) selected_link_eval: Option<Vec<(Position, f64)>>,
-    pub(crate) link_profile_job: Option<crate::app::link_profile_jobs::ProfileBuildJob>,
-    pub(crate) link_profile_status: String,
-    pub(crate) link_profile_snapshot: Option<Arc<crate::link_profile::ProfileSnapshot>>,
-    pub(crate) link_profile_generation: u64,
-    pub(crate) link_profile_accepted_token: Option<link_profile_jobs::ProfileJobToken>,
-    pub(crate) link_profile_ui: crate::app::ui::link_profile::ProfileUiState,
-    pub(crate) link_profile_settings: crate::config::LinkProfileSettings,
-    pub(crate) link_profile_export_rx: Option<std::sync::mpsc::Receiver<Result<(), String>>>,
-    pub(crate) link_profile_export_status: String,
-    pub(crate) preview_link_eval: Option<PreviewLinkEval>,
-    pub(crate) link_eval_rx: Option<std::sync::mpsc::Receiver<LinkEvaluationMessage>>,
-    pub(crate) link_eval_tx: std::sync::mpsc::Sender<LinkEvaluationMessage>,
-    pub(crate) link_profile_identity: Option<LinkEvaluationIdentity>,
-    pub(crate) link_profile_failed: bool,
-    pub(crate) solve_height_identity: Option<LinkEvaluationIdentity>,
-    pub(crate) height_solve_request: Option<link_profile_jobs::HeightSolveRequest>,
-    pub(crate) height_proposal: Option<Arc<link_profile_jobs::HeightProposal>>,
-    pub(crate) height_proposal_rx:
-        Option<std::sync::mpsc::Receiver<Result<Arc<link_profile_jobs::HeightProposal>, String>>>,
-    pub(crate) link_eval_pending: std::collections::HashMap<
-        (
-            LinkPathKind,
-            crate::graph::models::NodeId,
-            crate::graph::models::NodeId,
-        ),
-        LinkEvaluationIdentity,
-    >,
-    /// Ephemeral map ruler points, stored as latitude/longitude pairs.
-    pub(crate) ruler_points: Vec<(f64, f64)>,
+    county_glow: ui::county_outline::CountyGlow,
+    pub(crate) peak_search: ui::peak_search::PeakSearch,
     pub(crate) map_terrain_queries: crate::app::ui::map::MapTerrainQueries,
     pub(crate) fit_coverage_job: Option<crate::app::coverage_workspace::FitCoverageJob>,
-    pub(crate) ruler_anchor_press: Option<ui::map::RulerAnchorPress>,
-    pub(crate) ruler_profile: Option<RulerProfile>,
-    pub(crate) ruler_profile_rx: Option<std::sync::mpsc::Receiver<(u64, Option<RulerProfile>)>>,
-    pub(crate) ruler_profile_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
-    pub(crate) ruler_profile_revision: u64,
-    pub(crate) ruler_profile_pending_revision: Option<u64>,
-    pub(crate) ruler_profile_visible: bool,
-    pub(crate) solve_height_state: solve_height::SolveHeightState,
-    pub(crate) selected_link_details: Option<SelectedLinkDetails>,
     pub(crate) updates: updates::UpdaterUi,
-    pub(crate) selected_link_details_rx: Option<std::sync::mpsc::Receiver<SelectedLinkDetails>>,
-    pub(crate) selected_link_details_pending:
-        Option<(crate::graph::models::NodeId, crate::graph::models::NodeId)>,
     pub(crate) view_mode: ViewMode,
     pub(crate) node_icon_view: NodeIconView,
     /// The map-only node whose viable neighbors are currently isolated.
     pub(crate) neighbor_filter: Option<crate::graph::models::NodeId>,
-
-    // --- Context Menu Snapshotting ---
-    pub(crate) context_menu_target_node: Option<crate::graph::models::NodeId>,
-    pub(crate) context_menu_target_link:
-        Option<(crate::graph::models::NodeId, crate::graph::models::NodeId)>,
-    /// Whether `context_menu_target_link` was the provisional link, captured at
-    /// right-click time so the menu keeps saying so while the pointer moves.
-    pub(crate) context_menu_target_link_is_preview: bool,
-    pub(crate) context_menu_target_result: Option<SiteFinderResult>,
-    pub(crate) context_menu_site_pending: bool,
-    pub(crate) context_menu_pointer_pos: Option<egui::Pos2>,
-    pub(crate) context_menu_location: Option<Position>,
-    pub(crate) context_menu_hovered_coverage: coverage_hover::MenuTarget,
-    // ---------------------------------
-    pub(crate) centrality_cache: std::collections::HashMap<crate::graph::models::NodeId, usize>,
-    pub(crate) site_score_cache: actions::NodeSiteScoreCaches,
-    /// The independent-paths map overlay; see `independent_paths`.
-    pub(crate) independent_paths: independent_paths::IndependentPaths,
-    /// View → Independent Paths: draw routes for any two-node selection, not only a
-    /// pinned pair.
-    pub(crate) show_independent_paths: bool,
-    pub(crate) hop_distance_cache: hop_distance::HopDistanceCache,
-
-    pub(crate) graph_color_cache: graph_colors::GraphColorCache,
-    pub(crate) connectivity_cache: connectivity::ConnectivityCache,
-    pub(crate) node_rows: node_list::NodeRows,
-    pub(crate) node_sort_scores: node_sort_scores::NodeSortScores,
-    pub(crate) range_ring_cache: range_rings::RangeRingCache,
-
     pub(crate) show_settings_window: bool,
     pub(crate) unit_system: units::UnitSystem,
     pub(crate) show_first_launch_units: bool,
     pub(crate) interface_preferences: InterfacePreferences,
     pub(crate) show_basic_mode_notice: bool,
-    pub(crate) show_terrain_settings_window: bool,
-    pub(crate) show_layers_drawer: bool,
-    pub(crate) layers_drawer_pinned: bool,
     pub(crate) source_tests: source_tests::SourceTests,
-    pub(crate) show_gis_export_dialog: bool,
-    geojson_link_dialog: Option<ui::geojson_link::GeoJsonLinkDialog>,
-    pub(crate) gis_export_options: crate::app::gis_export::GisExportOptions,
-    /// Result channel for the in-flight GIS export. File writing runs on a
-    /// worker so a large coverage raster never stalls the UI.
-    pub(crate) gis_export_rx:
-        Option<std::sync::mpsc::Receiver<Result<crate::app::gis_export::GisExportResult, String>>>,
-    pub(crate) gis_export_status: Option<Result<crate::app::gis_export::GisExportResult, String>>,
-    pub(crate) gis_export_control: crate::export_job::ExportControl,
     pub(crate) web_map_export: ui::web_map_export::WebMapExportDialog,
-    pub(crate) vector_overlays: Vec<crate::map::vector_layers::VectorOverlay>,
-    pub(crate) vector_import: vector_import::VectorImportState,
-    pub(crate) vector_render: vector_render::VectorRenderCache,
     pub(crate) azimuth_targets: ui::windows::AzimuthTargetCache,
     pub(crate) clipboard_tasks: ui::windows::ClipboardTasks,
-    pub(crate) coverage_edit_baseline: Option<crate::coverage_workspace::CoverageWorkspace>,
     pub(crate) project_bundle: project_bundle::ProjectBundleState,
     pub(crate) local_data: local_data::LocalDataState,
     pub(crate) task_readiness: task_readiness::TaskReadinessState,
-    pub(crate) propagation_settings: crate::engine::propagation::PropagationSettings,
-    p1812_draft: Option<crate::engine::p1812_complete::P1812Settings>,
-    p1812_recovery: bool,
-
     pub(crate) node_name_view: NodeNameView,
     pub(crate) link_view_mode: LinkViewMode,
     pub(crate) link_display: link_display::LinkDisplaySettings,
     pub(crate) custom_cache_dir: String,
     pub(crate) active_cache_root: std::path::PathBuf,
     pub(crate) water_vector: Arc<crate::map::water_vector::WaterVectorService>,
-    pub(crate) site_finder_water_snapshot:
-        Arc<std::sync::Mutex<Option<crate::map::water_vector::WaterVectorSnapshot>>>,
     pub(crate) global_snr_threshold: f64,
     pub(crate) link_sort_mode: LinkSortMode,
     pub(crate) node_sort_mode: NodeSortMode,
     pub(crate) recent_networks: Vec<crate::config::RecentNetwork>,
-
-    // === Undo / Redo ===
-    pub(crate) undo_stack: Vec<NetworkCommand>,
-    pub(crate) redo_stack: Vec<NetworkCommand>,
-
-    // === Background Processing State ===
-    pub(crate) calc_rx: Option<std::sync::mpsc::Receiver<CalcMessage>>,
-    pub(crate) calc_cancel: Option<actions::LinkCalculationCancel>,
-    pub(crate) ambient_noise_results: std::collections::HashMap<
-        crate::graph::models::NodeId,
-        crate::engine::ambient_noise::NoiseFloorExplanation,
-    >,
-    pub(crate) site_score_rx: Option<std::sync::mpsc::Receiver<actions::SiteScoreMessage>>,
-    /// Bounded so a completed high-resolution run cannot retain its entire
-    /// result set while the UI is busy rendering an earlier frame.
-    pub(crate) coverage_tx: std::sync::mpsc::SyncSender<CoverageUpdate>,
     pub(crate) height_study: height_study::HeightStudyState,
-    pub(crate) coverage_rx: std::sync::mpsc::Receiver<CoverageUpdate>,
-    pub(crate) coverage_cancel_flag: std::sync::Arc<AtomicU64>,
-    /// Finished coverage cells. Shared behind an `Arc` so an analysis worker can
-    /// take a snapshot of them without a deep copy of every polygon, and without
-    /// the million-cell scan it needs running on the UI thread.
-    pub(crate) coverage_cache: std::sync::Arc<Vec<HexCell>>,
-    /// Color scale and grid belonging to `coverage_cache`, retained while a
-    /// replacement run is pending so visual edits cannot restyle old results.
-    pub(crate) coverage_visual_style: Option<coverage_visual::CoverageVisualStyle>,
-    pub(crate) pending_coverage_visual_style: Option<coverage_visual::CoverageVisualStyle>,
-    pub(crate) coverage_cache_mgr:
-        std::sync::Arc<std::sync::Mutex<crate::engine::coverage_cache::CoverageCache>>,
-    pub(crate) coverage_filter_points: Arc<Vec<(f64, f64, f32)>>,
-    pub(crate) coverage_filter_revision: u64,
-    pub(crate) best_unit_node_colors:
-        std::collections::HashMap<crate::graph::models::NodeId, egui::Color32>,
-    /// Owner boundary graph of the coverage currently on the map. Empty until a Best Unit run
-    /// finishes; kept so palette edits can re-color without recalculating propagation.
-    pub(crate) best_unit_adjacency: crate::app::actions::BestUnitAdjacency,
-    /// User-editable Best Unit palette, seeded from `actions::BEST_UNIT_PALETTE`.
-    pub(crate) best_unit_palette: Vec<(u8, u8, u8, u8)>,
-    pub(crate) show_best_unit_palette_window: bool,
-    /// The current coverage layer's mesh and any rebuild running for it.
-    pub(crate) coverage_mesh_cache: CoverageMeshSlot,
-    pub(crate) coverage_hover: coverage_hover::HoverCache,
-    pub(crate) pending_coverage_update: Option<CoverageUpdate>,
-    pub(crate) coverage_palette_pending: bool,
-    pub(crate) previous_coverage_cache: std::sync::Arc<Vec<HexCell>>,
-    pub(crate) processed_coverage_cache: Option<std::sync::Arc<Vec<HexCell>>>,
-    pub(crate) coverage_visual_rx: Option<std::sync::mpsc::Receiver<Vec<HexCell>>>,
-    /// Set to stop the smoothing worker whose result `coverage_visual_rx` is waiting for.
-    pub(crate) coverage_visual_cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    /// The dimmed previous-run layer's mesh and any rebuild running for it.
-    pub(crate) previous_coverage_mesh_cache: CoverageMeshSlot,
-    /// True when `coverage_cache` holds a fully finished coverage rather than
-    /// a partial one from a canceled calculation. Only complete coverages are
-    /// promoted to the dimmed "stale" layer while the next one computes.
-    pub(crate) coverage_cache_complete: bool,
-    pub(crate) active_coverage_version: u64,
-    pub(crate) coverage_algorithm: CoverageAlgorithm,
-    pub(crate) coverage_all_sites: bool,
-    pub(crate) coverage_request_preview: bool,
-    pub(crate) coverage_display_preview: bool,
-    pub(crate) coverage_canceled: bool,
-    pub(crate) coverage_backend: crate::coverage_run::CoverageBackend,
-    pub(crate) coverage_run_algorithm: CoverageAlgorithm,
-    pub(crate) coverage_eta: crate::coverage_eta::CoverageEta,
-    pub(crate) coverage_node_progress: (usize, usize),
-    pub(crate) coverage_start_time: Option<Instant>,
-    pub(crate) is_calculating_coverage: bool,
     /// Which nodes are mid-calculation, for the busy indicator on the map.
     pub(crate) node_work: crate::app::node_work::NodeWorkTracker,
-    /// Which step of the coverage run is live, for the segmented progress bar.
-    pub(crate) coverage_phases: crate::app::calc_phases::PhaseTracker,
-    /// Which step of the link run is live, for the segmented progress bar.
-    pub(crate) link_phases: crate::app::calc_phases::PhaseTracker,
-    pub(crate) is_calculating: bool,
-    /// A link run was superseded since the last whole-network run, so the
-    /// current links may be missing some its replacement never recomputed.
-    /// Such links must not be saved as one solve's output.
-    pub(crate) links_superseded: bool,
-    pub(crate) calc_progress: f32,
-    pub(crate) calc_start_time: Option<Instant>,
-    pub(crate) calc_status: String,
-    /// Preflight storage estimates survive later progress messages. Both are
-    /// written by calculation workers and only read briefly by the UI.
-    pub(crate) link_lidar_storage: std::sync::Arc<std::sync::Mutex<Option<String>>>,
-    pub(crate) coverage_lidar_storage: std::sync::Arc<std::sync::Mutex<Option<String>>>,
     pub(crate) show_calculation_dialog: bool,
     pub(crate) calculations_stopped: bool,
     pub(crate) io_tx: Option<std::sync::mpsc::Sender<IoMessage>>,
     pub(crate) io_rx: Option<std::sync::mpsc::Receiver<IoMessage>>,
-
-    pub(crate) coverage_workspace_ready: bool,
-
-    // === Coverage Settings ===
-    pub(crate) test_node: NodeProfile,
-    pub(crate) coverage_mode: CoverageMode,
-    pub(crate) coverage_angular_resolution_deg: f64,
-
-    pub(crate) coverage_blur_radius: usize,
-    pub(crate) coverage_use_patterns: bool,
-    pub(crate) coverage_min_cluster_size: usize,
-
-    pub(crate) coverage_merge_mode: CoverageMergeMode,
-    pub(crate) coverage_opacity: f32,
-    pub(crate) coverage_blend_mode: crate::map::tiles::OverlayBlendMode,
-    pub(crate) coverage_hex_resolution_m: f64,
-    pub(crate) coverage_range_m: f64,
-
-    // === Coverage Merging / Styling ===
-    pub(crate) show_fade_margin_window: bool,
-    pub(crate) show_network_frequency_window: bool,
-    frequency_draft: Option<(u64, f64, f64)>,
-    pub(crate) show_ambient_noise_window: bool,
-
-    // === Interaction State ===
     pub(crate) dragging_node: Option<DraggingNodeState>,
     pub(crate) lasso_points: Option<Vec<egui::Pos2>>,
     pub(crate) show_new_network_confirm: bool,
     pub(crate) show_delete_nodes_confirm: Option<menu_commands::PendingNodeDeletion>,
     pub(crate) compaction_warning_dismissed: bool,
     pub(crate) show_systems_manager: bool,
-    pub(crate) show_node_groups_window: bool,
-    pub(crate) groups_edit_baseline:
-        Option<Arc<std::collections::HashMap<String, crate::graph::models::NodeGroup>>>,
-    pub(crate) new_group_name_draft: String,
-    pub(crate) node_group_editor: ui::windows::NodeGroupEditorState,
-    pub(crate) node_editor_new_group_draft: String,
-    pub(crate) new_group_color_enabled: bool,
-    pub(crate) new_group_color_draft: [u8; 4],
-    pub(crate) node_group_filter: NodeGroupFilter,
-    pub(crate) node_list_group_by_group: bool,
-    pub(crate) bulk_add_group_target: crate::graph::models::ImportGroupTarget,
-    pub(crate) file_import_group_target: crate::graph::models::ImportGroupTarget,
-    pub(crate) online_import_group_target: crate::graph::models::ImportGroupTarget,
-    pub(crate) node_import_report: Option<NodeImportReport>,
-    pub(crate) show_rm_warnings: Option<Vec<String>>,
-    pub(crate) rm_import_collisions: Option<RmImportConflicts>,
-    pub(crate) rm_import_no_changes: Option<usize>,
-    /// What the last "Import RidgeCast Network" merge did, until the user
-    /// dismisses the report.
-    pub(crate) network_merge_report: Option<NetworkMergeReport>,
-    pub(crate) migration_warning: Option<String>,
     pub(crate) error_dialog: Option<String>,
     pub(crate) settings_save_state: SettingsSaveState,
     pub(crate) cache_budget_state: CacheBudgetState,
-
-    // === GPU Engine ===
     pub(crate) gpu_engine: Option<Arc<crate::engine::gpu::GpuEngine>>,
     pub(crate) gpu_engine_rx:
         Option<std::sync::mpsc::Receiver<Option<Arc<crate::engine::gpu::GpuEngine>>>>,
-    pub(crate) has_received_first_chunk_for_version: bool,
     pub(crate) use_gpu_acceleration: bool,
-
     pub(crate) performance: crate::performance::PerformanceService,
     pub(crate) show_performance_window: bool,
-
-    // === Site Finder ===
-    pub(crate) show_site_finder_window: bool,
-    pub(crate) site_workbench: ui::site_finder_window::SiteFinderUiState,
-    pub(crate) site_finder_exclude_fully_water: bool,
-    pub(crate) site_finder_guide_auto_show: bool,
     pub(crate) visible_bounds: Option<(f64, f64, f64, f64)>,
     pub(crate) map_viewport_size: Option<egui::Vec2>,
-    pub(crate) map_guide: ui::companion_guide::CompanionGuide,
-    pub(crate) map_guide_auto_show: bool,
-    pub(crate) node_guide: ui::companion_guide::CompanionGuide,
-    pub(crate) node_guide_auto_show: bool,
-    pub(crate) tool_guides: ui::tool_guides::ToolGuides,
-    pub(crate) tool_guide_auto_show: std::collections::BTreeMap<String, bool>,
-    pub(crate) site_finder_suppression_work: site_suppression::Work,
-    pub(crate) site_finder_display_suppression: Option<crate::site_export::SiteScoreDisplay>,
-    pub(crate) site_finder_radio: crate::engine::site_assumptions::SiteFinderRadioAssumptions,
-    pub(crate) site_finder_scan_coverage:
-        Option<crate::engine::site_finder::ExistingCoverageSource>,
-    pub(crate) site_finder_scan_assumptions:
-        Option<Arc<crate::engine::site_assumptions::SiteScanAssumptions>>,
-    pub(crate) site_finder_completed_assumptions:
-        Option<Arc<crate::engine::site_assumptions::SiteScanAssumptions>>,
-    pub(crate) site_finder_results_revision: u64,
-    pub(crate) site_finder_top_sites: site_rankings::TopSitesCache,
-    pub(crate) site_finder_hover_index: site_hover::HoverCache,
-    pub(crate) site_finder_results: Arc<crate::site_results::SiteResults>,
-    /// Fine-resolution hexels from recursion/subdivide scans, drawn on top of
-    /// the base grid instead of replacing it. Appended coarse-to-fine, so
-    /// paint order (base, then this) keeps the finest cells on top.
-    pub(crate) site_finder_overlay_results: Arc<crate::site_results::SiteResults>,
-    /// Length of `site_finder_overlay_results` when the current overlay scan
-    /// started; the scan's finished update replaces everything past this.
-    pub(crate) site_finder_overlay_baseline: usize,
-    /// Whether the in-flight scan is an overlay (points-based) scan.
-    pub(crate) site_finder_scan_is_overlay: bool,
-    /// Whether the in-flight scan runs on the GPU (for perf calibration).
-    pub(crate) site_finder_scan_uses_gpu: bool,
-    /// Coverage range of the in-flight scan, meters (for perf calibration).
-    pub(crate) site_finder_scan_range_m: f64,
-    /// Cell size of the in-flight scan, meters. Overlay scans run at finer
-    /// resolutions than the Evaluation Resolution slider, which they must not
-    /// modify.
-    pub(crate) site_finder_scan_resolution_m: f64,
-    /// Measured throughput of the most recent CPU scan: (cells/sec, range_m
-    /// it was measured at). Feeds the runtime estimate label.
-    pub(crate) site_finder_perf_cpu: Option<(f64, f64)>,
-    /// Measured throughput of the most recent GPU scan: (cells/sec, range_m).
-    pub(crate) site_finder_perf_gpu: Option<(f64, f64)>,
-    pub(crate) site_finder_terrain_estimate:
-        Option<(u64, crate::engine::terrain::TerrainRequestEstimate)>,
-    pub(crate) site_finder_terrain_estimate_rx: Option<(
-        u64,
-        std::sync::mpsc::Receiver<(u64, crate::engine::terrain::TerrainRequestEstimate)>,
-    )>,
-    pub(crate) site_finder_terrain_estimate_generation: Arc<AtomicU64>,
-    pub(crate) site_finder_terrain_estimate_version: u64,
-    /// Status updates from a running image export, drained into
-    /// `site_finder_status` each frame.
-    pub(crate) site_finder_export_rx: Option<std::sync::mpsc::Receiver<String>>,
-    pub(crate) site_finder_export_control: crate::export_job::ExportControl,
-    pub(crate) site_finder_export_status: Option<String>,
-    pub(crate) site_finder_import_epoch: u64,
-    pub(crate) site_finder_import_rx: Option<
-        std::sync::mpsc::Receiver<
-            Result<
-                (
-                    std::path::PathBuf,
-                    crate::app::site_export::SiteFinderExport,
-                ),
-                String,
-            >,
-        >,
-    >,
-    pub(crate) highlighted_site: Option<SiteFinderResult>,
-    pub(crate) site_finder_progress: f32,
-    pub(crate) site_finder_status: String,
-    pub(crate) site_finder_population_ui: site_finder_population::PopulationUi,
-    pub(crate) site_finder_start_time: Option<Instant>,
-    pub(crate) site_finder_resolution_m: f64,
-    /// Draws one labeled, true-scale example cell in the map viewport. A scan
-    /// hides it; changing the evaluation resolution makes it visible again.
-    pub(crate) site_finder_show_resolution_preview: bool,
-    pub(crate) site_finder_recursion: u32,
-    pub(crate) site_finder_current_recursion: u32,
-    pub(crate) site_finder_tx: crate::site_results::LatestSender<SiteFinderUpdate>,
-    pub(crate) site_finder_rx: crate::site_results::LatestReceiver<SiteFinderUpdate>,
-    pub(crate) site_finder_cancel_flag: std::sync::Arc<AtomicU64>,
-    pub(crate) site_finder_version: u64,
-    pub(crate) site_finder_opacity: f32,
-    pub(crate) site_finder_blend_mode: crate::map::tiles::OverlayBlendMode,
-    pub(crate) site_finder_raster: Option<egui::TextureHandle>,
-    pub(crate) site_finder_raster_multiply_pixels: Option<std::sync::Arc<[u8]>>,
-    pub(crate) site_finder_raster_size: [u32; 2],
-    pub(crate) site_finder_raster_bounds: Option<(f64, f64, f64, f64)>,
-    pub(crate) site_finder_vector_cache: Option<crate::app::ui::map::SiteFinderVectorCache>,
-    pub(crate) site_finder_vector_work: crate::app::ui::map::SiteFinderVectorWork,
-    pub(crate) site_finder_raster_work: crate::app::ui::map::SiteFinderRasterWork,
-    pub(crate) site_finder_render_revision: u64,
-    /// Skip sample points the current coverage already serves, so scans rank
-    /// sites by what they would add. See `site_finder_coverage_cutoff`.
-    pub(crate) site_finder_skip_existing_coverage: bool,
-    pub(crate) site_finder_existing_coverage_threshold:
-        crate::engine::site_finder::ExistingCoverageThreshold,
-    /// Cluster suppression blend, 0..=1: 0 = gap-proportional, 1 =
-    /// winner-take-all. Only meaningful when `site_finder_cluster_radius > 0`.
-    /// See `apply_cluster_suppression`.
-    pub(crate) site_finder_jealousy: f32,
-    pub(crate) site_finder_show_results_overlay: bool,
-    pub(crate) site_finder_use_land_cover: bool,
-    pub(crate) site_finder_grade_by_population: bool,
-    pub(crate) site_finder_factor_in_ambient_noise: bool,
-    pub(crate) site_finder_water_weight: f32,
-    pub(crate) site_finder_coastline_attenuation: bool,
-    pub(crate) site_finder_water_coastline_distance_km: f32,
-    pub(crate) site_finder_cluster_radius: u32,
-    pub(crate) site_finder_sample_mode: crate::engine::site_finder::SiteSampleMode,
-
-    // === Map Rendering Options ===
-    pub(crate) terrain_blend_mode: crate::map::tiles::OverlayBlendMode,
-    pub(crate) terrain_opacity: f32,
-    pub(crate) show_srtm_options: bool,
-    pub(crate) srtm_options: crate::map::srtm::SrtmRenderOptions,
-    /// Outline known terrain tiles on the map, colored by cache/download state.
-    pub(crate) show_terrain_status_overlay: bool,
+    pub(crate) viewshed: ui::viewshed::State,
+    pub(crate) map_3d: ui::map_3d::Map3dState,
     /// Tile Manager mode: terrain tiles become the only selectable thing on the
     /// map, and can be inspected and deleted.
     pub(crate) tile_manager: crate::app::ui::tile_manager::TileManagerState,
-    /// Proactively download terrain tiles within coverage range of every node.
-    pub(crate) prefetch_coverage_terrain: bool,
-    /// Pending "download visible terrain" confirmation: (viewport bounds,
-    /// missing tile count, whether the count was capped at the per-request
-    /// limit). Set by the side-panel button, cleared by the dialog.
-    pub(crate) show_download_area_confirm:
-        Option<(crate::engine::terrain::RasterBounds, usize, bool)>,
-    pub(crate) download_area_count_rx:
-        Option<std::sync::mpsc::Receiver<(crate::engine::terrain::RasterBounds, usize, bool)>>,
-    pub(crate) show_land_cover_download_area_confirm:
-        Option<(crate::engine::terrain::RasterBounds, usize, bool)>,
-    pub(crate) land_cover_download_area_count_rx:
-        Option<std::sync::mpsc::Receiver<(crate::engine::terrain::RasterBounds, usize, bool)>>,
     pub(crate) offline_area: offline_area::OfflineArea,
-    /// A coverage run held back because the terrain it needs cannot fit in the
-    /// tile cache. Resolved by the confirmation dialog.
-    pub(crate) pending_coverage_request: Option<PendingCoverageRequest>,
-    pub(crate) pending_coverage_terrain:
-        Option<ui::coverage_terrain::PendingCoverageTerrainRequest>,
-    /// Throttles how often the frame loop re-checks the prefetch tile set.
-    pub(crate) last_prefetch_poll: Option<Instant>,
-    /// Last observed TerrainManager::terrain_data_version, to detect when new
-    /// (usually higher-detail) tiles have finished loading.
-    pub(crate) last_terrain_data_version: u64,
-    /// Set while a terrain-driven UI refresh is pending its debounce window.
-    pub(crate) terrain_refresh_pending_since: Option<Instant>,
-
-    // === Land Cover ===
     pub(crate) land_cover_manager: Arc<crate::engine::landcover::LandCoverManager>,
     pub(crate) land_cover_config: crate::engine::landcover::LandCoverConfig,
-    clutter_height_draft: Option<(u8, f64)>,
-    pub(crate) show_land_cover_settings: bool,
-    pub(crate) show_land_cover_overlay: bool,
-    pub(crate) land_cover_blend_mode: crate::map::tiles::OverlayBlendMode,
-    pub(crate) land_cover_opacity: f32,
-    pub(crate) show_dsm_overlay: bool,
-    pub(crate) dsm_blend_mode: crate::map::tiles::OverlayBlendMode,
-    pub(crate) dsm_overlay_opacity: f32,
-    pub(crate) dsm_draw_mode: crate::map::dsm::DsmDrawMode,
-
-    // === Population Data ===
     pub(crate) population_manager: Arc<crate::engine::population::PopulationManager>,
-    pub(crate) coverage_population: Option<CoveragePopulation>,
-    pub(crate) coverage_population_rx:
-        Option<std::sync::mpsc::Receiver<(u64, usize, CoveragePopulation)>>,
-    pub(crate) coverage_population_data_revision: usize,
     /// Population data revision the cached noise floors were sampled against.
     /// A WorldPop tile that lands after a run leaves them stale, and nothing
     /// else in the app would notice.
     pub(crate) ambient_noise_population_data_revision: usize,
-    pub(crate) coverage_free_space_centers: Arc<Vec<(f64, f64)>>,
-
-    // === Node Addition Dialog ===
-    pub(crate) show_add_node_dialog: bool,
-    pub(crate) add_node_lat: String,
-    pub(crate) add_node_lon: String,
-    pub(crate) show_bulk_add_nodes_dialog: bool,
-    pub(crate) bulk_add_mode: crate::app::bulk_parse::BulkAddMode,
-    pub(crate) bulk_add_pattern: String,
-    pub(crate) bulk_add_regex: String,
-    pub(crate) bulk_add_regex_options: crate::app::ui::RegexOptions,
-    pub(crate) bulk_add_text: String,
-    /// Search box in the bulk-add tag picker.
-    pub(crate) bulk_add_tag_filter: String,
-    /// Caret position, in characters, of the bulk-add pattern box, so picked
-    /// tags land where the user was typing instead of at the end.
-    pub(crate) bulk_add_caret: Option<usize>,
-    /// Caret position, in characters, of the bulk-add raw regex box.
-    pub(crate) bulk_add_regex_caret: Option<usize>,
-    /// Table format and assignments, rebuilt when the sample row or separator changes.
-    pub(crate) bulk_add_table: crate::app::bulk_parse::columns::TableMapping,
-    /// Sample metadata `(first_row, max_col_count, delimiter, detected_header)` `bulk_add_table.columns`
-    /// was built from, used to notice that the pasted data changed underneath the mapping.
-    pub(crate) bulk_add_columns_source: Option<(
-        Vec<String>,
-        usize,
-        crate::app::ui::bulk_tags::Delimiter,
-        bool,
-    )>,
-    pub(crate) bulk_add_manager: crate::app::bulk_parse::BulkParseManager,
-    pub(crate) bulk_add_submit: Option<crate::app::ui::menu_bar::BulkSubmit>,
-
-    pub(crate) flash_test_node_until: Option<Instant>,
     /// How generated shortnames are made, shared by every view.
     pub(crate) shortname: crate::graph::models::ShortnameSettings,
-
-    // === Node Sources ===
-    pub(crate) node_sources: Vec<NodeSource>,
-    pub(crate) show_node_sources_window: bool,
-    pub(crate) show_downloads_dialog: bool,
-    pub(crate) selected_download_id: Option<String>,
-    pub(crate) selected_download_bounds: Option<crate::engine::terrain::RasterBounds>,
-    pub(crate) import_filter_regions: String,
-    pub(crate) import_filter_viewport: bool,
-    pub(crate) import_filter_distance: bool,
-    pub(crate) import_filter_distance_km: f64,
-    pub(crate) import_role_system_repeater: String,
-    pub(crate) import_role_system_room: String,
-    pub(crate) import_role_system_companion: String,
-    pub(crate) import_role_system_sensor: String,
-    pub(crate) import_keep_regionless: bool,
-    pub(crate) importing_nodes: Arc<std::sync::atomic::AtomicBool>,
-    pub(crate) import_cancel: Arc<std::sync::atomic::AtomicBool>,
-    pub(crate) fetched_nodes:
-        Arc<std::sync::Mutex<Option<node_source_import::NodeSourceImportResult>>>,
-    pub(crate) fetch_error: Arc<std::sync::Mutex<Option<String>>>,
-    pub(crate) import_status_logs: Arc<std::sync::Mutex<Vec<String>>>,
-
-    // === Network Analysis ===
     pub(crate) analysis: crate::app::ui::analysis_panel::AnalysisUiState,
     pub(crate) coverage_reports: ui::coverage_reports::CoverageReports,
     pub(crate) packet_delivery: packet_delivery::PacketDeliveryState,
+    pub(crate) field_log: field_log::State,
+    pub(crate) waev_comparison: waev_comparison::WaevState,
     pub(crate) repeater_path: repeater_path::RepeaterPathState,
-
-    // === About ===
     pub(crate) show_about_window: bool,
-
-    // === Window Size & State Persistence ===
-    pub(crate) needs_initial_resize: bool,
-    pub(crate) needs_initial_fit: Option<(f64, f64, f64, f64)>,
-    pub(crate) last_window_width: f32,
-    pub(crate) last_window_height: f32,
-    pub(crate) last_window_maximized: bool,
-    pub(crate) window_config_dirty_time: Option<std::time::Instant>,
+    selection: state::Selection,
+    node_edit: state::NodeEditing,
+    link_inspection: state::LinkInspection,
+    profile: state::LinkProfile,
+    ruler: state::Ruler,
+    map_menu: state::MapMenu,
+    graph_display: state::GraphDisplay,
+    gis: state::GisExport,
+    vectors: state::VectorLayers,
+    radio_settings: state::RadioSettings,
+    history: state::History,
+    link_run: state::LinkRun,
+    coverage_run: state::CoverageRunState,
+    coverage_display: state::CoverageDisplay,
+    coverage_settings: state::CoverageSettings,
+    groups: state::GroupEditing,
+    imports: state::NetworkImports,
+    guides: state::Guides,
+    site_scan: state::SiteScan,
+    pub(crate) portfolios: ui::portfolio::Window,
+    pub(crate) channel_planner: ui::channels::Planner,
+    site_settings: state::SiteSettings,
+    site_display: state::SiteDisplay,
+    layers: state::MapLayers,
+    downloads: state::Downloads,
+    add_node: state::AddNodeDialog,
+    bulk_add: state::BulkAddDialog,
+    node_import: state::NodeImport,
+    window: state::WindowState,
 }
 
 impl eframe::App for RidgeCastApp {
@@ -1545,11 +1108,17 @@ impl eframe::App for RidgeCastApp {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(250));
         }
-        self.poll_analysis();
+        self.poll_analysis(ui.ctx());
         self.poll_packet_delivery(ui.ctx());
+        self.poll_field_log(ui.ctx());
+        self.poll_waev_comparison(ui.ctx());
         self.poll_repeater_path(ui.ctx());
         self.poll_tile_manager(ui.ctx());
+        if !self.effective_show_amateur_overlay() {
+            self.amateur.cancel_auto_geocoding();
+        }
         self.amateur.poll(ui.ctx());
+        self.sync_map_dimension(ui.ctx());
         self.maybe_prefetch_coverage_tiles();
         self.refresh_ui_on_new_terrain(ui.ctx());
         if !document_controls_disabled {
@@ -1561,8 +1130,8 @@ impl eframe::App for RidgeCastApp {
         self.show_status_bar(ui);
         self.show_top_menu_bar(ui);
         self.poll_connectivity(ui.ctx());
-        if !self.is_calculating && self.background_prewarm_allowed(ui.ctx()) {
-            self.graph_color_cache.warm_base(
+        if !self.link_run.is_calculating && self.background_prewarm_allowed(ui.ctx()) {
+            self.graph_display.graph_color_cache.warm_base(
                 &self.mesh,
                 &self.network_document,
                 self.global_snr_threshold,
@@ -1579,23 +1148,28 @@ impl eframe::App for RidgeCastApp {
         self.show_importing_nodes_window(ui);
         self.show_land_cover_settings(ui);
         self.show_site_finder_window(ui);
+        self.show_channel_planner(ui.ctx());
+        self.show_portfolios(ui.ctx());
         let benchmark_navigation = ui::performance_window::show(
             ui.ctx(),
             &mut self.show_performance_window,
             &mut self.performance,
-            &self.propagation_settings,
+            &self.radio_settings.propagation_settings,
             self.gpu_engine.clone(),
             ui::performance_window::ActiveCalculations {
-                links: self.is_calculating,
+                links: self.link_run.is_calculating,
                 amateur_links: self.amateur.candidate_link_worker_active(),
-                coverage: self.is_calculating_coverage,
-                site_finder: self.site_finder_start_time.is_some(),
+                coverage: self.coverage_run.is_calculating_coverage,
+                site_finder: self.site_scan.start_time.is_some(),
             },
         );
         self.show_calculation_dialog |= benchmark_navigation.calculation_progress;
-        self.show_site_finder_window |= benchmark_navigation.site_finder;
+        self.site_scan.show_site_finder_window |= benchmark_navigation.site_finder;
+        self.sync_map_dimension(ui.ctx());
         self.show_side_panel(ui);
+        self.sync_map_dimension(ui.ctx());
         self.show_map_panel(ui);
+        self.show_find_window(ui.ctx());
         self.show_tile_manager_window(ui);
         let edit_rect = self.show_edit_node_window(ui);
         let bulk_rect = self.show_bulk_edit_nodes_window(ui);
@@ -1626,6 +1200,8 @@ impl eframe::App for RidgeCastApp {
         self.show_analysis_window(ui);
         self.show_coverage_reports(ui.ctx());
         self.show_packet_delivery_window(ui);
+        self.show_field_log(ui.ctx());
+        self.show_waev_comparison(ui);
         self.show_about_window(ui);
         self.show_new_network_confirm(ui);
         if self.document_ui_sealed() {
@@ -1641,6 +1217,7 @@ impl eframe::App for RidgeCastApp {
         self.show_missing_coverage_terrain(ui);
         self.show_coverage_export_window(ui);
         self.show_height_study_window(ui);
+        self.show_viewshed(ui);
         self.show_gis_export_dialog(ui.ctx());
         self.show_web_map_export_dialog(ui.ctx());
         self.show_geojson_link_export(ui.ctx());
@@ -1649,8 +1226,9 @@ impl eframe::App for RidgeCastApp {
         self.show_task_readiness(ui.ctx());
         self.show_delete_nodes_confirm(ui);
         if self
+            .guides
             .tool_guides
-            .show(ui.ctx(), &mut self.tool_guide_auto_show)
+            .show(ui.ctx(), &mut self.guides.tool_guide_auto_show)
         {
             self.save_map_settings();
         }
@@ -1661,6 +1239,7 @@ impl eframe::App for RidgeCastApp {
         self.save_window_config(ui);
         self.observe_document(ui.ctx());
         self.show_document_recovery(ui.ctx());
+        self.show_save_conflict(ui.ctx());
         self.update_window_title(ui.ctx());
     }
 
@@ -1686,6 +1265,30 @@ impl RidgeCastApp {
     /// Returns the active [`InterfaceLevel`] configured for `surface`.
     pub(crate) fn surface_level(&self, surface: UiSurface) -> InterfaceLevel {
         self.interface_preferences.level_for(surface)
+    }
+
+    /// Whether menus, and the windows they open, offer experimental tools.
+    pub(crate) fn experimental_enabled(&self) -> bool {
+        self.surface_level(UiSurface::MenuBar)
+            .allows(InterfaceLevel::Experimental)
+    }
+
+    /// Whether the project holds settings that change results but can only be
+    /// edited in Experimental mode.
+    pub(crate) fn uses_experimental_settings(&self) -> bool {
+        self.mesh
+            .nodes()
+            .any(|node| !node.radio.is_default() || node.antenna_pattern.is_some())
+            || self
+                .mesh
+                .systems
+                .values()
+                .any(|system| system.antenna_pattern.is_some())
+            || self
+                .mesh
+                .systems
+                .values()
+                .any(|system| system.calibration.is_some())
     }
 
     pub(crate) fn effective_link_view_mode(&self) -> LinkViewMode {
@@ -1742,30 +1345,30 @@ impl RidgeCastApp {
     pub(crate) fn effective_show_land_cover_overlay(&self) -> bool {
         self.surface_level(UiSurface::MapViewport)
             .allows(InterfaceLevel::Advanced)
-            && self.show_land_cover_overlay
+            && self.layers.show_land_cover_overlay
     }
 
     pub(crate) fn effective_show_dsm_overlay(&self) -> bool {
         self.surface_level(UiSurface::MapViewport)
             .allows(InterfaceLevel::Advanced)
-            && self.show_dsm_overlay
-            && self.propagation_settings.model
+            && self.layers.show_dsm_overlay
+            && self.radio_settings.propagation_settings.model
                 == crate::engine::propagation::PropagationModel::ItmLongleyRice
-            && self.propagation_settings.itm_dsm.enabled()
+            && self.radio_settings.propagation_settings.itm_dsm.enabled()
     }
 
     pub(crate) fn effective_show_independent_paths(&self) -> bool {
         self.surface_level(UiSurface::MapViewport)
             .allows(InterfaceLevel::Advanced)
-            && self.show_independent_paths
+            && self.graph_display.show_independent_paths
     }
 
     pub(crate) fn effective_show_site_finder_overlay(&self) -> bool {
-        (self.show_site_finder_window
+        (self.site_scan.show_site_finder_window
             || self
                 .surface_level(UiSurface::MapViewport)
                 .allows(InterfaceLevel::Advanced))
-            && self.site_finder_show_results_overlay
+            && self.site_scan.show_results_overlay
     }
 
     pub(crate) fn effective_show_vector_overlays(&self) -> bool {

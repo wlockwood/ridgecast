@@ -96,6 +96,8 @@ elevation comes back as `fallback (no data)`, the location may be in the ocean.
 | Can these two nodes reach each other through the mesh? | `solve_links`, then `analyze_network` |
 | How long will a scan of this area take? | `terrain_readiness` first |
 | Can I have this as a file to open elsewhere? | `export_gis`, or `export_links_csv` |
+| Can you bring in this file of sites, routes or an antenna pattern? | `import_site_list`, `import_radio_mobile`, `import_vector_layer`, `import_antenna_pattern` |
+| What nodes are already out there? | `import_node_sources` |
 | Who is licensed near here? | `amateur_licenses_in_bounds` |
 | Which candidate site links to us *and* serves the most people? | see [Scoring a place that is not a node yet](#scoring-a-place-that-is-not-a-node-yet) |
 | What model produced this answer? | `describe_settings` |
@@ -363,6 +365,16 @@ catalogue is usually fine for planning, since licence addresses move slowly.
 An analysis that exists only in this conversation is hard to act on. `export_gis`
 writes KML or KMZ for Google Earth, GeoJSON for web tools, and GeoTIFF for GIS;
 `export_links_csv` writes the solved links for a spreadsheet.
+`export_project_bundle` packages a network with its layers and assumptions for
+another RidgeCast user, `export_chirp_csv` lists repeaters for radio programming,
+and `export_geojson_link` makes a browser map (ask before sharing: the link shows
+node names and positions to geojson.io).
+
+For a map of a whole network, run `start_coverage` without `nodes` and with
+`merge_mode: best_unit` (which site serves where) or `max_margin` (how strong),
+then `export_coverage` with `png` to look at or share, `html` to explore, `kmz`
+for Google Earth. Keep the session open so sites are named, and open the PNG to
+check it before handing it over.
 
 For a coverage map on its own, `export_coverage` needs only a `coverage_id`. Use
 `export_gis` when the nodes and links are wanted alongside it; pass a
@@ -371,8 +383,7 @@ refused without one. Existing files are never replaced unless you ask, so offer
 the person a new `base_filename` rather than reaching for `overwrite` when a name
 collides.
 
-PNG and GIF are not available here. If someone wants a picture, say so and point
-them at the desktop application rather than substituting a GeoTIFF.
+GIF is not available here.
 
 ## Editing networks
 

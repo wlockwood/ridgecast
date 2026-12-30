@@ -87,7 +87,11 @@ impl RidgeCastApp {
     }
     /// Captures the document and current assumptions, then writes the archive on
     /// a worker after a save dialog. No-op while another bundle job runs.
-    pub(crate) fn export_project_bundle(&mut self, ctx: &eframe::egui::Context) {
+    pub(crate) fn export_project_bundle(
+        &mut self,
+        ctx: &eframe::egui::Context,
+        include_inventory: bool,
+    ) {
         if self.project_bundle.busy() {
             return;
         }
@@ -96,8 +100,9 @@ impl RidgeCastApp {
         self.flush_coverage_edit();
         let capture = self.capture_document();
         let assumptions = ProjectAssumptions {
+            manifest_extensions: self.mesh.config.manifest_extensions.clone(),
             land_cover: self.land_cover_config.clone(),
-            propagation: self.propagation_settings.clone(),
+            propagation: self.radio_settings.propagation_settings.clone(),
             site_finder: self.site_finder_settings(),
             terrain: crate::project_bundle::TerrainAssumptions::from_config(
                 &self.terrain_manager.config(),
@@ -116,11 +121,12 @@ impl RidgeCastApp {
                     .add_filter("RidgeCast Project Bundle", &["rcbundle"])
                     .save_file(),
             ) {
-                Some(file) => crate::project_bundle::export_bundle(
+                Some(file) => crate::project_bundle::export_bundle_with_inventory(
                     file.path(),
                     &state,
                     &assumptions,
                     &control,
+                    include_inventory,
                 )
                 .map(|()| Some(file.path().to_path_buf())),
                 None => Ok(None),
@@ -283,37 +289,55 @@ impl RidgeCastApp {
         if expected != path {
             return;
         }
-        self.coverage_cancel_flag
+        self.coverage_run
+            .cancel_flag
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.site_finder_cancel_flag
+        self.site_scan
+            .cancel_flag
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if let Some(cancel) = &self.calc_cancel {
+        if let Some(cancel) = &self.link_run.cancel {
             cancel.cancel();
         }
+        self.mesh.config.manifest_extensions = assumptions.manifest_extensions.clone();
         let terrain = assumptions.adopted_terrain(&self.terrain_manager.config());
+        self.mesh
+            .config
+            .coverage_workspace
+            .get_or_insert_with(Default::default)
+            .land_cover = assumptions.land_cover.clone();
         self.land_cover_config = assumptions.land_cover;
         self.amateur.land_cover_revision = self.amateur.land_cover_revision.wrapping_add(1);
-        (self.propagation_settings, self.p1812_recovery) =
-            assumptions.propagation.restored_for_desktop();
-        self.p1812_draft = self.propagation_settings.p1812_complete.clone();
-        crate::engine::propagation::configure(self.propagation_settings.clone());
+        (
+            self.radio_settings.propagation_settings,
+            self.radio_settings.p1812_recovery,
+        ) = assumptions.propagation.restored_for_desktop();
+        self.radio_settings.p1812_draft = self
+            .radio_settings
+            .propagation_settings
+            .p1812_complete
+            .clone();
+        crate::engine::propagation::configure(self.radio_settings.propagation_settings.clone());
         self.request_local_source_restore();
         self.terrain_manager.update_config(terrain);
         let site = assumptions.site_finder;
-        self.site_finder_radio = site.radio.clone();
-        self.site_finder_resolution_m = site.resolution_m;
-        self.site_finder_recursion = site.recursion;
-        self.site_finder_jealousy = site.jealousy;
-        self.site_finder_cluster_radius = site.cluster_radius;
-        self.site_finder_use_land_cover = site.use_land_cover;
-        self.site_finder_sample_mode = site.sample_mode;
-        self.site_finder_grade_by_population = site.grade_by_population;
-        self.site_finder_water_weight = site.water_weight;
-        self.site_finder_coastline_attenuation = site.coastline_attenuation;
-        self.site_finder_water_coastline_distance_km = site.water_coastline_distance_km;
-        self.site_finder_factor_in_ambient_noise = site.factor_in_ambient_noise;
-        self.site_finder_skip_existing_coverage = site.skip_existing_coverage;
-        self.site_finder_existing_coverage_threshold = site.existing_coverage_threshold;
+        self.site_settings.radio = site.radio.clone();
+        self.site_scan.resolution_m = site.resolution_m;
+        self.site_settings.recursion = site.recursion;
+        self.site_settings.jealousy = site.jealousy;
+        self.site_settings.cluster_radius = site.cluster_radius;
+        self.site_settings.use_land_cover = site.use_land_cover;
+        self.site_settings.sample_mode = site.sample_mode;
+        self.site_settings.objective = site.effective_objective();
+        self.site_settings.target_scoring_mode = site.target_scoring_mode;
+        self.site_settings.target_direction = site.target_direction;
+        self.site_settings.target_min_fade_margin_enabled = site.target_min_fade_margin_enabled;
+        self.site_settings.target_min_fade_margin_db = site.target_min_fade_margin_db;
+        self.site_settings.water_weight = site.water_weight;
+        self.site_settings.coastline_attenuation = site.coastline_attenuation;
+        self.site_settings.water_coastline_distance_km = site.water_coastline_distance_km;
+        self.site_settings.factor_in_ambient_noise = site.factor_in_ambient_noise;
+        self.site_settings.skip_existing_coverage = site.skip_existing_coverage;
+        self.site_settings.existing_coverage_threshold = site.existing_coverage_threshold;
         self.save_terrain_config();
         self.save_propagation_settings();
         self.save_site_finder_settings();

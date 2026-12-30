@@ -1,0 +1,15 @@
+Which radio sits higher on Mount Si, the one in the light or the one in shadow? Turn the hillshade around, keep roads visible, and compare the elevation colors with ground readings. Then see what land cover, LiDAR, and population add to the map.
+
+Try the same project in RidgeCast and compare the layer settings: https://ridgecast.org/videos/06-map-layers/
+
+Where Would You Put the Next Radio? · Episode 06
+
+00:00 The light on Mount Si
+00:27 Find the map controls
+01:06 Read the hillshade
+02:06 Keep the roads in view
+02:30 Fixed and local elevation colors
+03:32 Read height without shadows
+04:12 Check the two sites
+04:44 Trees, surfaces and people
+05:44 Try your own hillside

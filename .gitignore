@@ -86,3 +86,6 @@ __pycache__/
 /website/public/generated-doc-assets/
 /website/test-results/
 /website/playwright-report/
+
+# Local YouTube upload deliverables (4K MP4s exceed GitHub's 100 MB limit).
+/branding/channel/

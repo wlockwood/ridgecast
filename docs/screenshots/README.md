@@ -1,7 +1,7 @@
 # RidgeCast screenshot checklist
 
 The seven desktop captures in [the visual tour](../visual-tour.md) were
-refreshed on November 26, 2026. They show the planning workspace, pinned Layers
+refreshed on December 4, 2026. They show the planning workspace, pinned Layers
 drawer, site editor, Fade Margin Settings, Radio Systems Manager, Link View
 Settings, and the Coverage companion guide. Unchecked items below are future
 gallery suggestions.

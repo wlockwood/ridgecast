@@ -15,8 +15,8 @@
 //!
 //! A window that uses them needs two things from its builder:
 //!
-//! * [`fit_to_contents`] on its builder, retaining its ID and default width.
-//! * [`scrolling_body`] or [`scrolling_body_with_footer`] around its contents.
+//! * `fit_to_contents` on its builder, retaining its ID and default width.
+//! * `scrolling_body` or `scrolling_body_with_footer` around its contents.
 //!
 //! Width remains adjustable. Tables and charts may keep their own viewports;
 //! the outer body still handles overflow without making actions unreachable.

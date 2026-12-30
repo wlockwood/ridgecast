@@ -12,6 +12,11 @@ as they were. A successful import that changes sites or radio profiles clears
 old link calculations. Profiles with colliding names receive distinct IDs,
 including when a source name already contains a disambiguating suffix.
 
+Each CSV can contain up to 16 MiB. Keep IDs within 64 bytes and use unique
+unit and system IDs. The importer rejects duplicate unit columns, truncated
+records, nonfinite radio values, empty unit lists and more than 500,000
+network assignments. Split larger exports by network.
+
 1. Keep the matching `_Unit.csv`, `_System.csv`, and `_NetData.csv` files in the
    same directory. Their text before the suffix must match: for example,
    `seattlenet_Unit.csv`, `seattlenet_System.csv`, and `seattlenet_NetData.csv` form
@@ -35,10 +40,16 @@ and the resulting fade margin with the original design; imported data is
 planning input, so validate RF assumptions independently.
 
 If RidgeCast reports missing files, compare the complete filename prefix and
-extension of all three required files. The [first-network tutorial](../tutorials/plan-your-first-network.md)
-provides the four SeattleNet sample files and works from a packaged app or a
-source build. SeattleNet uses fictional radio sites and settings in northwest
-Seattle.
+extension of all three required files. To try an import first, use the
+SeattleNet sample:
+[Units](../../example-rm-imports/seattlenet_Unit.csv),
+[Systems](../../example-rm-imports/seattlenet_System.csv),
+[NetData](../../example-rm-imports/seattlenet_NetData.csv), and
+[Network](../../example-rm-imports/seattlenet_Network.csv). Packaged builds
+include them in `docs/example-rm-imports/`. Keep the four files together with
+their original names. SeattleNet uses fictional radio sites and settings in
+northwest Seattle; the same network is in `example-seattlenet.yaml`, used by
+[Plan your first network](../tutorials/plan-your-first-network.md).
 
 For the exact columns read, how a unit's system and nets are chosen, and what
 happens when a node already exists, see

@@ -64,10 +64,11 @@ impl super::RidgeCastApp {
     /// Grid cell size, in meters, that decides when a dragged node has left its coverage: the
     /// resolution of the coverage on screen, which can be coarser than the requested one.
     pub(crate) fn drag_preview_cell_m(&self) -> f64 {
-        self.coverage_visual_style
+        self.coverage_display
+            .visual_style
             .map(|style| style.resolution_m)
             .filter(|resolution| resolution.is_finite() && *resolution > 0.0)
-            .unwrap_or(self.coverage_hex_resolution_m)
+            .unwrap_or(self.coverage_settings.hex_resolution_m)
             .max(MIN_CELL_M)
     }
 

@@ -1,9 +1,14 @@
 [workspace]
-members = ["crates/ridgecast-mcp"]
+members = [
+    "crates/ridgecast-cli",
+    "crates/ridgecast-engine",
+    "crates/ridgecast-mcp",
+    "crates/ridgecast-mcp-launcher",
+]
 
 [package]
 name = "ridgecast"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 # Floor is set by our dependencies, not by the language features we use:
 # `eframe`/`egui` 0.36, `egui_plot` 0.37 and `walkers` 0.58+ all need 1.95.
@@ -15,8 +20,7 @@ publish = false
 autobins = false
 default-run = "ridgecast"
 
-# Shared by the desktop application and by the `ridgecast-mcp` automation
-# server, which links the engine without the event loop.
+# Desktop library and compatibility re-exports of the planning engine.
 [lib]
 name = "ridgecast"
 path = "src/lib.rs"
@@ -30,19 +34,20 @@ path = "src/main.rs"
 name = "ridgecast-release-manifest"
 path = "src/bin/release_manifest.rs"
 
-# Offline shortname evaluation and benchmarking; see src/shortname/evaluate.rs.
+# Offline shortname evaluation and benchmarking; see crates/ridgecast-engine/src/shortname/evaluate.rs.
 [[bin]]
 name = "ridgecast-shortname-eval"
 path = "src/bin/shortname_eval.rs"
 
 [dependencies]
+ridgecast-engine = { path = "crates/ridgecast-engine" }
 anyhow = "1.0"
 arboard = "3.4.1"
 base64 = "0.22.1"
 bytemuck = { version = "1.25.0", features = ["derive"] }
 csv = "1.4.0"
-cxx = "1.0.194"
 directories = "6.0.0"
+dunce = "1.0.5"
 eframe = { version = "0.36.2", default-features = false, features = [
     "accesskit",
     "default_fonts",
@@ -58,9 +63,13 @@ image = { version = "0.25", default-features = false, features = [
     "gif",
 ] }
 lru = "0.18.2"
-httpdate = "1.0"
-petgraph = "0.8.3"
+# Read and populate the same HTTP cache as the Walkers raster tile sources.
+cacache = { version = "13.1.0", default-features = false, features = ["tokio-runtime"] }
+http = "1"
+http-cache = { version = "=1.0.0-alpha.8", default-features = false, features = ["manager-cacache", "url-standard"] }
+http-cache-semantics = "3"
 pollster = "1.0.1"
+prost = "0.14.4"
 rayon = "1.12.0"
 regex = "1.11"
 # `rustls` uses the aws-lc-rs provider and the platform certificate verifier;
@@ -74,37 +83,22 @@ reqwest = { version = "0.13.5", default-features = false, features = [
     "stream",
 ] }
 rfd = "0.17.2"
-rusqlite = { version = "0.32.1", features = ["bundled", "functions", "hooks"] }
 ring = "0.17.14"
+routx = "=1.1.0"
 semver = "1.0.28"
-# Decode-only in the shipped binary: we never write archives (no `compress`
-# encoder) and the mirror archives are unencrypted (no `aes256`). The decoders
-# are kept so a repack of the mirror in another codec still extracts. Tests
-# pull the encoder back in through dev-dependencies to build fixture archives.
-sevenz-rust2 = { version = "0.23.0", default-features = false, features = [
-    "bzip2",
-    "ppmd",
-    "util",
-] }
 serde = { version = "1.0.228", features = ["derive", "rc"] }
 serde_json = { version = "1.0.150", features = ["float_roundtrip"] }
 serde_yaml = "0.9.34"
 sha2 = "0.10.9"
 tempfile = "3.23.0"
 tiff = "0.11.3"
-weezl = "0.1"
-# Grapheme segmentation for node shortnames. Pinned exactly: a new release can
-# move cluster boundaries (it tracks the Unicode version), which changes how
-# long a shortname is. Upgrade deliberately; see src/shortname/unicode.rs.
-unicode-segmentation = "=1.13.3"
-unicode-normalization = "0.1"
+tiny-skia = "0.11.4"
 tokio = { version = "1.53.1", default-features = false, features = [
+    "macros",
     "rt-multi-thread",
     "sync",
     "time",
 ] }
-# Compression at rest for cached rasters; see engine::terrain::blob.
-zstd = "0.14"
 zeroize = "1.9"
 wgpu = "30.0.1"
 walkers = "0.60.0"
@@ -112,24 +106,10 @@ walkers = "0.60.0"
 zip = { version = "8.6.0", default-features = false, features = [
     "deflate-flate2-zlib-rs",
 ] }
-las = { version = "0.9.0", features = ["laz", "laz-parallel"] }
-laz = "0.9.1"
-proj4rs = { version = "0.2.1", features = ["crs-definitions"] }
-crs-definitions = { version = "0.6.0", features = ["wkt"] }
-lerc = "0.2.1"
 
 
 [dev-dependencies]
-# `ArchiveWriter` lives behind `compress`, which the shipped binary does not
-# enable. Tests need it to build the 7z fixtures they then extract, and a
-# dev-dependency keeps the encoder out of the binary.
-sevenz-rust2 = { version = "0.23.0", default-features = false, features = [
-    "compress",
-    "util",
-] }
-
-[build-dependencies]
-cxx-build = "1.0.194"
+ridgecast-engine = { path = "crates/ridgecast-engine", features = ["test-support"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Threading"] }

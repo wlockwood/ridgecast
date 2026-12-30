@@ -23,7 +23,7 @@ pub struct BoundsParam {
     pub max_lon: f64,
 }
 
-impl From<BoundsParam> for ridgecast::headless::Bounds {
+impl From<BoundsParam> for ridgecast_engine::headless::Bounds {
     fn from(value: BoundsParam) -> Self {
         Self {
             min_lat: value.min_lat,
@@ -56,9 +56,9 @@ impl AreaParam {
     /// Resolves to an extent, refusing an under-specified area rather than
     /// inventing a default one: scanning the wrong place wastes minutes and a
     /// large download.
-    pub fn resolve(&self) -> Result<ridgecast::headless::Bounds, String> {
+    pub fn resolve(&self) -> Result<ridgecast_engine::headless::Bounds, String> {
         if let Some(bounds) = &self.bounds {
-            let bounds: ridgecast::headless::Bounds = bounds.clone().into();
+            let bounds: ridgecast_engine::headless::Bounds = bounds.clone().into();
             bounds.validate()?;
             return Ok(bounds);
         }
@@ -73,7 +73,7 @@ impl AreaParam {
                          download an impractical amount of terrain. Narrow the area."
                     ));
                 }
-                let bounds = ridgecast::headless::Bounds::around(lat, lon, radius_m);
+                let bounds = ridgecast_engine::headless::Bounds::around(lat, lon, radius_m);
                 bounds.validate()?;
                 Ok(bounds)
             }
@@ -87,7 +87,7 @@ impl AreaParam {
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct OpenNetworkParams {
     #[schemars(
-        description = "Path to a RidgeCast network file (.json, .yaml or .yml). Must sit inside an \
+        description = "Path to a RidgeCast network file (.ridgecast, .json, .yaml or .yml). Must sit inside an \
                        allowed directory. Nothing is ever opened unless you name it here."
     )]
     pub path: String,
@@ -113,7 +113,7 @@ pub struct SaveNetworkParams {
     #[schemars(description = "Session handle to save.")]
     pub session_id: String,
     #[schemars(
-        description = "Destination path (.json, .yaml or .yml). Must sit inside an allowed \
+        description = "Destination path (.ridgecast, .json, .yaml or .yml). Must sit inside an allowed \
                        directory. The extension picks the format: .json writes JSON, anything \
                        else writes YAML."
     )]
@@ -146,10 +146,15 @@ pub struct MergeNetworkParams {
     #[schemars(description = "Session handle to merge into. It is changed in memory only.")]
     pub session_id: String,
     #[schemars(
-        description = "Path of the RidgeCast network file (.json, .yaml or .yml) to merge in. Must \
+        description = "Path of the RidgeCast network file (.ridgecast, .json, .yaml or .yml) to merge in. Must \
                        sit inside an allowed directory."
     )]
     pub path: String,
+    #[schemars(
+        description = "Groups to add the imported nodes to, by name. A name matching an existing \
+                       group reuses it; any other creates a group."
+    )]
+    pub groups: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -397,7 +402,7 @@ pub struct NewNodeParam {
     pub coverage_range_m: Option<f64>,
 }
 
-impl From<NewNodeParam> for ridgecast::headless::NewNode {
+impl From<NewNodeParam> for ridgecast_engine::headless::NewNode {
     fn from(value: NewNodeParam) -> Self {
         Self {
             name: value.name,
@@ -474,8 +479,8 @@ pub struct UpdateNodeParams {
 impl UpdateNodeParams {
     /// Builds the patch for the headless layer. `None` fields leave the node untouched;
     /// `shortname` and `hidden` are not exposed through this tool and are never changed.
-    pub fn to_patch(&self) -> ridgecast::headless::NodePatch {
-        ridgecast::headless::NodePatch {
+    pub fn to_patch(&self) -> ridgecast_engine::headless::NodePatch {
+        ridgecast_engine::headless::NodePatch {
             name: self.name.clone(),
             shortname: None,
             lat: self.lat,
@@ -498,7 +503,58 @@ impl UpdateNodeParams {
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum SiteFinderTargetParam {
+    Node(String),
+    Point {
+        lat: f64,
+        lon: f64,
+        label: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct SiteFinderTargetsParam {
+    #[schemars(
+        description = "1 to 64 targets. Use a node reference string with session_id, or latitude and longitude with an optional label."
+    )]
+    pub targets: Vec<SiteFinderTargetParam>,
+    #[schemars(
+        description = "downlink (default), uplink or two_way, relative to the candidate site."
+    )]
+    pub direction: Option<String>,
+    #[schemars(description = "balanced (default), minimum, mean or usable_sum.")]
+    pub scoring: Option<String>,
+    #[schemars(
+        description = "Optional minimum fade margin in dB for every target in the required direction(s)."
+    )]
+    pub min_fade_margin_db: Option<f64>,
+}
+
+/// Optional hard placement limits. Layer fields are project vector IDs.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct PlacementParams {
+    pub include: Option<String>,
+    pub exclude: Option<String>,
+    pub hosts: Option<String>,
+    pub require_permission: bool,
+    pub roads: Option<String>,
+    pub max_access_m: Option<f64>,
+    pub max_slope_deg: Option<f64>,
+    pub max_height_m: Option<f64>,
+    pub cost_per_site: Option<f64>,
+    pub budget: Option<f64>,
+    pub kits: Option<u32>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct StartSiteFinderParams {
+    pub placement: Option<PlacementParams>,
+    #[schemars(
+        description = "Score direct paths to specific targets using Full quality CPU evaluation. Incompatible with population scoring or excluding prior coverage."
+    )]
+    pub target_points: Option<SiteFinderTargetsParam>,
     #[schemars(
         description = "Optional saved transmitter system ID/name. Requires session_id. Omit for the exact legacy Site Finder transmitter."
     )]
@@ -577,6 +633,13 @@ pub struct StartSiteFinderParams {
                        thresholds of the run that produced the coverage."
     )]
     pub already_served_at: Option<String>,
+    #[schemars(
+        description = "Also save every scored cell to this .json file, in the desktop app's Site \
+                       Finder results format. export_site_candidates and the app can open it."
+    )]
+    pub results_path: Option<String>,
+    #[schemars(description = "Replace an existing file at results_path. Off by default.")]
+    pub overwrite_results: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -620,6 +683,7 @@ pub struct RepeaterExclusionParam {
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct StartRepeaterChainParams {
+    pub placement: Option<PlacementParams>,
     #[schemars(
         description = "corridor (default) or supplied. Supplying candidate_sites/candidate_nodes also explicitly selects supplied mode."
     )]
@@ -668,8 +732,11 @@ pub struct StartRepeaterChainParams {
     )]
     pub allow_land_cover: Option<Vec<String>>,
     #[schemars(
-        description = "Antenna height in metres assumed at each proposed relay. Defaults to the \
-                       source endpoint's height. This strongly affects whether a route is found."
+        description = "Optional network or built-in system profile ID for the proposed repeaters. Defaults to the standard omnidirectional installation."
+    )]
+    pub relay_system_id: Option<String>,
+    #[schemars(
+        description = "Antenna height in metres at each proposed relay. Defaults to the selected installation height (6 m with the standard installation)."
     )]
     pub relay_antenna_height_m: Option<f64>,
     #[schemars(description = "Frequency in MHz. Defaults to the session's frequency.")]
@@ -688,7 +755,21 @@ pub struct SolveLinksParams {
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct AnalyzeNetworkParams {
     #[schemars(
-        description = "Candidates to add independently for rank_candidates, by ID/name/shortname."
+        description = "Optional Site Finder placement limits for compare_builds only. Layer IDs must be in this session. Selection alone never verifies permission."
+    )]
+    pub placement: Option<PlacementParams>,
+    #[schemars(description = "For compare_builds, maximum kits from 0 through 2 (default 2).")]
+    pub kit_budget: Option<u8>,
+    #[schemars(
+        description = "For compare_builds, rank exact gains in cells (default), population or facilities."
+    )]
+    pub build_objective: Option<String>,
+    #[schemars(
+        description = "For compare_builds, count local repeater service without hub reachability. Default false."
+    )]
+    pub local_service: Option<bool>,
+    #[schemars(
+        description = "Candidates by ID/name/shortname. For compare_builds choose 1–10 willing nonhub repeaters, all excluded from the baseline. For rank_candidates each is added independently."
     )]
     pub candidates: Option<Vec<String>>,
     #[schemars(
@@ -724,16 +805,24 @@ pub struct AnalyzeNetworkParams {
     )]
     pub exact_contention: Option<bool>,
     #[schemars(
-        description = "Limit N-1 scope to articulation points and backbone hubs; omit for saved profile/default."
+        description = "Use Fast N-1: test articulation points and backbone hubs when accepted links between enabled sites work both ways. With one-way links, test every enabled site. Omit for saved profile/default."
     )]
     pub sweep_articulation_only: Option<bool>,
+    #[schemars(
+        description = "For group_outage, select 1 to 64 distinct case-sensitive shared risk labels. Requires current all-radio two-way coverage_id."
+    )]
+    pub risk_groups: Option<Vec<String>>,
+    #[schemars(
+        description = "For group_outage, remove selected groups together. Default is a separate incident per group."
+    )]
+    pub joint_outage: Option<bool>,
     #[schemars(description = "Session to analyse. Its links must already be solved.")]
     pub session_id: String,
     #[schemars(
         description = "Which analysis: backbone_connectivity (who can reach a hub), \
                        critical_nodes (whose loss would split the network), best_route, \
                        independent_routes (node/edge/risk independence), node_failure, \
-                       full_n_minus_one, throughput, facility_service, or rank_candidates."
+                       full_n_minus_one, group_outage, compare_builds, throughput, facility_service, or rank_candidates."
     )]
     pub analysis: String,
     #[schemars(
@@ -766,8 +855,8 @@ pub struct AnalyzeNetworkParams {
         description = "A coverage_id from start_coverage. For full_n_minus_one it adds, to \
                        every row, how many people and coverage cells that failure costs. It \
                        annotates only: the ranking stays topological, so sort on \
-                       population_lost yourself if that is the question. Needs a best_unit \
-                       coverage run."
+                       population_lost yourself if that is the question. Use two_way coverage for \
+                       all enabled radios, including candidates and hidden radios."
     )]
     pub coverage_id: Option<String>,
 }
@@ -836,6 +925,10 @@ pub struct LinkAssumptionParam {
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct StartCoverageParams {
+    #[schemars(
+        description = "Replay the saved desktop coverage workspace: selected radios, test radio, direction, solver, coverage settings and land cover. Cannot be combined with explicit node, point, radio or solver inputs."
+    )]
+    pub use_saved_workspace: Option<bool>,
     #[schemars(description = "Session holding the transmitters.")]
     pub session_id: String,
     #[schemars(
@@ -853,7 +946,7 @@ pub struct StartCoverageParams {
     )]
     pub points: Option<Vec<CoveragePointParam>>,
     #[schemars(
-        description = "Cell size in metres (10 to 5000). Defaults to 100. Halving it roughly \
+        description = "Hex radius in metres (1 to 5000). Defaults to 100. Halving it roughly \
                        quadruples the work; start at 100 or coarser."
     )]
     pub resolution_m: Option<f64>,
@@ -886,6 +979,22 @@ pub struct StartCoverageParams {
     )]
     pub merge_mode: Option<String>,
     #[schemars(
+        description = "Run several merge modes in one job. Accepts max_margin, best_unit, redundancy, unique, or ['all']. Mutually exclusive with merge_mode. Returns one coverage_id per mode."
+    )]
+    pub merge_modes: Option<Vec<String>>,
+    #[schemars(
+        description = "For unique coverage, highlight only this selected node's exclusive cells, by ID, name or shortname. The other selected nodes are still compared."
+    )]
+    pub unique_target: Option<String>,
+    #[schemars(
+        description = "Coverage solver: radial_sweep (default) or vertex_grid (evaluate hex vertices directly for continuous fine-detail maps)."
+    )]
+    pub algorithm: Option<String>,
+    #[schemars(
+        description = "Opt into exact requested hex resolution for headless jobs. Maximum estimated node-cells across the job, up to 2000000, including overlap and multiple modes. Incompatible with include_cells. Without this, desktop-sized defaults apply."
+    )]
+    pub cell_budget: Option<usize>,
+    #[schemars(
         description = "Receiver antenna height in metres above ground. Defaults to 1.5 m, a \
                        handheld. This strongly changes the predicted area, so set it to what the \
                        person actually has."
@@ -906,7 +1015,7 @@ pub struct StartCoverageParams {
     pub accept_terrain_budget: Option<bool>,
     #[schemars(
         description = "Return every cell as well as the summary. Off by default, because a run \
-                       can produce 150000 cells. Use only when you need the raw map."
+                       can produce 250000 cells. Use only when you need the raw map."
     )]
     pub include_cells: Option<bool>,
 }
@@ -995,7 +1104,7 @@ pub struct ExportGisParams {
     pub geotiff: Option<bool>,
     #[schemars(
         description = "What a GeoTIFF stores per pixel: 'colors' (default, the map's own colour \
-                       categories), 'snr_db' (raw fade margin as 32-bit float), or 'rx_power_dbm'."
+                       categories) or 'snr_db' (raw fade margin as 32-bit float)."
     )]
     pub geotiff_mode: Option<String>,
     #[schemars(
@@ -1005,6 +1114,11 @@ pub struct ExportGisParams {
     pub only_nodes: Option<Vec<String>>,
     #[schemars(description = "Replace files already at these paths. Off by default.")]
     pub overwrite: Option<bool>,
+    #[schemars(
+        description = "Also write the network's enabled vector layers: into the KML/KMZ, and as a \
+                       _layers.geojson file beside the GeoJSON. Off by default."
+    )]
+    pub include_vector_layers: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -1045,7 +1159,7 @@ pub struct ChangeSettingsParams {
         with = "Option<serde_json::Value>",
         description = "Complete outdoor P.1812 settings: revision, delta_n_n_per_km, sea_level_refractivity_n, radio_climatic_zone (sea/coastal_land/inland), time_percent 1..50, location_percent 1..99, polarization, prediction_resolution_m; optional coast_distance_tx_km/coast_distance_rx_km. See describe_settings and scientific-models user reference."
     )]
-    pub p1812_complete: Option<ridgecast::engine::p1812_complete::P1812Settings>,
+    pub p1812_complete: Option<ridgecast_engine::engine::p1812_complete::P1812Settings>,
     #[schemars(
         description = "ITM point_to_point environment and loss non-exceedance percentiles (mdvar=12). Omit to retain current settings. Unspecified fields in this object use the legacy preset; not a field-reliability guarantee."
     )]
@@ -1097,9 +1211,9 @@ pub struct ItmSettingsParam {
         with = "String",
         description = "equatorial, continental_subtropical, maritime_subtropical, desert, continental_temperate (default), maritime_temperate_land, or maritime_temperate_sea."
     )]
-    pub climate: ridgecast::engine::propagation::ItmClimate,
+    pub climate: ridgecast_engine::engine::propagation::ItmClimate,
     #[schemars(with = "String", description = "horizontal or vertical (default).")]
-    pub polarization: ridgecast::engine::propagation::ItmPolarization,
+    pub polarization: ridgecast_engine::engine::propagation::ItmPolarization,
     #[schemars(description = "Confidence percentile 1..99 percent, default 50.")]
     pub confidence_percent: f64,
     #[schemars(
@@ -1110,7 +1224,7 @@ pub struct ItmSettingsParam {
 
 impl Default for ItmSettingsParam {
     fn default() -> Self {
-        let legacy = ridgecast::engine::propagation::ItmSettings::default();
+        let legacy = ridgecast_engine::engine::propagation::ItmSettings::default();
         Self {
             dielectric_constant: legacy.dielectric_constant,
             conductivity_s_per_m: legacy.conductivity_s_per_m,
@@ -1123,7 +1237,7 @@ impl Default for ItmSettingsParam {
     }
 }
 
-impl From<ItmSettingsParam> for ridgecast::engine::propagation::ItmSettings {
+impl From<ItmSettingsParam> for ridgecast_engine::engine::propagation::ItmSettings {
     fn from(value: ItmSettingsParam) -> Self {
         Self {
             dielectric_constant: value.dielectric_constant,
@@ -1184,6 +1298,11 @@ pub struct ImportRadioMobileParams {
                        matching .net and unit files beside it."
     )]
     pub path: String,
+    #[schemars(
+        description = "Groups to add the imported nodes to, by name. A name matching an existing \
+                       group reuses it; any other creates a group."
+    )]
+    pub groups: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -1196,15 +1315,44 @@ pub struct ExportCoverageParams {
     pub output_dir: String,
     #[schemars(description = "Stem for the written files. A filename, not a path.")]
     pub base_filename: String,
-    #[schemars(description = "Write GeoJSON polygons. On by default.")]
+    #[schemars(description = "Write GeoJSON polygons. On only when no format is named.")]
     pub geojson: Option<bool>,
     #[schemars(description = "Write a GeoTIFF raster with a world file beside it.")]
     pub geotiff: Option<bool>,
     #[schemars(
-        description = "What a GeoTIFF stores per pixel: 'colors' (default), 'snr_db' or \
-                       'rx_power_dbm' as 32-bit floats."
+        description = "What a GeoTIFF stores per pixel: 'colors' (default) or 'snr_db' (retained fade margin as 32-bit floats)."
     )]
     pub geotiff_mode: Option<String>,
+    #[schemars(
+        description = "Write a finished map picture as PNG: title, basemap, coverage, site names, legend and scale bar. The best choice for sharing or for looking at the result."
+    )]
+    pub png: Option<bool>,
+    #[schemars(description = "The same map picture as a smaller JPEG.")]
+    pub jpeg: Option<bool>,
+    #[schemars(description = "Write a KMZ for Google Earth.")]
+    pub kmz: Option<bool>,
+    #[schemars(
+        description = "Write an interactive web page: pan and zoom, opacity, and a layer per site when the run used merge_mode best_unit or redundancy."
+    )]
+    pub html: Option<bool>,
+    #[schemars(
+        description = "Picture background: road (default), topographic, satellite or none. HTML uses OpenFreeMap streets. Offline mode and none disable basemaps in both. Tile providers learn the area shown."
+    )]
+    pub basemap: Option<String>,
+    #[schemars(description = "Coverage opacity on the map formats, 0.1..1. Default 0.6.")]
+    pub opacity: Option<f64>,
+    #[schemars(description = "Longest image side in pixels, 512..8192. Default 2400.")]
+    pub image_size: Option<u32>,
+    #[schemars(description = "Heading for the map formats.")]
+    pub title: Option<String>,
+    #[schemars(
+        description = "Draw solved links between the coverage sites. Run solve_links first."
+    )]
+    pub include_links: Option<bool>,
+    #[schemars(
+        description = "Site layers in HTML/KMZ: list names or IDs, use [] for combined coverage only, or ['*'] for all qualifying sites. Omit for the default layers in best_unit and redundancy."
+    )]
+    pub site_layers: Option<Vec<String>>,
     #[schemars(description = "Replace existing files. Off by default.")]
     pub overwrite: Option<bool>,
 }
@@ -1217,6 +1365,10 @@ pub struct DescribeLinksParams {
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct FindCoverageGapsParams {
+    #[schemars(
+        description = "Optional imported polygon layer ID from the session. Starts a cancellable clipped area summary for two-way coverage. Omit bounds, centre and radius."
+    )]
+    pub area_layer_id: Option<String>,
     #[schemars(description = "Session holding the network.")]
     pub session_id: String,
     #[schemars(
@@ -1227,7 +1379,7 @@ pub struct FindCoverageGapsParams {
     pub coverage_id: String,
     #[serde(flatten)]
     #[schemars(
-        description = "The service area to assess. For a ZIP code, town or district, work out \
+        description = "Rectangle alternative to area_layer_id. For a ZIP code, town or district, work out \
                        its extent yourself and pass it here: a bounding box over a non-rectangular \
                        boundary includes ground outside it, so say so when you report the result."
     )]
@@ -1326,6 +1478,9 @@ pub struct LoadCoverageArtifactParams {
     pub path: String,
     /// Optional current session to bind; absent loads a historical standalone artifact.
     pub session_id: Option<String>,
+    /// Optional retained start_coverage result from this same session. Supplies
+    /// the independent policy for an ad hoc run instead of a saved workspace.
+    pub expected_coverage_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -1478,7 +1633,7 @@ mod tests {
             antenna_azimuth_deg: None,
             coverage_range_m: Some(20_000.0),
         };
-        let converted: ridgecast::headless::NewNode = param.into();
+        let converted: ridgecast_engine::headless::NewNode = param.into();
         assert_eq!(converted.name, "Phinney");
         assert_eq!(converted.tx_power_dbm, Some(30.0));
         assert_eq!(converted.antenna_height_m, Some(15.0));
@@ -1513,4 +1668,201 @@ mod tests {
         assert!(patch.lat.is_none());
         assert!(patch.antenna_height_m.is_none());
     }
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChannelPlanParams {
+    /// Open session handle.
+    pub session_id: String,
+    /// Integer channels_hz and/or sub_bands [{start_hz,end_hz,step_hz}].
+    /// Optional radius_km, adjacent_hz, lock (radio IDs), tones
+    /// (e.g. [{"Ctcss":1000},{"Dcs":23}]). No tones preserves existing access.
+    pub pool: serde_json::Value,
+    /// Apply to the in-memory network. Default false previews only.
+    #[serde(default)]
+    pub apply: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OptimizeParams {
+    /// Open project session.
+    pub session_id: String,
+    /// Optimization options. Use {} for the project extent. Optional polygon `[[lat,lon],...]`, inventory [{id,lat,lon}], configurations [{height_m,cost,azimuth_deg}], population, facilities [{lat,lon,weight}], exclusions [{id,vertices}], range_m, minimum_margin_db and constraints {max_sites,budget,spacing_m,max_hops,pin,ban}.
+    pub request: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ImportSiteListParams {
+    #[schemars(description = "Session to import into. Changed in memory only.")]
+    pub session_id: String,
+    #[schemars(
+        description = "Path of the site list (.txt or .csv), one name,latitude,longitude row per \
+                       line. Must sit inside an allowed directory."
+    )]
+    pub path: String,
+    #[schemars(
+        description = "Groups to add the imported nodes to, by name. A name matching an existing \
+                       group reuses it; any other creates a group."
+    )]
+    pub groups: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ImportNodeSourcesParams {
+    #[schemars(
+        description = "A session whose system profiles, groups and frequency the new network \
+                       starts with. Its nodes are not copied, and it is not changed."
+    )]
+    pub template_session_id: Option<String>,
+    #[schemars(
+        description = "Names of the configured sources to fetch. Omit for every enabled source."
+    )]
+    pub sources: Option<Vec<String>>,
+    #[schemars(
+        description = "Keep nodes in these region codes, comma separated, e.g. 'PNW'. Filters are \
+                       combined with OR; with none, every node is kept."
+    )]
+    pub regions: Option<String>,
+    #[schemars(description = "Keep nodes that name no region when regions is given.")]
+    pub keep_regionless: Option<bool>,
+    #[schemars(description = "Keep nodes inside this area.")]
+    pub area: Option<AreaParam>,
+    #[schemars(description = "With near_lon and radius_km, keep nodes near this point.")]
+    pub near_lat: Option<f64>,
+    #[schemars(description = "Longitude of the point for radius_km.")]
+    pub near_lon: Option<f64>,
+    #[schemars(description = "Distance from near_lat/near_lon to keep, in kilometres.")]
+    pub radius_km: Option<f64>,
+    #[schemars(
+        description = "System ID or name for repeaters. Omit for the default radio; 'ignore' \
+                       skips the role."
+    )]
+    pub repeater_system: Option<String>,
+    #[schemars(description = "System for room servers. Omitted means skipped.")]
+    pub room_system: Option<String>,
+    #[schemars(description = "System for companion radios. Omitted means skipped.")]
+    pub companion_system: Option<String>,
+    #[schemars(description = "System for sensors. Omitted means skipped.")]
+    pub sensor_system: Option<String>,
+    #[schemars(
+        description = "Download again even when a cached reply exists. Cached replies are \
+                       otherwise used whatever their age."
+    )]
+    pub force_fetch: Option<bool>,
+    #[schemars(description = "Frequency of the new network in MHz (1 to 6000).")]
+    pub frequency_mhz: Option<f64>,
+    #[schemars(
+        description = "Groups to add the imported nodes to, by name. A name matching an existing \
+                       group reuses it; any other creates a group."
+    )]
+    pub groups: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ImportVectorLayerParams {
+    #[schemars(description = "Session to add the layer to. Changed in memory only.")]
+    pub session_id: String,
+    #[schemars(
+        description = "Path of a .kml, .kmz, .geojson, .json or .gpx file inside an allowed \
+                       directory."
+    )]
+    pub path: String,
+    #[schemars(
+        description = "Store the geometry inside the network file. Off by default: the network \
+                       references the source file."
+    )]
+    pub embed: Option<bool>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ImportTerrainParams {
+    #[schemars(
+        description = "Path of a legacy SRTM .BIL tile named for its south-west corner, such as \
+                       N47W123.BIL, inside an allowed directory."
+    )]
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ImportAntennaPatternParams {
+    #[schemars(description = "Session to change, in memory only.")]
+    pub session_id: String,
+    #[schemars(
+        description = "Path of an antenna cut (.csv, .msi, .pln, .ant or .adf) inside an allowed \
+                       directory."
+    )]
+    pub path: String,
+    #[schemars(description = "Node to give the pattern to, by ID, name or shortname.")]
+    pub node: Option<String>,
+    #[schemars(
+        description = "System profile to give the pattern to, by ID or name. Give this or node."
+    )]
+    pub system: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ExportChirpParams {
+    #[schemars(description = "Session whose enabled repeaters to write.")]
+    pub session_id: String,
+    #[schemars(
+        description = "Path of the CSV to write (.csv). Must sit inside an allowed directory."
+    )]
+    pub path: String,
+    #[schemars(description = "Replace an existing file. Off by default.")]
+    pub overwrite: Option<bool>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ExportGeoJsonLinkParams {
+    #[schemars(description = "Session holding the network.")]
+    pub session_id: String,
+    #[schemars(description = "Draw calculated links. On by default.")]
+    pub include_links: Option<bool>,
+    #[schemars(description = "A coverage_id from start_coverage, to draw its coverage.")]
+    pub coverage_id: Option<String>,
+    #[schemars(
+        description = "Include only these nodes, by ID, name or shortname. Omit for every \
+                       visible node."
+    )]
+    pub only_nodes: Option<Vec<String>>,
+    #[schemars(
+        description = "Write the link to this .txt file instead of returning it. The URL can be \
+                       64 KiB long."
+    )]
+    pub path: Option<String>,
+    #[schemars(description = "Replace an existing file at path. Off by default.")]
+    pub overwrite: Option<bool>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct ExportProjectBundleParams {
+    #[schemars(description = "Session holding the network to bundle.")]
+    pub session_id: String,
+    #[schemars(
+        description = "Path of the bundle to write (.rcbundle), inside an allowed directory."
+    )]
+    pub path: String,
+    #[schemars(description = "Keep nodes' inventory IDs. Off by default.")]
+    pub include_inventory_ids: Option<bool>,
+    #[schemars(description = "Replace an existing file. Off by default.")]
+    pub overwrite: Option<bool>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+pub struct OpenProjectBundleParams {
+    #[schemars(description = "Path of a .rcbundle file inside an allowed directory.")]
+    pub path: String,
+    #[schemars(
+        description = "Directory to extract into. It must not exist yet and must sit inside an \
+                       allowed directory."
+    )]
+    pub destination_dir: String,
+    #[schemars(
+        description = "Also put the bundle's propagation, clutter and terrain model assumptions \
+                       into force for this server process. Off by default, and they affect every \
+                       open session."
+    )]
+    pub adopt_assumptions: Option<bool>,
 }

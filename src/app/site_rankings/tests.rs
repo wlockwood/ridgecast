@@ -8,6 +8,7 @@ fn result(id: usize, score: f32) -> SiteFinderResult {
     SiteFinderResult {
         explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
             calculation: None,
+            target_points: None,
             diversity: None,
             evaluated_origin: (!id.is_multiple_of(2)).then_some(EvaluatedSiteOrigin {
                 lat: 47.25 + id as f64 * 0.001,

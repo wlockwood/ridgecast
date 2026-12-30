@@ -5,6 +5,21 @@ use eframe::egui;
 
 mod source_catalog;
 
+fn modeled_clutter_checkbox(
+    ui: &mut egui::Ui,
+    enabled: &mut bool,
+    terrain: &crate::engine::terrain::TerrainManagerConfig,
+) -> egui::Response {
+    // A saved option stays visible and can be turned off if a source is disabled.
+    let can_change = *enabled || (terrain.enable_gedtm30 && terrain.enable_glo30);
+    ui.add_enabled(
+        can_change,
+        egui::Checkbox::new(enabled, "Estimate missing clutter from global terrain models"),
+    )
+    .on_hover_text("Estimate coarse obstruction heights from GLO-30 and GEDTM30 where GEDTM30 supplies ground and measured heights are unavailable. Different survey dates and height errors can produce false or missing obstructions. Where GLO-30 supplies the elevation profile, RidgeCast avoids adding separate clutter heights because the profile already includes the surface. This option bypasses saved link and coverage results.")
+    .on_disabled_hover_text("Enable the two terrain data sources listed below to use this estimate.")
+}
+
 impl RidgeCastApp {
     /// Source browsing uses an immutable snapshot; initialization/reload stays on workers.
     fn lidar_sources_ui(&mut self, ui: &mut egui::Ui) -> bool {
@@ -22,7 +37,11 @@ impl RidgeCastApp {
             }
             return false;
         }
-        let actions = source_catalog::show(ui, &mut self.propagation_settings.itm_dsm, &snapshot);
+        let actions = source_catalog::show(
+            ui,
+            &mut self.radio_settings.propagation_settings.itm_dsm,
+            &snapshot,
+        );
         if actions.reload {
             let repaint = ui.ctx().clone();
             sources::reload_async(move || repaint.request_repaint());
@@ -34,21 +53,30 @@ impl RidgeCastApp {
     }
 
     /// Draw source and extraction controls without performing acquisition on the UI thread.
-    pub(super) fn lidar_settings_ui(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.heading("LiDAR surface clutter");
+    pub(super) fn lidar_settings_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        terrain: &crate::engine::terrain::TerrainManagerConfig,
+    ) -> bool {
         let mut propagation_changed = false;
-        let applicable = self.propagation_settings.model == PropagationModel::ItmLongleyRice;
+        let applicable =
+            self.radio_settings.propagation_settings.model == PropagationModel::ItmLongleyRice;
         if !applicable {
-            ui.small("LiDAR obstruction surfaces apply to the ITM / Longley-Rice model selected in Application Preferences.");
+            ui.small("These controls apply to ITM / Longley-Rice. Choose that model in Application Preferences.");
         }
-        ui.add_enabled_ui(applicable, |ui| {
-            ui.group(|ui| {
+        crate::app::ui::enabled_group(
+            ui,
+            applicable,
+            "Choose ITM / Longley-Rice in Application Preferences to configure measured surfaces.",
+            |ui| {
+                ui.heading("LiDAR surface clutter");
+                ui.group(|ui| {
                 ui.label("Measured clutter above the configured terrain").on_hover_text(
-                    "Use LiDAR to estimate heights of trees and buildings above the selected terrain. Where LiDAR is missing, use the configured land-cover heights.",
+                    "Use LiDAR to estimate heights of trees and buildings above the selected terrain. Where measured heights are missing, RidgeCast can use the enabled modeled fallback or its land-cover height assumptions.",
                 );
                 propagation_changed |= ui
                     .checkbox(
-                        &mut self.propagation_settings.itm_dsm.land_cover_blobs,
+                        &mut self.radio_settings.propagation_settings.itm_dsm.land_cover_blobs,
                         "LiDAR inside each node's land-cover blob",
                     )
                     .on_hover_text(
@@ -57,7 +85,7 @@ impl RidgeCastApp {
                     .changed();
                 propagation_changed |= ui
                     .checkbox(
-                        &mut self.propagation_settings.itm_dsm.link_corridors,
+                        &mut self.radio_settings.propagation_settings.itm_dsm.link_corridors,
                         "LiDAR along eligible node-to-node links",
                     )
                     .on_hover_text(
@@ -65,13 +93,13 @@ impl RidgeCastApp {
                     )
                     .changed();
 
-                if self.propagation_settings.itm_dsm.enabled() {
+                if self.radio_settings.propagation_settings.itm_dsm.enabled() {
                     egui::ComboBox::from_label("LiDAR ground policy")
-                        .selected_text(self.propagation_settings.itm_dsm.ground_policy.label())
+                        .selected_text(self.radio_settings.propagation_settings.itm_dsm.ground_policy.label())
                         .show_ui(ui, |ui| {
                             for policy in crate::engine::propagation::GroundPolicy::ALL {
                                 propagation_changed |= ui.selectable_value(
-                                    &mut self.propagation_settings.itm_dsm.ground_policy,
+                                    &mut self.radio_settings.propagation_settings.itm_dsm.ground_policy,
                                     policy, policy.label(),
                                 ).on_hover_text(policy.description()).changed();
                             }
@@ -82,13 +110,26 @@ impl RidgeCastApp {
                     ui.small("Crops are reused from the managed disk cache").on_hover_text(
                         "Reuse saved LiDAR surfaces when they match the current area and settings.",
                     );
-                    let response = crate::app::units::height_slider(
+                    let resolution_setting = &mut self.radio_settings.propagation_settings.itm_dsm.dsm_resolution_m;
+                    ui.horizontal_wrapped(|ui| {
+                        for meters in [0.5, 1.0, 2.0, 5.0] {
+                            let size = self.unit_system.height(meters);
+                            if ui.add(egui::Button::selectable(*resolution_setting == meters, &size).frame_when_inactive(true))
+                                .on_hover_text(format!("Use {size} LiDAR cells. Finer cells take more processing and storage."))
+                                .clicked()
+                            {
+                                propagation_changed |= *resolution_setting != meters;
+                                *resolution_setting = meters;
+                            }
+                        }
+                    });
+                    let response = crate::app::units::height_input(
                         ui,
                         self.unit_system,
-                        &mut self.propagation_settings.itm_dsm.dsm_resolution_m,
+                        resolution_setting,
                         0.5..=5.0,
                         "LiDAR cell size",
-                        0.5,
+                        0.1,
                         "Set the spacing of the LiDAR grid. Halving it makes about four times as many cells to process and store.",
                     );
                     // Commit only when a drag ends or a typed value is accepted, so
@@ -97,24 +138,24 @@ impl RidgeCastApp {
                         || response.lost_focus()
                         || (response.changed() && !response.dragged());
                     let resolution = self
-                        .propagation_settings
+                        .radio_settings.propagation_settings
                         .itm_dsm
                         .dsm_resolution_m
                         .max(0.5);
                     let margin = self
-                        .propagation_settings
+                        .radio_settings.propagation_settings
                         .itm_dsm
                         .surface_context_m;
                     let link_half_width = self
-                        .propagation_settings
+                        .radio_settings.propagation_settings
                         .itm_dsm
                         .link_half_width_m;
                     let blob_range = self
-                        .propagation_settings
+                        .radio_settings.propagation_settings
                         .itm_dsm
                         .blob_max_range_m;
                     // Rough uncompressed surface size in MiB for a width x height (m)
-                    // area at the chosen cell size; feeds the slider tooltips only.
+                    // area at the chosen cell size; display it beside the inputs.
                     let payload_mib = |width: f64, height: f64| {
                         crate::engine::lidar::plan::estimate_surface_bytes(
                             &[(0.0, width, 0.0, height)], resolution,
@@ -123,11 +164,11 @@ impl RidgeCastApp {
                     let link_mib_per_km = payload_mib(1_000.0 + 2.0 * link_half_width, 2.0 * link_half_width);
                     let node_min_mib = payload_mib(2.0 * margin, 2.0 * margin);
                     let node_max_mib = payload_mib(2.0 * (blob_range + margin), 2.0 * (blob_range + margin));
-                    if self.propagation_settings.itm_dsm.land_cover_blobs {
-                        let response = crate::app::units::height_slider(
+                    if self.radio_settings.propagation_settings.itm_dsm.land_cover_blobs {
+                        let response = crate::app::units::height_input(
                             ui,
                             self.unit_system,
-                            &mut self.propagation_settings.itm_dsm.surface_context_m,
+                            &mut self.radio_settings.propagation_settings.itm_dsm.surface_context_m,
                             25.0..=500.0,
                             "Node surface context margin",
                             1.0,
@@ -136,10 +177,10 @@ impl RidgeCastApp {
                         propagation_changed |= response.drag_stopped()
                             || response.lost_focus()
                             || (response.changed() && !response.dragged());
-                        let response = crate::app::units::height_slider(
+                        let response = crate::app::units::height_input(
                             ui,
                             self.unit_system,
-                            &mut self.propagation_settings.itm_dsm.blob_max_range_m,
+                            &mut self.radio_settings.propagation_settings.itm_dsm.blob_max_range_m,
                             30.0..=1_000.0,
                             "Blob maximum radius",
                             1.0,
@@ -149,11 +190,11 @@ impl RidgeCastApp {
                             || response.lost_focus()
                             || (response.changed() && !response.dragged());
                     }
-                    if self.propagation_settings.itm_dsm.link_corridors {
-                        let response = crate::app::units::height_slider(
+                    if self.radio_settings.propagation_settings.itm_dsm.link_corridors {
+                        let response = crate::app::units::height_input(
                             ui,
                             self.unit_system,
-                            &mut self.propagation_settings.itm_dsm.link_half_width_m,
+                            &mut self.radio_settings.propagation_settings.itm_dsm.link_half_width_m,
                             1.0..=25.0,
                             "Link half-width",
                             1.0,
@@ -164,8 +205,8 @@ impl RidgeCastApp {
                             || (response.changed() && !response.dragged());
                     }
                     ui.small(match (
-                        self.propagation_settings.itm_dsm.land_cover_blobs,
-                        self.propagation_settings.itm_dsm.link_corridors,
+                        self.radio_settings.propagation_settings.itm_dsm.land_cover_blobs,
+                        self.radio_settings.propagation_settings.itm_dsm.link_corridors,
                     ) {
                         (true, true) => format!(
                             "Estimated surface payload per acquisition: node {:.1}–{:.1} MiB each · link {}",
@@ -230,7 +271,22 @@ impl RidgeCastApp {
                     }
                 }
             });
-        });
+                ui.heading("Modeled clutter fallback");
+                ui.group(|ui| {
+                let enabled = &mut self.radio_settings.propagation_settings.itm_dsm.coarse_global_obstruction;
+                propagation_changed |= modeled_clutter_checkbox(ui, enabled, terrain).changed();
+                match (terrain.enable_gedtm30, terrain.enable_glo30) {
+                    (false, false) => ui.small("Enable GEDTM30 modeled ground and Copernicus GLO-30 under Terrain Data Sources above."),
+                    (false, true) => ui.small("Enable GEDTM30 modeled ground under Terrain Data Sources above."),
+                    (true, false) => ui.small("Enable Copernicus GLO-30 under Terrain Data Sources above."),
+                    (true, true) => ui.small("Applies where GEDTM30 supplies ground and a GLO-30 surface is available."),
+                };
+                if *enabled && !self.land_cover_config.enabled {
+                    ui.small("Enable Land Cover in Propagation in Land Cover Settings to include class-based signal loss. Estimated heights can still affect surface-mounted antennas.");
+                }
+            });
+            },
+        );
         propagation_changed
     }
 
@@ -240,20 +296,25 @@ impl RidgeCastApp {
         ctx: &egui::Context,
         previous_propagation: &PropagationSettings,
     ) {
-        self.propagation_settings = self.propagation_settings.clone().normalized();
-        crate::engine::propagation::configure(self.propagation_settings.clone());
+        self.radio_settings.propagation_settings = self
+            .radio_settings
+            .propagation_settings
+            .clone()
+            .normalized();
+        crate::engine::propagation::configure(self.radio_settings.propagation_settings.clone());
         self.save_propagation_settings();
-        self.preview_link_eval = None;
-        self.selected_link_eval = None;
-        self.evaluate_link = None;
-        if previous_propagation.model != self.propagation_settings.model
-            || previous_propagation.itm != self.propagation_settings.itm
+        self.link_inspection.preview_link_eval = None;
+        self.link_inspection.selected_link_eval = None;
+        self.link_inspection.evaluate_link = None;
+        if previous_propagation.model != self.radio_settings.propagation_settings.model
+            || previous_propagation.itm != self.radio_settings.propagation_settings.itm
             || previous_propagation.p1812_time_percent
-                != self.propagation_settings.p1812_time_percent
-            || (self.propagation_settings.model
+                != self.radio_settings.propagation_settings.p1812_time_percent
+            || (self.radio_settings.propagation_settings.model
                 == crate::engine::propagation::PropagationModel::ItuRP1812Complete
-                && previous_propagation.p1812_complete != self.propagation_settings.p1812_complete)
-            || previous_propagation.itm_dsm != self.propagation_settings.itm_dsm
+                && previous_propagation.p1812_complete
+                    != self.radio_settings.propagation_settings.p1812_complete)
+            || previous_propagation.itm_dsm != self.radio_settings.propagation_settings.itm_dsm
         {
             self.invalidate_link_profile_sources();
             self.refresh_propagation_results(ctx);
@@ -273,8 +334,8 @@ fn mirror_list_ui(
     for (index, mirror) in mirrors.iter_mut().enumerate() {
         ui.push_id(index, |ui| {
             ui.horizontal(|ui| {
-                if ui.add_enabled(index > 0, egui::Button::new("↑")).on_hover_text("Move this mirror earlier for equal-load selection and fallback.").clicked() { move_item = Some((index, index - 1)); }
-                if ui.add_enabled(index + 1 < count, egui::Button::new("↓")).on_hover_text("Move this mirror later for equal-load selection and fallback.").clicked() { move_item = Some((index, index + 1)); }
+                if ui.add_enabled(index > 0, egui::Button::new("↑")).on_disabled_hover_text("This mirror is already first.").on_hover_text("Move this mirror earlier for equal-load selection and fallback.").clicked() { move_item = Some((index, index - 1)); }
+                if ui.add_enabled(index + 1 < count, egui::Button::new("↓")).on_disabled_hover_text("This mirror is already last.").on_hover_text("Move this mirror later for equal-load selection and fallback.").clicked() { move_item = Some((index, index + 1)); }
                 if ui.button("×").on_hover_text("Remove this mirror from the selected source's override list.").clicked() { remove = Some(index); }
                 let toggled = ui.checkbox(&mut mirror.enabled, "").on_hover_text("Include this equivalent endpoint in balancing and failover.").changed();
                 changed |= toggled;
@@ -301,6 +362,7 @@ fn mirror_list_ui(
     }
     if ui
         .add_enabled(mirrors.len() < 16, egui::Button::new("Add mirror"))
+        .on_disabled_hover_text("Remove a mirror before adding another. The list holds 16.")
         .on_hover_text("Add an endpoint for the same provider dataset, up to 16 entries.")
         .clicked()
     {
@@ -311,4 +373,63 @@ fn mirror_list_ui(
         changed = true;
     }
     (changed, committed || (changed && mirrors.len() != count))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::test_frame::RunTestFrame;
+    use crate::engine::terrain::TerrainManagerConfig;
+
+    #[test]
+    fn modeled_fallback_requires_both_sources_and_can_always_be_turned_off() {
+        let ctx = egui::Context::default();
+        let frame = |selected: &mut bool, terrain: &TerrainManagerConfig, events| {
+            let mut control = None;
+            ctx.run_test_frame(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    control = Some(modeled_clutter_checkbox(ui, selected, terrain));
+                },
+            );
+            control.unwrap()
+        };
+        let click = |selected: &mut bool, terrain: &TerrainManagerConfig| {
+            let point = frame(selected, terrain, vec![]).rect.center();
+            for pressed in [true, false] {
+                frame(
+                    selected,
+                    terrain,
+                    vec![
+                        egui::Event::PointerMoved(point),
+                        egui::Event::PointerButton {
+                            pos: point,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        },
+                    ],
+                );
+            }
+        };
+        let mut selected = false;
+        let mut terrain = TerrainManagerConfig {
+            enable_gedtm30: false,
+            enable_glo30: true,
+            ..Default::default()
+        };
+        assert!(!frame(&mut selected, &terrain, vec![]).enabled());
+        click(&mut selected, &terrain);
+        assert!(!selected);
+        terrain.enable_gedtm30 = true;
+        click(&mut selected, &terrain);
+        assert!(selected);
+        terrain.enable_glo30 = false;
+        click(&mut selected, &terrain);
+        assert!(!selected);
+        assert!(!frame(&mut selected, &terrain, vec![]).enabled());
+    }
 }

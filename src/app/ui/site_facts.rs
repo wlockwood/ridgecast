@@ -124,7 +124,9 @@ impl SiteFact {
             Self::Eirp => {
                 "Transmit power plus antenna gain minus system loss, along the boresight."
             }
-            Self::RxSensitivity => "The weakest signal the receiver is configured to decode.",
+            Self::RxSensitivity => {
+                "The receiver's rated sensitivity for its stated settings, in dBm. The modeled noise-floor margin is not a decoding guarantee."
+            }
             Self::SystemLoss => "Feed line, connector, and duplexer losses.",
             Self::CoverageRange => {
                 "The site's own coverage radius. Omitted for a site that uses the app-wide default."
@@ -133,7 +135,7 @@ impl SiteFact {
             Self::HeightMeters => "Antenna height in meters, above the site's height reference.",
             Self::HeightFeet => "The same height in feet.",
             Self::HeightReference => {
-                "Whether the height is measured from bare earth (AGL) or from the surface model (AGS)."
+                "Whether height is above the selected terrain elevation (AGL) or the modeled surface (AGS). Surface height can use LiDAR or land cover; some terrain sources include trees or buildings."
             }
             Self::AntennaDirection => {
                 "Boresight heading in degrees true, or \"Omnidirectional\". Names the locked target when the azimuth follows another site."
@@ -553,6 +555,9 @@ mod tests {
 
     fn default_system() -> SystemProfile {
         SystemProfile {
+            repeater: None,
+            calibration: None,
+            lora: None,
             antenna_vertical_response: None,
             antenna_pattern: None,
             id: String::new(),

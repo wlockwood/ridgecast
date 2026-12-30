@@ -8,8 +8,8 @@ task guides: [Import a Radio Mobile network](../how-to/import-radio-mobile-netwo
 [Use FCC amateur-license data](../how-to/use-fcc-amateur-data.md). Exported and
 saved formats are in [Files and interchange formats](files-and-formats.md).
 
-All imports run on background workers and can be canceled or fail without
-changing the open network, except where noted. The basic network merge, Radio
+Imports run on background workers. Some offer cancellation; a failed Radio
+Mobile import leaves the open network unchanged. The basic network merge, Radio
 Mobile CSV, and legacy site list options are available in both modes. Switch
 to **Advanced** for online node sources, vector overlays, legacy terrain (BIL),
 and project bundles.
@@ -27,6 +27,53 @@ imports and the parsing modes below are available in a local project.
 See [Bulk add tags](controls-and-shortcuts.md#bulk-add-tags) and
 [Table columns and custom attributes](controls-and-shortcuts.md#table-columns-and-custom-attributes)
 for supported separators, regex capture groups, and examples.
+
+### Inventory refresh
+
+In local **Table Columns**, map **Inventory source**, **External ID**,
+**Latitude** and **Longitude**. The first two are a case-sensitive pair of
+text values. Table parsing trims surrounding whitespace. `County,001`,
+`County,1` and `City,001` are independent keys. You can optionally map
+**Name**, custom attributes and one numeric **Legacy node ID** to link
+an existing unbound node. Skip other fields. Existing radio settings, group
+memberships and antenna targets stay on the same node.
+
+For example, first import `County,001,10,20,Hill` with those four required
+columns followed by Name. Import `County,001,11,20,Summit` next. The second
+review proposes moving and renaming Hill. See the
+[two-table walkthrough](../how-to/configure-network-nodes.md#refresh-a-local-inventory).
+
+- Omitted or blank names and custom attributes keep their previous values.
+  The exact cell text `[clear]` removes the mapped name or attribute.
+- **New** and **Update** rows start unchecked. **Select page** selects
+  eligible changes on the current page of up to 16 rows. **Missing** means
+  a site from a listed source was absent. It stays in the project. Sources
+  absent from the entire table are outside this review.
+- Duplicate input or project keys and conflicting legacy links cannot be
+  selected. Move grouped radios together in the Node Editor. Correct invalid
+  rows before reviewing so a skipped row cannot hide a duplicate.
+- New sites skip node numbers reserved by missing antenna targets, facilities,
+  saved coverage selections and their ordering. Adding or moving a site recalculates links
+  and selected coverage because antennas elsewhere may track that site.
+  Name and attribute changes alone leave these calculations in place.
+- Use up to 2,048 data rows, 32 columns and 4 MiB of pasted data in projects
+  with up to 16,384 nodes. At the limit, you can still update existing sites.
+  If your selection would exceed the limit, deselect new sites until **Apply**
+  becomes available. If a saved coverage selection or its order has more
+  than 16,384 entries, save a current selection before refreshing in the
+  desktop app. Source, ID and attribute names each allow 128
+  bytes and must be nonblank, without control characters. Names and attribute
+  values each allow 512 bytes. Mapped attribute names and values combined
+  across all rows must fit in 4 MiB.
+
+Local project files retain the private source and external ID in
+`external_key` on each bound node. **Merge Network** matches bound nodes
+by that pair and skips existing sites. Use **Review Inventory** to update
+their fields. Online publication, sync and **File → Export → Project
+Bundle…** omit bindings. Only choose **Project Bundle with Inventory IDs…**
+when recipients should receive these identifiers. Names, coordinates and
+custom attributes still travel with project bundles. Avoid copying private
+IDs into those fields.
 
 ## File and merge group assignment
 
@@ -66,7 +113,7 @@ these blocks are read: `$Unit`, `$System`, `$NetRole`, `$NetSystem`,
 Longitude. Rows with fewer than five columns are skipped. A latitude outside
 -90 to 90 or a longitude outside -180 to 180 (or one that does not parse)
 **aborts the import** with the unit's name; systems and nodes imported before
-the bad row may already have been applied. `Enabled` of `0` or `false` imports
+the bad row are not applied to the open network. `Enabled` of `0` or `false` imports
 the node disabled and hidden. Elevation, icon and colour columns are ignored.
 
 **Systems** (`$System`): columns by position are System ID, name, Tx power (W),
@@ -221,24 +268,24 @@ whole (`counts`, the Census gazetteer) are capped at 256 MiB.
 
 ### Geocoding
 
-Imported licenses have no coordinates. **Find hams in current view** geocodes
-only the addresses near the map, in this order:
+New license addresses start without coordinates. **Find hams in current view**
+and **Automatically geocode the map** resolve the current view before prefetching
+an area one screen beyond each edge. Each pass uses the following steps.
 
-1. **Scope.** The view is widened by a margin (at most 500 km) and the request is
-   refused if the view is wider than 20 degrees or taller than 15. An address is
-   "nearby" when its ZIP's centroid lies in the widened area, or it shares a
-   three-digit ZIP prefix with one that does (an intentional over-inclusion so PO
-   boxes and postal-only ZIPs are still handled). Only addresses with a two-letter
-   state and a street, matching the license status, class and recency filters,
-   are sent.
-2. **ZIP index.** If the local ZIP-centroid table is empty, the Census ZCTA
+1. **ZIP index.** If the local ZIP-centroid table is empty, the Census ZCTA
    gazetteer is downloaded once (capped at 256 MiB).
+2. **Scope.** The starting view can be up to 20 degrees wide and 15 degrees tall.
+   Each pass includes ZIP centroids inside its bounds and ZIPs that share their
+   three-digit prefixes, including postal-only ZIPs. A tight view with no
+   centroid uses the nearest local centroid when one is available. Only
+   uncached street addresses with a two-letter state and a license matching
+   the status, class and recency filters are submitted.
 3. **Census batches.** Up to 10,000 addresses at a time are posted as CSV to the
    U.S. Census batch geocoder (benchmark `Public_AR_Current`, 300-second
    timeout). Each result is stored as `match`, `tie` or `no_match`; an address
-   missing from the response is stored as `error` and is retried by the next
-   run (not within the same run). Results are committed per batch, so an
-   interruption keeps what finished.
+   missing from the response is stored as `error` and can be retried on a later
+   run. Census matches, ties and no-match results are reused from the cache.
+   Results are committed per batch, so an interruption keeps what finished.
 4. **ZIP fallback.** Addresses still without coordinates (`no_match` or `tie`)
    get the centroid of their five-digit ZIP, or failing that the average
    centroid of their three-digit prefix, marked as a *ZIP-area centroid (not an

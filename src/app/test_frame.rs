@@ -1,6 +1,8 @@
 //! Headless egui frames for tests.
 
 use eframe::egui;
+mod journeys;
+mod release;
 
 /// Runs one egui frame with no renderer behind it.
 ///

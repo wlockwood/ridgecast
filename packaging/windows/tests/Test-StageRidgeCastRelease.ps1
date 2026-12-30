@@ -1,5 +1,5 @@
 # Run with: pwsh -NoProfile -File packaging/windows/tests/Test-StageRidgeCastRelease.ps1
-# Real staging, ZIPs and validator; only build and Git commands are replaced.
+# Real staging, ZIPs and validator with fixture build, Git and process state.
 #requires -Version 7.2
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -21,6 +21,13 @@ function cargo {
     $global:LASTEXITCODE = 0
 }
 function git { $global:LASTEXITCODE = 0; return '1234567' }
+# The synthetic executables in this disposable repository are never launched.
+# An unrelated running desktop or MCP service cannot lock any of them.
+function Get-Process {
+    [CmdletBinding()]
+    param([string[]]$Name)
+    Assert (($Name -join ',') -eq 'ridgecast,ridgecast-mcp,ridgecast-cli') 'Unexpected process query.'
+}
 function Assert-NoticesLinks([string]$NoticesPath) {
     $content = Get-Content -LiteralPath $NoticesPath -Raw -Encoding utf8
     $links = @([regex]::Matches($content, '\]\(([^):]+\.md)\)'))
@@ -69,6 +76,7 @@ try {
     }
     [IO.File]::WriteAllText((Join-Path $source 'tools/private.ps1'), 'private tooling')
     [IO.File]::WriteAllText((Join-Path $source 'src/private.rs'), 'private source')
+    [IO.File]::WriteAllText((Join-Path $source 'ridgecast-pugetmesh-prototype.json'), '{"synthetic":true}')
     [IO.File]::WriteAllText((Join-Path $source 'docs/README.md'), '# Docs')
     [IO.File]::WriteAllText((Join-Path $source 'docs/data.md'), "[Downloader](../tools/Download-WorldPop2020.ps1)`n$unicodeText", [Text.UTF8Encoding]::new($false))
     [IO.File]::WriteAllText((Join-Path $source 'docs/how-to/mirror.md'), "[Publisher](../../tools/Publish-WorldPopRelease.ps1)`n$unicodeText", [Text.UTF8Encoding]::new($false))
@@ -84,7 +92,8 @@ try {
             'resources/sources/lidar_sources.json', 'resources/sources/lidar_sources.schema.json',
             'resources/sources/us-lidar-dsm-sources-by-state.json',
             'example-rm-imports/seattlenet_Unit.csv', 'example-rm-imports/seattlenet_System.csv',
-            'example-rm-imports/seattlenet_NetData.csv', 'example-rm-imports/seattlenet_Network.csv')) {
+            'example-rm-imports/seattlenet_NetData.csv', 'example-rm-imports/seattlenet_Network.csv',
+            'example-seattlenet.yaml')) {
         [IO.File]::WriteAllText((Join-Path $source $file), 'Fixture ' + $file)
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../../THIRD_PARTY_NOTICES.md') -Destination $source
@@ -116,14 +125,19 @@ try {
     [IO.File]::WriteAllText((Join-Path $source 'Cargo.toml'), "[package]`nname = `"ridgecast`"`nversion = `"1.2.3`"`n")
     $executable = Join-Path $source 'target/release/ridgecast.exe'
     [IO.File]::WriteAllText($executable, 'fixture executable')
+    $cliExecutable = Join-Path $source 'target/release/ridgecast-cli.exe'
+    [IO.File]::WriteAllText($cliExecutable, 'fixture CLI executable')
     $mcpExecutable = Join-Path $source 'target/release/ridgecast-mcp.exe'
     [IO.File]::WriteAllText($mcpExecutable, 'fixture MCP executable')
     $stage = Join-Path $source 'packaging/windows/Stage-RidgeCastRelease.ps1'
     $output = Join-Path $scratch 'standalone/RidgeCast'
-    Assert-Fails { & $stage -ApplicationExecutable $executable -McpExecutable (Join-Path $scratch 'missing-mcp.exe') -OutputDirectory (Join-Path $scratch 'missing/RidgeCast') } '*does not exist*'
+    Assert-Fails { & $stage -ApplicationExecutable $executable -CliExecutable $cliExecutable -McpExecutable (Join-Path $scratch 'missing-mcp.exe') -OutputDirectory (Join-Path $scratch 'missing/RidgeCast') } '*does not exist*'
     Assert (-not (Test-Path -LiteralPath (Join-Path $scratch 'missing/RidgeCast'))) 'Missing MCP binary left a partial staging tree.'
-    & $stage -ApplicationExecutable $executable -McpExecutable $mcpExecutable -OutputDirectory $output -IncludeDocumentation
+    & $stage -ApplicationExecutable $executable -CliExecutable $cliExecutable -McpExecutable $mcpExecutable -OutputDirectory $output -IncludeDocumentation
+    Assert ((Get-Content -LiteralPath (Join-Path $output 'ridgecast-cli.exe') -Raw) -eq 'fixture CLI executable') 'Stager omitted or substituted CLI binary.'
     Assert ((Get-Content -LiteralPath (Join-Path $output 'ridgecast-mcp.exe') -Raw) -eq 'fixture MCP executable') 'Stager omitted or substituted MCP binary.'
+    Assert ((Get-Content -LiteralPath (Join-Path $output 'example-seattlenet.yaml') -Raw) -eq 'Fixture example-seattlenet.yaml') 'Stager omitted the tutorial network beside ridgecast.exe.'
+    Assert (-not (Get-ChildItem -LiteralPath $output -Recurse -File -Filter 'ridgecast-pugetmesh-prototype.json')) 'Stager copied a private recording.'
     Assert-Documentation (Join-Path $output 'docs')
     Assert-NoticesLinks (Join-Path $output 'THIRD_PARTY_NOTICES.md')
     Assert (@(Get-ChildItem -LiteralPath $output -Recurse -File | Where-Object { $_.Extension -ieq '.rs' }).Count -eq 0) 'Staging copied private Rust source.'
@@ -131,14 +145,14 @@ try {
     $manifest.pages += @{ source = 'docs/hidden.RS' }
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding utf8
     [IO.File]::WriteAllText((Join-Path $source 'docs/hidden.RS'), 'private source in docs')
-    Assert-Fails { & $stage -ApplicationExecutable $executable -McpExecutable $mcpExecutable -OutputDirectory (Join-Path $scratch 'unsafe/RidgeCast') -IncludeDocumentation } '*.rs*'
+    Assert-Fails { & $stage -ApplicationExecutable $executable -CliExecutable $cliExecutable -McpExecutable $mcpExecutable -OutputDirectory (Join-Path $scratch 'unsafe/RidgeCast') -IncludeDocumentation } '*.rs*'
     $manifest.pages = @($manifest.pages | Where-Object { $_.source -ne 'docs/hidden.RS' })
     $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath -Encoding utf8
 
     $windowsPowerShell = Get-Command powershell.exe -ErrorAction SilentlyContinue
     if ($windowsPowerShell) {
         $legacyOutput = Join-Path $scratch 'windows-powershell/RidgeCast'
-        & $windowsPowerShell.Source -NoProfile -NonInteractive -File $stage -ApplicationExecutable $executable -McpExecutable $mcpExecutable -OutputDirectory $legacyOutput -IncludeDocumentation
+        & $windowsPowerShell.Source -NoProfile -NonInteractive -File $stage -ApplicationExecutable $executable -CliExecutable $cliExecutable -McpExecutable $mcpExecutable -OutputDirectory $legacyOutput -IncludeDocumentation
         Assert ($LASTEXITCODE -eq 0) 'Windows PowerShell staging failed.'
         Assert-Documentation (Join-Path $legacyOutput 'docs')
     } else {
@@ -150,7 +164,9 @@ try {
     Assert-Documentation (Join-Path $pipelineOutput 'RidgeCast/docs')
     $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $pipelineOutput 'RidgeCast-v1.2.3-windows-x64.zip'))
     try {
+        Assert ($null -ne $archive.GetEntry('RidgeCast/ridgecast-cli.exe')) 'Local pipeline ZIP lacks CLI executable.'
         Assert ($null -ne $archive.GetEntry('RidgeCast/ridgecast-mcp.exe')) 'Local pipeline ZIP lacks MCP executable.'
+        Assert ($null -ne $archive.GetEntry('RidgeCast/example-seattlenet.yaml')) 'Local pipeline ZIP lacks the tutorial network.'
         foreach ($noticesName in @('RidgeCast/THIRD_PARTY_NOTICES.md', 'RidgeCast/docs/THIRD_PARTY_NOTICES.md')) {
             $entry = $archive.GetEntry($noticesName)
             Assert ($null -ne $entry) "Local pipeline ZIP lacks notices: $noticesName"

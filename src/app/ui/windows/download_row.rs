@@ -12,6 +12,7 @@ pub(super) enum Column {
 
 pub(super) fn columns(ui: &mut egui::Ui, mut contents: impl FnMut(&mut egui::Ui, Column)) {
     let available = ui.available_rect_before_wrap();
+    let viewport_clip = ui.clip_rect();
     let gap = ui.spacing().item_spacing.x;
     let width = (available.width() - 2.0 * gap).max(0.0);
     // Only the available window width determines these boundaries. Text, byte
@@ -42,7 +43,10 @@ pub(super) fn columns(ui: &mut egui::Ui, mut contents: impl FnMut(&mut egui::Ui,
                 .layout(egui::Layout::top_down(egui::Align::Min)),
         );
         child.set_width(column_width);
-        child.set_clip_rect(ui.clip_rect().intersect(rect));
+        // Layout space can end above rows scrolled into view. Let the parent
+        // clip vertically and keep each column within its horizontal lane.
+        let column_clip = egui::Rect::from_x_y_ranges(rect.x_range(), viewport_clip.y_range());
+        child.set_clip_rect(viewport_clip.intersect(column_clip));
         contents(&mut child, column);
         height = height.max(child.min_rect().height());
         left += column_width + gap;
@@ -248,6 +252,64 @@ mod tests {
                         "row escaped its width budget: {changed:?}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn rows_scrolled_into_view_paint_all_three_columns() {
+        let ctx = egui::Context::default();
+        let mut visible_rows = Vec::new();
+        let output = ctx.run_test_frame(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(650.0, 450.0),
+                )),
+                ..Default::default()
+            },
+            |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(320.0)
+                    .vertical_scroll_offset(510.0)
+                    .show(ui, |ui| {
+                        for index in 0..12 {
+                            let row = ui.group(|ui| {
+                                columns(ui, |ui, column| {
+                                    let label = match column {
+                                        Column::Details => "Type",
+                                        Column::Timing => "ETA",
+                                        Column::Progress => "Size",
+                                    };
+                                    line(ui, format!("{label} {index}"));
+                                    ui.allocate_space(egui::vec2(1.0, 42.0));
+                                });
+                                ui.collapsing("URI", |_| {});
+                            });
+                            let viewport = ui.clip_rect();
+                            if row.response.rect.top() >= viewport.top()
+                                && row.response.rect.bottom() <= viewport.bottom()
+                            {
+                                visible_rows.push(index);
+                            }
+                        }
+                    });
+            },
+        );
+
+        assert!(visible_rows.len() >= 2, "expected multiple visible rows");
+        for index in visible_rows {
+            for label in ["Type", "ETA", "Size"] {
+                let expected = format!("{label} {index}");
+                assert!(
+                    output.shapes.iter().any(|shape| matches!(
+                        &shape.shape,
+                        egui::Shape::Text(text)
+                            if text.galley.text() == expected
+                                && shape.clip_rect.contains_rect(text.visual_bounding_rect())
+                    )),
+                    "missing visible text: {expected}"
+                );
             }
         }
     }

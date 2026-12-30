@@ -5,10 +5,11 @@
       "args": [
         "run",
         "--quiet",
-        "--release",
         "--locked",
+        "--target-dir",
+        "target/mcp-launcher",
         "--package",
-        "ridgecast-mcp",
+        "ridgecast-mcp-launcher",
         "--"
       ],
       "env": {}

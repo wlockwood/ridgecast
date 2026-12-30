@@ -1,7 +1,7 @@
 //! Native application entry point.
 //!
-//! The application itself lives in the `ridgecast` library so that automation
-//! clients can link the engine without the event loop; see `src/lib.rs`.
+//! The event loop lives in the desktop library. Automation clients depend
+//! directly on the UI-free `ridgecast-engine` crate.
 
 fn main() {
     let argument = std::env::args_os().nth(1);
@@ -57,7 +57,7 @@ fn main() {
         }
         Some("--help" | "-h") => {
             println!(
-                "RidgeCast desktop radio network planner\n\nUsage: ridgecast [--help | --version | --rollback-update]\n\nLaunch without arguments to open the desktop. Use ridgecast-mcp for headless automation. --rollback-update waits for desktop/MCP shutdown then restores the last journaled update."
+                "RidgeCast desktop radio network planner\n\nUsage: ridgecast [--help | --version | --rollback-update]\n\nLaunch without arguments to open the desktop. Use ridgecast-cli for planning commands or ridgecast-mcp for assistant automation. --rollback-update waits for desktop, MCP and CLI shutdown then restores the last journaled update."
             );
             return;
         }

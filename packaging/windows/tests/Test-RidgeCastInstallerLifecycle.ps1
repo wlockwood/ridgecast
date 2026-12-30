@@ -18,7 +18,7 @@ function Invoke-TestSetup([string]$Executable) {
     if ($setupProcess.ExitCode -ne 0) { throw "Installer failed: $($setupProcess.ExitCode)" }
 }
 function Build-TestSetup([string]$Version) {
-    foreach ($name in @('ridgecast.exe','ridgecast-mcp.exe')) { Set-Content -LiteralPath (Join-Path $payload $name) -Value "$Version $name" }
+    foreach ($name in @('ridgecast.exe','ridgecast-mcp.exe', 'ridgecast-cli.exe')) { Set-Content -LiteralPath (Join-Path $payload $name) -Value "$Version $name" }
     & $compiler '/Qp' "/DPayloadRoot=$payload" "/DAppVersion=$Version" "/DNumericVersion=$Version" "/DAppIdentity=$identity" "/DMenuDirectory=$menuName" "/DWorkspaceDirectory=$workspace" "/DProtocolScheme=$protocol" "/O$root" "/Fsetup-$Version" (Join-Path $PSScriptRoot '../RidgeCast.iss') | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'Real compiler failed.' }
     Join-Path $root "setup-$Version.exe"
@@ -35,7 +35,7 @@ try {
     if ($null -eq $urlProtocol -or $openCommand -cne ('"' + (Join-Path $installed 'ridgecast.exe') + '" --open-shared-network')) {
         throw 'The per-user URL registration must use the fixed desktop action and omit the URI argument.'
     }
-    foreach ($name in @('ridgecast.exe','ridgecast-mcp.exe','docs/README.md','installed-layout.json')) {
+    foreach ($name in @('ridgecast.exe','ridgecast-mcp.exe', 'ridgecast-cli.exe','docs/README.md','installed-layout.json')) {
         if (-not (Test-Path -LiteralPath (Join-Path $installed $name) -PathType Leaf)) { throw "Installed inventory missing $name." }
     }
     $shell = New-Object -ComObject WScript.Shell
@@ -49,6 +49,7 @@ try {
     Invoke-TestSetup $upgraded
     if ((Get-ItemProperty -LiteralPath $registryPath).DisplayVersion -ne '0.2.0') { throw 'Upgrade did not preserve identity/update version.' }
     if ((Get-Content -LiteralPath (Join-Path $installed 'ridgecast-mcp.exe') -Raw).Trim() -ne '0.2.0 ridgecast-mcp.exe') { throw 'Upgrade omitted MCP.' }
+    if ((Get-Content -LiteralPath (Join-Path $installed 'ridgecast-cli.exe') -Raw).Trim() -ne '0.2.0 ridgecast-cli.exe') { throw 'Upgrade omitted CLI.' }
     Set-Content -LiteralPath (Join-Path $installed 'ridgecast.exe') -Value 'damaged app'
     Invoke-TestSetup $upgraded
     if ((Get-Content -LiteralPath (Join-Path $installed 'ridgecast.exe') -Raw).Trim() -ne '0.2.0 ridgecast.exe') { throw 'Repair failed.' }

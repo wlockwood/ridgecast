@@ -1,0 +1,13 @@
+[package]
+name = "ridgecast-mcp-launcher"
+version = "0.6.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Builds ridgecast-mcp from a source checkout, reporting progress to the MCP client meanwhile"
+license = "GPL-3.0-only"
+repository = "https://github.com/wlockwood/ridgecast"
+publish = false
+
+[dependencies]
+# Kept minimal: this has to compile well inside a client's connection timeout.
+serde_json = "1.0.150"

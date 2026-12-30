@@ -88,6 +88,17 @@ fn summary(ui: &mut egui::Ui, first: &CoverageSample, last: &CoverageSample, uni
                     }),
                 ],
             );
+            if let (Some(a), Some(b)) = (first.two_way, last.two_way) {
+                row(
+                    "Two-way area",
+                    "Covered area from which the receiver can also reach the transmitter.",
+                    [
+                        area_text(units, a.area_km2),
+                        area_text(units, b.area_km2),
+                        signed(b.area_km2 - a.area_km2, |value| area_text(units, value)),
+                    ],
+                );
+            }
             if first.population.is_some() || last.population.is_some() {
                 row(
                     "Population",
@@ -159,6 +170,12 @@ fn chart_list<'a>(samples: &[CoverageSample], units: UnitSystem) -> Vec<Chart<'a
         )],
         hover: Box::new(move |value| units.area(units.square_kilometers_from_area_unit(value))),
     }];
+    let both_ways = points(&|sample| sample.two_way.map(|total| units.area_unit(total.area_km2)));
+    if !both_ways.is_empty() {
+        charts[0]
+            .series
+            .push(("Two-way area", TWO_WAY_COLOR, both_ways));
+    }
     let population = points(&|sample| sample.population.map(|total| total.people));
     if !population.is_empty() {
         charts.push(Chart {
@@ -396,6 +413,7 @@ mod tests {
                     radios: step as usize / 3,
                     two_way: step as usize / 4,
                 }),
+                two_way: None,
             })
             .collect()
     }

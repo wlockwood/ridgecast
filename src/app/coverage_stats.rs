@@ -15,7 +15,7 @@
 //!   same distinction is already load-bearing in `analysis::service`.
 //!
 //! Per-site figures need to know which node won each cell, which only the
-//! owner-aware merge modes record ([`cell_owner`]). The dialog disables the
+//! owner-aware merge modes record (`cell_owner`). The dialog disables the
 //! per-site option in the other modes rather than printing blanks.
 //!
 //! Summing population walks every cell against every loaded raster, so none of
@@ -98,30 +98,7 @@ pub(crate) struct CoverageTally {
     pub free_space: Tally,
 }
 
-/// Ground area of one cell, in square kilometers.
-///
-/// An equirectangular shoelace over the cell's own polygon rather than a
-/// nominal figure derived from the hex resolution: cells at the top and bottom
-/// of a tall export cover measurably different ground, and the polygon is the
-/// only thing that knows it.
-pub(crate) fn cell_area_km2(cell: &HexCell) -> f64 {
-    if cell.polygon.len() < 3 {
-        return 0.0;
-    }
-    let mean_lat =
-        cell.polygon.iter().map(|point| point.0).sum::<f64>() / cell.polygon.len() as f64;
-    let lon_scale = 111_320.0 * mean_lat.to_radians().cos();
-    let lat_scale = 111_320.0;
-    let origin = cell.polygon[0];
-    let mut twice_area = 0.0;
-    for index in 0..cell.polygon.len() {
-        let a = cell.polygon[index];
-        let b = cell.polygon[(index + 1) % cell.polygon.len()];
-        twice_area += (a.1 - origin.1) * lon_scale * (b.0 - origin.0) * lat_scale
-            - (b.1 - origin.1) * lon_scale * (a.0 - origin.0) * lat_scale;
-    }
-    twice_area.abs() / 2.0 / 1_000_000.0
-}
+pub(crate) use crate::jobs::cell_area_km2;
 
 /// The node that wins a cell, or `None` when the run did not record ownership.
 ///

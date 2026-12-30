@@ -1,0 +1,425 @@
+WEBVTT
+
+00:00:00.430 --> 00:00:04.745
+I can hear the repeater from
+this bend in the road. Can it hear me?
+
+00:00:05.358 --> 00:00:09.973
+We’re in Washington’s Snoqualmie Valley,
+right by Three Forks Park.
+
+00:00:10.608 --> 00:00:15.348
+Imagine a repeater on a roof
+in North Bend, down here to the south.
+
+00:00:16.150 --> 00:00:21.115
+The hills and the road are real.
+Both rooftop installations are made up.
+
+00:00:21.483 --> 00:00:24.617
+I’ve marked the curve where
+the road hugs the river.
+
+00:00:24.617 --> 00:00:26.123
+That’s where we’ll stand.
+
+00:00:26.525 --> 00:00:29.530
+Let’s see whether we could
+count on a reply here,
+
+00:00:29.530 --> 00:00:31.615
+or whether we’d want another site.
+
+00:00:32.275 --> 00:00:34.925
+In RidgeCast, I’ve opened the Start file
+
+00:00:34.925 --> 00:00:37.840
+that comes with this lesson.
+We’re in Basic.
+
+00:00:38.233 --> 00:00:41.826
+Before we select anything,
+look over on the right.
+
+00:00:41.826 --> 00:00:43.623
+Coverage is already open.
+
+00:00:43.983 --> 00:00:46.990
+The evaluation radius is 7 km.
+
+00:00:46.990 --> 00:00:50.298
+That tells the software
+how far out to look.
+
+00:00:50.692 --> 00:00:54.300
+I’ve chosen Draft.
+It checks bigger pieces of ground,
+
+00:00:54.300 --> 00:00:56.682
+so we can get our bearings quickly.
+
+00:00:57.233 --> 00:01:01.323
+There are two roofs in the list.
+I’ll select just North Bend.
+
+00:01:02.108 --> 00:01:06.473
+The calculation starts as soon as I click.
+Here’s the first result.
+
+00:01:06.817 --> 00:01:09.911
+Follow that thin circle
+around North Bend.
+
+00:01:09.911 --> 00:01:12.932
+Our bend is inside it, up near West Roof.
+
+00:01:13.317 --> 00:01:16.565
+Beyond the circle,
+we haven’t asked the question.
+
+00:01:16.565 --> 00:01:19.482
+Moving the map won’t
+extend the calculation.
+
+00:01:19.858 --> 00:01:23.326
+Now, who’s listening?
+Open Custom test radio.
+
+00:01:23.326 --> 00:01:26.023
+Yours might say Default test radio.
+
+00:01:26.400 --> 00:01:29.204
+Picture yourself carrying
+the same handheld
+
+00:01:29.204 --> 00:01:32.465
+to the middle of every
+little hexagon on this map.
+
+00:01:32.858 --> 00:01:36.565
+Here the antenna sits
+1.5 m above the ground.
+
+00:01:36.565 --> 00:01:38.948
+That’s about shoulder height for me.
+
+00:01:39.317 --> 00:01:44.132
+If you usually clip yours to a pack,
+use the height it actually rides at.
+
+00:01:44.483 --> 00:01:46.836
+Basic lets us read these settings.
+
+00:01:46.836 --> 00:01:50.573
+To check both ends in detail,
+I’ll switch to Advanced.
+
+00:01:51.067 --> 00:01:55.957
+Under Test radio at each map cell,
+expand Edit test radio.
+
+00:01:56.317 --> 00:02:01.632
+I’ve got the handheld on low power.
+Its transmit setting is 10 dBm.
+
+00:02:02.025 --> 00:02:06.090
+That’s a way to express power.
+Here it means 10 milliwatts.
+
+00:02:06.442 --> 00:02:10.223
+Receiver sensitivity is set to −100 dBm.
+
+00:02:10.223 --> 00:02:14.082
+That’s our starting assumption
+about weak signals.
+
+00:02:14.483 --> 00:02:16.346
+Let’s close that section.
+
+00:02:16.346 --> 00:02:20.073
+With North Bend selected,
+I’ll open Edit selected.
+
+00:02:20.442 --> 00:02:23.099
+The roof uses the Rooftop profile.
+
+00:02:23.099 --> 00:02:27.632
+Find transmit power here.
+It’s 30 dBm, or 1 watt.
+
+00:02:28.025 --> 00:02:30.758
+That’s a hundred times
+the handheld’s power.
+
+00:02:30.758 --> 00:02:33.740
+You can see why I’m curious
+about the trip back.
+
+00:02:34.108 --> 00:02:37.528
+The roof antenna is 12 m above ground.
+
+00:02:37.528 --> 00:02:40.948
+Both receivers have the same
+sensitivity setting.
+
+00:02:41.358 --> 00:02:44.603
+We’ll keep both radios on 915 MHz.
+
+00:02:44.603 --> 00:02:47.998
+The terrain model
+will account for the hills.
+
+00:02:48.400 --> 00:02:49.822
+I’ve left clutter off.
+
+00:02:49.822 --> 00:02:54.540
+We’re leaving out extra obstruction
+from things like trees and buildings.
+
+00:02:54.900 --> 00:02:56.544
+Now I’ll choose Planning.
+
+00:02:56.544 --> 00:02:59.765
+Watch what happens to those
+big patches of color.
+
+00:03:00.567 --> 00:03:03.580
+We’re sampling much
+smaller pieces of ground.
+
+00:03:03.580 --> 00:03:05.857
+Look at the edges along the river.
+
+00:03:06.233 --> 00:03:11.123
+I’ve zoomed back to our bend.
+Before reading any color, check Results.
+
+00:03:11.483 --> 00:03:14.035
+The completed map says 50 m.
+
+00:03:14.035 --> 00:03:17.373
+That’s the radius from
+a cell’s center to a corner.
+
+00:03:17.775 --> 00:03:19.303
+Open Coverage map key.
+
+00:03:19.303 --> 00:03:24.165
+The colors tell us how much room
+we’ve got above the receiver’s noise.
+
+00:03:24.525 --> 00:03:26.827
+That room is called fade margin.
+
+00:03:26.827 --> 00:03:30.640
+Green starts at 20 dB.
+Yellow starts at 10.
+
+00:03:31.025 --> 00:03:36.415
+Orange means we’ve got less than 10 dB
+left, but we’re still above zero.
+
+00:03:36.775 --> 00:03:40.681
+For this example,
+I set the cutoff at 0 dB.
+
+00:03:40.681 --> 00:03:42.965
+A negative result gets no fill.
+
+00:03:43.358 --> 00:03:46.090
+Purple here would mean missing terrain.
+
+00:03:46.090 --> 00:03:50.223
+We’d need elevation data before
+drawing a conclusion there.
+
+00:03:50.608 --> 00:03:55.073
+Open Run details.
+This is our check on what actually ran.
+
+00:03:55.442 --> 00:03:59.098
+There’s Longley–Rice,
+the model, and Vertex Grid,
+
+00:03:59.098 --> 00:04:02.307
+the sampling method.
+This run used the CPU.
+
+00:04:02.858 --> 00:04:06.566
+The run had no terrain gaps.
+That partial estimate
+
+00:04:06.566 --> 00:04:10.348
+underneath is about population,
+a separate dataset.
+
+00:04:11.067 --> 00:04:14.594
+We’re on TX. Read that from
+the roof’s point of view.
+
+00:04:14.594 --> 00:04:16.257
+The roof is transmitting.
+
+00:04:16.650 --> 00:04:20.390
+Follow the arrow down to my handheld.
+I’m listening.
+
+00:04:20.733 --> 00:04:23.511
+Right at the bend, the cell is yellow.
+
+00:04:23.511 --> 00:04:26.873
+We’re about 14.8 dB above the noise.
+
+00:04:27.275 --> 00:04:31.865
+Now I press the button to talk.
+Will that same little patch stay yellow?
+
+00:04:34.150 --> 00:04:38.415
+Turn the arrow around.
+The handheld is doing the talking now.
+
+00:04:38.817 --> 00:04:43.782
+Click RX. The roof is listening.
+Give the new map a moment to finish.
+
+00:04:44.775 --> 00:04:46.244
+There’s the road again.
+
+00:04:46.244 --> 00:04:49.565
+See how the color drops
+away right around the curve?
+
+00:04:49.942 --> 00:04:55.216
+The saved calculation puts my reply
+5.2 dB below the noise.
+
+00:04:55.216 --> 00:04:57.432
+That explains the blank spot.
+
+00:04:57.775 --> 00:05:00.494
+Same radios, same grid, same cutoff.
+
+00:05:00.494 --> 00:05:03.515
+All we changed was who was transmitting.
+
+00:05:03.900 --> 00:05:06.187
+For a conversation, choose Two-way.
+
+00:05:06.187 --> 00:05:08.865
+Which result do you think will decide it?
+
+00:05:10.567 --> 00:05:13.482
+The weaker one.
+I can hear North Bend here.
+
+00:05:13.482 --> 00:05:16.532
+In this prediction,
+North Bend can’t hear me.
+
+00:05:16.900 --> 00:05:19.554
+Watch the bend again. Out from the roof.
+
+00:05:19.554 --> 00:05:22.340
+Back from the handheld.
+And both together.
+
+00:05:23.358 --> 00:05:26.498
+Both directions have
+to work with the same site.
+
+00:05:26.498 --> 00:05:29.573
+Hearing one roof and reaching
+another won’t do.
+
+00:05:29.942 --> 00:05:32.500
+And that’s one sample for the whole cell.
+
+00:05:32.500 --> 00:05:35.432
+Walking a few steps could
+change what you hear.
+
+00:05:35.817 --> 00:05:41.132
+Let’s add West Roof to the calculation.
+Hold Control and click its name.
+
+00:05:41.900 --> 00:05:46.465
+Now we have two eligible sites.
+Open Multi-site coverage.
+
+00:05:46.858 --> 00:05:50.748
+Choose Best serving site.
+Which roof wins at the bend?
+
+00:05:52.192 --> 00:05:57.257
+It’s West Roof. Here, purple is
+a site color. Look at the matching label.
+
+00:05:57.608 --> 00:06:01.817
+Its weaker direction still
+has about 24 dB of room.
+
+00:06:01.817 --> 00:06:03.473
+But do we have a backup?
+
+00:06:04.525 --> 00:06:09.765
+Switch to Coverage redundancy.
+Now the colors count sites that qualify.
+
+00:06:10.400 --> 00:06:12.829
+Yellow means one. Orange means two.
+
+00:06:12.829 --> 00:06:16.715
+Right here we’ve got one,
+so we’re relying on West Roof.
+
+00:06:17.067 --> 00:06:20.882
+Let’s share that result.
+Open File, then Export.
+
+00:06:21.275 --> 00:06:24.540
+Choose Interactive Map (HTML).
+
+00:06:24.900 --> 00:06:28.694
+I’ll choose Selected sites
+and leave radio coverage on.
+
+00:06:28.694 --> 00:06:31.040
+Check the two names before saving.
+
+00:06:31.442 --> 00:06:34.457
+Choose a file, then click Export map.
+
+00:06:35.817 --> 00:06:38.710
+Here’s the file open
+in a browser, offline.
+
+00:06:38.710 --> 00:06:42.007
+The background roads need
+an internet connection.
+
+00:06:42.358 --> 00:06:46.923
+It opens on Best serving site.
+We’ve left the count view behind.
+
+00:06:47.317 --> 00:06:50.389
+Click West Roof to see
+its own fade margins.
+
+00:06:50.389 --> 00:06:52.832
+Click Best serving site to go back.
+
+00:06:53.817 --> 00:06:58.682
+This is a snapshot. If you change
+the radios, export a fresh copy.
+
+00:06:59.067 --> 00:07:02.290
+Pick one place where you
+actually carry a radio.
+
+00:07:02.290 --> 00:07:05.982
+Check the return trip there
+before you trust the range.
+
+00:07:07.970 --> 00:07:10.485
+Where would you put the next radio?
+

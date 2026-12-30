@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "nodes": [
+    {
+      "id": 1,
+      "is_backbone": true,
+      "name": "Lookout Mesh",
+      "lat": 43.5,
+      "lon": -78.5,
+      "antenna_height_agl": 28,
+      "tx_power_dbm": 27,
+      "radio": {
+        "site": 1,
+        "locked": true
+      }
+    },
+    {
+      "id": 2,
+      "name": "Lookout Logistics",
+      "lat": 43.5,
+      "lon": -78.5,
+      "antenna_height_agl": 18,
+      "tx_power_dbm": 27,
+      "radio": {
+        "site": 1,
+        "frequency_hz": 915500000
+      }
+    },
+    {
+      "id": 3,
+      "name": "Forestry Camp",
+      "lat": 43.505,
+      "lon": -78.51,
+      "antenna_height_agl": 15,
+      "tx_power_dbm": 27,
+      "radio": {}
+    },
+    {
+      "id": 4,
+      "name": "Summit Hut",
+      "lat": 43.504,
+      "lon": -78.492,
+      "antenna_height_agl": 20,
+      "tx_power_dbm": 27,
+      "radio": {
+        "frequency_hz": 915500000
+      }
+    },
+    {
+      "id": 5,
+      "name": "Ranger Base",
+      "lat": 43.494,
+      "lon": -78.509,
+      "antenna_height_agl": 14,
+      "tx_power_dbm": 27,
+      "radio": {}
+    },
+    {
+      "id": 6,
+      "name": "Creek Patrol",
+      "lat": 43.491,
+      "lon": -78.488,
+      "antenna_height_agl": 2,
+      "tx_power_dbm": 27,
+      "radio": {
+        "follow_peer": true
+      },
+      "node_type": "User"
+    },
+    {
+      "id": 7,
+      "name": "West Spur",
+      "lat": 43.492,
+      "lon": -78.516,
+      "node_type": "Marker"
+    },
+    {
+      "id": 8,
+      "name": "Saddle",
+      "lat": 43.489,
+      "lon": -78.494,
+      "node_type": "Marker"
+    },
+    {
+      "id": 9,
+      "name": "Quarry",
+      "lat": 43.512,
+      "lon": -78.495,
+      "node_type": "Marker"
+    }
+  ],
+  "links": [],
+  "frequency_mhz": 915,
+  "coverage_range_m": 2400.0,
+  "coverage_hex_resolution_m": 80.0,
+  "next_node_id": 10
+}

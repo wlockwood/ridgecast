@@ -1,15 +1,15 @@
 # Controls and shortcuts
 
-## Interface mode (Basic and Advanced)
+## Interface mode (Basic, Advanced and Experimental)
 
-Use the **Basic | Advanced** toggle on the right side of the menu bar or pick
+Use the **Basic | Advanced | Experimental** toggle on the right side of the menu bar or pick
 a mode in **Settings → Application Preferences**.
 
 - **Basic** (default until changed, with a one-time notice dialog for upgrading
   users) streamlines the interface around placing and grouping sites, adding
   nodes by coordinates, measuring paths with the Multi-Point Ruler, inspecting
-  Link Profiles, and running TX, RX, or two-way coverage maps with
-  **Draft**, **Planning**, or **Detailed** presets. Node details and editors
+  Link Profiles, and running TX, RX, or two-way coverage maps with an adjustable
+  cell radius. Node details and editors
   show site identity, coordinates, groups, system profile, **TX Power**,
   **Antenna Gain**, and **Antenna Height**, while LiDAR controls, test-radio
   editing, and advanced analysis menus stay hidden. **File → Export** includes
@@ -20,12 +20,34 @@ a mode in **Settings → Application Preferences**.
   hillshade and height references, custom attributes, directional patterns and
   tilt, range circles, propagation models, ambient noise, and Terrain & Geodata
   settings.
+- **Experimental** includes everything in Advanced and adds tools whose models
+  or workflows are unproven. Verify their results before acting on them.
+  - [Traffic Simulation](../how-to/analyze-packet-delivery.md#traffic-simulation)
+  - [Route coverage and driving routes](../how-to/import-overlays-and-export-gis.md#find-a-service-gap-along-a-route)
+  - [Optimize Network Sites](../how-to/optimize-network-sites.md), [Compare builds](network-analysis.md#compare-builds)
+    and Site Finder [finalist checks](../how-to/find-and-validate-a-site.md#verify-pinned-finalists)
+  - [Drive Test](../how-to/compare-field-logs.md), [Field Evidence](../how-to/validate-field-observations.md)
+    and [Waev Comparison](../how-to/compare-waev-observations.md)
+  - Per-radio frequencies, [radios at the same site](nodes-and-systems.md#radios-at-the-same-site),
+    the [Channel & Tone Planner](network-analysis.md#channel-and-tone-planning),
+    [repeater records, conflicts and CHIRP export](../how-to/coordinate-repeaters.md)
+    and [co-channel interference](interference-scenarios.md)
+  - [Single-node failure sweep, shared dependency outages and selected-node failure](../how-to/analyze-network-resilience.md),
+    and [Radio checks](radio-checks.md)
+  - [Microwave weather](../how-to/evaluate-a-radio-link.md#allow-for-microwave-weather),
+    [measured antenna cuts](nodes-and-systems.md#optional-vertical-response-and-measured-cuts)
+    and [estimated OpenStreetMap building heights](../how-to/inspect-a-viewshed.md#try-estimated-building-heights)
+
+  Basic and Advanced still calculate with saved frequencies, co-located radios,
+  channel settings, measured antenna cuts and drive-test corrections. When a project has any of these,
+  the status bar shows **Experimental settings in use**; click it to switch.
 - **Custom** is available in **Application Preferences → Interface mode**.
-  Open **Window and panel levels** to select **Basic** or **Advanced** for each
+  Open **Window and panel levels** to select **Basic**, **Advanced** or
+  **Experimental** for each
   surface. Surfaces without a saved level use Basic. Your choices are restored
   when you return to Custom.
 
-Both modes restore saved coverage settings, including test radio, direction,
+Every mode restores saved coverage settings, including test radio, direction,
 algorithm, and the selected comparison. A fresh project starts with
 **TX**, a waist-height test radio (3 ft / 0.9144 m), and **Vertex Grid** as the
 saved algorithm. With ITM, an eligible GPU drag preview uses **Radial Sweep**.
@@ -65,9 +87,9 @@ when exactly one eligible network radio is selected without amateur-license
 locations. The site count includes enabled, visible radios and selected
 amateur-license locations.
 
-Use **Draft**, **Planning**, or **Detailed**, then set **Default evaluation radius** and
-check the workload/time estimate. Advanced **Calculation options** includes hex
-radius, algorithm, the Radial Sweep angular step, and **Reset all N range
+Set **Default evaluation radius around a site**, then adjust **Hex radius**
+between **Finest** and **Coarsest** and check the workload estimate. Advanced
+**Calculation options** includes the algorithm, the Radial Sweep angular step, and **Reset all N range
 overrides** for the entire network. The requested hex radius runs from center
 to corner. A radius of 50 m gives about 87 m between adjacent centers in the
 nominal projected grid. The calculation may use larger cells for large jobs.
@@ -142,8 +164,43 @@ own viewports.
 
 ## Map controls
 
+### 3D inspection
+
+The map toolbar and **View** menu switch between 2D and 3D in both interface
+modes. Click the 3D pane or Tab to it before using its keyboard shortcuts.
+
 | Action | Control |
 | --- | --- |
+| Pan | Primary-button drag or arrow keys |
+| Zoom around the pointer | Scroll or pinch over the pane, or press **+** / **−** |
+| Rotate | **Shift** + horizontal drag, secondary-button horizontal drag, navigator rotate buttons, or **Q** / **E** |
+| Tilt | **Shift** + vertical drag, secondary-button vertical drag, navigator tilt buttons, or **W** / **S** |
+| Face north | Click the compass heading in the navigator |
+| Look straight down | **Look down** in the navigator |
+| Reset the camera angles | **R**, **View → Reset 3D Camera**, or right-click empty map space |
+| Exaggerate heights or restore true scale | **Relief** below **Tilt** in the 3D navigator |
+| Show cached surface heights | **LiDAR / DSM** in the navigator |
+| Color bare earth by obstruction height | **DSM tint** in the navigator |
+| Place a site | Right-click measured terrain and choose **Add Node Here** |
+| Measure direct distance and elevation change | Right-click measured terrain, choose **Measure in 3D from Here**, then click the second point |
+| Compare a profile with a straight line | Open **Link Profile**, then select **Chord**, **RF ray**, **Ray + F1**, or **Path off** in the navigator |
+| Review a download for missing elevations | **Load Terrain…** when the pane reports missing elevation data |
+| Open the map context menu | Secondary click or **Enter** at the map center |
+| Select a visible site | Click the site icon |
+| Open the same node menu as in 2D | Right-click a site. A selected site keeps the group selected. Any other site becomes the only selection. |
+| Inspect a directed result | Click a link line to open **Directed Link** |
+| Evaluate a path between two radios | Right-click the transmitter and choose **Start Path Here**, then right-click the receiver and choose **Inspect Path to This Site** |
+| Center the map on a profile sample | **Locate Sample in 3D** in **Link Profile** |
+| Toggle a site in the selection | **Control**-click a site icon |
+
+Use the [map navigation guide](../how-to/navigate-and-edit-on-the-map.md#inspect-the-map-in-3d)
+for terrain, coverage, and 2D tool handoffs.
+
+### 2D navigation and editing
+
+| Action | Control |
+| --- | --- |
+| Pan or zoom the map | Drag empty map space; scroll to zoom toward the pointer |
 | Select a node or amateur marker | Click it |
 | Add an item to the selection | **Control-click** |
 | Lasso-select | Hold **Control** and drag a freeform region |
@@ -158,7 +215,7 @@ own viewports.
 | Preview an unlinked pair | **Control-click** to select two radio nodes without an established link |
 | Open a link profile | Right-click a link or provisional path → **Show Link Profile** |
 | Open a context menu | Right-click the map, a node, a link, or a Site Finder result |
-| Open Search | **Edit → Search…** or **Control+F** (**Command+F** on macOS) |
+| Open Find | **Edit → Find…** or **Control+F** (**Command+F** on macOS) |
 | Undo the last network edit | **Control+Z** |
 | Redo the last undone edit | **Control+Y** or **Control+Shift+Z** |
 
@@ -223,7 +280,7 @@ result.
 - Coverage uses selected enabled, visible radio nodes. An empty selection clears
   coverage; use **Control+A** to evaluate all eligible nodes.
 - Route and throughput analyses require exactly two selected nodes.
-- **Simulate Selected Node Failure** requires one selected node.
+- **Simulate Selected Node Failure** (Experimental mode) requires one selected node.
 - **Export Selected Nodes & Links Only** retains a link only when both endpoints
   are selected. It does not filter coverage or vector layers.
 
@@ -240,19 +297,26 @@ result.
 | Tile Manager Mode (Advanced) | **Tools → Tile Manager Mode** | Inspect, select, and remove cached terrain, land-cover, and surface tiles on the map. |
 | Packet Delivery | **File → Export → Analysis Results → Packet Delivery Results…**. Advanced also offers **Analysis → Packet Delivery…** and shortcuts in the map's right-click menu. | Estimate the probability that a packet from an origin reaches a target point, a drawn target circle, or the whole network. See [Analyze packet delivery](../how-to/analyze-packet-delivery.md). |
 | Reports | **File → Export → Analysis Results → Coverage Reports…** | Rank radios by modeled area or estimated population covered and save a standalone HTML report. See [Create coverage reports](../how-to/create-coverage-reports.md). |
+| Waev Comparison (experimental) | In Experimental mode, **Analysis → Waev Comparison (experimental)…** | Compare observed directional signal and receiver noise with the current link calculation. See [Compare Waev observations](../how-to/compare-waev-observations.md). |
 | Find Best 5 Routes (Advanced) | Select exactly two nodes, then right-click the map → **Find Best 5 Routes** | Compare routes by **Fewer links** or **Most reliable**. Both sites must qualify and links must be calculated. |
 | Site Finder | **File → Export → Analysis Results → Site Finder Results…**. Advanced also offers **Analysis → Planning → Site Finder**. | Rank candidate radio locations in the visible area. |
-| Search (both modes) | **Edit → Search…** or **Control+F** (**Command+F** on macOS) | Search locations, FCC records, coordinates, or RidgeCast nodes. |
+| Find (both modes) | **Edit → Find…** or **Control+F** (**Command+F** on macOS) | Omni-search dialog with **Auto** detection for coordinates, callsigns, mountain peaks, counties (with map outline), network nodes, and single-line addresses. Press the shortcut again to select the current search text; press **Escape** to close. |
+| Find Mountain Peaks (both modes) | **Edit → Find Mountain Peaks…** or the **Peaks** scope in Find | Search U.S. summit names offline, nearest to your network nodes first. See [Find a mountain peak](../how-to/navigate-and-edit-on-the-map.md#find-a-mountain-peak). |
 
-**Search** separates **Location** fields from the **Node** field. Textual
-location criteria and latitude/longitude are mutually exclusive. Callsign and
-name search the local FCC catalog, with location fields as filters. With both
-blank, an online street address or city lookup can send the entered street,
-city, state, and ZIP to the U.S. Census geocoder. Coordinates and state- or
-ZIP-only lookups use local data. Enter part of a node name or shortname to see
-suggestions, or run the search and use **Previous results** and **Next results**
-to page through all matches. Advanced adds FCC catalog management and the map
-overlay.
+Find shares one primary search bar across **Auto**, **Nodes**, **Peaks**,
+**FCC**, **Counties**, and **Address**, keeping your input when you switch
+scopes. Use **Clear** to empty the text, filter, and results. **Auto** uses
+pattern matching to route coordinates, variable-length amateur callsigns
+(including wildcards like `K7*`, portable suffixes, and SSIDs), U.S. counties,
+and mountain peaks before falling back to network nodes and single-line address
+lookup. **FCC** adds one optional single-line **Location** filter for narrowing
+license matches. When a search returns a single match, RidgeCast jumps to it
+automatically with an entity-appropriate zoom level (and draws a county outline
+for county matches). When multiple results match, those closest to your
+existing network nodes appear first. Online street-address lookups query the
+U.S. Census geocoder, and uncached county lookups fetch from Census TIGERweb
+and cache polygons locally. Use **Previous** and **Next** to page through
+results. Advanced adds FCC catalog management and the map overlay.
 
 The checked **Tile Manager Mode** command enters or leaves that mode. The map
 header also provides an exit. Selected tile details appear in pages of 25; use
@@ -312,9 +376,20 @@ See [water sources and attribution](water-mask-provenance.md).
 ## Coordinate entry
 
 **Add Node at Coordinates** accepts separate latitude and longitude values, or
-a pair pasted into the Latitude field while Longitude is empty. The **Paste**
-button also accepts pairs. Use a comma, semicolon, slash, newline, or space
+a pair pasted into the Latitude field while Longitude is empty. **Paste and
+Parse** reads a pair from the clipboard into the fields. **Center at
+Coordinates** moves the map to the entered position without adding a node or
+changing the zoom. Both actions accept decimal degrees and
+degrees/minutes/seconds. Use a comma, semicolon, slash, newline, or space
 between coordinates; a comma makes degrees/minutes/seconds pairs easier to read.
+You can mix formats between fields and use signs or N/S and E/W directions;
+if both a sign and direction are present, they must agree. A temporary hint
+points to **Paste and Parse** when a coordinate pair is pasted into one field.
+
+Before adding, the dialog warns when latitude or longitude is zero (the equator
+or prime meridian), or when the location is more than 500 km (about 311 miles)
+from every existing node. Check the values, then choose **Add Node Anyway** if
+the location is intentional. Invalid input reports the reason and examples.
 
 Adding a node selects it and centers the map with nearby geographic context.
 The view shows roughly 5 km along its shorter edge, expanding up to about 20 km
@@ -375,16 +450,15 @@ worker with exact revision caching. A brief "Parsing coordinates…" status is d
 while scanning large logs or datasets, during which the Add button remains disabled until
 the latest inputs have been completely parsed and validated.
 
-After adding a batch, the map fits the combined coverage evaluation ranges of
-the nodes created in that operation. Each node uses its imported range override
-or the network's default range. Existing nodes and the current selection do not
-affect this automatic framing. A batch containing one node centers it on the map.
+After adding a batch, RidgeCast selects the new nodes and fits their positions
+with geographic context. A batch containing one node centers it on the map.
 
 | Group | Tags |
 | --- | --- |
 | Position | `$lat`, `$long` |
 | Identity | `$name`, `$shortname`, `$group` |
 | Classification | `$node_type`, `$marker_icon`, `$system`, `$enabled`, `$hidden`, `$backbone`, `$risk_group` |
+| [Repeaters](../how-to/coordinate-repeaters.md#paste-a-directory) | `$output_mhz`, `$input_mhz`, `$offset_mhz`, `$ctcss`, `$dcs`, `$dmr_color`, `$p25_nac` |
 | Radio | `$tx_power`, `$rx_sensitivity`, `$noise_figure`, `$noise_bandwidth`, `$noise_floor_mode`, `$equipment_id`, `$system_loss` |
 | Antenna | `$antenna_gain`, `$antenna_height`, `$antenna_height_ft`, `$height_ref`, `$directional`, `$azimuth`, `$azimuth_target`, `$front_to_back`, `$tilt` |
 | Coverage | `$range_km`, `$range_mi`, `$range_m`, `$resolution`, `$angular_resolution` |

@@ -69,23 +69,26 @@ The server covers a deliberate subset of the application:
 
 | Available | Not available |
 | --- | --- |
-| Open, create, merge and save networks | Image export to PNG or animated GIF |
+| Open, create, merge and save networks | Site Finder images and animated Height Study GIFs |
 | Add, edit and remove nodes | LiDAR tile staging and selection |
 | Terrain, land cover and population at a point | Desktop Packet Delivery analysis |
 | Online US street-address lookup and offline US state-center lookup for orientation | Place-name searches for cities, businesses, parks and landmarks |
-| Terrain profiles between two points | |
+| Terrain profiles between two points | Interactive Map, Coverage Report and Height Study web page exports |
 | Full link budgets, both directions | |
 | Signal strength at an arbitrary point | |
 | Solving a network's links (`solve_links`) | |
 | Reachability, critical sites, routes, N-1 failure sweeps, throughput | |
 | Coverage maps, by area and population | |
+| Coverage maps as PNG, JPEG, KMZ or an interactive web page | |
 | Coverage export to KML, KMZ, GeoJSON, GeoTIFF, CSV | |
 | Antenna height solving | |
 | Candidate site search over an area | |
 | Repeater chain proposals | |
 | FCC amateur data queries and lookup | |
 | Shared system profile creation and editing | |
-| Radio Mobile network import | |
+| Radio Mobile, legacy site list and online node source imports | |
+| Vector layer, antenna pattern and legacy terrain imports | |
+| Project bundles, CHIRP CSV and geojson.io links | |
 
 Ask the assistant to call `server_capabilities` for the tools available in your
 installed server.
@@ -106,9 +109,17 @@ Two things are worth knowing before you start:
   of work. A coverage map over an area is minutes. Both are available, so say
   which question you mean.
 
+## Ask for a coverage map
+
+Ask for a map of one site, a selection, or your whole network. For example,
+“Map the coverage of North Ridge and West Peak as a PNG and a web page, coloured
+by which site serves each spot.” The server can also write Google Earth,
+GeoJSON and GeoTIFF files. See
+[coverage maps](../reference/mcp-server.md#coverage-maps).
+
 ## Build and register the server
 
-Build it once:
+Build it once, so that the first connection is quick:
 
 ```bash
 cargo build --release --package ridgecast-mcp
@@ -121,8 +132,15 @@ further configuration.
 To register it manually with Claude Code (the trailing `--` separates Claude's options from the Cargo command):
 
 ```bash
-claude mcp add ridgecast -- cargo run --quiet --release --locked --package ridgecast-mcp --
+claude mcp add ridgecast -- cargo run --quiet --locked --target-dir target/mcp-launcher --package ridgecast-mcp-launcher --
 ```
+
+That command, also used by `.mcp.json`, runs a small launcher which builds the
+server and starts it. If the build takes more than a few seconds, the launcher
+connects anyway and offers one tool, `build_status`, which reports elapsed time,
+crates compiled and any compiler errors. When the build succeeds the RidgeCast
+tools replace it. A client that does not refresh its tool list needs to
+reconnect the server.
 
 Confirm it starts:
 
@@ -146,8 +164,9 @@ standard error.
 
 ## Ask for something
 
-With the server registered, ask in plain language. The bundled `ridgecast`
-skill teaches the assistant how to sequence the tools. To follow these examples,
+With the server registered, ask in plain language. The source repository includes
+a Claude Code `ridgecast` skill for sequencing the tools; a packaged server or
+another client does not automatically install it. To follow these examples,
 save `first-network.yaml` from the [first-network tutorial](../tutorials/plan-your-first-network.md)
 in an allowed directory and give the assistant the full path to your file.
 
@@ -167,7 +186,7 @@ until you name a file. Give a path the first time:
 All file paths must reside inside a directory specified by `--allow-dir` (or
 the server's working directory if none was configured). Network and device
 paths (`\\host`, `\\?\`, `\\.\`, `/dev`, `/proc`, and DOS device names) are
-rejected, and tools only accept appropriate file extensions (`.json`, `.yaml`,
+rejected, and tools only accept appropriate file extensions (`.ridgecast`, `.json`, `.yaml`,
 `.yml` for networks, `.csv` for link lists, `.rccov` for coverage artifacts).
 
 ### Locations

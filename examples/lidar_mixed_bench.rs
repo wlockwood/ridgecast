@@ -140,7 +140,7 @@ fn run() -> Result<(), String> {
     )?;
     let output = serde_json::json!({
         "machine": machine, "compiler_version": lidar::COMPILER_VERSION, "fixture_version": lidar::FIXTURE_VERSION,
-        "build": env!("RIDGECAST_GIT_HASH"), "requested_workers": requested_workers,
+        "build": ridgecast_engine::version::GIT_HASH, "requested_workers": requested_workers,
         "storage_identity": lidar::storage_identity(&cache_path), "adapter_initialization_seconds": adapter_initialization_seconds,
         "unavailable_adapters": unavailable, "report": report,
         "limits": "Scratch-only diagnostic. All selected hardware GPUs exposed by one backend; cross-backend physical-card matching is not implemented. Same shared CPU pool and bounded memory for CPU and GPU lanes. Full publish/reload parity. Rotated observation order. First observations are not cold-cache measurements. Stages overlap; do not sum them. Windows process CPU and I/O counters include file/device traffic; they are not GPU utilization or physical disk I/O. Missing counters on other operating systems are null. No production calibration changes."

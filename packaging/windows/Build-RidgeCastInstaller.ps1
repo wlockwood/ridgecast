@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $payload = (Resolve-Path -LiteralPath $StagingDirectory).Path
-foreach ($name in @('ridgecast.exe', 'ridgecast-mcp.exe', 'LICENSE', 'README.md', 'docs/README.md')) {
+foreach ($name in @('ridgecast.exe', 'ridgecast-mcp.exe', 'ridgecast-cli.exe', 'LICENSE', 'README.md', 'docs/README.md')) {
     if (-not (Test-Path -LiteralPath (Join-Path $payload $name) -PathType Leaf)) { throw "Installer payload is missing $name." }
 }
 foreach ($entry in Get-ChildItem -LiteralPath $payload -Recurse -Force) {

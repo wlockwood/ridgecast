@@ -90,7 +90,7 @@ jobs:
           New-Item -ItemType Directory -Path $bundle | Out-Null
           $windows = "RidgeCast-$env:RELEASE_TAG-windows-x64"
           $packageAssets = @(
-            'RidgeCast/ridgecast.exe', 'RidgeCast/ridgecast-mcp.exe',
+            'RidgeCast/ridgecast.exe', 'RidgeCast/ridgecast-mcp.exe', 'RidgeCast/ridgecast-cli.exe',
             "$windows.zip", "$windows.zip.sha256", "RidgeCast-$env:RELEASE_TAG-documentation.zip",
             "$windows-setup.exe", "$windows-setup.exe.sha256"
           )
@@ -144,7 +144,7 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP/release-bundle"
           $windows = "RidgeCast-$env:RELEASE_TAG-windows-x64"
-          $assets = @('ridgecast.exe', 'ridgecast-mcp.exe', "$windows.zip", "$windows.zip.sha256", "RidgeCast-$env:RELEASE_TAG-documentation.zip", "$windows-setup.exe", "$windows-setup.exe.sha256")
+          $assets = @('ridgecast.exe', 'ridgecast-mcp.exe', 'ridgecast-cli.exe', "$windows.zip", "$windows.zip.sha256", "RidgeCast-$env:RELEASE_TAG-documentation.zip", "$windows-setup.exe", "$windows-setup.exe.sha256")
           $expected = $assets + 'release-notes.md'
           $files = @(Get-ChildItem -LiteralPath $dir -Force)
           if (Compare-Object ($expected + 'release-bundle.json') @($files | ForEach-Object Name) -CaseSensitive) { throw 'Unexpected release bundle contents.' }

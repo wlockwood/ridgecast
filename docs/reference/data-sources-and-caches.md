@@ -3,19 +3,72 @@
 RidgeCast downloads public data on demand and stores it locally. Built-in
 sources require no API keys.
 
+## Sample four layers
+
+In **Layers → Data preparation → Prepare Offline Area**, set the bounds and
+choose **Sample four layers**. This read-only check works offline. It reopens
+local files and samples two diagonal paths using the link checker, with up
+to 20 probes. It may take time to hash large country rasters. **Cancel sampling**
+stops just this check. Run **Offline task readiness** for your actual geometry
+before leaving. The diagonals can miss gaps elsewhere.
+
+Each layer shows the number of usable probes and the age of the disk check.
+Resolutions are approximate. An unknown year or delivery origin means
+RidgeCast lacks that metadata. The terrain and land-cover rows show the
+sources that supplied samples under the current settings. A fallback can
+supply a valid pixel after a preferred source leaves a gap. LiDAR depends
+on the current link corridor and ground settings. Check land cover separately
+when measured heights are missing.
+
+Population uses WorldPop 2020 UN-adjusted constrained rasters. The approximate
+country catalog can include neighboring countries and omit territories.
+**No sampled source** means no usable sample was attributed to that country.
+It can mean a missing file, NoData, an overlapping country, or a probe outside
+the raster. Only the first 16 candidate countries are checked.
+The rest show **Not checked · country limit**. Narrow a capped
+request. A valid zero counts as a sampled pixel. Missing data stays unknown.
+
+Configured population routes reflect enabled secure sources, including a
+mirror override. A temporary cooldown is a reason to retry later. It says
+nothing about country coverage. Downloads can change order across equivalent
+sources. A session download label requires a matching cached path and SHA-256.
+A download with **no usable sample** identifies a verified
+file that supplied no population value along the paths. The fallback label
+means an earlier route failed or deferred. Older files and
+manual copies can verify locally with unknown origins. Downloading a file
+alone cannot establish usable coverage.
+
 ## Data providers
 
 | Data | Available sources |
 | --- | --- |
 | Basemaps | OpenStreetMap, OpenTopoMap, Esri World Imagery |
-| Elevation | Static USGS 3DEP 10 m and Copernicus GLO-30 by default. Dynamic USGS 3DEP and legacy Skadi/SRTM HGT are optional. Local DEMs require registration. |
-| Land cover | MRLC/NLCD by default, with explicitly registered ESA WorldCover crops as fallback |
-| Water outlines and candidate placement | Regional OpenFreeMap / OpenMapTiles water polygons from OpenStreetMap; cached land cover and bundled Natural Earth provide fallback |
-| LiDAR | Registered national and state point clouds and numerical clutter rasters in the [source catalog](lidar-source-catalog.md) |
+| Elevation | Static USGS 3DEP 10 m and Copernicus GLO-30 by default. GEDTM30 modeled ground, dynamic USGS 3DEP and legacy Skadi/SRTM HGT are optional. Local DEMs require registration. |
+| Land cover | MRLC/NLCD 2021 in the contiguous US, NLCD 2016 in Alaska, or NLCD 2001 in Hawaii where available; registered ESA WorldCover or Copernicus CLCplus crops; then automatically downloaded ESA WorldCover 2021 v200, Canada Land Cover 2020, and a coarse MODIS fallback in northern Greenland |
+| Water outlines and candidate placement | Regional OpenFreeMap / OpenMapTiles water polygons from OpenStreetMap; cached land cover can also determine candidate placement. Bundled Natural Earth is a display-only fallback. |
+| LiDAR | Local surveys and public point clouds or numerical surface rasters in the [source catalog](lidar-source-catalog.md) |
 | Population | WorldPop 2020 UN-adjusted constrained rasters via the RidgeCast mirror and WFP / Source Cooperative |
 | Amateur licenses | FCC ULS bulk amateur archive |
 | Geocoding | U.S. Census geocoder and postal-area data |
 | Node sources | User-configured URLs |
+
+For the Canadian high Arctic beyond WorldCover's supported latitude, RidgeCast
+requests bounded ranges from [Natural Resources Canada's 2020 Land Cover of
+Canada](https://open.canada.ca/data/en/dataset/ee1580ab-a23d-4f86-a09b-79763677eb47).
+It projects the source's 30 m classifications into one-arc-second crops and
+maps NALCMS classes approximately to RF categories. Registered crops retain
+priority; WorldCover remains the automatic source below 82.75° N. The published
+raster bounds reach approximately 84.456° N, but individual pixels can be NoData.
+A crop uses approximately 150 MiB of temporary working memory, and only one
+Canada crop is prepared at a time. Beyond those sources in northern Greenland,
+RidgeCast uses a coarse [2021 MODIS MCD12Q1 v061 Type 1 mosaic](https://zenodo.org/records/8338928)
+where available. It first downloads and verifies a shared 132.5 MB file and then
+resamples its roughly 500 m classes to one-arc-second crops; this does not add
+detail to the original data. The mosaic is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+credit Rolf Simoes / OpenGeoHub and MODIS MCD12Q1, link the license, identify changes,
+and comply with its share-alike terms when sharing adapted data. RidgeCast embeds
+this attribution in its cached crop. MODIS classification and shoreline errors
+are possible; outside the available data, classifications remain unknown.
 
 Downloaded or queried data can disclose the geographic area being studied to
 the selected provider. RidgeCast has no telemetry, analytics, crash reporting,
@@ -29,10 +82,14 @@ lower resolution dataset, such as Copernicus GLO-30. A downloaded USGS tile can
 contain blank areas outside its actual survey coverage; the tile's presence
 does not mean every point has an elevation.
 
-Coverage still renders the portions it can evaluate. **Purple cells with a `?`**
-indicate missing terrain along a path, whether online or offline. They are
-excluded from coverage and population totals, and incomplete per-node results
-are not saved in the coverage calculation cache.
+Coverage still renders the portions it can evaluate. In TX or RX coverage,
+**purple cells** mark
+potentially reachable locations where missing terrain prevents a result and no
+selected site supplies a reachable result. With coverage patterns enabled, the
+2D map also marks them with `?`. They are excluded from coverage and population
+totals, and incomplete per-node results are not saved in the coverage cache.
+Two-way coverage does not use the same purple display; check **Results** for
+missing terrain and incomplete paths.
 
 When a disabled dataset may fill those gaps, a completed calculation offers:
 
@@ -60,20 +117,26 @@ result may be incomplete until all selected nodes can be evaluated.
 
 ## Elevation source cascade
 
-Every elevation lookup (a profile point, a coverage sample, a map readout) walks
-the same ordered list of sources and returns the first one that answers. You control
+Full-resolution elevation lookups try the sources below in priority order and
+return the first one that answers. The coarse terrain overlay can use a 3DEP
+overview before the dynamic service. You control
 which sources are enabled and whether local bare-earth DEMs are checked first
 (default) or after built-in sources. A new installation has no registered DEMs.
 
 | Order | Source | Enabled by default | Used when |
 | --- | --- | --- | --- |
-| 1 | Registered local bare-earth DEM | local preference on, sources added manually | the point lies inside a valid, non-NoData pixel of an enabled local DEM. With **Prefer local DEM before built-in terrain** off, local DEMs are tried after the built-ins (step 6) |
+| 1 | Registered local bare-earth DEM | local preference on, sources added manually | the point lies inside a valid, non-NoData pixel of an enabled local DEM. With **Prefer local DEM before built-in terrain** off, local DEMs are tried after the built-ins (step 7) |
 | 2 | USGS 3DEP dynamic service (`Us3dep`), at the target resolution (3 m default) | **no** (opt-in) | only inside the 3DEP coverage rectangles below |
-| 3 | 3DEP static 10 m tiles from the ordered S3 mirror list (`Us3depS3`) | yes | only inside the 3DEP rectangles; this is the normal United States source |
-| 4 | Copernicus GLO-30 (`Glo30`) | yes | anywhere |
-| 5 | Legacy Skadi/SRTM `.hgt` | no | anywhere |
-| 6 | Local DEMs (when **Prefer local DEM before built-in terrain** is off) | when enabled | the point lies inside an enabled local DEM not overridden by built-in sources |
-| 7 | The constant **fallback elevation** (100 m default) | always | nothing above answered |
+| 3 | 3DEP static 10 m tiles from the configured S3 mirrors (`Us3depS3`) | yes | only inside the 3DEP rectangles; this is the normal United States source |
+| 4 | GEDTM30 modeled ground | no (experimental opt-in) | where available between 65° south and 85° north; an approximately 30 m statistical estimate, not a ground survey |
+| 5 | Copernicus GLO-30 (`Glo30`) | yes | anywhere; a surface model that can include buildings and vegetation, not a guaranteed bare-earth DEM |
+| 6 | Legacy Skadi/SRTM `.hgt` | no | anywhere |
+| 7 | Local DEMs (when **Prefer local DEM before built-in terrain** is off) | when enabled | the point lies inside an enabled local DEM not overridden by built-in sources |
+| 8 | The constant **fallback elevation** (100 m default) | always | nothing above answered |
+
+The sampler tags that constant as fallback. Coverage treats it as missing
+terrain rather than a valid profile sample. Some link models can use the constant
+for an estimate; complete P.1812 requires terrain data.
 
 The 3DEP rectangles (`is_probably_3dep_coverage`) are the contiguous United
 States (-125 to -66 longitude, 24 to 50 latitude), Alaska (-170 to -129, 51 to
@@ -83,9 +146,59 @@ American Samoa (-172 to -168, -15 to -10). They are deliberately generous
 rectangles, not national borders, which is why a 3DEP tile can still contain
 NoData (for example, the Canadian side of a border tile).
 
-3DEP and GLO-30 have configurable vertical offsets. Each local DEM also has
+The [OpenGeoHub GEDTM30 v1.1 dataset](https://zenodo.org/records/15689805)
+uses the EGM2008 vertical datum and is a modeled estimate produced from
+multiple sources; its provider labels this release for testing and licenses it
+under CC BY 4.0. Retain the dataset citation and attribution when publishing
+results. Source errors
+and missing pixels fall through to the next enabled source. RidgeCast requests
+only the required parts of its large global raster and caches one-degree crops.
+Preparing one crop needs roughly 128 MiB of working memory, even when the
+retained tile-cache budget is set below that amount. The number of concurrent
+crops follows the configured download limit and current memory allowance.
+Compare against trusted local ground surveys before using it for decisions.
+
+3DEP, GEDTM30 and GLO-30 have configurable vertical offsets. In **Terrain &
+Geodata Settings**, the GEDTM30 offset appears when that source is enabled;
+change it only when you have independently established an alignment to other
+terrain data. Each local DEM also has
 its own offset, edited in the selected display units. The imported GeoTIFF
 elevations must be in metres.
+
+### Terrain overviews
+
+A decoded 3DEP 10 m tile is about 467 MB, and a state-sized map view touches
+dozens of them. Each 3DEP overview file (`.ovr`) in the `3dep13_overview` folder
+of the terrain cache therefore stores up to two derived grids built from the full
+tile:
+
+- **Visual overview grid (`1080 × 1080`, ~4.7 MB):** about 100 m per cell, using
+  the mean of the 10 m pixels it covers with a light sharpening so ridgelines
+  keep their local contrast. When a map pixel spans 50 m or more, the map overlay
+  draws from this grid instead of decoding the full 3DEP tile.
+- **Exact-minimum elevation trailer (`180 × 180`, ~129 KB):** stored unsharpened
+  at the end of v3 `.ovr` files, where each cell records the lowest 10 m pixel
+  across its footprint plus a 1-pixel border margin so edge interpolation cannot
+  miss a lower neighbor. The [network link pre-screen](#network-link-results)
+  seeks straight to this trailer to establish guaranteed terrain lower bounds
+  without decoding the 467 MB tile or loading the 4.7 MB visual overview.
+  Existing v1/v2 overview files from earlier releases continue serving the map
+  overlay without error (v2 still supplies a whole-tile minimum for the
+  pre-screen, while v1 omits it until rebuilt); clearing **Terrain** in cache
+  budgets—or deleting `3dep13_overview`—rebuilds them as v3 on demand.
+
+- Overviews are built once per tile, in the background, from tiles already on disk
+  without downloading anything or holding the whole decoded tile in memory at once.
+  Until a tile's overview exists, its part of the map overlay fills in from other
+  enabled sources, then redraws when the overview is ready.
+- An overview is rebuilt automatically when its source tile changes. Deleting the
+  `3dep13_overview` folder is safe: overviews rebuild the next time they are
+  needed. They count toward the **Terrain** cache budget and are removed with it.
+- Final propagation, link profiles, coverage, and elevation readouts always use the
+  full-resolution terrain data (as does the map overlay when zoomed in below 50 m
+  per pixel).
+- Only the 3DEP 10 m source has `.ovr` overview files; other sources are far
+  smaller per tile.
 
 ### NoData gap-fill chain
 
@@ -111,26 +224,29 @@ Coverage runs prepare terrain before computing. For each 1-degree cell they
 queue a job for the preferred source, then, only if that tile has any NoData
 pixels not already filled, the lower-priority enabled sources in the same
 order. A cell already covered completely by an enabled local DEM, or already
-decoded or confirmed absent, needs no acquisition. Outside the 3DEP rectangles
-the global source (GLO-30, or Skadi if GLO-30 is off) is the preferred one.
+decoded or confirmed absent, needs no acquisition. Outside the 3DEP rectangles,
+GEDTM30 supplies ground first when enabled and available. GLO-30 and legacy
+Skadi follow in the order shown above. The optional modeled clutter fallback
+also prepares GLO-30 wherever it needs to pair a surface with GEDTM30 ground.
 
 ### Mirror failover
 
-3DEP static and GLO-30 tiles are fetched from an ordered list of editable URL
-templates (see [Mirrors and the fallback chain](../data-and-caching.md#4-mirrors-and-the-fallback-chain)).
-Only `https://` templates are used. Within one tile download:
+3DEP static and GLO-30 tiles use editable HTTPS mirror templates. RidgeCast
+spreads different tiles across healthy equivalent mirrors, favoring endpoints
+higher in the preference list. The same tile keeps a stable first choice while
+the configured endpoints and their health stay the same.
 
-- there are at most **3 attempts**, and attempt *n* uses mirror *n* (wrapping
-  around), so a three-mirror list tries each mirror once before any is retried;
-- the wait before attempt *n* is *n* - 1 seconds (a 1 s base);
-- HTTP 404 ends the fetch immediately as NoData (the provider has no such
-  tile), without trying other mirrors; any other non-success status is
-  retryable, and a download whose declared size exceeds 2 GiB is refused;
-- if the last attempt failed on connectivity (a network error, a 5xx status or
-  429), a circuit breaker defers all downloads from that source for 60 seconds;
-  otherwise, after the final attempt the tile is marked failed and not retried
-  for 300 seconds. Work Offline refuses the download without recording a
-  failure.
+- If a mirror reports that a tile is missing, RidgeCast checks the other
+  enabled mirrors. Terrain records NoData only when all enabled mirrors report
+  the tile missing. A successful mirror can confirm that the tile was expected
+  at an earlier endpoint.
+- Connection failures, server errors, and rate limits can delay further
+  requests to the affected backend. Requests can use healthy equivalents while
+  that backend waits. A later transfer checks whether the backend has recovered.
+- RidgeCast validates the raster before caching it and refuses transfers above
+  2 GiB. Work Offline refuses new transfers without recording source failures.
+
+See [Mirrors and the fallback chain](../data-and-caching.md#4-mirrors-and-the-fallback-chain).
 
 The dynamic 3DEP service is a different path: it is not mirrored, and its
 two-step ArcGIS export result is accepted only if the returned file URL has the
@@ -150,7 +266,7 @@ import:
 | Decoded memory, per store | 256 MiB |
 | Registered bare-earth DEMs | 16 |
 | Registered DSM/DTM pairs | 8 |
-| Registered WorldCover crops | 16 |
+| Registered categorical crops, combined | 16 |
 
 A DSM/DTM pair keeps two decoded rasters in the surface store (the derived
 obstruction height and the DTM), so eight pairs exactly fill its 16 slots.
@@ -158,9 +274,10 @@ Replacing the whole set is all-or-nothing: if the new set exceeds the count or
 memory budget the existing set is left untouched.
 
 Every source records a **role**: `BareEarthDem`, `SurfaceDsm`, `SurfaceDtm`,
-`EsaWorldCover2021`, or `ObstructionHeight` (derived: `max(DSM - DTM, 0)`). The
+`EsaWorldCover2021`, `ClcplusBackbone2021`, `ClcplusBackbone2023`, or
+`ObstructionHeight` (derived: `max(DSM - DTM, 0)`). The
 role is stored in the manifest under those names and fixes validation: all
-roles except WorldCover must be in metres with a non-empty declared vertical
+elevation roles must be in metres with a non-empty declared vertical
 datum, and only `SurfaceDsm`/`SurfaceDtm` can form a pair. Each source is
 identified by the SHA-256 of its bytes; a cached copy whose hash or georeference
 no longer matches is refused on restore rather than used.
@@ -197,6 +314,26 @@ controls apply. An area request can queue water asynchronously, but a running
 Site Finder scan freezes the currently available cached geometry and does not
 wait for missing water. See [water provenance](water-mask-provenance.md) and
 [offline preparation](../how-to/work-offline-and-manage-caches.md).
+
+## Source results in Downloads
+
+Open **Downloads** from the status bar and expand **Source results (this
+session)**. For each tracked dataset and endpoint, RidgeCast reports how many
+transfers succeeded. Terrain readers can check a whole file, while a LiDAR
+reader can make separate transfers for inventory records, headers and parts of
+a point cloud. A successful transfer can still leave gaps in the requested area.
+
+The percentage divides the number of successful transfers by the sum of successes,
+transfer errors, and missing objects that were expected to exist. An equivalent
+mirror supplying the same object can confirm that it was expected. Routine
+NoData, local storage errors, and work deferred during a retry wait have their
+own counts. Cached data and canceled transfers do not affect the percentage.
+The numbers reflect this computer's session and the places it requested.
+
+Expand an endpoint to see recent outcomes and any retry wait. **Copy source
+details** copies the counts and recent summaries for support. The copy includes
+endpoint addresses without request paths or credentials. **Source settings…**
+opens the settings where you can run the separate sample tests below.
 
 ## Testing mirrors and sources
 
@@ -248,7 +385,7 @@ menu bar, or set **Top Menu Bar** to **Advanced** in **Custom**.
 | Linux | `~/.cache/ridgecast` or `$XDG_CACHE_HOME` | `~/.config/ridgecast` or `$XDG_CONFIG_HOME` |
 
 Cache directories hold downloaded data and may also contain the backing copies
-for registered DEMs, surveys and WorldCover crops. Back up the authored network,
+for registered DEMs, surveys and categorical crops. Back up the authored network,
 registration settings, external originals and registered copies. See [Moving the
 cache](../data-and-caching.md#moving-the-cache) before clearing or relocating
 those files.
@@ -267,7 +404,7 @@ for request shapes, sampling, memory allowances and full-raster fallback behavio
 
 - Terrain, land-cover, surface, FCC, geocoding, node-source, and coverage data
   have separate storage. Basemaps and regional water share **Map tiles**.
-- **Land cover** includes registered WorldCover copies. Eviction under a
+- **Land cover** includes registered categorical crop copies. Eviction under a
   land-cover cap or clearing **Land cover** or **Everything** can remove those
   copies. Keep the original crops outside managed cache paths for re-import.
 - Configured budgets are applied per category, so one category does not evict
@@ -337,8 +474,11 @@ possible enabled fallback tiles, including tiles already resident in memory.
 It prefers work requiring fewer additional decoded bytes, then shared tiles
 with upcoming sites. It admits up to four uncached sites at once, using the
 union of their estimated footprints against Automatic's combined terrain
-allowance or Manual's separate source allowances. NLCD preparation also respects
-its separate 32-tile cache capacity. Reservations last until each calculation
+allowance or Manual's separate source allowances. Land-cover preparation uses
+the smaller eight-tile automatic land-cover working set when admitting concurrent
+sites. Each applicable source counts separately where Arctic crops overlap.
+NLCD retains its separate 32-tile cache. A single larger site may run
+alone and reload tiles from disk. Reservations last until each calculation
 finishes; completed coverage-cache hits do not reserve terrain.
 
 Only admitted terrain footprints are inspected and decoded from disk. Later
@@ -372,7 +512,7 @@ it. Validation does not contact providers to check for remote dataset updates;
 manually editing cache files while preserving their size and modification time
 is unsupported.
 
-When measured LiDAR node surfaces are enabled, sites outside NLCD/WorldCover
+When measured LiDAR node surfaces are enabled, sites outside available land-cover
 coverage with no surface request, sites confirmed outside LiDAR coverage
 (persisted on disk for up to 7 days and invalidated when a covering surface is
 built, catalog settings change, or on explicit recalculation), and cached
@@ -393,61 +533,121 @@ for later sessions. Cache removal leaves the saved network intact.
 
 ### Network link results
 
-Completed network link solves are cached automatically under `links/` in the
-active cache root. Re-evaluating an unchanged network, including after restart,
-can restore the same numeric links while skipping terrain/LiDAR planning,
-surface preparation, path sampling, and propagation. Receiver noise floors are
-sampled fresh before checking reuse. The status line says **Reused cached network
-links** on a hit. A complete result with no viable links is also reusable.
+A **network link solve** evaluates radio links between participating sites to find
+which pairs exceed the signal-to-noise ratio (SNR) cutoff. Completed solves are
+cached automatically under `links/` in the active cache root.
 
-When ITM measured-surface planning is disabled, a fresh network solve goes
-directly to preparing the terrain profiles needed for link evaluation. It skips
-the separate whole-network terrain pass used to plan measured surfaces; ordinary
-terrain propagation and configured land-cover clutter still apply.
+Before checking the cache, RidgeCast evaluates each site's modeled receiver
+noise floor locally (combining thermal noise with your ambient-noise settings
+and cached population/land-cover data) and includes those floors in the cache
+identity. Re-evaluating an unchanged network with matching inputs and local
+data—including after restarting the app—skips planning, surface preparation,
+path sampling, and propagation, restores the saved link results (including a
+valid solve with zero viable links), and displays **Reused cached network links**
+on the status line.
 
-Before preparing network link corridors, default median ITM solves also screen
-candidate pairs against their combined smooth-Earth radio horizon. The screen
-uses both ground elevations and adds **50 m above each antenna's actual mounting
-height**, with standard 4/3-Earth refraction. A 200 ft (60.96 m) mast therefore
-uses 110.96 m above ground for screening. The actual propagation calculation
-continues to use the configured antenna height.
+When a fresh solve is needed, RidgeCast runs the following stages in order:
 
-This is an approximate performance filter for network solving. It follows the
-existing bidirectional free-space budget check and runs before corridor sampling
-or measured-surface planning. Endpoint elevations are read lazily once per run
-on the background worker. Missing or invalid elevations, uncertain surface-based
-mounting heights, or changed source configuration retain the pair. Surface-based
-mounts include known categorical canopy height; unprepared measured surfaces
-bypass the screen. Other propagation models, nondefault ITM environments, and
-frequencies outside ITM's 20 MHz–20 GHz range also bypass it. Individual link
-profiles remain available for inspecting paths beyond this approximate cutoff.
+1. **Conservative pair pre-screen (eligible propagation models):** Before
+   sampling full-resolution terrain corridors (narrow strips along each path) or
+   planning LiDAR surfaces, RidgeCast quickly filters out pairs that cannot
+   mathematically meet the SNR cutoff in **either** transmit direction, using
+   strict lower bounds on terrain obstruction and path loss so viable links are
+   kept:
+   - *Supported and bypassed models:* RidgeCast provides three propagation
+     models—the **Irregular Terrain Model (ITM / Longley-Rice)**, **Terrain
+     diffraction (P.1812-inspired)**, and **P.1812-7 outdoor (ITU troposcatter
+     correction)**. The pre-screen runs on **Terrain diffraction
+     (P.1812-inspired)** solves and on **ITM / Longley-Rice** solves across
+     20 MHz–20 GHz when **both** confidence and reliability are 50% or higher
+     and the climate is not **Maritime Temperate, Over Sea**. **P.1812-7
+     outdoor** (which models anomalous/ducting propagation), ITM outside
+     20 MHz–20 GHz or below 50% confidence/reliability, and the
+     maritime-over-sea climate bypass the pre-screen (evaluating every pair
+     normally without pre-screen speedup).
+   - *Practical behavior:* High-budget LoRa and VHF links that legitimately work
+     past the smooth-Earth horizon are kept; links across high flat plateaus
+     filter tightly without dropping mountain-to-valley links; and solid
+     mid-path mountain walls inside the horizon are filtered out without
+     dropping links through narrow low gaps. Individual link profiles remain
+     available for inspecting any path regardless of this screen.
+   - *How it screens pairs:* First, a quick latitude-band check (using latitude's
+     near-constant ground spacing per degree) skips pairs too far north or south
+     of one another to meet the SNR cutoff even in unobstructed free space. Next,
+     RidgeCast reads site ground elevations and checks cached **minimum-elevation
+     grids**—coarse grids where each cell stores the lowest pixel from the active
+     primary terrain source in that cell plus a 1-pixel border margin so edge
+     interpolation cannot miss a lower neighbor (180 × 180 trailers in cached
+     3DEP v3 `.ovr` overviews, and 64 × 64 grids for loaded local DEMs and
+     in-memory global tiles). Using cell minimums guarantees RidgeCast never
+     overestimates terrain height: if even that lowest possible floor forces
+     more Earth-curvature or mountain-wall diffraction/scatter loss than either
+     transmit direction's RF budget can overcome, the real terrain cannot pass,
+     while a narrow valley or pass keeps the cell minimum low and retains the
+     pair. When coarse grids do not cover a corridor, the floor falls back
+     conservatively to sea level (or a below-sea-level basin floor when either
+     endpoint lies below sea level).
+   - *Safety rules:* Missing or fallback site elevation, interrupted reads, or
+     mid-run source changes err on the side of keeping the pair.
+     **Ground-referenced** antennas (mounted above bare earth) use ground
+     elevation directly; **surface-referenced** antennas (mounted on top of
+     trees or buildings) add their known land-cover clutter (canopy/building
+     height) when only categorical land cover is active, or add a conservative
+     150 m ceiling above ground (or the highest configured clutter height, if
+     larger) whenever LiDAR surfaces or the modeled global clutter fallback
+     (GLO-30 minus GEDTM30) are enabled so hilltop canopy or rooftop sites are
+     never underestimated.
 
-Network profiles load already-cached land-cover tiles from disk as needed, even
-when those tiles have left the in-memory LRU. Each profile retains its sampled
-tiles until sampling finishes. This does not download missing land cover;
-unknown classes still prevent caching an incomplete solve.
+2. **Optional LiDAR measured-surface planning (ITM only):** P.1812 models do not
+   use the LiDAR surface-planning pass; when **ITM** measured-surface planning
+   (building 3D LiDAR tree and building surfaces along corridors) is disabled,
+   the solve skips this pass and goes straight to preparing full-resolution
+   terrain profiles (ordinary terrain propagation and land-cover clutter still
+   apply). When LiDAR surface planning is enabled, RidgeCast checks bare-earth
+   terrain first before fetching or building 3D LiDAR surfaces; if a
+   ground-referenced pair is already ruled out on full-resolution bare-earth
+   terrain (for example, by a narrow ridge finer than the coarse pre-screen
+   grid), its no-link result is reused directly in the final solve pass so its
+   profile does not need to be sampled again, while surface-referenced pairs
+   continue into 3D surface preparation.
 
-Reuse requires matching participating sites, radio settings, frequency, cutoff,
-propagation and clutter settings, calculation versions, and local source data.
-Renaming a site or changing map styling does not invalidate it. Metadata checks
-do not contact providers. This first implementation conservatively includes the
-whole local terrain, land-cover, and enabled LiDAR inventory; preparing data in
-another area can therefore invalidate a saved solve. Each selection/target scope
-has its own snapshot; changing a site's radio settings recalculates that scope.
-Individual profile windows and antenna-height trials retain their existing caches.
+3. **Full-resolution corridor evaluation and cache storage:** Surviving pairs are
+   evaluated on full-resolution terrain profiles (plus land-cover clutter or
+   prepared surfaces). Network profiles load already-cached land-cover tiles from
+   disk as needed—even after tiles leave the in-memory cache—without starting new
+   land-cover downloads; if missing land-cover tiles leave unknown classes along a
+   path, RidgeCast still computes and displays the links, while marking the solve
+   incomplete so it is not cached in `links/` until those tiles are present (for
+   example, after running coverage).
 
-Changing data during planning or evaluation prevents caching that pass. Once
-downloads and surface preparation settle, a complete stable solve creates the
-reusable result. Missing registered sources, sampled fallback terrain, unknown
-clutter classes, failed propagation, incomplete/memory-limited LiDAR preparation,
-or cancellation also prevent publication. Missing, corrupt, oversized, and stale
-entries cause a normal recalculation.
+Cache reuse requires matching participating sites, radio settings (including the
+modeled receiver noise floors), frequency, SNR cutoff, propagation and clutter
+settings, calculation versions, and local source data. Renaming a site or
+changing map styling does not invalidate a saved solve, and cache validation never
+contacts online providers. Note that cache keys currently track your **entire**
+local terrain, land-cover, and enabled LiDAR inventory: preparing or importing
+terrain, land cover, or LiDAR in another region will therefore invalidate an
+earlier network solve's cache. Each active target or node selection stores its own
+cached solve; changing a site's radio settings recalculates solves containing that
+site, while single-link profile windows and antenna-height comparisons keep their
+own separate caches.
 
-**Settings → Terrain & Geodata Settings → Memory & Disk Budgets** exposes the
-separate **Links** category, its usage, and clearing/eviction. New budget
-configurations default to 256 MiB; older configurations without a Links field
-retain unlimited link storage. Clearing Links leaves downloaded terrain/LiDAR,
-coverage caches, and saved network files intact.
+Data changing during a solve (such as background downloads completing mid-run)
+displays results for that run without writing an inconsistent cache entry; once
+terrain/LiDAR downloads and surface preparation settle, running a subsequent
+complete solve writes the reusable cache entry. Missing registered sources,
+fallback terrain, unknown clutter classes, failed propagation, incomplete or
+memory-limited LiDAR preparation (when RAM limits skip 3D surface preparation), or
+cancellation also skip saving to cache. Missing, corrupt, over-limit, or outdated
+cache entries trigger a normal recalculation.
+
+In **Settings → Terrain & Geodata Settings → Memory & Disk Budgets** (switch the
+**Top Menu Bar** to **Advanced** to reach **Terrain & Geodata Settings**), the
+**Links** category shows cache usage and lets you clear or cap it. New
+configurations default to a 256 MiB link-cache limit; configurations from earlier
+versions without a separate **Links** budget retain unlimited link storage.
+Clearing **Links** removes only cached network solves and leaves downloaded
+terrain, LiDAR, land cover, coverage caches, and saved network files intact.
 
 ## Working offline and benchmark storage
 
@@ -462,7 +662,7 @@ LiDAR preparation calibration uses bounded, temporary files on the active cache
 volume and preserves production cache entries. It scopes filesystem timings to
 the actual volume identity when available; unknown identity is session-only.
 See [Benchmark this computer](../how-to/benchmark-this-computer.md#lidar-preparation)
-for CPU/GPU selection, complete pipeline timings and warm-cache storage limits.
+for CPU/GPU selection and the stages included in the preparation timing.
 
 For mirror layouts, egress hostnames, budget semantics, and administration, see
 [Data, caches, mirrors, and working offline](../data-and-caching.md).

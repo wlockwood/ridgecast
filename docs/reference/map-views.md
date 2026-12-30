@@ -25,7 +25,9 @@ view** marks the active choice. Settings last for the application session.
 
 The [Link View Settings reference](link-view-settings.md) describes every
 control, default, equation, and worked example, including fixed versus relative
-colors. Find the global **Visible Link Threshold** in **Settings → Fade Margin
+colors. The [fade-margin bands](../concepts/coverage.md#2-what-the-colors-mean)
+explain the default quality thresholds; the colors alone do not guarantee decoding.
+Find the global **Visible Link Threshold** in **Settings → Fade Margin
 Settings**; its value is also shown at the top of Link View Settings. A section
 minimum of 0 dB with a global minimum of 8 dB still hides a 5 dB link.
 

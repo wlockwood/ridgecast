@@ -4,6 +4,7 @@ use eframe::egui;
 use walkers::sources::Attribution;
 
 const OSM_COPYRIGHT_URL: &str = "https://www.openstreetmap.org/copyright";
+const WATER_TOGGLE_LABEL: &str = "Water credits";
 
 #[derive(Clone, Default)]
 struct WaterCreditState {
@@ -17,6 +18,7 @@ pub(crate) fn show(
     viewport: egui::Rect,
     basemap: Option<Attribution>,
     vector_water: bool,
+    road_route: bool,
 ) {
     let state_id = ui.id().with("water_credit_state");
     let now = ui.input(|input| input.time);
@@ -35,7 +37,7 @@ pub(crate) fn show(
         state = WaterCreditState::default();
         false
     };
-    if basemap.is_none() && !vector_water {
+    if basemap.is_none() && !vector_water && !road_route {
         ui.ctx()
             .data_mut(|data| data.remove::<WaterCreditState>(state_id));
         return;
@@ -48,6 +50,7 @@ pub(crate) fn show(
         basemap.as_ref().map(|credit| (credit.text, credit.url)),
         vector_water,
         water_open,
+        road_route,
     ));
     let toggle_scope = ui.id().with("water_credit_toggle");
     let mut focused = false;
@@ -91,14 +94,22 @@ pub(crate) fn show(
                         "https://openmaptiles.org/",
                         "Water polygons use the OpenMapTiles schema, served by OpenFreeMap.",
                     );
-                    if !osm_already_credited {
-                        focused |= credit_link(
-                            ui,
-                            "© OpenStreetMap",
-                            OSM_COPYRIGHT_URL,
-                            "View OpenStreetMap contributor credits and data licensing.",
-                        );
-                    }
+                }
+                if (water_open || road_route) && !osm_already_credited {
+                    focused |= credit_link(
+                        ui,
+                        "© OpenStreetMap",
+                        OSM_COPYRIGHT_URL,
+                        "View OpenStreetMap contributor credits and data licensing.",
+                    );
+                }
+                if road_route {
+                    credit_link(
+                        ui,
+                        "Fix the map",
+                        "https://www.openstreetmap.org/fixthemap",
+                        "Report or correct an issue with OpenStreetMap road data.",
+                    );
                 }
                 if vector_water {
                     let tooltip = if water_open {
@@ -106,8 +117,13 @@ pub(crate) fn show(
                     } else {
                         "Show water map credits and data licences."
                     };
+                    // The scope below takes the rest of the current row and never wraps
+                    // as a unit, so a nearly full row would break the label per letter.
+                    if water_toggle_width(ui) > ui.available_size_before_wrap().x {
+                        ui.end_row();
+                    }
                     let toggle = ui.scope_builder(egui::UiBuilder::new().id(toggle_scope), |ui| {
-                        ui.selectable_label(water_open, "Water credits").on_hover_text(tooltip)
+                        ui.add(super::selection_button(water_open, WATER_TOGGLE_LABEL)).on_hover_text(tooltip)
                     }).inner;
                     focused |= toggle.has_focus();
                     if toggle.clicked() {
@@ -127,13 +143,21 @@ pub(crate) fn show(
     ui.ctx().data_mut(|data| data.insert_temp(state_id, state));
 }
 
+fn water_toggle_width(ui: &egui::Ui) -> f32 {
+    let text = egui::WidgetText::from(WATER_TOGGLE_LABEL).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Extend),
+        f32::INFINITY,
+        egui::TextStyle::Button,
+    );
+    text.size().x + 2.0 * ui.spacing().button_padding.x
+}
+
 fn credit_link(ui: &mut egui::Ui, text: &str, url: &str, tooltip: &str) -> bool {
     let mut font = egui::TextStyle::Small.resolve(ui.style());
     font.size = font.size.max(11.0);
     ui.add(egui::Hyperlink::from_label_and_url(
-        egui::RichText::new(text)
-            .font(font)
-            .color(ui.visuals().text_color()),
+        egui::RichText::new(text).font(font).underline(),
         url,
     ))
     .on_hover_text(tooltip)
@@ -170,7 +194,7 @@ mod tests {
             |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {
                     let available = ui.available_rect_before_wrap();
-                    super::show(ui, available, None, water);
+                    super::show(ui, available, None, water, false);
                     viewport = ui.available_rect_before_wrap();
                 });
             },
@@ -299,5 +323,62 @@ mod tests {
                 .iter()
                 .any(|text| text.contains("OpenMapTiles"))
         );
+    }
+
+    #[test]
+    fn water_toggle_stays_on_one_line_beside_any_basemap_credit() {
+        const CREDIT: &str = "Powered by Esri | Esri, Maxar, Earthstar Geographics, and the GIS                               User Community, and further contributors";
+        fn toggle_rows(shape: &egui::Shape, rows: &mut Option<usize>, right: &mut f32) {
+            match shape {
+                egui::Shape::Vec(shapes) => {
+                    for shape in shapes {
+                        toggle_rows(shape, rows, right);
+                    }
+                }
+                egui::Shape::Text(text) => {
+                    *right = right.max(text.pos.x + text.galley.rect.right());
+                    if text.galley.text() == "Water credits" {
+                        *rows = Some(text.galley.rows.len());
+                    }
+                }
+                _ => {}
+            }
+        }
+        // Every credit length leaves the toggle a different remainder of the row.
+        for length in 1..=CREDIT.len() {
+            let ctx = egui::Context::default();
+            // Two frames with the credits expanded, then two collapsed.
+            for time in [0.0, 0.1, 6.0, 6.1] {
+                let output = ctx.run_test_frame(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(800.0, 600.0),
+                        )),
+                        time: Some(time),
+                        ..Default::default()
+                    },
+                    |ui| {
+                        let viewport = ui.max_rect();
+                        let credit = Attribution {
+                            text: &CREDIT[..length],
+                            url: "https://example.com/",
+                            logo_light: None,
+                            logo_dark: None,
+                        };
+                        super::show(ui, viewport, Some(credit), true, false);
+                    },
+                );
+                let (mut rows, mut right) = (None, 0.0_f32);
+                for shape in &output.shapes {
+                    toggle_rows(&shape.shape, &mut rows, &mut right);
+                }
+                // The first frame of each presentation is an invisible sizing pass.
+                if time == 0.1 || time == 6.1 {
+                    assert_eq!(rows, Some(1), "credit length {length} at {time}s");
+                    assert!(right <= 800.0, "credit length {length} overflows: {right}");
+                }
+            }
+        }
     }
 }

@@ -10,7 +10,8 @@ shortname appears as grey hint text in the editor's **Shortname** box.
 
 ## Settings
 
-All three settings are near the bottom of the **Settings** window.
+In **Advanced**, open **Settings → Application Preferences**. All three
+settings are near the bottom of that window.
 
 | Setting | What it does |
 | --- | --- |

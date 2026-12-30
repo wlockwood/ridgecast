@@ -57,6 +57,34 @@ a compressed binary mask source for terrain display. The pinned source
 revision, hashes, format, and rebuild instructions are recorded in
 [Water sources and mask provenance](docs/reference/water-mask-provenance.md).
 
+## U.S. mountain summit catalog
+
+RidgeCast bundles a public-domain extract of the U.S. Geological Survey's
+Geographic Names Information System. Official names, alternate names, primary
+coordinates, counties, and states come from the December 8, 2026 national
+files. Approximate elevations come from the August 2021 archive and are joined by
+permanent GNIS feature ID. [USGS GNIS downloads](https://www.usgs.gov/us-board-on-geographic-names/download-gnis-data)
+
+Where available, a 3DEP terrain sample at the current GNIS coordinates fills
+gaps in the archived elevations. The 610 samples collected on December 15,
+2026 are rounded to whole meters and stored in
+`resources/peaks/3dep-elevation-samples.csv` with SHA-256
+`f04120533aeea0eadcb07910804696e55ac45dad6e9c811404c1165605e1e032`.
+[USGS 3DEP sampling service](https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/getSamples)
+
+| USGS input | SHA-256 |
+| --- | --- |
+| [Domestic Names](https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_National_Text.zip) | `282bf669cb7b9c7fce83e72636b912564a86cbf3888eb4831f130cb56bc5e102` |
+| [Legacy National File](https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/Archive/MainDomestic/NationalFile.zip) | `c675b16cab109bd083947b7cb83a20be55aaf8ed181b622b1ec986d70a68ec3b` |
+| [All Names](https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/Topical/AllNames_National_Text.zip) | `61b459a6feeac571028d3a5e3f0c3b6b4157163bd31f23bddd465f65dcea6338` |
+
+Rebuild with `python tools/build_peak_catalog.py DomesticNames_National_Text.zip NationalFile.zip AllNames_National_Text.zip`.
+The bundled `resources/peaks/us-summits.csv.gz` has 69,255 summits, including
+69,235 with elevations. Its SHA-256 is
+`24dcf866f71c1d697ea1c57460682a30180b4d0a22b203dbf7545baee4252fa7`.
+The national download URLs serve the current release, so their hashes change
+when USGS publishes new snapshots.
+
 - [Natural Earth physical vectors](https://www.naturalearthdata.com/downloads/10m-physical-vectors/)
 - [Natural Earth terms of use](https://www.naturalearthdata.com/about/terms-of-use/)
 
@@ -128,3 +156,9 @@ The provider lists the citation and attribution for published maps.
   notice and file hashes are retained there. The separate comparison driver
   comes from CRC Canada's MIT-licensed implementation.
   [Validation provenance](docs/reference/scientific-models.md)
+
+## Map label font
+
+Exported coverage maps draw text with Ubuntu Light from the
+`epaint_default_fonts` crate, under the
+[Ubuntu Font Licence 1.0](https://ubuntu.com/legal/font-licence).

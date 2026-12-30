@@ -7,8 +7,9 @@ point clouds, surface/height rasters and mixed collections that include them.
 Standalone DEM/DTM products are hidden in every geographic filter. Catalog
 membership does not make a source usable for radio calculations.
 
-The configured terrain source continues to supply propagation's bare-earth
-profile. Ground records remain available as internal companion metadata where
+The configured elevation source continues to supply the propagation profile;
+some sources, including Copernicus GLO-30, can include trees or buildings.
+Ground records remain available as internal companion metadata where
 a supplied DSM needs a matching ground reference to calculate clutter height.
 That dependency does not make the LiDAR ground raster a terrain-source choice.
 
@@ -17,7 +18,21 @@ That dependency does not make the LiDAR ground raster a terrain-source choice.
 Switch to **Advanced** at the right end of the menu bar to open the geodata
 settings. In **Custom**, set **Top Menu Bar** to **Advanced**.
 
-Choose **Source selection → Automatic — state/province first** in **Settings →
+First select **ITM / Longley-Rice** in **Settings → Application Preferences**.
+In **Settings → Terrain & Geodata Settings → LiDAR surface clutter**, enable
+**LiDAR inside each node's land-cover blob** for the connected patch around each
+node, **LiDAR along eligible node-to-node links** for screened link corridors,
+or both. Both are off by default. Selecting a provider alone does not enable
+measured surfaces. The controls apply to ITM; other propagation models do not
+use these measured-surface scopes. See [measured-surface settings](propagation-settings.md#optional-itm-measured-surfaces)
+for their limits and the role of land-cover density.
+
+A node's blob is the connected patch of matching land cover around that node,
+limited by **Blob maximum range** (1,000 m by default). It does not cover the
+entire radio coverage area. Readiness probes and fallback counts do not prove
+which source supplied every location.
+
+Choose **Source selection → Automatic — regional first** in **Settings →
 Terrain & Geodata Settings → LiDAR surface clutter**. Applicable regional
 providers are tried before national providers. Missing coverage, unreachable
 catalogs and unusable provider data can lead to another regional provider and
@@ -55,6 +70,11 @@ calculation retains its captured sources rather than changing halfway through.
 shows the most recent provider attempt, fallback, build or reuse event across
 jobs. It is a current activity message, not a per-location provider map. The
 stored surface manifest retains the actual source/survey identities and order.
+To inspect a calculated link, open its Link Profile in Advanced and hover the
+surface-status badge, then choose **Details** for retained sources and preparation
+details. Probe counts describe sampled availability, not an exact percentage of
+the route or survey quality. The profile does not retain point-by-point measured
+versus estimated provenance, so it cannot identify the source at every location.
 If a memory or storage limit stops preparation, reduce the requested area or
 increase the corresponding cache allowance before retrying; changing providers
 does not bypass these limits.
@@ -101,15 +121,62 @@ providers. National feeds remain national even when their records include
 state-specific research examples. Standalone ground products are internal
 companions rather than clutter choices.
 
-The supplied inventory covers the **50 US states**, excluding Washington,
-DC and US territories. Country-scoped region records also support provinces
-and other subdivisions; this does not add unlisted Canadian providers. The
+The supplied US inventory covers the **50 US states**, excluding Washington,
+DC and US territories. It also includes automatic providers in Canada, part of Mexico, England, Wales,
+the Netherlands, Hyogo and the Tokyo 23 wards, an experimental disabled source for
+Nagasaki, and international research entries for Scotland, metropolitan
+France and Switzerland. Disabled research
+entries identify candidate data and preparation routes. Check each
+dataset's survey coverage, terms and compatibility before using it. The
 inventory combines statewide programs, partial county or
 research footprints, and national services with state examples. A state entry
 does not establish statewide coverage, two independent full-state copies, or
 native RidgeCast support. Read each record's coverage and verification notes.
 The USGS EPT example attached to a state is research metadata; it is not an
 automatically chosen acquisition for every location in that state.
+
+Canadian CanElevation offers classified COPC point clouds through its spatial
+tile index and airborne LiDAR DSM/DTM pairs through its HRDEM project STAC.
+Automatic mode can try both within their catalog envelopes; the actual surveys
+cover only parts of Canada. The application groups point-cloud tiles by provider
+and survey to avoid combining different acquisitions. The HRDEM ground raster
+supplies the matching surface-height calculation; it does not change the selected
+propagation terrain source. These sources are licensed under the Open Government
+Licence - Canada and require attribution when applicable.
+The Welsh Government's 2020–2023 DSM and DTM COG mosaics provide a paired
+surface source in Wales. Their grids align, but the mosaic's COG
+metadata does not identify the absolute vertical datum by name; source heights
+are used as paired relative heights. AIST's spatial index provides Tokyo 2024
+classified COPC for the 23 wards; the adapter accepts only the specified Tokyo dataset
+and its CC BY 4.0 records. A separate experimental AIST route selects Open
+Nagasaki records and remains disabled pending classified-ground verification.
+The Hyogo provider selects original point clouds and excludes DEM-only point grids.
+The Netherlands AHN4 provider pairs PDOK's DSM and DTM sheets by their map-sheet
+identifier and matching grid bounds. None of these sources covers all of Europe or Japan.
+
+For England, RidgeCast automatically requests paired one-metre surface and
+ground elevation windows from the Environment Agency's WCS endpoints. For
+manual tile downloads and survey selection, use the
+[Defra Survey Data Download portal](https://environment.data.gov.uk/survey).
+The official [surface model (DSM)](https://environment.data.gov.uk/dataset/9ba4d5ac-d596-445a-9056-dae3ddec0178)
+and [ground model (DTM)](https://environment.data.gov.uk/dataset/13787b9a-26a4-4775-8523-806d13af58fc)
+records describe the two datasets. The composites
+contain surveys from different dates, and their geographic envelope does not
+guarantee valid pixels. Attribution: © Environment Agency 2022, Open Government
+Licence v3.
+Other European research entries describe surface products that require a compatible
+bare-ground companion. Local raster import requires externally prepared,
+aligned WGS84 crops; see [local source registration](../how-to/register-local-raster-sources.md).
+France's IGN point-cloud entry remains disabled because the tested official COPC
+host did not provide the validator needed to safely freeze byte-range reads.
+The NCALM Middle Usumacinta LiDAR survey in eastern Tabasco, Mexico, offers
+paired 0.5 m highest-hit and bare-earth rasters through OpenTopography. Its
+adapter retrieves bounded paired crops from the 2019 survey, which covers only
+part of the region; its IGS08 heights are ellipsoidal.
+Attribution: Inomata (2022), NCALM and OpenTopography, CC BY 4.0.
+The remaining research entries stay disabled until their acquisition
+routes and data semantics have been verified. Their envelopes are only routing
+hints, not claims of complete measured coverage.
 
 ## File locations and reload
 

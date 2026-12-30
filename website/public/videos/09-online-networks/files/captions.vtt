@@ -1,0 +1,527 @@
+WEBVTT
+
+00:00:00.300 --> 00:00:02.745 line:81.5% position:50% align:center
+I moved the repeater while I was offline.
+
+00:00:02.765 --> 00:00:05.370 line:81.5% position:50% align:center
+Someone back at the club
+changed the same site.
+
+00:00:05.390 --> 00:00:07.305 line:81.5% position:50% align:center
+Which edit survives?
+
+00:00:07.934 --> 00:00:10.004 line:81.5% position:50% align:center
+Club went south. Field went north.
+
+00:00:10.024 --> 00:00:12.489 line:81.5% position:50% align:center
+Both drafts say Harbor Relay.
+
+00:00:13.018 --> 00:00:15.863 line:81.5% position:50% align:center
+We’re on Bainbridge Island,
+in Puget Sound.
+
+00:00:15.883 --> 00:00:19.148 line:81.5% position:50% align:center
+These are imaginary sites on real terrain.
+
+00:00:19.377 --> 00:00:21.572 line:81.5% position:50% align:center
+I’m using two copies of RidgeCast
+
+00:00:21.592 --> 00:00:23.357 line:81.5% position:50% align:center
+and a local test host.
+
+00:00:23.586 --> 00:00:25.456 line:81.5% position:50% align:center
+The host holds our shared plan.
+
+00:00:25.476 --> 00:00:27.866 line:81.5% position:50% align:center
+Watch when each copy changes.
+
+00:00:28.095 --> 00:00:31.765 line:81.5% position:50% align:center
+In Basic mode, open File,
+then Online Networks.
+
+00:00:31.785 --> 00:00:34.575 line:81.5% position:50% align:center
+These commands work in Advanced, too.
+
+00:00:35.094 --> 00:00:38.324 line:81.5% position:50% align:center
+If someone sent you a link,
+choose Join a network.
+
+00:00:38.554 --> 00:00:41.299 line:81.5% position:50% align:center
+That’s Open Shared
+Network in the File menu.
+
+00:00:41.319 --> 00:00:45.359 line:81.5% position:50% align:center
+You need the whole invitation
+and the expected host address.
+
+00:00:45.588 --> 00:00:47.883 line:81.5% position:50% align:center
+Already joined? Choose Open a file
+
+00:00:47.903 --> 00:00:49.818 line:81.5% position:50% align:center
+for your saved working file.
+
+00:00:50.047 --> 00:00:52.829 line:81.5% position:50% align:center
+Starting from scratch? New Online Network
+
+00:00:52.849 --> 00:00:56.802 line:81.5% position:50% align:center
+creates an empty network
+and a private administrator file.
+
+00:00:57.031 --> 00:00:59.351 line:81.5% position:50% align:center
+Here, Club already has a project.
+
+00:00:59.371 --> 00:01:02.586 line:81.5% position:50% align:center
+We’ll use Publish Local
+Network to share a copy.
+
+00:01:02.815 --> 00:01:06.820 line:81.5% position:50% align:center
+Both require a compatible
+host and publisher access.
+
+00:01:07.049 --> 00:01:10.579 line:81.5% position:50% align:center
+Host operators,
+see the separate guide in the notes.
+
+00:01:10.808 --> 00:01:12.553 line:81.5% position:50% align:center
+Here’s our repeater, Island.
+
+00:01:12.573 --> 00:01:15.013 line:81.5% position:50% align:center
+East Bluff is across the water.
+
+00:01:15.492 --> 00:01:18.437 line:81.5% position:50% align:center
+Back in File, choose
+Publish Local Network.
+
+00:01:18.457 --> 00:01:21.422 line:81.5% position:50% align:center
+Enter the exact address from the operator.
+
+00:01:21.651 --> 00:01:23.809 line:81.5% position:50% align:center
+Enter the publisher token privately
+
+00:01:23.829 --> 00:01:25.856 line:81.5% position:50% align:center
+and name the shared copy.
+
+00:01:26.085 --> 00:01:28.030 line:81.5% position:50% align:center
+Stop here before you publish.
+
+00:01:28.050 --> 00:01:32.865 line:81.5% position:50% align:center
+The host gets exact positions,
+even for hidden or disabled sites.
+
+00:01:33.454 --> 00:01:36.424 line:81.5% position:50% align:center
+Quiet Hill is hidden.
+Spare is switched off.
+
+00:01:36.444 --> 00:01:39.909 line:81.5% position:50% align:center
+Both are going along with
+the radio systems and groups.
+
+00:01:40.138 --> 00:01:43.383 line:81.5% position:50% align:center
+The host operator and provider
+can read this data.
+
+00:01:43.403 --> 00:01:47.118 line:81.5% position:50% align:center
+Check the radio settings
+for anything sensitive, too.
+
+00:01:47.348 --> 00:01:49.643 line:81.5% position:50% align:center
+Under custom fields, I’ll share Survey,
+
+00:01:49.663 --> 00:01:52.053 line:81.5% position:50% align:center
+so people know these are proposals.
+
+00:01:52.282 --> 00:01:54.202 line:81.5% position:50% align:center
+I’m leaving Notebook unchecked.
+
+00:01:54.222 --> 00:01:57.062 line:81.5% position:50% align:center
+Those notes stay in my original project.
+
+00:01:57.291 --> 00:02:00.036 line:81.5% position:50% align:center
+Terrain and overlays
+stay on this computer.
+
+00:02:00.056 --> 00:02:02.921 line:81.5% position:50% align:center
+So do calculated links and coverage.
+
+00:02:03.150 --> 00:02:04.670 line:81.5% position:50% align:center
+Now choose Publish.
+
+00:02:04.690 --> 00:02:08.455 line:81.5% position:50% align:center
+When the host accepts the copy,
+the original is still open.
+
+00:02:09.184 --> 00:02:11.129 line:81.5% position:50% align:center
+Choose Open Published Copy.
+
+00:02:11.149 --> 00:02:15.189 line:81.5% position:50% align:center
+Check the status below the map.
+We’re connected as Publisher.
+
+00:02:15.658 --> 00:02:18.753 line:81.5% position:50% align:center
+From here, the two projects
+can go different ways.
+
+00:02:18.773 --> 00:02:22.463 line:81.5% position:50% align:center
+Publishing the original again
+creates another network.
+
+00:02:22.692 --> 00:02:25.212 line:81.5% position:50% align:center
+Existing links still point to this one.
+
+00:02:25.232 --> 00:02:29.647 line:81.5% position:50% align:center
+To keep those invitations working,
+edit its connected working file.
+
+00:02:29.876 --> 00:02:33.021 line:81.5% position:50% align:center
+On Club, open File,
+then Manage This Network.
+
+00:02:33.041 --> 00:02:35.131 line:81.5% position:50% align:center
+Let’s compare two roles.
+
+00:02:35.360 --> 00:02:37.705 line:81.5% position:50% align:center
+For someone just checking
+a path, choose View.
+
+00:02:37.725 --> 00:02:40.415 line:81.5% position:50% align:center
+I’ll name this invitation Path check.
+
+00:02:40.644 --> 00:02:43.089 line:81.5% position:50% align:center
+Seven days covers our survey week.
+
+00:02:43.109 --> 00:02:46.624 line:81.5% position:50% align:center
+Set a shorter lifetime if
+you only need an afternoon.
+
+00:02:46.853 --> 00:02:49.923 line:81.5% position:50% align:center
+Choose Create Invitation,
+then Copy New Link.
+
+00:02:49.943 --> 00:02:52.833 line:81.5% position:50% align:center
+Anyone with it can use it or pass it on.
+
+00:02:53.502 --> 00:02:55.897 line:81.5% position:50% align:center
+For the surveyor,
+make a separate Edit link.
+
+00:02:55.917 --> 00:02:59.232 line:81.5% position:50% align:center
+An editor can add,
+change, or delete sites.
+
+00:02:59.461 --> 00:03:02.181 line:81.5% position:50% align:center
+They can assign existing
+systems and groups.
+
+00:03:02.201 --> 00:03:04.541 line:81.5% position:50% align:center
+They don’t need control of the host.
+
+00:03:04.771 --> 00:03:08.566 line:81.5% position:50% align:center
+A private admin file lets its
+holder manage one network,
+
+00:03:08.586 --> 00:03:11.751 line:81.5% position:50% align:center
+including invitations and shared settings.
+
+00:03:11.980 --> 00:03:15.025 line:81.5% position:50% align:center
+The publisher token reaches
+every network on this host.
+
+00:03:15.045 --> 00:03:16.860 line:81.5% position:50% align:center
+Keep both private.
+
+00:03:17.089 --> 00:03:20.759 line:81.5% position:50% align:center
+Each invitation has its own
+expiration and Revoke button.
+
+00:03:20.779 --> 00:03:22.569 line:81.5% position:50% align:center
+We’ll come back to that.
+
+00:03:23.318 --> 00:03:26.388 line:81.5% position:50% align:center
+Now we’re on Field. Open Shared Network.
+
+00:03:26.408 --> 00:03:30.123 line:81.5% position:50% align:center
+I’ll paste the complete View
+invitation into the masked box.
+
+00:03:30.352 --> 00:03:33.397 line:81.5% position:50% align:center
+Compare the whole host address
+with what Club supplied.
+
+00:03:33.417 --> 00:03:36.532 line:81.5% position:50% align:center
+Check the port number
+too, if there is one.
+
+00:03:36.761 --> 00:03:40.281 line:81.5% position:50% align:center
+If all you got was a link,
+ask the sender to confirm the host.
+
+00:03:40.301 --> 00:03:43.291 line:81.5% position:50% align:center
+Once it matches, choose Open Network.
+
+00:03:43.520 --> 00:03:46.090 line:81.5% position:50% align:center
+Read the status below the map. Can view.
+
+00:03:46.110 --> 00:03:48.200 line:81.5% position:50% align:center
+We can calculate locally.
+
+00:03:48.429 --> 00:03:51.549 line:81.5% position:50% align:center
+Select Island, then Ctrl-click East Bluff.
+
+00:03:51.569 --> 00:03:55.059 line:81.5% position:50% align:center
+Right-click the line
+and choose Show Link Profile.
+
+00:03:55.288 --> 00:03:57.383 line:81.5% position:50% align:center
+Field used its own terrain data.
+
+00:03:57.403 --> 00:04:01.868 line:81.5% position:50% align:center
+Land cover is missing here,
+so treat this as a terrain prediction.
+
+00:04:02.727 --> 00:04:06.047 line:81.5% position:50% align:center
+To change a site, open
+the separate Edit invitation.
+
+00:04:06.067 --> 00:04:08.407 line:81.5% position:50% align:center
+Check that same address again.
+
+00:04:08.636 --> 00:04:11.831 line:81.5% position:50% align:center
+Look for Can edit. This
+opens its own working file.
+
+00:04:11.851 --> 00:04:15.141 line:81.5% position:50% align:center
+Keep it private.
+It carries the invitation.
+
+00:04:15.370 --> 00:04:17.640 line:81.5% position:50% align:center
+Let’s make one small change together.
+
+00:04:17.660 --> 00:04:21.500 line:81.5% position:50% align:center
+Double-click Island and change
+its name to Harbor Relay.
+
+00:04:22.229 --> 00:04:25.249 line:81.5% position:50% align:center
+While the editor is open,
+look for Unsynced changes.
+
+00:04:25.269 --> 00:04:27.084 line:81.5% position:50% align:center
+Choose Finish Edit.
+
+00:04:27.314 --> 00:04:29.109 line:81.5% position:50% align:center
+Wait for Your edits uploaded.
+
+00:04:29.129 --> 00:04:32.244 line:81.5% position:50% align:center
+That confirms the host
+received the new name.
+
+00:04:33.023 --> 00:04:35.593 line:81.5% position:50% align:center
+Save Working File writes to this computer.
+
+00:04:35.613 --> 00:04:40.253 line:81.5% position:50% align:center
+RidgeCast sends completed shared
+edits automatically when connected.
+
+00:04:40.482 --> 00:04:42.902 line:81.5% position:50% align:center
+Back at Club, it still says Island.
+
+00:04:42.922 --> 00:04:45.702 line:81.5% position:50% align:center
+Open File and choose
+Refresh Shared Network
+
+00:04:45.722 --> 00:04:48.087 line:81.5% position:50% align:center
+to bring in other people’s changes.
+
+00:04:48.316 --> 00:04:50.486 line:81.5% position:50% align:center
+Now Club says Harbor Relay too.
+
+00:04:50.506 --> 00:04:53.346 line:81.5% position:50% align:center
+The original project still says Island.
+
+00:04:54.025 --> 00:04:57.495 line:81.5% position:50% align:center
+On Field, open Settings
+and turn on Work Offline.
+
+00:04:57.515 --> 00:05:00.080 line:81.5% position:50% align:center
+Imagine we’ve lost our connection.
+
+00:05:00.309 --> 00:05:04.429 line:81.5% position:50% align:center
+Open Harbor Relay. Its latitude is 47.63.
+
+00:05:04.449 --> 00:05:07.039 line:81.5% position:50% align:center
+Here, higher means farther north.
+
+00:05:07.268 --> 00:05:10.613 line:81.5% position:50% align:center
+Change just the latitude to 47.64.
+
+00:05:10.633 --> 00:05:14.423 line:81.5% position:50% align:center
+Leave the longitude alone
+and choose Finish Edit.
+
+00:05:14.652 --> 00:05:17.097 line:81.5% position:50% align:center
+Look for Offline and Changes to sync.
+
+00:05:17.117 --> 00:05:20.432 line:81.5% position:50% align:center
+The move is saved here,
+waiting for a connection.
+
+00:05:21.081 --> 00:05:24.076 line:81.5% position:50% align:center
+Let’s reopen it through
+File and Recent Networks.
+
+00:05:24.096 --> 00:05:26.436 line:81.5% position:50% align:center
+Choose the entry marked Can edit.
+
+00:05:26.665 --> 00:05:29.760 line:81.5% position:50% align:center
+Verify the host and choose
+Open Working File.
+
+00:05:29.780 --> 00:05:33.720 line:81.5% position:50% align:center
+We’re still offline, and our
+northern position is still here.
+
+00:05:34.349 --> 00:05:37.069 line:81.5% position:50% align:center
+Meanwhile, Club has the earlier position.
+
+00:05:37.089 --> 00:05:41.229 line:81.5% position:50% align:center
+They move the same site south, to 47.62.
+
+00:05:41.458 --> 00:05:44.903 line:81.5% position:50% align:center
+Club finishes the edit
+and gets upload confirmation.
+
+00:05:44.923 --> 00:05:47.713 line:81.5% position:50% align:center
+That’s the position on the host right now.
+
+00:05:48.292 --> 00:05:51.112 line:81.5% position:50% align:center
+Back on Field, turn off Work Offline.
+
+00:05:51.132 --> 00:05:54.672 line:81.5% position:50% align:center
+Watch the status as it tries
+to send our northern move.
+
+00:05:55.282 --> 00:05:58.602 line:81.5% position:50% align:center
+Sync conflict. Club’s
+change arrived first.
+
+00:05:58.622 --> 00:06:02.337 line:81.5% position:50% align:center
+Field’s move was based on an
+older version of that site.
+
+00:06:02.966 --> 00:06:05.086 line:81.5% position:50% align:center
+The host refused that upload.
+
+00:06:05.106 --> 00:06:07.921 line:81.5% position:50% align:center
+Field kept the draft in its working file.
+
+00:06:08.150 --> 00:06:11.945 line:81.5% position:50% align:center
+Choose Review Sync Conflict,
+then Load Host Version.
+
+00:06:11.965 --> 00:06:15.255 line:81.5% position:50% align:center
+That lets us compare before
+we commit to anything.
+
+00:06:15.484 --> 00:06:19.004 line:81.5% position:50% align:center
+Under Sites to review,
+expand Harbor Relay if needed.
+
+00:06:19.024 --> 00:06:21.414 line:81.5% position:50% align:center
+Read the first number in each pair.
+
+00:06:21.943 --> 00:06:24.663 line:81.5% position:50% align:center
+Previous host, 47.63.
+
+00:06:24.683 --> 00:06:26.848 line:81.5% position:50% align:center
+That’s where both of us started.
+
+00:06:27.257 --> 00:06:29.577 line:81.5% position:50% align:center
+Your draft, 47.64.
+
+00:06:29.597 --> 00:06:31.837 line:81.5% position:50% align:center
+That’s Field, farther north.
+
+00:06:32.246 --> 00:06:34.716 line:81.5% position:50% align:center
+Current host, 47.62.
+
+00:06:34.736 --> 00:06:36.901 line:81.5% position:50% align:center
+That’s Club, farther south.
+
+00:06:37.730 --> 00:06:40.475 line:81.5% position:50% align:center
+Use host version would
+take Club’s position
+
+00:06:40.495 --> 00:06:42.710 line:81.5% position:50% align:center
+and drop our move when we apply.
+
+00:06:42.939 --> 00:06:44.959 line:81.5% position:50% align:center
+We checked the survey sheet together.
+
+00:06:44.979 --> 00:06:49.344 line:81.5% position:50% align:center
+For this exercise, the northern
+site is the agreed location.
+
+00:06:50.073 --> 00:06:51.943 line:81.5% position:50% align:center
+I’ll choose Keep my change.
+
+00:06:51.963 --> 00:06:55.778 line:81.5% position:50% align:center
+That proposes my whole site in
+place of the one we reviewed.
+
+00:06:56.007 --> 00:06:58.227 line:81.5% position:50% align:center
+Choose Apply Reviewed Changes.
+
+00:06:58.247 --> 00:07:02.512 line:81.5% position:50% align:center
+If someone edits again during review,
+we may have to compare again.
+
+00:07:03.241 --> 00:07:05.411 line:81.5% position:50% align:center
+There’s Your edits uploaded on Field.
+
+00:07:05.431 --> 00:07:08.296 line:81.5% position:50% align:center
+Now refresh the shared network on Club.
+
+00:07:08.526 --> 00:07:12.321 line:81.5% position:50% align:center
+Check both latitudes. 47.64 on Club,
+
+00:07:12.341 --> 00:07:17.706 line:81.5% position:50% align:center
+47.64 on Field. One repeater,
+one agreed position.
+
+00:07:18.535 --> 00:07:22.780 line:81.5% position:50% align:center
+For an independent project,
+choose File, Export Local Copy.
+
+00:07:22.800 --> 00:07:25.865 line:81.5% position:50% align:center
+Save it and wait for Local copy saved.
+
+00:07:26.494 --> 00:07:28.614 line:81.5% position:50% align:center
+I reopened that file on its own.
+
+00:07:28.634 --> 00:07:32.499 line:81.5% position:50% align:center
+The position came with it.
+The connection credentials didn’t.
+
+00:07:32.728 --> 00:07:36.148 line:81.5% position:50% align:center
+On Club, revoke the Edit
+invitation and confirm.
+
+00:07:36.168 --> 00:07:39.083 line:81.5% position:50% align:center
+That ends future access through that link.
+
+00:07:39.312 --> 00:07:41.457 line:81.5% position:50% align:center
+It can’t recall saved copies.
+
+00:07:41.477 --> 00:07:44.192 line:81.5% position:50% align:center
+That’s why we checked what
+we shared at the start.
+
+00:07:44.751 --> 00:07:48.346 line:81.5% position:50% align:center
+Try this with a volunteer who
+only needs to check a path.
+
+00:07:48.366 --> 00:07:51.431 line:81.5% position:50% align:center
+Which role does that club
+member actually need?
+
+00:07:55.970 --> 00:07:58.580 line:81.5% position:50% align:center
+Where would you put the next radio?

@@ -12,14 +12,24 @@ and installation/access information.
 2. Read the **Companion Guide**, then dismiss it. **Guide** reopens it.
 3. **Lock current area** keeps the footprint while you pan. **Show boundary**
    fits the map to it; an unlocked scan uses the current view.
-4. Choose **Scan tile radius** and the objective (**Geographic coverage** or **Population**, which uses **WorldPop** population density data).
-5. Keep the **Basic TX / Pocket RX** comparison baseline.
+4. Choose **Scan tile radius** and an objective: Geographic coverage, Population,
+   or Target points. For Population, check or load the country data. For Target
+   points, add the nodes or points to serve; see [Target points](#target-points-objective).
+5. Check the transmitter and receiver assumptions against the radios you plan to
+   use. The **Basic TX / Pocket RX** baseline is a starting comparison. Target
+   radio nodes use their own radio settings; map points and markers use the
+   reference receiver profile. Choose **Two-way** to check both paths between
+   each candidate and each target.
 6. Under the panes, click **Full quality · …** for the captured CPU propagation model, or
    **Fast · …** for an approximate scan across CPU workers and available GPUs.
+   Fast is useful for exploration; validate promising candidates with Full quality.
+   Target points always uses Full quality.
 7. Select candidates to center the map on their evaluated origins, hover scores
    for the calculation and pin useful sites with the star.
 8. Adjust **Neighborhood / Jealousy** to spread the shortlist without repeating
    propagation. Validate promising sites with ordinary CPU Coverage (`Strongest signal / fade margin`).
+   Use [ordinary Coverage](generate-and-export-coverage.md) to see whether a
+   promising candidate can serve the area around those targets.
 
 Wide windows have controls and results side by side; narrow windows use
 **Controls / Results** tabs. The window fits its visible content up to the
@@ -27,12 +37,118 @@ available screen height. Run controls remain below the scrolling panes.
 Very small windows allow the whole body to scroll. Controls have explanatory
 tooltips, including disabled actions.
 
+## Verify pinned finalists
+
+> **Experimental.** Switch to **Experimental** mode to use this. Verify its results before acting on them.
+
+Use **Site Finder → Results → Full CPU finalists** to compare a proposed
+installation with today's network. The comparison leaves the project and
+its ordinary Coverage results unchanged.
+
+1. Select a completed scan candidate and click **Pin finalist** under its score.
+   This keeps the exact evaluated transmitter location and radio, even if a
+   later search or refinement replaces the ranking. An old scan without an
+   evaluated origin or transmitter cannot supply a pin. The star still marks
+   a favorite for the current scan only.
+2. For an existing proposed site, select one enabled repeater on the map
+   and click **Pin selected repeater**. A Backbone Hub stays in the baseline.
+   **Every pinned repeater leaves the baseline**, including unchecked pins.
+   Unpin any installed radio that should count toward today's service. Keep
+   at least one enabled baseline radio. The shortlist holds up to ten sites
+   and lasts until you close or replace the project.
+3. Check one or two pins. Review Coverage's test radio, range, method and grid,
+   and Analysis's direction and minimum margin. Connected service requires a
+   baseline hub and fresh inter-site links. Choose **Local service** to compare
+   repeater footprints without that requirement. Placement constraints in
+   Site Finder apply automatically, including combined costs and kit limits.
+4. Click **Verify Full CPU**. RidgeCast calculates the baseline, eligible
+   singles and eligible pair separately using local data and a common hex grid.
+   It reports the requested and effective radius and margin. A wide study can
+   require a larger radius for every result. The margin uses tenths of a dB.
+   Each radio needs a two-way sample at least 1 m away. If only the radio's
+   own cell falls within range, or no grid center does, try a finer grid or
+   a smaller study area. If terrain, enabled land cover or measured surfaces
+   are missing, prepare the data and retry. A known open-water sample can
+   have zero clutter. A missing land-cover sample prevents verification.
+   A failed or canceled run or a change of study inputs leaves the previous
+   result available as history.
+   During a land-cover refresh, RidgeCast keeps the previous result and waits
+   to verify a build, show a live preview or accept a finished calculation.
+   Review and repin a project site after a radio or location change.
+5. Read the number of served cells and the gain and loss against baseline.
+   Select a row for green gains, red losses and blue unchanged cells, including
+   unchanged gaps. Select it again or close Site Finder to clear the preview.
+   Map selection and radio visibility do not change the study.
+
+Scan points and newly served cells have different units. A high score may
+cover ground already served or have no route to a hub. Conversely, a small
+footprint may connect an entire town. See
+[how service changes the ranking](../concepts/connectivity-priorities.md#checking-a-finalist).
+Verification still depends on modeled conditions. Confirm actual permission,
+access, mounting heights and field performance before installation.
+
+## Placement constraints
+
+To search only where an installation could work, import the relevant vector
+layers and open **Placement constraints** in Site Finder. All limits start off.
+They apply to this document's Site Finder and [repeater chain](plan-a-repeater-chain.md)
+searches. To use these settings for [Compare Builds](../reference/network-analysis.md#compare-builds),
+turn on **Use Site Finder placement constraints** there. Map visibility and
+styling have no effect.
+
+- Choose **Allowed polygons** for permitted ground. A point must lie in at
+  least one allowed polygon outside its holes. **Excluded polygons** take
+  priority, including their boundaries. Each polygon layer can contain up to
+  1,024 vertices over a longitude span of at most 10°, including across the
+  date line. Keep latitudes within ±85°.
+- Select **Willing hosts** only for a point layer whose hosts have agreed.
+  This replaces the grid with exact points inside the search bounds, up to
+  4,096 per layer. Under **Advanced scan options**, use **Height at Hex Center**
+  to keep the proposed antenna on the point. Host searches skip refinement.
+  The candidate count stays pending until the worker counts distinct points
+  inside the search area. Grid size does not affect admission in this mode.
+  Without a host layer permission is unverified. **Require confirmed permission**
+  keeps unverified locations out of the results.
+- Choose **Access lines** and set **Access (m)** to bound approximate straight-line
+  distance to the nearest segment of a local road or trail. The line layer
+  can contain up to 1,024 vertices. Check physical access and rights of way
+  separately. **Slope (°)** estimates the local ground gradient from four
+  terrain samples 30 m north, south, east and west of the site. A change to
+  loaded terrain or providers invalidates a previous slope check. Wait for
+  data preparation to finish, then check the pin or run a fresh scan.
+- **Mount height (m)** limits antenna height above its chosen reference.
+  Enter **Cost per site** and **Budget** in the same currency. Each independent
+  Site Finder candidate uses one kit and one installation. The chain planner
+  totals all proposed installations against the same budget and kit count.
+  It allows one step of floating-point rounding on the combined total, so
+  three installations priced at 0.10 fit a budget of 0.30.
+
+The scan checks both the cell center and the actual sampled antenna position
+against the spatial restrictions. Every refinement repeats the checks.
+RF scores and neighborhood diversity rank only surviving candidates. A search
+above 400,000 candidates or 20 million candidate/vertex checks needs a smaller
+area or simpler layer.
+
+Read the placement totals for rejected sites and sites needing review.
+Missing required evidence, such as costs or terrain for slope, keeps a site
+out of the ranked set. **No feasible placement** means no screened location
+passed these inputs. It says nothing about RF service beyond the tested sites.
+A stopped constrained search leaves the previous completed ranking in place.
+
+A star saves a point for comparison. Select it to check its actual origin
+against the current rules before creating a node. Changing a rule or relinking
+a layer makes the old ranking historical. Start a fresh scan to refine it.
+Saved scan JSON includes the limits, a SHA-256 digest covering source geometry
+and settings, and the decision counts. Restore the corresponding layers and
+settings separately after reopening. Verify mounting and permission in person.
+
 ## Search options
 
 **Scan tile radius** is the center-to-corner hex radius, not receiver-sample
 spacing. Neighbor centers are about √3 times the radius apart. Halving it creates
-roughly four times as many candidates. The control follows display units and
-accepts exact numeric entry.
+roughly four times as many candidates. Type a radius in your chosen units or
+use **Preview scan tile size** to see how the hex size changes on the map.
+The **Evaluation range** is shared with Coverage and accepts 100 m to 500 km.
 
 | Quality | Radius | Automatic refinement | Land-cover clutter |
 | --- | --- | --- | --- |
@@ -41,12 +157,16 @@ accepts exact numeric entry.
 | Detailed | 30 m | 2 levels | On |
 
 Quality shortcuts preserve radios, objective, diversity and appearance.
+The **Fast** shortcut sets search detail; the separate **Fast** run button
+selects the approximate calculation.
 **Reset search options** restores search settings while preserving radios,
 live diversity and appearance.
 
 **Geographic coverage** rewards weighted Good/Fair/Marginal samples and penalizes
 unserved samples. **Population** rewards area-weighted WorldPop density with a
-geographic tie-breaker. Objective changes affect the next scan.
+geographic tie-breaker. **Target points** scores each candidate hex by direct
+RF paths to specific map points or network nodes. Objective changes affect
+the next scan.
 
 ### Population objective
 
@@ -58,7 +178,54 @@ candidates can record a geographic fallback. Check the saved availability note
 and score hover. Population scores are ranking values, not distinct people
 served: ray sectors overlap. See [data sources](../reference/data-sources-and-caches.md).
 
-**Skip Existing Coverage** excludes receiver samples already served at the
+### Target points objective
+
+Choosing **Target points** opens the **Target points & nodes** controls (up to 64 targets):
+
+- **Pick on map** enters map-picking mode: click empty map space to add a target
+  point, or click an existing node on the map to toggle it. Click **Done picking**
+  or press `Esc` when finished.
+- **Add selected nodes** adds all nodes currently selected on the map or in the
+  Network panel; **Add node…** lets you toggle individual nodes or markers from
+  a sorted list.
+- Click any target in the list to center the map on it, click **×** to remove
+  it, or click **Clear** to remove all targets.
+- Radio network nodes keep their own radio profiles. Map points and Marker nodes
+  use Site Finder's **Reference target radio** profile, including its transmit
+  settings when the path runs toward the candidate.
+- **Path direction** chooses **Downlink** (candidate to target), **Uplink**
+  (target to candidate), or **Two-way**. Two-way uses the weaker margin of each
+  pair for scoring and minimum-margin filtering. Hover the score to see both
+  margins. Older saved scans retain their downlink interpretation.
+- **Target scoring** chooses how per-target fade margins combine:
+  - **Balanced (capped at Good)** *(default)* sums margin above the Marginal
+    threshold up to the Good threshold, plus 1% of excess margin above Good as
+    a tie-breaker so one close-in target does not overshadow weak or unreached
+    targets.
+  - **Minimum fade margin** scores each hex by its weakest target's fade margin
+    (dB).
+  - **Average fade margin** averages fade margins (dB) across all targets; pair
+    it with **Require minimum fade margin** so a single close target cannot hide
+    a blocked target.
+  - **Sum of usable margin** sums positive fade margin above the Marginal
+    threshold across all targets (unreachable targets contribute 0).
+- **Require minimum fade margin** excludes candidates where any target falls
+  below the threshold, keeping the heatmap and Top 10 focused on qualifying
+  sites. Candidates missing required path data are omitted even with this
+  option off.
+
+If every target must meet a margin, use **Minimum fade margin** to rank the
+weakest path and enable **Require minimum fade margin** with a threshold suited
+to your radios and reliability needs. If few or no candidates qualify, check
+the scan's availability note for missing data and exclusions. Restore the needed
+terrain or clutter data, or reconsider the threshold and scan again.
+
+Target points scans ignore **Evaluation range**, **Water coverage value**,
+**Shoreline weighting**, and **Skip Existing Coverage**, and always run in **Full
+quality (CPU)**. Selecting a candidate draws dashed grade-colored lines on the
+map from its evaluated origin to each target.
+
+**Skip Existing Coverage** (Geographic and Population only) excludes receiver samples already served at the
 selected fade-margin level by the current, completed RF coverage calculation.
 Calculate coverage for the existing nodes first. A filtered scan waits for the
 current RF result and captures its usable cells and cutoff. Changing the visible
@@ -103,8 +270,8 @@ It is available in old networks and normal system pickers. All newly created
 systems start at **62.5 kHz** bandwidth; explicit saved values and historical
 missing-field interpretations remain unchanged. See [nodes and systems](../reference/nodes-and-systems.md).
 
-The RX node's TX power does not affect this one-way score. Ordinary Coverage
-has a separate **Test Node**.
+Target transmit power affects Uplink and Two-way scans. Ordinary Coverage has a
+separate **Test Node**.
 
 **Change radios, range or model** contains system copies, height/reference,
 power, gain, loss, sensitivity, noise figure, bandwidth, azimuth, front-to-back
@@ -136,7 +303,8 @@ adjust jealousy by 0.1. **Restore scan values** restores its original settings.
 
 Hover **Adjusted / Raw** for recorded contributions, sample counts, water weights,
 radio margin/thresholds, actual scoring-floor range and the strongest suppressing
-neighbor:
+neighbor (or, for **Target points**, the per-target distance, fade margin, grade,
+and score contribution table):
 
 ```
 G = Σ good weights + 0.5 × Σ fair weights + 0.1 × Σ marginal weights − 0.1 × unserved
@@ -189,14 +357,10 @@ model and captured settings, including full Longley–Rice ITM. It keeps the
 existing CPU model's accuracy regardless of GPU availability.
 
 **Fast (CPU + GPUs)** evaluates every candidate using the same free-space,
-diffraction and two-ray approximation on CPU workers and available physical
-GPUs. It can run on CPU alone. Faster queues claim more work, accommodating
-different CPU/GPU performance ratios. GPUs are those exposed by the selected
-compute backend; discovery uses one backend to avoid counting the same physical
-card twice. A failed GPU falls back to the matching
-fast CPU calculation. This preserves the fast model; it does not upgrade some
-candidates to full ITM. Fast rankings can differ from full-quality rankings.
-Unsupported model, radio or atmospheric-noise inputs disable Fast with an
+diffraction and two-ray approximation on CPU workers and available GPUs. It can
+run on CPU alone; if a GPU fails, the matching Fast CPU calculation handles its
+work. Fast rankings can differ from full-quality rankings. Unsupported model,
+radio, Target points objective, or atmospheric-noise inputs disable Fast with an
 explanation; Full quality remains available.
 
 Saved inputs identify the scan mode, and refinement keeps that mode. Validate
@@ -206,15 +370,17 @@ measurements as a calibrated mixed-device estimate.
 
 **Benchmark this computer…** opens application-wide **Performance & Calibration**,
 also available in Settings and Coverage. Persistent measurements serve both
-tools. Read [benchmark this computer](benchmark-this-computer.md) for scope,
-Quick/Extended runs and estimate limits. Terrain readiness is separate from
+tools. Read [benchmark this computer](benchmark-this-computer.md) for how to run
+the benchmark and interpret its estimates. Terrain readiness is separate from
 compute time: downloads and cold caches can add time. Scans reuse managed decoded
 terrain, land-cover and population caches when their source inputs match.
 
 Live progress uses the latest available preview, so stale intermediate views do
 not accumulate while you interact with the map.
 
-**Stop and keep results** retains received candidates and known scan inputs,
+**Stop constrained scan** discards the active search and keeps the previous
+completed results. For unrestricted searches **Stop and keep results**
+retains received candidates and known scan inputs,
 then applies current diversity. Closing Site Finder hides it and its Companion
 Guide while a scan can continue. Benchmarking has an independent lifetime.
 Command-line and MCP searches returning partial candidates mark the result as
@@ -225,6 +391,12 @@ scan.
 retained candidates, so save first. JSON retains base/refinement grids, raw and
 adjusted scores, recorded calculations and original inputs. Older files remain
 readable with unknown data identified honestly.
+
+While results are drawn on the map, a small **Site Finder Results** capsule sits
+at the top of the map, even with the Site Finder window closed. Its buttons open
+the window, export JSON or a PNG image, cancel a running export, and clear the
+results. It disappears when no results are drawn, and steps aside while Tile
+Manager, Packet Delivery or target picking show their own banner.
 
 Below the ranked candidates in the results panel, choose **Full results**,
 **Top 10**, or **Selected site**,
@@ -245,5 +417,5 @@ Turn off **Show guide when Site Finder opens** to opt out of automatic help;
 preference is saved. The reusable component supports the same behavior for
 future tool guides.
 
-Read [how Site Finder scores ground](../concepts/site-finder.md) for sampling
+Read [how Site Finder works (stages, filters, scoring, and algorithms)](../concepts/site-finder.md) for sampling
 limits and model details.

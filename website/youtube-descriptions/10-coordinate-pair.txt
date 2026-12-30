@@ -1,0 +1,10 @@
+Someone messages you a coordinate pair for a new radio. Paste it into RidgeCast, center the map to check the location, catch a wrong-hemisphere longitude, and reopen your saved project to verify the new node.
+
+Copy the practice coordinates and download the starting and completed projects: https://ridgecast.org/videos/10-coordinate-pair/
+
+Where Would You Put the Next Radio? · Episode 10
+
+00:00 From a message to a saved site
+00:59 Read the pair slowly
+02:02 Catch a misplaced radio
+02:48 Check the saved project

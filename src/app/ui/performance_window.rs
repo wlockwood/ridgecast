@@ -1,6 +1,6 @@
 //! A view of the application-owned service; closing this window never cancels it.
 use crate::engine::{gpu::GpuEngine, propagation::PropagationSettings};
-use crate::performance::{Backend, BenchmarkMode, BenchmarkRequest, PerformanceService};
+use crate::performance::{Backend, BenchmarkRequest, PerformanceService, WorkFamily};
 use std::sync::Arc;
 
 /// Which long-running jobs are active. Any of them blocks starting a benchmark because competing
@@ -28,9 +28,6 @@ pub(crate) struct Navigation {
 
 /// Draws the benchmark window on the UI thread. Starting only enqueues work on `service`, which
 /// runs the measurements on its own workers; cancelling or closing never blocks.
-///
-/// Mode and backend/workload choices live in egui temp data (not app state) so they survive
-/// closing the window but are not persisted across runs.
 pub(crate) fn show(
     context: &egui::Context,
     open: &mut bool,
@@ -44,20 +41,7 @@ pub(crate) fn show(
         return navigation;
     }
     let can_start = !calculations.is_busy();
-    let mode_id = egui::Id::new("application-benchmark-mode");
-    let mut mode =
-        context.data_mut(|data| data.get_temp::<BenchmarkMode>(mode_id).unwrap_or_default());
-    let backend_id = egui::Id::new("application-benchmark-backends");
-    let (mut cpu_selected, mut gpu_selected) = context.data_mut(|data| {
-        data.get_temp::<(bool, bool)>(backend_id)
-            .unwrap_or((true, true))
-    });
-    let workload_id = egui::Id::new("application-benchmark-workloads");
-    let (mut propagation_selected, mut lidar_selected) = context.data_mut(|data| {
-        data.get_temp::<(bool, bool)>(workload_id)
-            .unwrap_or((true, true))
-    });
-    let lidar_rows = service.lidar_rows();
+    let running = service.is_running();
     let mut close = false;
     super::window_layout::fit_to_contents(
         egui::Window::new("Performance & Calibration")
@@ -68,7 +52,7 @@ pub(crate) fn show(
     )
     .show(context, |ui| {
         super::window_layout::scrolling_body(ui, |ui| {
-                    crate::app::ui::tool_guides::button(ui, crate::app::ui::tool_guides::ToolGuide::Performance);
+            crate::app::ui::tool_guides::button(ui, crate::app::ui::tool_guides::ToolGuide::Performance);
             if ui
                 .button("Close")
                 .on_hover_text("Close this window. The application-wide benchmark continues; reopen it from Settings, Tools, Coverage or Site Finder to see progress.")
@@ -76,9 +60,8 @@ pub(crate) fn show(
             {
                 close = true;
             }
-            ui.label("Measure propagation and LiDAR preparation on this computer.");
-            ui.small("Uses local synthetic terrain and compressed LiDAR. No downloads. Selected workload families share the measurement budget; admitted work and setup can extend it.");
-            if !can_start && !service.is_running() {
+            ui.label("Runs in about a minute and improves calculation time estimates.");
+            if !can_start && !running {
                 ui.group(|ui| {
                     ui.strong("Calculations are running");
                     ui.label("Benchmarking becomes available when this work finishes. Running it at the same time would distort the measurements.");
@@ -114,162 +97,156 @@ pub(crate) fn show(
                     });
                 });
             }
-            ui.horizontal(|ui| {
-                ui.add_enabled(
-                    !service.is_running(),
-                    egui::Checkbox::new(&mut propagation_selected, "Propagation"),
-                )
-                .on_hover_text("Measure CPU Coverage and supported CPU/GPU Site Finder work using normal engine jobs. Keep these rates separate from LiDAR preparation.")
-                .on_disabled_hover_text("Wait for the current benchmark to finish before changing its workloads.");
-                ui.add_enabled(
-                    !service.is_running(),
-                    egui::Checkbox::new(&mut lidar_selected, "LiDAR preparation"),
-                )
-                .on_hover_text("Measure compressed point-cloud decoding, CPU/GPU surface compilation, support, writes and validation on the active cache volume. Requires CPU as the comparison baseline.")
-                .on_disabled_hover_text("Wait for the current benchmark to finish before changing its workloads.");
-            });
-            ui.horizontal(|ui| {
-                ui.add_enabled_ui(!service.is_running(), |ui| {
-                    ui.selectable_value(&mut mode, BenchmarkMode::Quick, "Quick · ~30s")
-                        .on_hover_text("About 30 seconds of measurements split across applicable workloads, plus fixture setup and separate warmup. A running batch can finish after the budget.")
-                        .on_disabled_hover_text("Wait for the benchmark to finish before changing its budget.");
-                    ui.selectable_value(&mut mode, BenchmarkMode::Extended, "Extended · ~2min")
-                        .on_hover_text("About two minutes of measurements for a steadier warm-terrain rate, plus fixture setup and warmup. Workloads and backends run sequentially.")
-                        .on_disabled_hover_text("Wait for the benchmark to finish before changing its budget.");
-                });
-            });
-            ui.horizontal(|ui| {
-                ui.add_enabled(
-                    !service.is_running(),
-                    egui::Checkbox::new(&mut cpu_selected, "CPU"),
-                )
-                .on_hover_text("Measure selected CPU workloads. LiDAR needs this production CPU baseline before comparing GPU execution.")
-                .on_disabled_hover_text("Wait for the current benchmark to finish before changing its backends.");
-                ui.add_enabled(
-                    !service.is_running()
-                        && gpu.is_some()
-                        && (lidar_selected || propagation.supports_gpu()),
-                    egui::Checkbox::new(&mut gpu_selected, "GPU"),
-                )
-                .on_hover_text("Compare actual GPU surface compilation and supported Site Finder work. LiDAR eligibility is independent of the propagation model; normal full Coverage remains CPU.")
-                .on_disabled_hover_text("Requires an initialized adapter and a selected compatible workload; wait for an active benchmark to finish.");
-            });
-            ui.horizontal(|ui| {
-                // LiDAR comparisons need the CPU run as baseline; propagation needs CPU, or a GPU
-                // that exists and supports the current model.
-                let available = (!lidar_selected || cpu_selected)
-                    && (lidar_selected && cpu_selected
-                        || propagation_selected
-                            && (cpu_selected
-                                || gpu_selected && gpu.is_some() && propagation.supports_gpu()));
-                if ui
-                    .add_enabled(
-                        can_start && !service.is_running() && available,
-                        egui::Button::new("Start benchmark"),
-                    )
-                    .on_hover_text("Measure the selected production workloads, splitting the Quick or Extended budget between them. Save complete results for this machine, build, worker allowance and cache volume.")
-                    .on_disabled_hover_text("Select a workload and available backend, keep CPU selected for LiDAR, and finish active calculations or benchmarking.")
+            if running {
+                if ui.button("Cancel benchmark")
+                    .on_hover_text("Stop the test and keep your previous results. Finishing the current batch can take a moment.")
                     .clicked()
-                {
-                    let _ = service.start(BenchmarkRequest {
-                        mode,
-                        propagation: propagation.clone(),
-                        gpu: gpu.clone(),
-                        measure_cpu: cpu_selected,
-                        measure_gpu: gpu_selected,
-                        measure_propagation: propagation_selected,
-                        measure_lidar: lidar_selected,
-                    });
-                }
-                if service.is_running()
-                    && ui
-                        .button("Cancel benchmark")
-                        .on_hover_text("Cancel the benchmark after the current batch; cooperative Coverage cancellation can stop sooner. Keep all previous successful calibration. Closing a window does not cancel.")
-                        .clicked()
                 {
                     service.cancel();
                 }
-            });
-            if gpu.is_none() {
-                ui.small("GPU is unavailable or still initializing. CPU calibration remains available.");
-            } else if !propagation.supports_gpu() {
-                ui.small("Propagation GPU work is unsupported for these settings. Selected LiDAR GPU comparisons remain available.");
-            }
-            if propagation_selected
-                && propagation.model == crate::engine::propagation::PropagationModel::ItuRP1812Complete
+            } else if ui.add_enabled(can_start, egui::Button::new("Start benchmark"))
+                .on_hover_text("Measure Coverage, Site Finder and LiDAR using local sample data. The test automatically tries an available GPU for supported work.")
+                .on_disabled_hover_text("Wait for the active calculations to finish.")
+                .clicked()
             {
-                ui.small("Full P.1812 calibration covers normal Coverage; its Site Finder compatibility evaluator is unsupported.");
+                let _ = service.start(BenchmarkRequest {
+                    propagation: propagation.clone(),
+                    gpu: gpu.clone(),
+                });
             }
             if can_start || service.is_running() {
                 ui.label(&service.status().message);
             }
-            if lidar_selected && !cpu_selected {
-                ui.small("Select CPU to provide the LiDAR comparison baseline.");
-            }
             if service.is_running() {
                 ui.add(egui::ProgressBar::new(service.status().progress).show_percentage());
+                return;
             }
-            ui.separator();
-            ui.small("Propagation calibration estimates warm bare-earth work with captured model settings inside the observed range/grid envelope, using pooled throughput from three probes. Outside that envelope and for other grading, the measured rate is a rough baseline. Measured surfaces, cold caches and downloads use fallback estimates. Synthetic rates estimate computation time; they do not validate RF predictions.");
-            let samples = &service.snapshot().measurements;
-            if samples.is_empty() && service.snapshot().lidar_measurements.is_empty() {
-                ui.label("No successful calibration for this machine and build yet.");
-            } else {
-                egui::ScrollArea::vertical()
-                    .max_height(300.0)
-                    .show(ui, |ui| {
-                        for sample in samples.iter().rev() {
-                            if let Some(rate) = sample.units_per_second() {
-                                let backend = match sample.key.backend {
-                                    Backend::Cpu => "CPU",
-                                    Backend::Gpu => "GPU",
-                                };
-                                ui.label(format!(
-                                    "{} · {backend} · {:?}: {:.2} {}",
-                                    sample.key.family.label(),
-                                    sample.key.propagation.model,
-                                    rate,
-                                    sample.key.family.unit_label()
-                                ))
-                                .on_hover_text(format!(
-                                    "Three validated probes; {} complete batches measured for {:.2}s; warmup excluded. Batch rate range {:.2}–{:.2} {} reflects observed variation across probes, not a confidence interval. Hardware/build scope: {} / {}. GPU identity: {}",
-                                    sample.batches,
-                                    sample.elapsed_seconds,
-                                    sample.min_batch_rate,
-                                    sample.max_batch_rate,
-                                    sample.key.family.unit_label(),
-                                    sample.key.machine.cpu,
-                                    sample.key.machine.build,
-                                    sample.key.backend_identity
-                                ));
-                                ui.small(format!("Measured envelope: {}", sample.envelope.label()));
-                            }
-                        }
-                        if !service.snapshot().lidar_measurements.is_empty()
-                            && lidar_rows.is_empty()
-                        {
-                            ui.small("Preparing LiDAR result details in the background...");
-                        }
-                        for (row_index, row) in lidar_rows.iter().enumerate() {
-                            ui.separator();
-                            ui.label(&row.title);
-                            ui.label(&row.summary).on_hover_text("Measured complete-pipeline wall times. GPU time includes mandatory CPU work, transfers and storage validation.");
-                            ui.small(&row.reason);
-                            lidar_details(ui, row_index, &row.details)
-                                .header_response
-                                .on_hover_text("Inspect adapter and volume scope, cache state, buffered write semantics, unavailable reasons and per-trial stages. Stage durations may overlap; they are not added to wall time.");
-                        }
-                    });
-            }
+            show_results(ui, service, propagation);
         })
-        });
+    });
     if close {
         *open = false;
     }
-    context.data_mut(|data| data.insert_temp(mode_id, mode));
-    context.data_mut(|data| data.insert_temp(backend_id, (cpu_selected, gpu_selected)));
-    context.data_mut(|data| data.insert_temp(workload_id, (propagation_selected, lidar_selected)));
     navigation
+}
+
+fn show_results(
+    ui: &mut egui::Ui,
+    service: &PerformanceService,
+    propagation: &PropagationSettings,
+) {
+    let samples = &service.snapshot().measurements;
+    if samples.is_empty() && service.snapshot().lidar_measurements.is_empty() {
+        return;
+    }
+    let representative_time = |family| {
+        samples
+            .iter()
+            .rev()
+            .find(|sample| {
+                sample.key.family == family
+                    && sample.key.backend == Backend::Cpu
+                    && sample
+                        .key
+                        .propagation
+                        .matches_bare_earth_calibration(propagation)
+            })
+            .and_then(|sample| sample.representative_seconds())
+    };
+    let site_description =
+        if propagation.model == crate::engine::propagation::PropagationModel::ItuRP1812Complete {
+            "Site Finder timing is unavailable for Complete P.1812."
+        } else {
+            "Average CPU time to evaluate one candidate location at a 5 km radius."
+        };
+    ui.separator();
+    ui.strong("Benchmark scores");
+    ui.small("Lower times are faster.");
+    egui::Grid::new("benchmark-scores").show(ui, |ui| {
+        for (label, seconds, description) in [
+            (
+                "Coverage map (5 km, 100 m grid)",
+                representative_time(WorkFamily::CoverageVertexGrid),
+                "Average compute time for one site on a 100 m Vertex Grid with a 5 km radius.",
+            ),
+            (
+                "Site Finder candidate (5 km)",
+                representative_time(WorkFamily::SiteCandidates),
+                site_description,
+            ),
+            (
+                "LiDAR tile (1024 × 1024)",
+                service.lidar_score(),
+                "Median CPU time to prepare one sparse LiDAR tile, including writing and reopening it on the volume used for the test.",
+            ),
+        ] {
+            ui.label(label).on_hover_text(description);
+            ui.label(seconds.map_or_else(|| "Unavailable".into(), format_time))
+                .on_hover_text(description);
+            ui.end_row();
+        }
+    });
+    for note in service.benchmark_notes() {
+        ui.small(note);
+    }
+    ui.collapsing("Details", |ui| {
+        show_measurement_details(ui, service);
+    })
+    .header_response
+    .on_hover_text("View measured rates, hardware and workload scopes, and optional GPU timings.");
+}
+
+fn format_time(seconds: f64) -> String {
+    if seconds < 1.0 {
+        format!("{:.1} ms", seconds * 1000.0)
+    } else {
+        format!("{seconds:.2} s")
+    }
+}
+
+fn show_measurement_details(ui: &mut egui::Ui, service: &PerformanceService) {
+    let lidar_rows = service.lidar_rows();
+    ui.small("Results use local sample data and warm measurements. Data downloads and cold caches can change calculation times.");
+    for sample in service.snapshot().measurements.iter().rev() {
+        if let Some(rate) = sample.units_per_second() {
+            let backend = match sample.key.backend {
+                Backend::Cpu => "CPU",
+                Backend::Gpu => "GPU",
+            };
+            ui.label(format!(
+                "{} · {backend} · {}: {:.2} {}",
+                sample.key.family.label(),
+                sample.key.propagation.model.label(),
+                rate,
+                sample.key.family.unit_label()
+            ))
+            .on_hover_text(format!(
+                "{} complete batches in {:.2} s. Observed batch rates {:.2}–{:.2} {}. Hardware and build: {} / {}. Backend: {}.",
+                sample.batches,
+                sample.elapsed_seconds,
+                sample.min_batch_rate,
+                sample.max_batch_rate,
+                sample.key.family.unit_label(),
+                sample.key.machine.cpu,
+                sample.key.machine.build,
+                sample.key.backend_identity,
+            ));
+            ui.small(format!("Measured envelope · {}", sample.envelope.label()));
+        }
+    }
+    if !service.snapshot().lidar_measurements.is_empty() && lidar_rows.is_empty() {
+        ui.small("Preparing LiDAR details…");
+    }
+    for (row_index, row) in lidar_rows.iter().enumerate() {
+        ui.separator();
+        ui.label(&row.title);
+        ui.label(&row.summary)
+            .on_hover_text("GPU time includes CPU work, transfers, and storage validation.");
+        ui.small(&row.reason);
+        lidar_details(ui, row_index, &row.details)
+            .header_response
+            .on_hover_text("Inspect the adapter, cache volume, unavailable measurements, and individual stages.");
+    }
 }
 
 /// Collapsing details for one LiDAR result row. The `row_index` id scope keeps each row's
@@ -447,7 +424,7 @@ mod tests {
     }
 
     #[test]
-    fn benchmark_idle_window_does_not_offer_cancel_without_a_job() {
+    fn benchmark_idle_window_offers_one_standard_run() {
         let context = egui::Context::default();
         let mut service = PerformanceService::for_ui_tests();
         for _ in 0..3 {
@@ -455,6 +432,13 @@ mod tests {
         }
         let text = benchmark_frame(&context, &mut service, true).join("\n");
         assert!(text.contains("Start benchmark"));
+        assert!(text.contains("about a minute"), "missing run time: {text}");
+        for option in ["Quick", "Extended", "LiDAR preparation", "CPU\n", "GPU\n"] {
+            assert!(
+                !text.contains(option),
+                "unexpected benchmark option: {text}"
+            );
+        }
         assert!(
             !text.contains("Cancel benchmark"),
             "idle benchmark offers a disabled cancel action"

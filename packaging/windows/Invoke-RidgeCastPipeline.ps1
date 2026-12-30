@@ -189,6 +189,7 @@ if ($env:CARGO_TARGET_DIR) {
 }
 $executable = Join-Path $buildTargetDirectory 'release\ridgecast.exe'
 $mcpExecutable = Join-Path $buildTargetDirectory 'release\ridgecast-mcp.exe'
+$cliExecutable = Join-Path $buildTargetDirectory 'release\ridgecast-cli.exe'
 
 if ($Version -and $IncrementMinor) {
     throw 'Cannot specify both -Version and -IncrementMinor.'
@@ -209,7 +210,7 @@ foreach ($command in @('cargo', 'git')) {
 # A running instance holds an open handle on the executable, and cargo cannot
 # replace it. Fail here rather than after the quality gates have already spent
 # several minutes.
-$running = @(Get-Process -Name 'ridgecast', 'ridgecast-mcp' -ErrorAction SilentlyContinue)
+$running = @(Get-Process -Name 'ridgecast', 'ridgecast-mcp', 'ridgecast-cli' -ErrorAction SilentlyContinue)
 if ($running.Count -gt 0) {
     throw "RidgeCast is running (PID $($running.Id -join ', ')). Close it before packaging."
 }
@@ -245,10 +246,10 @@ if ($targetRawVersion -ne $currentVersion) {
     Set-PackageVersion -ManifestPath $rootManifest -NewVersion $targetRawVersion
     Update-LockfileVersion -LockfilePath (Join-Path $sourceRoot 'Cargo.lock') -PackageName 'ridgecast' -NewVersion $targetRawVersion
 
-    $mcpManifest = Join-Path $sourceRoot 'crates\ridgecast-mcp\Cargo.toml'
-    if (Test-Path -LiteralPath $mcpManifest -PathType Leaf) {
-        Set-PackageVersion -ManifestPath $mcpManifest -NewVersion $targetRawVersion
-        Update-LockfileVersion -LockfilePath (Join-Path $sourceRoot 'Cargo.lock') -PackageName 'ridgecast-mcp' -NewVersion $targetRawVersion
+    foreach ($package in @('ridgecast-engine', 'ridgecast-mcp', 'ridgecast-cli')) {
+        $manifest = Join-Path $sourceRoot "crates/$package/Cargo.toml"
+        Set-PackageVersion -ManifestPath $manifest -NewVersion $targetRawVersion
+        Update-LockfileVersion -LockfilePath (Join-Path $sourceRoot 'Cargo.lock') -PackageName $package -NewVersion $targetRawVersion
     }
 }
 
@@ -285,8 +286,8 @@ try {
     }
 
     Write-Stage "Building $releaseName"
-    Invoke-ExternalCommand -FilePath 'cargo' -ArgumentList @('build', '--release', '--locked', '--package', 'ridgecast', '--package', 'ridgecast-mcp')
-    foreach ($requiredExecutable in @($executable, $mcpExecutable)) {
+    Invoke-ExternalCommand -FilePath 'cargo' -ArgumentList @('build', '--release', '--locked', '--package', 'ridgecast', '--package', 'ridgecast-mcp', '--package', 'ridgecast-cli')
+    foreach ($requiredExecutable in @($executable, $mcpExecutable, $cliExecutable)) {
         if (-not (Test-Path -LiteralPath $requiredExecutable -PathType Leaf)) {
             throw "Release build did not produce $requiredExecutable."
         }
@@ -295,7 +296,7 @@ try {
     Write-Stage 'Staging application and documentation'
     & (Join-Path $PSScriptRoot 'Stage-RidgeCastRelease.ps1') `
         -ApplicationExecutable $executable `
-        -McpExecutable $mcpExecutable `
+        -McpExecutable $mcpExecutable -CliExecutable $cliExecutable `
         -OutputDirectory $stagingDirectory `
         -IncludeDocumentation
 
@@ -304,7 +305,7 @@ try {
     $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $releaseName.zip" | Set-Content -LiteralPath $checksum -Encoding ascii
     if ($ReleaseSigningKeyPath) {
-        & (Join-Path $PSScriptRoot 'New-SignedReleaseManifest.ps1') -AssetPath $archive -Version $Version -SigningKeyPath $ReleaseSigningKeyPath -PublicKeyHex $ReleasePublicKeyHex -SignerExecutable (Join-Path $buildTargetDirectory 'release/ridgecast-release-manifest.exe') -OutputPath (Join-Path $outputPath 'RidgeCast-update-manifest.json') -ApplicationExecutable $executable -McpExecutable $mcpExecutable
+        & (Join-Path $PSScriptRoot 'New-SignedReleaseManifest.ps1') -AssetPath $archive -Version $Version -SigningKeyPath $ReleaseSigningKeyPath -PublicKeyHex $ReleasePublicKeyHex -SignerExecutable (Join-Path $buildTargetDirectory 'release/ridgecast-release-manifest.exe') -OutputPath (Join-Path $outputPath 'RidgeCast-update-manifest.json') -ApplicationExecutable $executable -McpExecutable $mcpExecutable -CliExecutable $cliExecutable
     }
     if ($IncludeInstaller) {
         & (Join-Path $PSScriptRoot 'Build-RidgeCastInstaller.ps1') -StagingDirectory $stagingDirectory -OutputDirectory $outputPath -Version $Version -CompilerPath $InstallerCompilerPath | Out-Host

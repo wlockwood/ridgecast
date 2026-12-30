@@ -1,12 +1,9 @@
-//! High-resolution PNG export of the map viewport the user is currently
-//! looking at: basemap tiles re-fetched at the matching tile zoom, with the
-//! visible map overlays and coverage composited on top.
+//! High-resolution image export of the coverage footprint or current map view.
+//! Basemap tiles are re-fetched at the matching tile zoom, with the visible map
+//! overlays and coverage composited on top.
 //!
 //! The overlay is rasterized from `HexCell::polygon` rather than captured from
-//! the egui surface, so the output resolution is independent of the window and
-//! of the display's scale factor. `site_export` does the same thing for Site
-//! Finder results; this module differs in that it reproduces the *viewport*
-//! (the exact geographic rect on screen) instead of the full result extent.
+//! the egui surface, so the output resolution can exceed the screen resolution.
 //!
 //! Dialog state lives in a process-global rather than on `RidgeCastApp`,
 //! matching `engine::download_tracker`'s `LazyLock` globals. Rendering happens
@@ -17,12 +14,13 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
 use crate::app::coverage_legend::{
     CoverageMask, LegendEntry, LegendOutcome, LegendRequest, LegendStyle, LinkStroke, Rect,
 };
 use crate::app::coverage_stats::{self, BandThresholds, Basis, StatsDetail};
+use crate::app::coverage_workspace::GeographicBounds;
 use crate::app::ui::site_facts::{self as site_facts, SiteFactSelection};
 use crate::app::ui::{file_dialog, open_path, toggle_switch, window_layout};
 use crate::app::{CoverageMergeMode, HexCell, LinkViewMode, NodeNameView, RidgeCastApp};
@@ -33,6 +31,7 @@ use map_layers::MapLayers;
 
 /// Edge length of a web-mercator basemap tile, in pixels.
 const TILE_SIZE: usize = 256;
+const COVERAGE_CROP_MARGIN: f64 = 12.0;
 
 /// Hard ceiling on the exported image. The canvas is held as RGBA8, so 64 MP is
 /// already a 256 MB working buffer before the PNG encoder allocates.
@@ -103,7 +102,7 @@ pub(crate) const LINKS_HOVER: &str = "Draw calculated directional links using th
 /// left out rather than tiling the map with captions.
 pub(crate) const MAX_LEGEND_ENTRIES: usize = 24;
 
-/// Output resolution, as a multiple of the on-screen viewport size.
+/// Output resolution, as a multiple of the base image size.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum ExportScale {
     #[default]
@@ -152,9 +151,7 @@ pub(crate) fn lat_to_world_y(lat: f64, world_size: f64) -> f64 {
 
 /// The exported canvas, expressed as a rect of web-mercator world pixels.
 ///
-/// `world_size` corresponds to the *effective* zoom (the map's own zoom plus
-/// `log2(scale)`), so `width`/`height` are the on-screen viewport size in
-/// points multiplied by the chosen scale.
+/// `world_size` is the width of the projected world at the export resolution.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ViewportGeometry {
     pub world_size: f64,
@@ -193,6 +190,8 @@ impl ViewportGeometry {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum PlanError {
     NoViewport,
+    WaitingForCoverageBounds,
+    NoVisibleCoverage,
     TooManyPixels { requested: u64, limit: u64 },
     DimensionTooLarge { requested: u32, limit: u32 },
 }
@@ -201,9 +200,12 @@ impl PlanError {
     pub(crate) fn message(&self) -> String {
         match self {
             Self::NoViewport => "The map has not been drawn yet.".to_string(),
+            Self::WaitingForCoverageBounds => "Finding the coverage extent…".to_string(),
+            Self::NoVisibleCoverage => {
+                "No visible coverage to crop. Check the coverage result and layer opacity, or choose Current Map.".to_string()
+            }
             Self::TooManyPixels { requested, limit } => format!(
-                "{:.1} MP exceeds the {:.0} MP export limit. Choose a smaller \
-                 multiplier or zoom in so the viewport covers less ground.",
+                "{:.1} MP exceeds the {:.0} MP export limit. Choose a smaller multiplier.",
                 *requested as f64 / 1.0e6,
                 *limit as f64 / 1.0e6,
             ),
@@ -239,8 +241,46 @@ pub(crate) fn plan_viewport(
     let y0 = lat_to_world_y(max_lat, world_size);
     let y1 = lat_to_world_y(min_lat, world_size);
 
-    let width_f = (x1 - x0).round();
-    let height_f = (y1 - y0).round();
+    plan_canvas(world_size, x0, y0, (x1 - x0).round(), (y1 - y0).round())
+}
+
+fn plan_coverage_crop(
+    (west, east, south, north): GeographicBounds,
+    reference_size: egui::Vec2,
+    scale: f64,
+) -> Result<ViewportGeometry, PlanError> {
+    let left = lon_to_world_x(west, 1.0);
+    let right = lon_to_world_x(east, 1.0);
+    let top = lat_to_world_y(north, 1.0);
+    let bottom = lat_to_world_y(south, 1.0);
+    let width = right - left;
+    let height = bottom - top;
+    if !(width > 0.0 && height > 0.0 && width.is_finite() && height.is_finite()) {
+        return Err(PlanError::NoVisibleCoverage);
+    }
+
+    let margin = COVERAGE_CROP_MARGIN;
+    let usable_width = f64::from(reference_size.x).max(100.0) - 2.0 * margin;
+    let usable_height = f64::from(reference_size.y).max(100.0) - 2.0 * margin;
+    let world_size = (usable_width / width).min(usable_height / height) * scale;
+    let padding = margin * scale;
+    // Round outwards so the far edges of the coverage still have the full margin.
+    plan_canvas(
+        world_size,
+        left * world_size - padding,
+        top * world_size - padding,
+        (width * world_size + 2.0 * padding).ceil(),
+        (height * world_size + 2.0 * padding).ceil(),
+    )
+}
+
+fn plan_canvas(
+    world_size: f64,
+    x0: f64,
+    y0: f64,
+    width_f: f64,
+    height_f: f64,
+) -> Result<ViewportGeometry, PlanError> {
     if !(width_f.is_finite() && height_f.is_finite()) || width_f < 1.0 || height_f < 1.0 {
         return Err(PlanError::NoViewport);
     }
@@ -1514,10 +1554,10 @@ fn render_blocking(
     })
 }
 
-/// Render the selected basemap once for all frames of a height-study GIF.
+/// Render the selected basemap once for all heights of a saved height study.
 /// Reuses the regular image export's tile cap and sampling, and checks the
 /// study's cancellation flag before starting each tile and canvas row.
-pub(crate) fn render_gif_basemap(
+pub(crate) fn render_study_basemap(
     geometry: ViewportGeometry,
     base_map: BaseMap,
     offline: bool,
@@ -1529,7 +1569,7 @@ pub(crate) fn render_gif_basemap(
     let pixel_count = width
         .checked_mul(height)
         .and_then(|count| count.checked_mul(4))
-        .ok_or_else(|| "GIF basemap is too large to allocate".to_string())?;
+        .ok_or_else(|| "The study basemap is too large to allocate".to_string())?;
     let offline = offline || work_offline_now();
     let color = if base_map == BaseMap::None || offline {
         NO_BASEMAP_FILL
@@ -1546,11 +1586,11 @@ pub(crate) fn render_gif_basemap(
     if offline {
         return Ok((
             canvas,
-            Some("Work Offline is on; the GIF uses a plain background.".to_string()),
+            Some("Work Offline is on; the export uses a plain background.".to_string()),
         ));
     }
     if cancel.load(Ordering::Relaxed) != 1 {
-        return Err("GIF export canceled.".to_string());
+        return Err("Export canceled.".to_string());
     }
     let (tile_zoom, requested) = choose_tile_zoom(&geometry, base_map.max_zoom(), MAX_TILES);
     let (status_tx, _status_rx) = std::sync::mpsc::channel();
@@ -1566,7 +1606,7 @@ pub(crate) fn render_gif_basemap(
         return Ok((
             vec![255; pixel_count],
             Some(
-                "Work Offline was enabled during export; the GIF uses a plain background."
+                "Work Offline was enabled during export; the export uses a plain background."
                     .to_string(),
             ),
         ));
@@ -1582,13 +1622,13 @@ pub(crate) fn render_gif_basemap(
             Some(&cancel),
         )
     {
-        return Err("GIF export canceled.".to_string());
+        return Err("Export canceled.".to_string());
     }
     if work_offline_now() {
         return Ok((
             vec![255; pixel_count],
             Some(
-                "Work Offline was enabled during export; the GIF uses a plain background."
+                "Work Offline was enabled during export; the export uses a plain background."
                     .to_string(),
             ),
         ));
@@ -1694,7 +1734,7 @@ fn work_offline_now() -> bool {
 
 /// Resamples the fetched tiles into the canvas. Returns `false` only if `cancel` fired; missing
 /// tiles just leave the background fill in place.
-fn composite_tiles(
+pub(super) fn composite_tiles(
     canvas: &mut [u8],
     width: usize,
     height: usize,
@@ -1930,6 +1970,62 @@ fn apply_coverage_stats_cancellable(
 // Dialog state and UI
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum ExportFraming {
+    #[default]
+    FitCoverage,
+    CurrentMap,
+}
+
+struct CoverageCrop {
+    cells: Weak<Vec<HexCell>>,
+    opacity: f32,
+    bounds: Arc<OnceLock<Option<GeographicBounds>>>,
+}
+
+impl CoverageCrop {
+    fn bounds_for(
+        scan: &mut Option<Self>,
+        cells: Arc<Vec<HexCell>>,
+        opacity: f32,
+        ctx: &egui::Context,
+    ) -> Result<GeographicBounds, PlanError> {
+        if cells.is_empty() || opacity <= 0.0 {
+            return Err(PlanError::NoVisibleCoverage);
+        }
+        if let Some(crop) = scan {
+            // Keep at most one scan in flight if the result or opacity changes.
+            let bounds = crop
+                .bounds
+                .get()
+                .ok_or(PlanError::WaitingForCoverageBounds)?;
+            if crop.cells.as_ptr() == Arc::as_ptr(&cells) && crop.opacity == opacity {
+                return bounds.ok_or(PlanError::NoVisibleCoverage);
+            }
+        }
+
+        let bounds = Arc::new(OnceLock::new());
+        *scan = Some(Self {
+            cells: Arc::downgrade(&cells),
+            opacity,
+            bounds: bounds.clone(),
+        });
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = bounds.set(drawable_coverage_bounds(&cells, opacity));
+            ctx.request_repaint();
+        });
+        Err(PlanError::WaitingForCoverageBounds)
+    }
+}
+
+fn drawable_coverage_bounds(cells: &[HexCell], opacity: f32) -> Option<GeographicBounds> {
+    RidgeCastApp::coverage_polygon_bounds(cells.iter().filter(|cell| {
+        cell.polygon.len() >= 3
+            && super::coverage_mesh::coverage_alpha(cell.color_rgba.3, opacity) > 0
+    }))
+}
+
 /// Dialog and in-flight-render state.
 ///
 /// Kept in a process global rather than on `RidgeCastApp` so the feature adds
@@ -1939,6 +2035,8 @@ fn apply_coverage_stats_cancellable(
 struct ExportState {
     open: bool,
     scale: ExportScale,
+    framing: ExportFraming,
+    crop: Option<CoverageCrop>,
     include_links: bool,
     include_markers: bool,
     include_labels: bool,
@@ -1975,6 +2073,8 @@ impl Default for ExportState {
         Self {
             open: false,
             scale: ExportScale::default(),
+            framing: ExportFraming::default(),
+            crop: None,
             include_links: false,
             include_markers: true,
             include_labels: true,
@@ -2020,6 +2120,10 @@ pub(crate) fn is_running() -> bool {
         .unwrap_or(false)
 }
 
+pub(crate) fn dialog_is_open() -> bool {
+    EXPORT_STATE.lock().is_ok_and(|state| state.open)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ExportedOverlay {
     Rf(u64),
@@ -2034,9 +2138,10 @@ impl RidgeCastApp {
         match self.exported_overlay() {
             Some(ExportedOverlay::HeightImpact(_)) => &self.height_study.impact_cells,
             Some(ExportedOverlay::Rf(_)) => self
+                .coverage_display
                 .processed_coverage_cache
                 .as_deref()
-                .unwrap_or(&self.coverage_cache),
+                .unwrap_or(&self.coverage_display.cache),
             None => &[],
         }
     }
@@ -2060,10 +2165,11 @@ impl RidgeCastApp {
         if self.height_study.show_impact {
             return self.height_study.impact_cells.clone();
         }
-        self.processed_coverage_cache
+        self.coverage_display
+            .processed_coverage_cache
             .as_ref()
             .cloned()
-            .unwrap_or_else(|| self.coverage_cache.clone())
+            .unwrap_or_else(|| self.coverage_display.cache.clone())
     }
 
     /// Draws the export dialog and applies render-thread messages; called every frame.
@@ -2095,10 +2201,8 @@ impl RidgeCastApp {
     /// `ExportRequest` here on the UI thread, then hands it to `spawn_export`.
     fn draw_export_window(&mut self, ui: &mut egui::Ui, state: &mut ExportState) {
         let connectivity_scores = self.connectivity_scores(true);
-        let bounds = self.visible_bounds;
         let map_zoom = self.map_manager.memory.zoom();
         let hex_count = self.exportable_coverage().len();
-        let (legend_subjects, selection_drives_legend) = self.legend_subject_ids(bounds);
         let overlay = self.exported_overlay();
         state.owners_recorded = matches!(overlay, Some(ExportedOverlay::Rf(_)))
             && self
@@ -2109,6 +2213,8 @@ impl RidgeCastApp {
         let mut open = state.open;
         let mut start_export = false;
         let mut start_clipboard_export = false;
+        let mut plan = Err(PlanError::NoViewport);
+        let mut legend_subjects = Vec::new();
         let destination_dialog = egui::Id::new("coverage-export-destination");
         let choosing_destination = file_dialog::is_pending(ui.ctx(), destination_dialog);
 
@@ -2133,59 +2239,69 @@ impl RidgeCastApp {
                             ui.ctx().request_repaint();
                         }
                     } else if matches!(overlay, Some(ExportedOverlay::HeightImpact(_))) {
-                        ui.label("Export the current viewport with the Height Study impact overlay.");
+                        ui.label("Height Study impact map");
                     } else if let Some(run) = self.current_full_coverage() {
-                        ui.label(format!("Export the current viewport with RF coverage · {}", run.scope()));
+                        ui.label(format!("RF coverage · {}", run.scope()));
                     } else {
-                        ui.label("Wait for a completed RF coverage run to export this viewport.");
+                        ui.label("Wait for a completed RF coverage run to export an image.");
                     }
                     ui.add_space(4.0);
-                    ui.horizontal(|ui| {
-                        if ui
-                            .add_enabled(self.has_evaluation_range(), egui::Button::new("Fit to Selection Range"))
-                            .on_hover_text(
-                                "Fit the viewport to the current selection’s configured evaluation radii.",
-                            )
-                            .on_disabled_hover_text("Add a site, or select an FCC station in Advanced.")
-                            .clicked()
-                        {
-                            self.fit_to_coverage_range();
-                            ui.ctx().request_repaint();
-                        }
-                        let fit_blocker = self.fit_overlay_blocker();
-                        if ui
-                            .add_enabled(fit_blocker.is_none(), egui::Button::new("Fit to Visible Coverage"))
-                            .on_hover_text(
-                                "Fit the export to all coverage shown by the current filters, even offscreen.",
-                            )
-                            .on_disabled_hover_text(fit_blocker.unwrap_or_default())
-                            .clicked()
-                        {
-                            self.fit_to_visible_coverage(ui.ctx());
-                            ui.ctx().request_repaint();
-                        }
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Image area:");
+                        ui.radio_value(&mut state.framing, ExportFraming::FitCoverage, "Fit Coverage")
+                            .on_hover_text("Crop the image to the drawn coverage, including areas outside the current view.");
+                        ui.radio_value(&mut state.framing, ExportFraming::CurrentMap, "Current Map")
+                            .on_hover_text("Export the map area currently on screen. Pan and zoom to frame it.");
                     });
-                    ui.add_space(6.0);
-
-                    let plan = bounds
-                        .ok_or(PlanError::NoViewport)
-                        .and_then(|bounds| plan_viewport(bounds, map_zoom, state.scale.factor()));
-
-                    ui.horizontal(|ui| {
-                        ui.label("Resolution:");
-                        for scale in ExportScale::ALL {
+                    if state.framing == ExportFraming::CurrentMap {
+                        ui.horizontal_wrapped(|ui| {
                             if ui
-                                .selectable_label(state.scale == scale, scale.label())
-                                .on_hover_text(
-                                    "Multiplier applied to the on-screen viewport size, \
-                                 measured in UI points.",
-                                )
+                                .add_enabled(self.has_evaluation_range(), egui::Button::new("Fit to Selection Range"))
+                                .on_hover_text("Fit the viewport to the current selection’s configured evaluation radii.")
+                                .on_disabled_hover_text("Add a site, or select an FCC station in Advanced.")
                                 .clicked()
                             {
-                                state.scale = scale;
+                                self.fit_to_coverage_range();
+                                ui.ctx().request_repaint();
                             }
+                            let fit_blocker = self.fit_overlay_blocker();
+                            if ui
+                                .add_enabled(fit_blocker.is_none(), egui::Button::new("Fit to Visible Coverage"))
+                                .on_hover_text("Pan and zoom the map to show the active coverage overlay.")
+                                .on_disabled_hover_text(fit_blocker.unwrap_or_default())
+                                .clicked()
+                            {
+                                self.fit_to_visible_coverage(ui.ctx());
+                                ui.ctx().request_repaint();
+                            }
+                        });
+                    }
+                    ui.add_space(6.0);
+
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Resolution:");
+                        for scale in ExportScale::ALL {
+                            ui.radio_value(&mut state.scale, scale, scale.label())
+                                .on_hover_text("Multiply the image's pixel dimensions while keeping the same area.");
                         }
                     });
+
+                    plan = match state.framing {
+                        ExportFraming::FitCoverage if hex_count == 0 => Err(PlanError::NoVisibleCoverage),
+                        ExportFraming::FitCoverage => CoverageCrop::bounds_for(
+                            &mut state.crop,
+                            self.exportable_coverage_snapshot(),
+                            self.coverage_settings.opacity,
+                            ui.ctx(),
+                        ).and_then(|bounds| plan_coverage_crop(
+                            bounds,
+                            self.map_viewport_size.unwrap_or(egui::vec2(800.0, 600.0)),
+                            state.scale.factor(),
+                        )),
+                        ExportFraming::CurrentMap => self.visible_bounds
+                            .ok_or(PlanError::NoViewport)
+                            .and_then(|bounds| plan_viewport(bounds, map_zoom, state.scale.factor())),
+                    };
 
                     ui.add_space(4.0);
                     match &plan {
@@ -2216,6 +2332,9 @@ impl RidgeCastApp {
                                 );
                             }
                         }
+                        Err(PlanError::WaitingForCoverageBounds) => {
+                            ui.label(PlanError::WaitingForCoverageBounds.message());
+                        }
                         Err(error) => {
                             ui.colored_label(egui::Color32::from_rgb(220, 90, 60), error.message());
                         }
@@ -2234,7 +2353,7 @@ impl RidgeCastApp {
                     let label_checkbox = ui.add_enabled(
                         self.node_name_view != NodeNameView::IconOnly,
                         egui::Checkbox::new(&mut state.include_labels, "Include site labels"),
-                    );
+                    ).on_disabled_hover_text("Switch the map from icons only to a view with names to include labels.");
                     if self.node_name_view == NodeNameView::IconOnly {
                         label_checkbox.on_hover_text(
                             "Node Names are currently set to Icon Only under View in the menu bar.",
@@ -2244,13 +2363,15 @@ impl RidgeCastApp {
                     }
 
                     ui.add_space(6.0);
+                    let selection_drives_legend;
+                    (legend_subjects, selection_drives_legend) = self.legend_subject_ids(plan.as_ref().ok().copied());
                     let legend_checkbox = ui.add_enabled(
                         !legend_subjects.is_empty(),
                         egui::Checkbox::new(&mut state.include_legend, "Include site legend"),
-                    );
+                    ).on_disabled_hover_text("There are no visible sites to list in the legend.");
                     if legend_subjects.is_empty() {
                         legend_checkbox.on_hover_text(
-                            "No sites are selected, and none are inside the exported viewport.",
+                            "No sites are selected, and none are inside the image.",
                         );
                     } else {
                         legend_checkbox.on_hover_text(LEGEND_HOVER);
@@ -2284,9 +2405,9 @@ impl RidgeCastApp {
                                 .strong(),
                             )
                             .on_hover_text(if selection_drives_legend {
-                                "The selected sites. Clear the selection to caption every site inside the viewport instead."
+                                "The selected sites."
                             } else {
-                                "Every visible site inside the exported viewport. Select sites on the map to caption only those."
+                                "Sites from the exported coverage run or inside the image."
                             });
 
                             ui.horizontal(|ui| {
@@ -2350,7 +2471,7 @@ impl RidgeCastApp {
                             &mut state.include_site_stats,
                             "Add each site's winning footprint",
                         ),
-                    )
+                    ).on_disabled_hover_text("Include a site legend and calculate coverage with site ownership to add statistics.")
                     .on_hover_text(if !captioning_sites {
                         SITE_STATS_NEEDS_LEGEND_HOVER
                     } else if !owners_recorded {
@@ -2420,14 +2541,14 @@ impl RidgeCastApp {
                         if waiting_connectivity { ui.label("Waiting for connectivity potential before exporting link colors…"); }
                         ui.horizontal(|ui| {
                             if ui
-                                .add_enabled(can_export, egui::Button::new("Export..."))
+                                .add_enabled(can_export, egui::Button::new("Export...")).on_disabled_hover_text("Wait for the file picker or analysis to finish. Check that the export area contains calculated coverage and fits the size limit.")
                                 .on_hover_text("Choose a file, then render in the background.")
                                 .clicked()
                             {
                                 start_export = true;
                             }
                             if ui
-                                .add_enabled(can_export, egui::Button::new("Copy to Clipboard"))
+                                .add_enabled(can_export, egui::Button::new("Copy to Clipboard")).on_disabled_hover_text("Copy needs calculated coverage in a valid export area. Finish any pending file selection or connectivity calculation first.")
                                 .on_hover_text(
                                     "Render the coverage image in the background and copy it directly \
                                      to the clipboard without saving a file.",
@@ -2550,10 +2671,14 @@ impl RidgeCastApp {
             state.status = "Connectivity changed while choosing the destination. Wait for scores, then export again.".to_string();
             return;
         }
-        if let Some(target_path) = requested_path
-            && let Some(bounds) = bounds
-            && let Ok(geometry) = plan_viewport(bounds, map_zoom, state.scale.factor())
-        {
+        if let Some(target_path) = requested_path {
+            let geometry = match plan {
+                Ok(geometry) => geometry,
+                Err(error) => {
+                    state.status = error.message();
+                    return;
+                }
+            };
             let (sender, receiver) = std::sync::mpsc::channel();
             state.receiver = Some(receiver);
             state.running = true;
@@ -2582,7 +2707,7 @@ impl RidgeCastApp {
                 stats_hexes: if self.height_study.show_impact {
                     hexes.clone()
                 } else {
-                    self.coverage_cache.clone()
+                    self.coverage_display.cache.clone()
                 },
                 hexes: hexes.clone(),
                 legend_signal_bands: (!self.height_study.show_impact)
@@ -2595,7 +2720,7 @@ impl RidgeCastApp {
                         self.link_view_mode,
                         self.global_snr_threshold,
                         &self.link_display,
-                        &self.selected_nodes,
+                        &self.selection.selected_nodes,
                         connectivity_scores.as_deref(),
                         self.height_study.map_links(),
                     )
@@ -2647,7 +2772,7 @@ impl RidgeCastApp {
                             .population_manager
                             .has_loaded_data()
                             .then(|| self.population_manager.clone()),
-                        free_space_centers: self.coverage_free_space_centers.clone(),
+                        free_space_centers: self.coverage_display.free_space_centers.clone(),
                     }
                 }),
                 copy_to_clipboard,
@@ -2665,7 +2790,7 @@ impl RidgeCastApp {
     /// reader of the image can actually see markers for.
     fn legend_subject_ids(
         &self,
-        bounds: Option<(f64, f64, f64, f64)>,
+        geometry: Option<ViewportGeometry>,
     ) -> (Vec<crate::graph::models::NodeId>, bool) {
         if self.active_coverage_overlay() == super::coverage_workspace::ActiveCoverageOverlay::Rf
             && let Some(run) = self.current_full_coverage()
@@ -2685,7 +2810,7 @@ impl RidgeCastApp {
         let selected: Vec<_> = self
             .mesh
             .nodes()
-            .filter(|node| !node.hidden && self.selected_nodes.contains(&node.id))
+            .filter(|node| !node.hidden && self.selection.selected_nodes.contains(&node.id))
             .map(|node| node.id)
             .collect();
         if !selected.is_empty() {
@@ -2694,16 +2819,17 @@ impl RidgeCastApp {
             return (selected, true);
         }
 
-        let Some((min_lon, min_lat, max_lon, max_lat)) = bounds else {
+        let Some(geometry) = geometry else {
             return (Vec::new(), false);
         };
         let mut visible: Vec<_> = self
             .mesh
             .nodes()
             .filter(|node| {
+                let (x, y) = geometry.to_pixel(node.lon, node.lat);
                 !node.hidden
-                    && (min_lon..=max_lon).contains(&node.lon)
-                    && (min_lat..=max_lat).contains(&node.lat)
+                    && (0.0..=geometry.width as f32).contains(&x)
+                    && (0.0..=geometry.height as f32).contains(&y)
             })
             .map(|node| node.id)
             .collect();
@@ -2781,7 +2907,7 @@ impl RidgeCastApp {
             .iter()
             .find(|cell| cell.polygon.len() >= 6)
             .map(|cell| (cell.polygon[3].0 - cell.polygon[0].0).abs() * 111_320.0)
-            .unwrap_or(self.coverage_hex_resolution_m)
+            .unwrap_or(self.coverage_settings.hex_resolution_m)
             .max(1.0)
     }
 
@@ -2800,7 +2926,7 @@ impl RidgeCastApp {
                 let fill = if !node.enabled {
                     MARKER_DISABLED_FILL
                 } else if use_owner_colors
-                    && let Some(color) = self.best_unit_node_colors.get(&node.id)
+                    && let Some(color) = self.coverage_display.best_unit_node_colors.get(&node.id)
                 {
                     (color.r(), color.g(), color.b())
                 } else {
@@ -2836,7 +2962,7 @@ impl RidgeCastApp {
                 };
                 let mut text_color = (255, 255, 255, 255);
                 let bg_color = if use_owner_colors
-                    && let Some(color) = self.best_unit_node_colors.get(&node.id)
+                    && let Some(color) = self.coverage_display.best_unit_node_colors.get(&node.id)
                 {
                     // Same rule as the on-screen label, so the export matches the map.
                     let text = crate::app::ui::label_text_color(*color);
@@ -3472,7 +3598,7 @@ mod tests {
             width: 2,
             height: 2,
         };
-        let (pixels, note) = render_gif_basemap(
+        let (pixels, note) = render_study_basemap(
             geometry,
             BaseMap::Road,
             true,
@@ -3530,6 +3656,41 @@ mod tests {
             (y - geometry.height as f32).abs() < 1.0,
             "bottom edge at {y}"
         );
+    }
+
+    #[test]
+    fn crop_keeps_the_full_drawn_footprint_at_each_resolution() {
+        let cell = |lat, lon, alpha| HexCell {
+            polygon: vec![(lat, lon), (lat + 0.01, lon), (lat, lon + 0.01)],
+            color_rgba: (0, 200, 0, alpha),
+            snr_db: 10.0,
+            unavailable_offline: false,
+            best_unit: None,
+        };
+        let cells = [
+            cell(47.0, -122.0, 255),
+            cell(47.01, -121.5, 255),
+            cell(46.0, -123.0, 0),
+            cell(50.0, -121.0, 1),
+        ];
+        let bounds = drawable_coverage_bounds(&cells, 0.25).unwrap();
+        assert_eq!(bounds, (-122.0, -121.5 + 0.01, 47.0, 47.01 + 0.01));
+        assert_eq!(drawable_coverage_bounds(&cells, 0.0), None);
+
+        for scale in [1.0, 4.0] {
+            let size = egui::vec2(800.0, 600.0);
+            let geometry = plan_coverage_crop(bounds, size, scale).unwrap();
+            let (west, east, south, north) = bounds;
+            let (left, top) = geometry.to_pixel(west, north);
+            let (right, bottom) = geometry.to_pixel(east, south);
+            let margin = (COVERAGE_CROP_MARGIN * scale) as f32;
+            assert!((left - margin).abs() < 0.001);
+            assert!((top - margin).abs() < 0.001);
+            assert!((-0.001..1.001).contains(&(geometry.width as f32 - right - margin)));
+            assert!((-0.001..1.001).contains(&(geometry.height as f32 - bottom - margin)));
+            assert!((f64::from(geometry.width) - 800.0 * scale).abs() <= 1.0);
+            assert!(f64::from(geometry.height) < 100.0 * scale);
+        }
     }
 
     #[test]

@@ -469,11 +469,9 @@ pub(crate) const FAN_RADIUS: f32 = 42.0;
 pub(crate) const FAN_ARC_SEGMENTS: usize = 16;
 
 /// How near the pointer has to be, in points, to name a part of the beam.
-#[allow(dead_code)]
 pub(crate) const BEAM_HIT_RADIUS_PX: f64 = 6.0;
 
 /// The parts of an antenna's beam the profile draws along the path.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BeamPart {
     UpperEdge,
@@ -481,7 +479,6 @@ pub(crate) enum BeamPart {
     Boresight,
 }
 
-#[allow(dead_code)]
 impl BeamPart {
     const ALL: [Self; 3] = [Self::UpperEdge, Self::LowerEdge, Self::Boresight];
 
@@ -492,14 +489,6 @@ impl BeamPart {
             Self::UpperEdge => tilt_deg + half_width_deg,
             Self::LowerEdge => tilt_deg - half_width_deg,
             Self::Boresight => tilt_deg,
-        }
-    }
-
-    pub(crate) fn key(self) -> &'static str {
-        match self {
-            Self::UpperEdge => "upper edge",
-            Self::LowerEdge => "lower edge",
-            Self::Boresight => "boresight",
         }
     }
 
@@ -536,14 +525,12 @@ impl BeamPart {
 /// Beam parts are hit-tested in what the eye actually sees rather than in data
 /// units, because the two axes are not drawn at the same scale unless the user
 /// asks them to be.
-#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PixelScale {
     pub(crate) x: f64,
     pub(crate) y: f64,
 }
 
-#[allow(dead_code)]
 impl PixelScale {
     /// Distance between two plot points as drawn, in points.
     pub(crate) fn distance_px(&self, from: [f64; 2], to: [f64; 2]) -> f64 {
@@ -744,7 +731,6 @@ pub(crate) fn paint_beam_overlay(
 }
 
 /// What the pointer is over in the beam overlay.
-#[allow(dead_code)]
 pub(crate) enum BeamHover<'a> {
     /// The true-angle fan at one antenna.
     Fan(&'a EndBeam),
@@ -752,7 +738,6 @@ pub(crate) enum BeamHover<'a> {
     Part(&'a EndBeam, BeamPart),
 }
 
-#[allow(dead_code)]
 impl BeamHover<'_> {
     /// Title and body for the tooltip naming this part.
     pub(crate) fn describe(&self, height_exaggeration: f64) -> (String, String) {
@@ -799,7 +784,6 @@ impl BeamHover<'_> {
 ///
 /// The fan wins ties: it is small, sits on top, and is the part someone hovers
 /// deliberately.
-#[allow(dead_code)]
 pub(crate) fn beam_hover_at<'a>(
     ends: &'a [EndBeam; 2],
     pointer: [f64; 2],

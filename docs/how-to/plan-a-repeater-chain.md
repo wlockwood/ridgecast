@@ -4,7 +4,18 @@ Use this tool to find possible repeater positions between two existing network
 nodes. It makes a bounded planning proposal; it cannot prove that no other route
 exists outside the area it searches.
 
-1. Switch the menu-bar toggle to **Advanced**. Load terrain and NLCD land-cover
+Optional [Site Finder placement constraints](find-and-validate-a-site.md#placement-constraints)
+also apply to every new relay. Existing endpoints do not consume kits.
+In corridor mode a selected willing-host layer replaces generated lanes with
+up to 32 exact hosts. Supplied candidates must match an allowed host when a
+host layer is selected. Chain exclusion polygons still take precedence.
+Read rejection and review counts alongside land-cover and RF checks. The
+fewest-hop chain uses the fewest kits at the configured uniform cost per site.
+If it exceeds either budget, no longer chain can fit. Changing a placement
+rule or relinking its layer invalidates the preview. When a slope limit is
+active, changing terrain data or providers also invalidates the preview.
+
+1. Switch the menu-bar toggle to **Advanced**. Load terrain and land-cover
    tiles for the area. The search only considers repeater
    sites where terrain is available and loaded land-cover tiles have a recognized class. [Prepare an area for offline
    work](work-offline-and-manage-caches.md) if needed.
@@ -12,8 +23,15 @@ exists outside the area it searches.
    corridor's bounds and click **Check Availability** to count missing files.
    While online, choose **Download Missing Tiles** if needed, then recheck
    before searching.
-2. Select exactly two enabled radio nodes. Right-click the map and choose
-   **Propose Repeater Chain**.
+   RidgeCast can use [regional and global land-cover sources](../reference/regional-land-cover-sources.md)
+   as well as US NLCD where available.
+2. Select exactly two enabled radio nodes: click the first and Control-click
+   the second on the map or in Network. Right-click the map and choose
+   **Propose Repeater Chain**. Choose radios on different sites that can
+   share one carrier. A fixed endpoint sets the frequency for an agile
+   peer. Two agile endpoints use the project frequency. Check the MHz in
+   the preview. Applied relays inherit that choice as a frequency override
+   if it differs from the project.
 3. Set a **Maximum hop** distance, a **Minimum fade margin**, and the land-cover
    classes where a repeater may be placed. Missing tiles and NoData pixels can
    never be allowed by a class checkbox. (Optionally enable **Use supplied candidate sites**
@@ -65,8 +83,13 @@ checks **Minimum fade margin** and **Marginal (dB)** in both directions.
 Receiver noise uses the same ambient-noise model and population
 data as network link recalculation. A hop with missing terrain or required
 land-cover data is reported as unavailable, rather than as a weak radio link.
-The proposed repeaters copy the lower-ID endpoint's
-effective radio settings, with an omnidirectional antenna. The search does not
+Choose **Repeater installation** for the intermediate sites. The default uses
+an omnidirectional antenna on a 6 m mast. You can also select a built-in or
+network system profile to use its power, receiver, mast, gain, pattern and fixed
+compass bearing. Candidate sites use modeled noise until a measurement is
+available at that site. Applying the plan copies the installation used in the
+search to each new repeater. Automation can select the same profile by
+`relay_system_id` and override its height with `relay_antenna_height_m`. The search does not
 build measured LiDAR surfaces, model access or construction feasibility, or
 create links directly; it starts the normal network link recalculation after
 the nodes are added. Calculated links can differ if measured LiDAR surfaces or

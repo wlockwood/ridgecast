@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 mod conflict;
 mod conflict_ui;
+mod field_merge;
 mod freshness;
 mod local_update;
 mod owner_workflow;
@@ -91,7 +92,6 @@ enum Job {
     Publish,
     Publisher,
     ReconnectPublisher,
-    ReviewConflict,
     ApplyConflict {
         request: NetworkLoadRequest,
     },
@@ -425,6 +425,7 @@ impl RidgeCastApp {
                             file.prepared_scope = None;
                             file.sync_blocked = false;
                             file.recovery = None;
+                            file.epoch_drafts = Default::default();
                             file.last_loaded_at = working_session::unix_seconds();
                             Ok(working_session::open_file(
                                 file,
@@ -638,6 +639,7 @@ impl RidgeCastApp {
                     rfd::AsyncFileDialog::new()
                         .set_file_name("network-copy.json")
                         .add_filter("Network JSON", &["json"])
+                        .add_filter("RidgeCast network", &["ridgecast"])
                         .add_filter("Network YAML", &["yaml", "yml"])
                         .save_file(),
                 );
@@ -1014,7 +1016,7 @@ impl RidgeCastApp {
                         kind,
                         Job::Save
                             | Job::Invite
-                            | Job::ReviewConflict
+                            | Job::ApplyConflict { .. }
                             | Job::Open { refresh: true, .. }
                     ),
                 );
@@ -1088,6 +1090,8 @@ fn preserve_workspace_for_ids(
         .filter(|id| durable_ids.contains(id))
         .collect();
     state.config = current.config.clone();
+    // MeshNetwork::from_state restores config.file_extensions from this field.
+    state.extensions.clone_from(&current.extensions);
     if let Some(coverage) = &mut state.config.coverage_workspace {
         coverage.selected_nodes.retain(|id| retained.contains(id));
         coverage.selection_order.retain(|id| retained.contains(id));
@@ -1114,6 +1118,9 @@ fn preserve_workspace_for_ids(
 }
 
 fn copy_local_node_fields(destination: &mut NodeProfile, from: &NodeProfile) {
+    destination.external_key.clone_from(&from.external_key);
+    destination.extensions.clone_from(&from.extensions);
+    destination.radio = from.radio;
     destination.coverage_range_m = from.coverage_range_m;
     destination.coverage_resolution_m = from.coverage_resolution_m;
     destination.coverage_angular_resolution_deg = from.coverage_angular_resolution_deg;
@@ -1190,40 +1197,41 @@ impl RidgeCastApp {
         ctx: &Context,
         fit: bool,
     ) {
-        self.vector_import.cancel();
-        self.vector_overlays = self.mesh.config.vector_overlays.clone();
-        self.coverage_hex_resolution_m = self.mesh.config.coverage_hex_resolution_m;
-        self.coverage_range_m = self.mesh.config.coverage_range_m;
+        self.leave_starter(ctx);
+        self.vectors.import.cancel();
+        self.vectors.overlays = self.mesh.config.vector_overlays.clone();
+        self.coverage_settings.hex_resolution_m = self.mesh.config.coverage_hex_resolution_m;
+        self.coverage_settings.range_m = self.mesh.config.coverage_range_m;
         self.reset_history();
-        self.show_add_node_dialog = false;
-        self.show_bulk_add_nodes_dialog = false;
-        self.show_node_sources_window = false;
+        self.add_node.show_add_node_dialog = false;
+        self.bulk_add.show_bulk_add_nodes_dialog = false;
+        self.node_import.show_node_sources_window = false;
         self.show_systems_manager = false;
-        self.show_node_groups_window = false;
-        self.show_network_frequency_window = false;
-        self.frequency_draft = None;
+        self.groups.show_node_groups_window = false;
+        self.radio_settings.show_network_frequency_window = false;
+        self.radio_settings.frequency_draft = None;
         self.show_delete_nodes_confirm = None;
-        self.editing_node = None;
+        self.node_edit.editing_node = None;
         self.dragging_node = None;
-        self.coverage_workspace_ready = true;
-        self.selected_nodes.clear();
+        self.coverage_settings.workspace_ready = true;
+        self.selection.selected_nodes.clear();
         self.amateur.selected.clear();
         // Clear the prior result before scheduling coverage for the restored selection.
         self.trigger_coverage_for_selection(ctx, false);
         self.restore_coverage_workspace();
-        self.prev_selected_hams.clear();
-        self.prev_selected_nodes = self.selected_nodes.clone();
+        self.selection.prev_selected_hams.clear();
+        self.selection.prev_selected_nodes = self.selection.selected_nodes.clone();
         self.reset_network_document_with_state(baseline);
         self.trigger_coverage_for_selection(ctx, false);
-        self.selected_link = None;
-        self.selected_link_eval = None;
-        self.preview_link_eval = None;
-        self.evaluate_link = None;
-        self.selected_link_details = None;
+        self.link_inspection.selected_link = None;
+        self.link_inspection.selected_link_eval = None;
+        self.link_inspection.preview_link_eval = None;
+        self.link_inspection.evaluate_link = None;
+        self.link_inspection.selected_link_details = None;
         self.recalculate_opened_network(ctx);
         if fit && let Some((min_lon, max_lon, min_lat, max_lat)) = self.active_nodes_bounds() {
             self.fit_bounds(min_lon, max_lon, min_lat, max_lat);
-            self.needs_initial_fit = Some((min_lon, max_lon, min_lat, max_lat));
+            self.window.needs_initial_fit = Some((min_lon, max_lon, min_lat, max_lat));
         }
     }
 }

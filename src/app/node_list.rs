@@ -124,11 +124,24 @@ impl IncidentKey {
 }
 /// One link seen from a node's side: `incoming` means the peer transmits to it.
 #[derive(Debug)]
+#[repr(C)]
 pub(super) struct IncidentRow {
     pub(super) peer_name: String,
-    pub(super) incoming: bool,
     pub(super) snr_db: f64,
     pub(super) distance_m: f64,
+    // The peer ID fits in the tail padding of the original sort record.
+    pub(super) peer: NodeId,
+    pub(super) incoming: bool,
+}
+
+impl IncidentRow {
+    pub(super) fn endpoints(&self, owner: NodeId) -> (NodeId, NodeId) {
+        if self.incoming {
+            (self.peer, owner)
+        } else {
+            (owner, self.peer)
+        }
+    }
 }
 type IncidentRows = HashMap<NodeId, Vec<IncidentRow>>;
 
@@ -469,6 +482,7 @@ impl IncidentInputs {
                 tests::record_distance();
                 let distance_m = crate::engine::terrain::haversine_distance_m(a.0, a.1, b.0, b.1);
                 rows.entry(owner).or_default().push(IncidentRow {
+                    peer,
                     peer_name: self.names[&peer].clone(),
                     incoming,
                     snr_db: link.snr_db,
@@ -574,6 +588,12 @@ pub(super) struct PreparedCache<K: Send + 'static, R: Send + Sync + 'static> {
     requested: Option<K>,
     generation: u64,
     ready: Option<Arc<R>>,
+    /// The last ready result, kept (with its key) after the key changed so a
+    /// caller can keep drawing it until the replacement is built. Never set
+    /// while `ready` is.
+    stale: Option<(K, Arc<R>)>,
+    /// Whether a superseded result is kept as `stale` rather than retired at once.
+    keep_stale: bool,
     pending: Option<Pending<K, R>>,
 }
 impl<K: Send + 'static, R: Send + Sync + 'static> Default for PreparedCache<K, R> {
@@ -582,6 +602,8 @@ impl<K: Send + 'static, R: Send + Sync + 'static> Default for PreparedCache<K, R
             requested: None,
             generation: 0,
             ready: None,
+            stale: None,
+            keep_stale: false,
             pending: None,
         }
     }
@@ -597,13 +619,18 @@ impl<K: Clone + Eq + Send + 'static, R: Send + Sync + 'static> PreparedCache<K, 
         launch: impl FnOnce(K, CancellationToken) -> mpsc::Receiver<Option<R>>,
     ) -> Option<Arc<R>> {
         if key != self.requested {
-            self.requested = key;
+            let previous = std::mem::replace(&mut self.requested, key);
             self.generation = self.generation.wrapping_add(1);
             if let Some(job) = &self.pending {
                 job.cancel.cancel();
             }
             if let Some(ready) = self.ready.take() {
-                self.retire(ready, ctx);
+                match previous {
+                    // Not retired yet: retirement waits for every borrower, and
+                    // a caller may still be drawing this result as stale.
+                    Some(previous) if self.keep_stale => self.stale = Some((previous, ready)),
+                    _ => self.retire(ready, ctx),
+                }
             }
         }
         let completed = self
@@ -624,6 +651,11 @@ impl<K: Clone + Eq + Send + 'static, R: Send + Sync + 'static> PreparedCache<K, 
                 && !job.cancel.is_canceled()
             {
                 self.ready = result.map(Arc::new);
+                if self.ready.is_some()
+                    && let Some((_, stale)) = self.stale.take()
+                {
+                    self.retire(stale, ctx);
+                }
             } else if let Some(result) = result {
                 self.retire(Arc::new(result), ctx);
             }
@@ -641,6 +673,23 @@ impl<K: Clone + Eq + Send + 'static, R: Send + Sync + 'static> PreparedCache<K, 
             });
         }
         self.ready.clone()
+    }
+
+    /// A cache that keeps its superseded result for `stale_matching` until the
+    /// replacement is ready.
+    fn keeping_stale() -> Self {
+        let mut cache = Self::default();
+        cache.keep_stale = true;
+        cache
+    }
+
+    /// The previous result, if it was built for a key `accept` still considers
+    /// equivalent to the one now wanted. Lets a list keep its rows (and so its
+    /// scroll offset) while a rebuild is in flight.
+    fn stale_matching(&self, accept: impl FnOnce(&K, &K) -> bool) -> Option<Arc<R>> {
+        let requested = self.requested.as_ref()?;
+        let (old, result) = self.stale.as_ref()?;
+        accept(old, requested).then(|| Arc::clone(result))
     }
 
     /// Frees a superseded result on a worker so its destructors stay off the UI thread.
@@ -679,10 +728,14 @@ impl<K: Send + 'static, R: Send + Sync + 'static> Drop for PreparedCache<K, R> {
         }
         let pending = self.pending.take();
         let ready = self.ready.take();
-        if pending.is_some() || ready.is_some() {
+        let stale = self.stale.take();
+        if pending.is_some() || ready.is_some() || stale.is_some() {
             std::thread::spawn(move || {
                 if let Some(ready) = ready {
                     retire_result(ready);
+                }
+                if let Some((_, stale)) = stale {
+                    retire_result(stale);
                 }
                 // A completed but unpolled channel may itself own a large result.
                 drop(pending);
@@ -691,10 +744,17 @@ impl<K: Send + 'static, R: Send + Sync + 'static> Drop for PreparedCache<K, R> {
     }
 }
 /// Background-prepared node ordering and per-node link rows for the side panel.
-#[derive(Default)]
 pub(crate) struct NodeRows {
     pub(super) order: PreparedCache<NodeOrderKey, Vec<NodeId>>,
     pub(super) links: PreparedCache<IncidentKey, IncidentRows>,
+}
+impl Default for NodeRows {
+    fn default() -> Self {
+        Self {
+            order: PreparedCache::keeping_stale(),
+            links: PreparedCache::default(),
+        }
+    }
 }
 impl PreparedCache<NodeOrderKey, Vec<NodeId>> {
     #[cfg(test)]
@@ -727,7 +787,7 @@ impl PreparedCache<NodeOrderKey, Vec<NodeId>> {
             key = None;
             ctx.request_repaint_after(std::time::Duration::from_millis(25));
         }
-        self.update_with(key, ctx, |key, cancel| {
+        let ready = self.update_with(key, ctx, |key, cancel| {
             let source = mesh.node_list_source();
             let terrain = (key.mode == NodeSortMode::Elevation).then(|| Arc::clone(terrain));
             // A fresh thread avoids inheriting another manager's provider TLS.
@@ -744,6 +804,14 @@ impl PreparedCache<NodeOrderKey, Vec<NodeId>> {
                 },
                 scores,
             )
+        });
+        // A graph or link change rebuilds the order, but an empty frame while
+        // it runs would collapse the list and reset its scroll position. The
+        // previous order for the same sort and filter is a close enough stand-in.
+        ready.or_else(|| {
+            self.stale_matching(|old, new| {
+                old.mode == new.mode && old.group_filter == new.group_filter
+            })
         })
     }
 }

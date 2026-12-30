@@ -20,12 +20,14 @@ mapped water.
 Downloaded polygons undergo bounded topology validation. Invalid rings or tiles
 that exceed the validation work limit leave the existing terrain fallback
 visible; they cannot establish authoritative land or Site Finder water exclusion.
-Polygons with an isolated tangent point between a shoreline and an island hole
-remain drawable, but conservatively cannot exclude Site Finder candidates.
+Polygons remain drawable where island outlines touch the shoreline or each other
+at shared vertices. Site Finder keeps candidates eligible when those polygons
+are the only evidence of water.
 
-Site Finder uses a frozen identity of available detailed geometry to exclude
-only whole candidate footprints confirmed as water. Missing, mixed or incomplete
-footprints remain eligible. Regional outlines do not replace land-cover clutter
+Site Finder freezes the available detailed geometry and excludes a candidate only
+when its whole footprint is confirmed water. When regional geometry cannot decide,
+cached land cover can also establish an all-water footprint. Footprints that remain
+unknown or mixed stay eligible. Regional outlines do not replace land-cover clutter
 or the RF water scoring model. See [candidate water eligibility](../how-to/find-and-validate-a-site.md#water).
 
 Attribution: [OpenFreeMap](https://openfreemap.org/),

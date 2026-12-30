@@ -42,7 +42,8 @@ pub(super) enum Transfer {
 }
 
 pub(super) fn has_pending(file: &WorkingFile) -> bool {
-    file.prepared.is_some()
+    file.recovery.is_some()
+        || file.prepared.is_some()
         || SharedData::capture(&file.local).map_or(true, |data| data != file.snapshot.data)
 }
 
@@ -152,7 +153,8 @@ pub(super) fn save_work(
 ) -> Result<SavedWork, OnlineError> {
     file.local = local;
     let data = SharedData::capture(&file.local);
-    let mut pending = file.prepared.is_some()
+    let mut pending = file.recovery.is_some()
+        || file.prepared.is_some()
         || data
             .as_ref()
             .map_or(true, |data| *data != file.snapshot.data);
@@ -229,6 +231,14 @@ pub(super) fn save_work(
                     confirmed.snapshot = Arc::new(updated);
                     confirmed.prepared = None;
                     confirmed.prepared_scope = None;
+                    // The accepted rows are now confirmed in this epoch.
+                    // Deferred rows still belong to the original draft.
+                    Arc::make_mut(&mut confirmed.epoch_drafts).retain(|id| {
+                        confirmed
+                            .recovery
+                            .as_ref()
+                            .is_some_and(|r| r.required_sites.contains_key(id))
+                    });
                     confirmed.sync_blocked = confirmed.recovery.is_some();
                     if let Err(error) = confirmed.replace(path) {
                         result.sync = SyncState::LocalError;
@@ -350,6 +360,7 @@ fn sync_error(
 #[cfg(test)]
 mod tests {
     use super::super::conflict::{Choice, Preview, Selection};
+    use super::super::field_merge::Field;
     use super::*;
     use crate::app::online_api::{Access, NodeChange, RowRevision, ShareLink};
     use crate::graph::models::NodeProfile;
@@ -646,6 +657,193 @@ mod tests {
     }
 
     #[test]
+    fn online_three_way_fields_bound_untrusted_attribute_expansion() {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        Arc::make_mut(&mut file.local).nodes[0].attributes = (0..5000)
+            .map(|i| (format!("key-{i}"), String::new()))
+            .collect();
+        assert!(matches!(
+            Preview::build(&file, file.snapshot.clone()),
+            Err(OnlineError::TooLarge)
+        ));
+    }
+
+    #[test]
+    fn online_three_way_fields_keep_a_draft_rename_and_host_height() {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        Arc::make_mut(&mut file.local).nodes[0].name = "Summit".into();
+        let mut host = (*file.snapshot).clone();
+        host.data.nodes[0].antenna_height_agl = Some(17.);
+        host.revisions[0].revision = 2;
+        let review = Preview::build(&file, Arc::new(host)).unwrap();
+        let selection = Selection {
+            include_unopposed: true,
+            ..Default::default()
+        };
+        let staged = review.apply(file, &selection, [0; 32]).unwrap();
+        let merged = &staged.local.nodes[0];
+        assert_eq!(
+            (merged.name.as_str(), merged.antenna_height_agl),
+            ("Summit", Some(17.))
+        );
+        assert!(
+            matches!(staged.prepared.unwrap().request().changes.as_slice(),
+            [NodeChange::Update { revision: 2, node }] if node.name == "Summit" && node.antenna_height_agl == Some(17.))
+        );
+    }
+
+    #[test]
+    fn online_three_way_fields_refresh_preserves_only_matching_decisions() {
+        use std::sync::atomic::AtomicBool;
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        let draft = &mut Arc::make_mut(&mut file.local).nodes[0];
+        draft.name = "Mine".into();
+        draft.lat = 17.;
+        draft.radio.frequency_hz = Some(915_000_000);
+        draft.external_key = Some(crate::graph::inventory::ExternalKey {
+            source: "local-source".into(),
+            value: "private-id".into(),
+        });
+        let mut host = (*file.snapshot).clone();
+        host.data.nodes[0].name = "First".into();
+        host.data.nodes[0].lon = 25.;
+        host.revisions[0].revision = 2;
+        let first = Preview::build(&file, Arc::new(host.clone())).unwrap();
+        let choices = Selection {
+            fields: [(
+                1,
+                [(Field::Name, Choice::Mine), (Field::Location, Choice::Host)].into(),
+            )]
+            .into(),
+            include_unopposed: true,
+            ..Default::default()
+        };
+        host.data.nodes[0].name = "Second".into();
+        host.data.nodes[0].antenna_height_agl = Some(28.);
+        host.revisions[0].revision = 3;
+        let next = Preview::build(&file, Arc::new(host)).unwrap();
+        let mut choices = next.carry(&first, choices);
+        assert!(!choices.include_unopposed);
+        let pending = next.apply(file.clone(), &choices, [0; 32]).unwrap();
+        assert!(pending.prepared.is_none() && pending.sync_blocked);
+        assert_eq!(pending.local.nodes[0].name, "Mine");
+        choices
+            .fields
+            .get_mut(&1)
+            .unwrap()
+            .insert(Field::Name, Choice::Mine);
+        assert!(
+            next.stage(file.clone(), &choices, [0; 32], &AtomicBool::new(true))
+                .is_err()
+        );
+        assert_eq!(file.local.nodes[0].lat, 17.);
+        let plan = next
+            .stage(file.clone(), &choices, [0; 32], &AtomicBool::new(false))
+            .unwrap();
+        assert_eq!(
+            plan.file.local.nodes[0].external_key,
+            file.local.nodes[0].external_key
+        );
+        assert!(plan.shared.nodes[0].external_key.is_none());
+        assert_eq!(
+            plan.file.local.nodes[0].radio.frequency_hz,
+            Some(915_000_000)
+        );
+        assert_eq!(plan.shared.nodes[0].radio.frequency_hz, None);
+        let request = plan.file.prepared.unwrap();
+        assert!(
+            !serde_json::to_string(request.request())
+                .unwrap()
+                .contains("private-id")
+        );
+        assert!(matches!(request.request().changes.as_slice(),
+            [NodeChange::Update { revision: 3, node }] if node.name == "Mine" &&
+            node.lat == file.snapshot.data.nodes[0].lat && node.lon == 25. && node.antenna_height_agl == Some(28.)));
+        Arc::make_mut(&mut file.local).nodes[0].name = "Edited after review".into();
+        assert!(next.apply(file, &choices, [0; 32]).is_err());
+    }
+
+    #[test]
+    fn online_three_way_fields_identical_updates_do_not_write_or_adopt_colliding_creations() {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        Arc::make_mut(&mut file.local).nodes[0].name = "Same".into();
+        let mut host = (*file.snapshot).clone();
+        host.data.nodes[0].name = "Same".into();
+        host.data.nodes[0].lon = 23.;
+        host.revisions[0].revision = 2;
+        let review = Preview::build(&file, Arc::new(host.clone())).unwrap();
+        let saved = review
+            .apply(file.clone(), &Selection::default(), [0; 32])
+            .unwrap();
+        assert!(saved.prepared.is_none() && !has_pending(&saved));
+        assert_eq!(saved.local.nodes[0].lon, 23.);
+        Arc::make_mut(&mut file.snapshot).data.nodes.clear();
+        Arc::make_mut(&mut file.snapshot).revisions.clear();
+        host.data.nodes.clone_from(&file.local.nodes);
+        let review = Preview::build(&file, Arc::new(host)).unwrap();
+        let saved = review.apply(file, &Selection::default(), [0; 32]).unwrap();
+        assert!(saved.sync_blocked && has_pending(&saved));
+    }
+
+    #[test]
+    fn online_three_way_fields_host_deletion_allows_explicit_recreation_or_discard() {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        Arc::make_mut(&mut file.local).nodes[0].name = "Draft".into();
+        let mut host = (*file.snapshot).clone();
+        host.data.nodes.clear();
+        host.revisions.clear();
+        let review = Preview::build(&file, Arc::new(host)).unwrap();
+        let mut selection = Selection {
+            include_unopposed: true,
+            ..Default::default()
+        };
+        assert!(
+            review
+                .apply(file.clone(), &selection, [0; 32])
+                .unwrap()
+                .sync_blocked
+        );
+        selection.sites.insert(1, Choice::Host);
+        let dropped = review.apply(file.clone(), &selection, [0; 32]).unwrap();
+        assert!(dropped.prepared.is_none() && dropped.local.nodes.is_empty());
+        selection.sites.insert(1, Choice::Mine);
+        let kept = review.apply(file, &selection, [0; 32]).unwrap();
+        assert!(
+            matches!(kept.prepared.unwrap().request().changes.as_slice(),
+            [NodeChange::Create {node}] if node.id == 2 && node.name == "Draft")
+        );
+    }
+
+    #[test]
+    fn online_three_way_fields_reject_dangling_targets_and_missing_catalog_after_rebase() {
+        let (mut file, mut host) = two_site_conflict();
+        let selection = Selection {
+            include_unopposed: true,
+            sites: [(1, Choice::Mine)].into(),
+            ..Default::default()
+        };
+        Arc::make_mut(&mut host).data.nodes[1].antenna_azimuth_target_id = Some(1);
+        let review = Preview::build(&file, host.clone()).unwrap();
+        assert!(matches!(
+            review.apply(file.clone(), &selection, [0; 32]),
+            Err(OnlineError::InvalidProfile(_))
+        ));
+        Arc::make_mut(&mut file.local).nodes[0].system_id = Some("unavailable".into());
+        Arc::make_mut(&mut host).data.nodes[1].antenna_azimuth_target_id = None;
+        let review = Preview::build(&file, host).unwrap();
+        assert!(review.sites[1].catalog_changed && review.sites[1].opposed);
+        assert!(matches!(
+            review.apply(file, &selection, [0; 32]),
+            Err(OnlineError::InvalidProfile(_))
+        ));
+    }
+
+    #[test]
     fn approved_unrelated_edit_uploads_while_the_opposed_deletion_survives_restart() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("partial.ridgecast-online");
@@ -790,7 +988,7 @@ mod tests {
         let next = Preview::build(&reopened, Arc::new(changed_host)).unwrap();
         assert!(next.sites.iter().all(|site| site.opposed));
         let selected = Selection {
-            sites: [(2, Choice::Mine)].into(),
+            fields: [(2, [(Field::Name, Choice::Mine)].into())].into(),
             ..Default::default()
         };
         let resolved = next
@@ -1008,6 +1206,724 @@ mod tests {
             };
             assert_eq!(target, Some(3));
         }
+    }
+
+    #[test]
+    fn online_epoch_collision_repeated_deferral_survives_two_restores() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("deferred.ridgecast-online");
+        let (mut file, mut host) = deferred_creation(&path);
+        for (epoch, name) in [("cd", "Restored occupant"), ("ef", "Draft")] {
+            Arc::make_mut(&mut host).epoch = epoch.repeat(32);
+            Arc::make_mut(&mut host).data.nodes[1].name = name.into();
+            Arc::make_mut(&mut file.local).nodes[0].name = "Another edit".into();
+            let review = Preview::build(&file, host.clone()).unwrap();
+            let selection = Selection {
+                sites: [(1, Choice::Host)].into(),
+                ..Default::default()
+            };
+            let mut staged = review.apply(file, &selection, [0; 32]).unwrap();
+            staged.replace(&path).unwrap();
+            file = WorkingFile::load(&path).unwrap();
+            assert!(legacy_v2(&record(&path)) && file.epoch_drafts.is_empty());
+            assert!(file.recovery.as_ref().unwrap().required_sites[&2].is_none());
+            assert_eq!(file.local.nodes[1].coverage_range_m, Some(765.));
+        }
+    }
+
+    fn deferred_creation(path: &Path) -> (WorkingFile, Arc<Snapshot>) {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        let mut host = (*file.snapshot).clone();
+        host.data.nodes[0].name = "Host rename".into();
+        host.revisions[0].revision = 2;
+        host.data.nodes.push(NodeProfile {
+            id: 2,
+            name: "Independent site".into(),
+            ..Default::default()
+        });
+        host.next_node_id = 3;
+        host.revisions.push(RowRevision { id: 2, revision: 1 });
+        let local = Arc::make_mut(&mut file.local);
+        local.nodes = vec![NodeProfile {
+            id: 2,
+            name: "Draft".into(),
+            coverage_range_m: Some(765.),
+            ..Default::default()
+        }];
+        local.next_node_id = 3;
+        let host = Arc::new(host);
+        let review = Preview::build(&file, host.clone()).unwrap();
+        let selection = Selection {
+            sites: [(1, Choice::Host)].into(),
+            ..Default::default()
+        };
+        let mut staged = review.apply(file, &selection, [0; 32]).unwrap();
+        staged.write_new(path).unwrap();
+        (WorkingFile::load(path).unwrap(), host)
+    }
+
+    #[test]
+    fn online_epoch_collision_equal_creation_must_explicitly_add_a_fresh_id() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("collision.ridgecast-online");
+        let (file, mut host) = deferred_creation(&path);
+        Arc::make_mut(&mut host).epoch = "cd".repeat(32);
+        Arc::make_mut(&mut host).data.nodes[1].name = "Draft".into();
+        let review = Preview::build(&file, host).unwrap();
+        let site = review.sites.iter().find(|site| site.id == 2).unwrap();
+        assert!(site.opposed && !site.identity_only && site.needs_new_id(3));
+        let mut selection = Selection {
+            sites: [(2, Choice::Host)].into(),
+            ..Default::default()
+        };
+        let host_only = review.apply(file.clone(), &selection, [0; 32]).unwrap();
+        assert_eq!(host_only.local.nodes.len(), 2);
+        assert!(host_only.local.nodes[1].coverage_range_m.is_none() && !has_pending(&host_only));
+        selection.sites.insert(2, Choice::Mine);
+        let mut staged = review.apply(file, &selection, [0; 32]).unwrap();
+        staged.replace(&path).unwrap();
+        let reopened = WorkingFile::load(&path).unwrap();
+        assert!(legacy_v2(&record(&path)));
+        assert!(
+            matches!(reopened.prepared.unwrap().request().changes.as_slice(),
+            [NodeChange::Create {node}] if node.id == 3)
+        );
+        assert_eq!(reopened.local.nodes[1], reopened.snapshot.data.nodes[1]);
+        assert_eq!(reopened.local.nodes[2].coverage_range_m, Some(765.));
+    }
+
+    #[test]
+    fn online_epoch_collision_lost_create_matching_host_can_be_adopted_and_deferred() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("lost-create.ridgecast-online");
+        let (mut file, _) = two_site_conflict();
+        Arc::make_mut(&mut file.snapshot).access = Access::Publisher;
+        file.connection =
+            WorkingConnection::for_publisher(file.connection.origin(), &file.snapshot.id).unwrap();
+        let mut local = file.snapshot.data.clone().into_mesh_state(3);
+        local.nodes[1].name = "My recreated site".into();
+        local.nodes[1].coverage_range_m = Some(765.);
+        file.local = Arc::new(local);
+        let listener = listener();
+        let old = OnlineClient::for_publisher(file.connection.origin(), &"cd".repeat(32))
+            .unwrap()
+            .on_test_loopback(listener.local_addr().unwrap());
+        let rotated =
+            OnlineClient::for_publisher(file.connection.origin(), &"ef".repeat(32)).unwrap();
+        let mut host = (*file.snapshot).clone();
+        host.epoch = "dc".repeat(32);
+        host.data.nodes.pop();
+        host.revisions.pop();
+        host.next_node_id = 2;
+        let review = Preview::build(&file, Arc::new(host.clone())).unwrap();
+        let keep = Selection {
+            sites: [(2, Choice::Mine)].into(),
+            ..Default::default()
+        };
+        let mut pending = review.apply(file, &keep, old.receipt_scope()).unwrap();
+        pending.write_new(&path).unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, method, body) = accept_http(&listener);
+            assert!(method.starts_with("POST "));
+            let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(body["changes"][0]["kind"], "create");
+            assert_eq!(body["changes"][0]["node"]["id"], 2);
+            drop(stream);
+        });
+        let local = pending.local.clone();
+        host.data = SharedData::capture(&local).unwrap();
+        host.revisions.push(RowRevision { id: 2, revision: 1 });
+        host.next_node_id = 3;
+        let lost = save_work(
+            pending,
+            &path,
+            local,
+            3,
+            Some(&old),
+            Transfer::Online {
+                check_connection: false,
+            },
+            || true,
+        )
+        .unwrap();
+        server.join().unwrap();
+        assert!(lost.sync == SyncState::Offline && lost.pending);
+        let reopened = WorkingFile::load(&path).unwrap();
+        let local = reopened.local.clone();
+        let paused = save_work(
+            reopened,
+            &path,
+            local,
+            4,
+            Some(&rotated),
+            Transfer::Online {
+                check_connection: true,
+            },
+            || panic!("Receipt scope changed"),
+        )
+        .unwrap();
+        assert!(paused.sync == SyncState::Conflict);
+        let retry = WorkingFile::load(&path).unwrap();
+        let host = Arc::new(host);
+        // Mere equality with the current draft is insufficient. It must
+        // also be the profile actually submitted under this host epoch.
+        let mut changed = retry.clone();
+        Arc::make_mut(&mut changed.local).nodes[1].name = "Edited since upload".into();
+        let mut different = (*host).clone();
+        different.data.nodes[1].name = "Edited since upload".into();
+        let collision = Preview::build(&changed, Arc::new(different)).unwrap();
+        assert!(collision.sites[0].needs_new_id(3) && !collision.sites[0].identity_only);
+        let mut rejected = retry.clone();
+        Arc::make_mut(rejected.recovery.as_mut().unwrap()).unknown_outcome = false;
+        let collision = Preview::build(&rejected, host.clone()).unwrap();
+        assert!(collision.sites[0].needs_new_id(3) && !collision.sites[0].identity_only);
+        let mut restored_again = (*host).clone();
+        restored_again.epoch = "ca".repeat(32);
+        let collision = Preview::build(&retry, Arc::new(restored_again)).unwrap();
+        assert!(collision.sites[0].needs_new_id(3) && !collision.sites[0].identity_only);
+        let review = Preview::build(&retry, host.clone()).unwrap();
+        let adopted = review
+            .apply(retry.clone(), &keep, rotated.receipt_scope())
+            .unwrap();
+        assert_eq!(adopted.local.nodes.len(), 2);
+        assert!(adopted.prepared.is_none() && adopted.epoch_drafts.is_empty());
+        assert_eq!(adopted.local.nodes[1].coverage_range_m, Some(765.));
+        assert!(review.sites[0].identity_only && !review.sites[0].needs_new_id(3));
+        let mut deferred = review
+            .apply(retry, &Selection::default(), rotated.receipt_scope())
+            .unwrap();
+        deferred.replace(&path).unwrap();
+        let reopened = WorkingFile::load(&path).unwrap();
+        assert_eq!(record(&path)["version"], 3);
+        let again = Preview::build(&reopened, host).unwrap();
+        assert!(again.sites[0].identity_only && !again.sites[0].needs_new_id(3));
+        let discard = Selection {
+            sites: [(2, Choice::Host)].into(),
+            ..Default::default()
+        };
+        let cleared = again
+            .apply(reopened.clone(), &discard, rotated.receipt_scope())
+            .unwrap();
+        assert!(cleared.local.nodes[1].coverage_range_m.is_none() && !has_pending(&cleared));
+        let mut confirmed = again
+            .apply(reopened, &keep, rotated.receipt_scope())
+            .unwrap();
+        confirmed.replace(&path).unwrap();
+        let saved = WorkingFile::load(&path).unwrap();
+        assert!(legacy_v2(&record(&path)) && !has_pending(&saved));
+        assert_eq!(saved.local.nodes[1].coverage_range_m, Some(765.));
+    }
+
+    #[test]
+    fn online_epoch_record_version_and_acknowledgement() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("epoch.ridgecast-online");
+        let mut file = working_file();
+        file.write_new(&path).unwrap();
+        let original = record(&path);
+        assert!(legacy_v2(&original));
+        assert!(WorkingFile::load(&path).unwrap().epoch_drafts.is_empty());
+        let listener = listener();
+        let client = file
+            .connection
+            .client(None)
+            .unwrap()
+            .unwrap()
+            .on_test_loopback(listener.local_addr().unwrap());
+        let mut pending = epoch_upload(file, &client);
+        pending.replace(&path).unwrap();
+        let checkpoint = record(&path);
+        assert_eq!(checkpoint["version"], 3);
+        assert!(!legacy_v2(&checkpoint));
+        assert_eq!(checkpoint["epoch_drafts"], serde_json::json!([1]));
+        let pending = WorkingFile::load(&path).unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, method, _) = accept_http(&listener);
+            assert!(method.starts_with("POST "));
+            write_http(
+                stream,
+                "200 OK",
+                r#"{"rows":[{"id":1,"revision":3}],"metadata_revision":1,"next_node_id":2}"#,
+            );
+        });
+        let local = pending.local.clone();
+        let result = save_work(
+            pending,
+            &path,
+            local,
+            3,
+            Some(&client),
+            Transfer::Online {
+                check_connection: false,
+            },
+            || true,
+        )
+        .unwrap();
+        server.join().unwrap();
+        assert!(result.sync == SyncState::InSync && !result.pending);
+        assert!(legacy_v2(&record(&path)));
+        let saved = WorkingFile::load(&path).unwrap();
+        assert!(saved.epoch_drafts.is_empty());
+        assert!(saved.local.nodes[0].external_key.is_some());
+    }
+
+    fn record(path: &Path) -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+    }
+
+    // The strict v2 envelope recognized only these top-level keys.
+    fn legacy_v2(record: &serde_json::Value) -> bool {
+        record["version"] == 2
+            && record.as_object().unwrap().keys().all(|key| {
+                matches!(
+                    key.as_str(),
+                    "version"
+                        | "revision"
+                        | "connection"
+                        | "snapshot"
+                        | "local"
+                        | "prepared"
+                        | "sync_blocked"
+                        | "prepared_scope"
+                        | "recovery"
+                        | "last_loaded_at"
+                )
+            })
+    }
+
+    fn epoch_upload(mut file: WorkingFile, client: &OnlineClient) -> WorkingFile {
+        use crate::coverage_workspace::CoverageWorkspace;
+        pause_upload(&mut file, false);
+        let mut host = (*file.snapshot).clone();
+        host.epoch = "cd".repeat(32);
+        host.data.nodes[0].name = "Restored".into();
+        host.revisions[0].revision = 2;
+        let draft = Arc::make_mut(&mut file.local);
+        draft.nodes[0].name = "Draft".into();
+        draft.nodes[0].coverage_range_m = Some(765.);
+        draft.nodes[0].external_key = Some(crate::graph::inventory::ExternalKey {
+            source: "local".into(),
+            value: "private".into(),
+        });
+        draft.config.coverage_workspace = Some(CoverageWorkspace {
+            selected_nodes: vec![1],
+            selection_order: vec![1],
+            ..Default::default()
+        });
+        let review = Preview::build(&file, Arc::new(host)).unwrap();
+        let keep = Selection {
+            sites: [(1, Choice::Mine)].into(),
+            ..Default::default()
+        };
+        review.apply(file, &keep, client.receipt_scope()).unwrap()
+    }
+
+    #[test]
+    fn online_epoch_record_rejects_incompatible_versions_and_markers() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("invalid.ridgecast-online");
+        let file = working_file();
+        let client = file.connection.client(None).unwrap().unwrap();
+        epoch_upload(file, &client).write_new(&path).unwrap();
+        let pending = record(&path);
+        for (version, ids) in [
+            (2, Some(vec![1])),
+            (2, Some(vec![])),
+            (3, None),
+            (3, Some(vec![])),
+            (3, Some(vec![1, 1])),
+            (3, Some(vec![999])),
+            (4, Some(vec![1])),
+            (4, None),
+        ] {
+            let mut damaged = pending.clone();
+            damaged["version"] = version.into();
+            if let Some(ids) = ids {
+                damaged["epoch_drafts"] = serde_json::json!(ids);
+            } else {
+                damaged.as_object_mut().unwrap().remove("epoch_drafts");
+            }
+            std::fs::write(&path, serde_json::to_vec(&damaged).unwrap()).unwrap();
+            assert_eq!(
+                WorkingFile::load(&path).unwrap_err(),
+                OnlineError::InvalidOwnerFile
+            );
+        }
+    }
+
+    #[test]
+    fn online_epoch_record_matching_after_lost_reply_requires_explicit_identity() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("lost.ridgecast-online");
+        let mut file = working_file();
+        Arc::make_mut(&mut file.snapshot).access = Access::Publisher;
+        file.connection =
+            WorkingConnection::for_publisher(file.connection.origin(), &file.snapshot.id).unwrap();
+        let listener = listener();
+        let old = OnlineClient::for_publisher(file.connection.origin(), &"cd".repeat(32))
+            .unwrap()
+            .on_test_loopback(listener.local_addr().unwrap());
+        let rotated =
+            OnlineClient::for_publisher(file.connection.origin(), &"ef".repeat(32)).unwrap();
+        let mut pending = epoch_upload(file, &old);
+        pending.write_new(&path).unwrap();
+        let mut host = (*pending.snapshot).clone();
+        host.data = SharedData::capture(&pending.local).unwrap();
+        host.revisions[0].revision = 3;
+        let host = Arc::new(host);
+        let server = std::thread::spawn(move || {
+            let (stream, method, body) = accept_http(&listener);
+            assert!(method.starts_with("POST "));
+            let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(body["changes"][0]["node"]["name"], "Draft");
+            drop(stream);
+        });
+        let local = pending.local.clone();
+        let lost = save_work(
+            pending,
+            &path,
+            local,
+            3,
+            Some(&old),
+            Transfer::Online {
+                check_connection: false,
+            },
+            || true,
+        )
+        .unwrap();
+        server.join().unwrap();
+        assert!(lost.sync == SyncState::Offline && lost.pending);
+        let reopened = WorkingFile::load(&path).unwrap();
+        let local = reopened.local.clone();
+        let paused = save_work(
+            reopened,
+            &path,
+            local,
+            4,
+            Some(&rotated),
+            Transfer::Online {
+                check_connection: true,
+            },
+            || panic!("Do not submit with a different credential"),
+        )
+        .unwrap();
+        assert!(paused.sync == SyncState::Conflict);
+        let retry = WorkingFile::load(&path).unwrap();
+        let review = Preview::build(&retry, host.clone()).unwrap();
+        assert!(review.sites[0].opposed && !review.sites[0].already_on_host());
+        let mut deferred = review
+            .apply(
+                retry,
+                &Selection {
+                    include_unopposed: true,
+                    ..Default::default()
+                },
+                rotated.receipt_scope(),
+            )
+            .unwrap();
+        deferred.replace(&path).unwrap();
+        let deferred = WorkingFile::load(&path).unwrap();
+        assert!(deferred.sync_blocked && deferred.epoch_drafts.contains(&1));
+        assert!(deferred.local.nodes[0].external_key.is_some());
+        assert_eq!(record(&path)["version"], 3);
+        let review = Preview::build(&deferred, host).unwrap();
+        assert!(!review.sites[0].already_on_host());
+        for choice in [Choice::Mine, Choice::Host] {
+            let selection = Selection {
+                sites: [(1, choice)].into(),
+                ..Default::default()
+            };
+            let mut resolved = review
+                .apply(deferred.clone(), &selection, rotated.receipt_scope())
+                .unwrap();
+            let path = directory.path().join(if choice == Choice::Mine {
+                "mine.ridgecast-online"
+            } else {
+                "host.ridgecast-online"
+            });
+            resolved.write_new(&path).unwrap();
+            assert!(legacy_v2(&record(&path)));
+            let saved = WorkingFile::load(&path).unwrap();
+            assert!(
+                saved.prepared.is_none() && saved.epoch_drafts.is_empty() && !has_pending(&saved)
+            );
+            let mine = choice == Choice::Mine;
+            assert_eq!(saved.local.nodes[0].external_key.is_some(), mine);
+            assert_eq!(saved.local.nodes[0].coverage_range_m, mine.then_some(765.));
+            assert_eq!(
+                saved
+                    .local
+                    .config
+                    .coverage_workspace
+                    .as_ref()
+                    .unwrap()
+                    .selected_nodes
+                    .contains(&1),
+                mine
+            );
+        }
+    }
+
+    #[test]
+    fn online_review_recovery_epoch_rejected_write_cannot_transfer_private_identity() {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        let mut host = (*file.snapshot).clone();
+        host.epoch = "cd".repeat(32);
+        host.data.nodes[0].name = "Host replacement".into();
+        let mine = &mut Arc::make_mut(&mut file.local).nodes[0];
+        mine.name = "Retained".into();
+        mine.coverage_range_m = Some(333.);
+        let review = Preview::build(&file, Arc::new(host.clone())).unwrap();
+        let keep = Selection {
+            sites: [(1, Choice::Mine)].into(),
+            ..Default::default()
+        };
+        let mut prepared = review.apply(file, &keep, [0; 32]).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("retry.ridgecast-online");
+        prepared.write_new(&path).unwrap();
+        let mut retry = WorkingFile::load(&path).unwrap();
+        pause_upload(&mut retry, false);
+        host.data.nodes[0].name = "Newer host replacement".into();
+        host.revisions[0].revision += 1;
+        let next = Preview::build(&retry, Arc::new(host)).unwrap();
+        let discard = Selection {
+            sites: [(1, Choice::Host)].into(),
+            fields: [(1, [(Field::Name, Choice::Host)].into())].into(),
+            ..Default::default()
+        };
+        let resolved = next.apply(retry, &discard, [0; 32]).unwrap();
+        assert_eq!(resolved.local.nodes[0].name, "Newer host replacement");
+        assert!(resolved.local.nodes[0].coverage_range_m.is_none());
+    }
+
+    #[test]
+    fn online_review_recovery_epoch_host_source_is_distinct_from_remapped_source() {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        let mut host = (*file.snapshot).clone();
+        host.epoch = "bc".repeat(32);
+        host.data.nodes[0].name = "Restored target".into();
+        host.data.nodes.push(NodeProfile {
+            id: 2,
+            name: "Host source".into(),
+            antenna_azimuth_target_id: Some(1),
+            ..Default::default()
+        });
+        host.revisions.push(RowRevision { id: 2, revision: 1 });
+        host.next_node_id = 3;
+        let draft = Arc::make_mut(&mut file.local);
+        draft.nodes[0].name = "Draft target".into();
+        draft.nodes.push(NodeProfile {
+            id: 2,
+            name: "Draft source".into(),
+            ..Default::default()
+        });
+        let keep = Selection {
+            sites: [(1, Choice::Mine), (2, Choice::Mine)].into(),
+            ..Default::default()
+        };
+        let review = Preview::build(&file, Arc::new(host.clone())).unwrap();
+        assert!(matches!(
+            review.apply(file.clone(), &keep, [0; 32]),
+            Err(OnlineError::InvalidProfile(_))
+        ));
+        host.data.nodes[1].antenna_azimuth_target_id = None;
+        Arc::make_mut(&mut file.local).nodes[1].antenna_azimuth_target_id = Some(1);
+        let next = Preview::build(&file, Arc::new(host)).unwrap();
+        let staged = next.apply(file, &keep, [0; 32]).unwrap();
+        assert_eq!(staged.local.nodes[2].antenna_azimuth_target_id, Some(1));
+    }
+
+    #[test]
+    fn online_review_recovery_epoch_deferred_site() {
+        check_epoch_draft(None);
+    }
+
+    #[test]
+    fn online_review_recovery_epoch_kept_site() {
+        check_epoch_draft(Some(Choice::Mine));
+    }
+
+    fn check_epoch_draft(choice: Option<Choice>) {
+        use crate::analysis::assumptions::DirectedLinkAssumption;
+        use crate::coverage_workspace::CoverageWorkspace;
+
+        let (mut file, mut host) = two_site_conflict();
+        Arc::make_mut(&mut host).epoch = "ed".repeat(32);
+        let mut local = file.snapshot.data.clone().into_mesh_state(3);
+        let draft = &mut local.nodes[0];
+        draft.name = "Keep draft".into();
+        draft.external_key = Some(crate::graph::inventory::ExternalKey {
+            source: "inventory".into(),
+            value: "private-id".into(),
+        });
+        draft.coverage_range_m = Some(555.);
+        draft.radio.frequency_hz = Some(915_000_000);
+        Arc::make_mut(&mut draft.extensions).insert("private".into(), true.into());
+        local.nodes[1].name = "Independent edit".into();
+        local.config.coverage_workspace = Some(CoverageWorkspace {
+            selected_nodes: vec![1, 2],
+            selection_order: vec![1, 2],
+            ..Default::default()
+        });
+        local.config.directed_link_assumptions = Arc::new(vec![DirectedLinkAssumption {
+            source_id: 1,
+            target_id: 2,
+            ..Default::default()
+        }]);
+        file.local = Arc::new(local);
+        let mut selection = Selection {
+            sites: [(2, Choice::Mine)].into(),
+            ..Default::default()
+        };
+        if let Some(choice) = choice {
+            selection.sites.insert(1, choice);
+        }
+        let preview = Preview::build(&file, host.clone()).unwrap();
+        let mut staged = preview.apply(file.clone(), &selection, [0; 32]).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("epoch.ridgecast-online");
+        staged.write_new(&path).unwrap();
+        let reopened = WorkingFile::load(&path).unwrap();
+        assert_eq!(reopened.local.nodes[0], file.local.nodes[0]);
+        assert_eq!(
+            reopened
+                .local
+                .config
+                .coverage_workspace
+                .as_ref()
+                .unwrap()
+                .selected_nodes,
+            [1, 2]
+        );
+        assert_eq!(reopened.local.config.directed_link_assumptions.len(), 1);
+        if choice.is_none() {
+            let review = Preview::build(&reopened, host).unwrap();
+            let discard = Selection {
+                sites: [(1, Choice::Host)].into(),
+                ..Default::default()
+            };
+            let clean = review.apply(reopened, &discard, [0; 32]).unwrap();
+            assert_eq!(clean.local.nodes[0], clean.snapshot.data.nodes[0]);
+            assert!(clean.local.config.directed_link_assumptions.is_empty());
+        }
+    }
+
+    #[test]
+    fn online_review_recovery_host_site_aim() {
+        check_host_aim(false);
+    }
+
+    #[test]
+    fn online_review_recovery_host_system_aim() {
+        check_host_aim(true);
+    }
+
+    fn check_host_aim(system_aim: bool) {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        let mut host = (*file.snapshot).clone();
+        host.next_node_id = 3;
+        host.data.nodes.push(NodeProfile {
+            id: 2,
+            name: "Host target".into(),
+            ..Default::default()
+        });
+        host.revisions.push(RowRevision { id: 2, revision: 1 });
+        if system_aim {
+            host.data.systems.insert(
+                "host".into(),
+                crate::graph::models::SystemProfile {
+                    id: "host".into(),
+                    name: "Host radio".into(),
+                    antenna_azimuth_target_id: Some(2),
+                    ..Default::default()
+                },
+            );
+            host.metadata_revision = 2;
+        } else {
+            host.data.nodes[0].antenna_azimuth_target_id = Some(2);
+            host.revisions[0].revision = 2;
+        }
+        let local = Arc::make_mut(&mut file.local);
+        local.next_node_id = 3;
+        local.nodes[0].name = "Rename".into();
+        local.nodes.push(NodeProfile {
+            id: 2,
+            name: "Draft target".into(),
+            coverage_range_m: Some(876.),
+            ..Default::default()
+        });
+        let review = Preview::build(&file, Arc::new(host)).unwrap();
+        let mut selection = Selection {
+            include_unopposed: true,
+            ..Default::default()
+        };
+        assert!(matches!(
+            review.apply(file.clone(), &selection, [0; 32]),
+            Err(OnlineError::InvalidProfile(_))
+        ));
+        assert_eq!(file.local.nodes[1].name, "Draft target");
+        selection.sites.insert(2, Choice::Mine);
+        let staged = review.apply(file, &selection, [0; 32]).unwrap();
+        let target = if system_aim {
+            staged.local.systems["host"].antenna_azimuth_target_id
+        } else {
+            staged.local.nodes[0].antenna_azimuth_target_id
+        };
+        assert_eq!(target, Some(2));
+        assert_eq!(staged.local.nodes[1].name, "Host target");
+        assert_eq!(staged.local.nodes[1].coverage_range_m, None);
+        assert_eq!(staged.local.nodes[2].id, 3);
+        assert_eq!(staged.local.nodes[2].coverage_range_m, Some(876.));
+    }
+
+    #[test]
+    fn online_review_recovery_private_file_extensions_survive_install() {
+        let mut file = working_file();
+        pause_upload(&mut file, false);
+        let local = Arc::make_mut(&mut file.local);
+        Arc::make_mut(&mut local.extensions).insert("vendor".into(), "private-sentinel".into());
+        local.nodes[0].name = "Draft".into();
+        let mut host = (*file.snapshot).clone();
+        host.data.nodes[0].antenna_height_agl = Some(15.);
+        host.revisions[0].revision = 2;
+        let review = Preview::build(&file, Arc::new(host)).unwrap();
+        let selection = Selection {
+            include_unopposed: true,
+            ..Default::default()
+        };
+        let plan = review
+            .stage(
+                file,
+                &selection,
+                [0; 32],
+                &std::sync::atomic::AtomicBool::new(false),
+            )
+            .unwrap();
+        assert!(
+            !serde_json::to_string_pretty(&plan.shared)
+                .unwrap()
+                .contains("private-sentinel")
+        );
+        assert!(
+            !serde_json::to_string(plan.file.prepared.as_ref().unwrap().request())
+                .unwrap()
+                .contains("private-sentinel")
+        );
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("private.ridgecast-online");
+        let mut opened = open_file(plan.file, path.clone(), None, true, true);
+        opened.file.local = Arc::new(opened.mesh.to_state());
+        opened.file.write_new(&path).unwrap();
+        let reopened = WorkingFile::load(&path).unwrap();
+        assert_eq!(
+            reopened.local.extensions.get("vendor"),
+            Some(&serde_json::json!("private-sentinel"))
+        );
     }
 
     #[test]

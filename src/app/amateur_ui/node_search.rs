@@ -121,24 +121,43 @@ impl NodeSearch {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum MatchQuality {
+    Exact,
+    Prefix,
+    Contains,
+}
+
 fn match_names(index: &[IndexedNode], term: &str) -> Matches {
-    let mut ids = Vec::new();
-    let mut exact = None;
-    for node in index {
-        if node.name.contains(term)
-            || node
-                .shortname
-                .as_deref()
-                .is_some_and(|name| name.contains(term))
-        {
-            ids.push(node.id);
-            if exact.is_none() && (node.name == term || node.shortname.as_deref() == Some(term)) {
-                exact = Some(node.id);
-            }
+    let quality = |name: &str| {
+        if name == term {
+            Some(MatchQuality::Exact)
+        } else if name.starts_with(term) {
+            Some(MatchQuality::Prefix)
+        } else if name.contains(term) {
+            Some(MatchQuality::Contains)
+        } else {
+            None
         }
-    }
+    };
+    let mut ranked = index
+        .iter()
+        .filter_map(|node| {
+            let best = quality(&node.name)
+                .into_iter()
+                .chain(node.shortname.as_deref().and_then(quality))
+                .min()?;
+            Some((best, node.id))
+        })
+        .collect::<Vec<_>>();
+    ranked.sort_by_key(|&(quality, _)| quality);
+    let exact = match ranked.as_slice() {
+        [(MatchQuality::Exact, id)] => Some(*id),
+        [(MatchQuality::Exact, id), (second, _), ..] if *second != MatchQuality::Exact => Some(*id),
+        _ => None,
+    };
     Matches {
-        ids: ids.into(),
+        ids: ranked.into_iter().map(|(_, id)| id).collect(),
         exact,
     }
 }
@@ -148,7 +167,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn matching_keeps_every_substring_result_and_the_first_exact_shortname() {
+    fn matching_keeps_every_result_and_ranks_exact_shortname_first() {
         let index = (1..=30)
             .map(|id| IndexedNode {
                 id,
@@ -159,6 +178,36 @@ mod tests {
         let matches = match_names(&index, "north");
         assert_eq!(matches.ids.len(), 30);
         assert_eq!(matches.exact, Some(17));
+        assert_eq!(matches.ids[0], 17);
         assert_eq!(match_names(&index, "relay 13").ids.as_ref(), &[13]);
+    }
+
+    #[test]
+    fn matching_prioritizes_prefixes_and_keeps_duplicate_exact_matches_ambiguous() {
+        let index = [
+            IndexedNode {
+                id: 1,
+                name: "old larch".into(),
+                shortname: None,
+            },
+            IndexedNode {
+                id: 2,
+                name: "larch ridge".into(),
+                shortname: None,
+            },
+            IndexedNode {
+                id: 3,
+                name: "larch".into(),
+                shortname: None,
+            },
+            IndexedNode {
+                id: 4,
+                name: "relay".into(),
+                shortname: Some("larch".into()),
+            },
+        ];
+        let matches = match_names(&index, "larch");
+        assert_eq!(matches.ids.as_ref(), &[3, 4, 2, 1]);
+        assert_eq!(matches.exact, None);
     }
 }

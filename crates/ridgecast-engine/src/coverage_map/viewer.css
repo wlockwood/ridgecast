@@ -1,0 +1,20 @@
+html, body { margin: 0; height: 100%; }
+body { display: grid; grid-template: "panel map" minmax(0, 1fr) / 18rem minmax(0, 1fr);
+  font: 14px/1.4 system-ui, sans-serif; color: #191c20; }
+#map { grid-area: map; min-width: 0; min-height: 0; }
+#panel { grid-area: panel; overflow: auto; background: #fff; padding: 14px;
+  border-inline-end: 1px solid #d8dadd; }
+#panel h1 { margin: 0; font-size: 17px; }
+#panel h2 { margin: 12px 0 4px; font-size: 13px; }
+#panel i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; }
+.legend { max-height: min(15rem, 29vh); overflow: auto; }
+#panel select { width: 100%; font: inherit; }
+.basemap-status { margin-top: 8px; color: #575b63; }
+.site { display: flex; align-items: center; gap: 4px; pointer-events: none; }
+.site b { width: 11px; height: 11px; border-radius: 50%; background: #191c20; border: 2px solid #fff; }
+.site span { font-weight: 600; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; white-space: nowrap; }
+@media (max-width: 680px) {
+  body { grid-template: "map" minmax(0, 1fr) "panel" auto / 1fr; }
+  #panel { max-height: 42vh; border-inline-end: 0; border-top: 1px solid #d8dadd; }
+  .legend { max-height: 16vh; }
+}

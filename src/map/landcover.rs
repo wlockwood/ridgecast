@@ -1,9 +1,8 @@
 //! Custom Land Cover map tile rendering for the Walkers map library.
 //!
 //! This module provides a tile source (`LandCoverTiles`) that generates
-//! land cover visualizations on the fly from the decoded NLCD tiles the
-//! `LandCoverManager` already holds (the attribution below matches). Rendering is
-//! cache-only and never starts a download.
+//! land cover visualizations from registered and cached sources. Rendering
+//! restores nearby downloaded crops on a worker and never starts a download.
 
 use crate::engine::landcover::{LandCoverClass, LandCoverManager};
 use egui::{ColorImage, Context};
@@ -30,6 +29,7 @@ pub struct LandCoverTiles {
     land_cover_manager: Arc<LandCoverManager>,
     opacity: f32,
     data_revision: usize,
+    disk_generation: u64,
     tiles: super::opacity_tiles::OpacityTiles,
 }
 
@@ -40,6 +40,7 @@ impl LandCoverTiles {
             land_cover_manager,
             opacity: 0.5,
             data_revision,
+            disk_generation: crate::engine::disk_cache::land_cover_crop_generation(),
             tiles: super::opacity_tiles::OpacityTiles::new(egui_ctx, 1),
         }
     }
@@ -75,22 +76,9 @@ impl LandCoverTiles {
             east: lon_max,
         };
 
-        // Snapshot every decoded one-degree tile intersecting this map tile.
-        // Map rendering never starts downloads; those remain explicit user/data
-        // operations. Corner-only probing misses tiles wholly inside a low-zoom
-        // Web Mercator tile.
-        let mut cached_lc_tiles = Vec::new();
-        for lat in lat_min.floor() as i32..=lat_max.floor() as i32 {
-            for lon in lon_min.floor() as i32..=lon_max.floor() as i32 {
-                if let Some(tile) = lcm.loaded_tile_for_point(lat as f64 + 0.5, lon as f64 + 0.5)
-                    && !cached_lc_tiles
-                        .iter()
-                        .any(|cached: &Arc<_>| Arc::ptr_eq(cached, &tile))
-                {
-                    cached_lc_tiles.push(tile);
-                }
-            }
-        }
+        let cached_lc_tiles = lcm.overlay_snapshot(bounds, &|| {
+            version.load(Ordering::Relaxed) != expected_version
+        })?;
 
         let width = LAND_COVER_TILE_PIXELS;
         let height = LAND_COVER_TILE_PIXELS;
@@ -107,14 +95,7 @@ impl LandCoverTiles {
             let lat = super::mercator_latitude(bounds, sy as f64 / (sample_size - 1) as f64);
             for sx in 0..sample_size {
                 let lon = lon_min + (lon_max - lon_min) * (sx as f64 / (sample_size - 1) as f64);
-                let mut class_val = 0;
-                for tile in &cached_lc_tiles {
-                    if tile.contains(lat, lon) {
-                        class_val = tile.get_pixel(lat, lon);
-                        break;
-                    }
-                }
-                samples[sy * sample_size + sx] = class_val;
+                samples[sy * sample_size + sx] = cached_lc_tiles.sample(lat, lon);
             }
         }
 
@@ -150,8 +131,9 @@ impl LandCoverTiles {
         &self,
         tile_id: TileId,
         rect: egui::Rect,
+        opacity: f32,
     ) -> Option<egui::PaintCallback> {
-        self.tiles.multiply_callback(tile_id, rect)
+        self.tiles.multiply_callback(tile_id, rect, opacity)
     }
 
     pub fn multiply_callback_uv(
@@ -159,8 +141,9 @@ impl LandCoverTiles {
         tile_id: TileId,
         rect: egui::Rect,
         uv: egui::Rect,
+        opacity: f32,
     ) -> Option<egui::PaintCallback> {
-        self.tiles.multiply_callback_uv(tile_id, rect, uv)
+        self.tiles.multiply_callback_uv(tile_id, rect, uv, opacity)
     }
 
     pub fn set_opacity(&mut self, opacity: f32) {
@@ -172,16 +155,49 @@ impl LandCoverTiles {
     }
 
     pub fn set_visible_tiles(&mut self, visible_tiles: HashSet<TileId>) {
+        self.set_viewport_tiles(visible_tiles, HashSet::new());
+    }
+
+    /// As [`Self::set_visible_tiles`], plus a ring of `prefetch_tiles` just outside the view
+    /// that [`Self::prefetch_tile`] may build ahead of need.
+    pub fn set_viewport_tiles(
+        &mut self,
+        visible_tiles: HashSet<TileId>,
+        prefetch_tiles: HashSet<TileId>,
+    ) {
         let revision = self.land_cover_manager.data_revision();
+        let disk_generation = crate::engine::disk_cache::land_cover_crop_generation();
         if self.data_revision != revision {
             self.data_revision = revision;
             self.tiles.invalidate_content();
+        } else if self.disk_generation != disk_generation {
+            self.tiles.refresh_content();
         }
+        self.disk_generation = disk_generation;
         self.tiles.set_visible(visible_tiles);
+        self.tiles.set_prefetch(prefetch_tiles);
     }
 
     pub fn get_tile(&self, id: &TileId) -> Option<&walkers::Tile> {
         self.tiles.get_tile(id)
+    }
+
+    /// Fade-in progress of `id` (1 once settled); see `OpacityTiles::fade`.
+    pub fn fade(&self, id: &TileId) -> f32 {
+        self.tiles.fade(id)
+    }
+
+    /// Builds a ring tile declared in [`Self::set_viewport_tiles`] if workers are spare.
+    pub fn prefetch_tile(&mut self, tile_id: TileId) {
+        if !self.tiles.wants_prefetch(&tile_id) {
+            return;
+        }
+        let manager = self.land_cover_manager.clone();
+        let alpha = (self.opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
+        self.tiles
+            .prefetch(tile_id, alpha, move |version, expected| {
+                Self::render_tile(tile_id, manager, 1.0, version, expected)
+            });
     }
 
     pub fn previous_zoom(&self) -> Option<u8> {
@@ -190,6 +206,18 @@ impl LandCoverTiles {
 
     pub(crate) fn painted_rgba(&self, id: TileId) -> Option<Arc<[u8]>> {
         self.tiles.painted_rgba(id)
+    }
+}
+
+impl super::raster_overlay::RasterLayer for LandCoverTiles {
+    fn cache(&self) -> &super::opacity_tiles::OpacityTiles {
+        &self.tiles
+    }
+    fn set_tiles(&mut self, visible: HashSet<TileId>, ring: HashSet<TileId>) {
+        self.set_viewport_tiles(visible, ring);
+    }
+    fn prefetch(&mut self, id: TileId) {
+        self.prefetch_tile(id);
     }
 }
 
@@ -205,8 +233,8 @@ impl Tiles for LandCoverTiles {
 
     fn attribution(&self) -> Attribution {
         Attribution {
-            text: "NLCD / Esri Land Cover",
-            url: "https://livingatlas.arcgis.com/landcover/",
+            text: "NLCD / © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium / Copernicus Land Monitoring Service / Natural Resources Canada, 2020 Land Cover of Canada / Rolf Simoes and OpenGeoHub, 2021 MODIS MCD12Q1 mosaic, CC BY-SA 4.0, resampled by RidgeCast",
+            url: "https://esa-worldcover.org/en/data-access",
             logo_light: None,
             logo_dark: None,
         }
@@ -284,6 +312,58 @@ mod tests {
     }
 
     #[test]
+    fn viewport_renders_small_registered_crop_without_degree_center() {
+        let cache = tempfile::tempdir().unwrap();
+        let manager = Arc::new(crate::engine::landcover::LandCoverManager::new(Some(
+            cache.path().to_owned(),
+        )));
+        manager.install_test_global_tile(crate::engine::landcover::LandCoverTile {
+            id: "small-crop".into(),
+            min_lon: 20.0,
+            max_lon: 20.03,
+            min_lat: 1.8,
+            max_lat: 2.0,
+            width: 1,
+            height: 1,
+            data: vec![41],
+        });
+        let image = LandCoverTiles::render_tile(
+            TileId {
+                x: 568,
+                y: 506,
+                zoom: 10,
+            },
+            manager.clone(),
+            1.0,
+            Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            0,
+        )
+        .unwrap();
+        assert!(image.pixels.iter().any(|pixel| pixel.a() != 0));
+        assert_eq!(manager.download_attempts.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn viewport_restores_a_cold_automatic_crop_without_network() {
+        use super::LandCoverManager;
+        use std::sync::atomic::AtomicUsize;
+        let cache = tempfile::tempdir().unwrap();
+        let path = cache.path().join("worldcover_n35_e139.tif");
+        crate::engine::landcover::write_test_crop(
+            &mut std::fs::File::create(path).unwrap(),
+            &vec![10; 3600 * 3600],
+        );
+        let manager = Arc::new(LandCoverManager::new(Some(cache.path().to_owned())));
+        let id = crate::map::opacity_test_support::id(35.5, 139.5, 10);
+        assert!(manager.loaded_tile_for_point(35.5, 139.5).is_none());
+        let image =
+            LandCoverTiles::render_tile(id, manager.clone(), 1.0, Arc::new(AtomicUsize::new(0)), 0)
+                .unwrap();
+        assert!(image.pixels.iter().any(|pixel| pixel.a() != 0));
+        assert_eq!(manager.download_attempts.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
     fn changed_land_cover_opacity_cancels_stale_generation_on_a_bounded_pool() {
         let cache = std::env::temp_dir().join(format!(
             "ridgecast-landcover-opacity-test-{}-{}",
@@ -353,7 +433,6 @@ mod tests {
 }
 
 #[cfg(test)]
-#[allow(dead_code)]
 #[path = "landcover/opacity_oracle.rs"]
 mod opacity_oracle;
 

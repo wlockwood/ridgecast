@@ -2,7 +2,7 @@
 use super::LinkEvaluationIdentity;
 use crate::link_profile::{ProfileDiagnosticsRequest, ProfileSnapshot, analyze_profile};
 use std::sync::{
-    Arc,
+    Arc, Weak,
     atomic::{AtomicBool, Ordering},
     mpsc,
 };
@@ -11,6 +11,119 @@ pub(crate) struct ProfileManagers<'a> {
     pub terrain: &'a crate::engine::terrain::TerrainManager,
     pub land_cover: &'a crate::engine::landcover::LandCoverManager,
     pub population: &'a crate::engine::population::PopulationManager,
+}
+
+/// Each submission owns a fresh channel. Dropping the job also drops any
+/// queued reply, even if cancellation raced with the worker's final send.
+pub(crate) struct InterferenceJob {
+    cancel: crate::analysis::jobs::CancellationToken,
+    download_generation: u64,
+    terrain: Weak<crate::engine::terrain::TerrainManager>,
+    land_cover: Weak<crate::engine::landcover::LandCoverManager>,
+    revisions: [u64; 2],
+    #[cfg(test)]
+    pub worker: std::thread::JoinHandle<()>,
+    receiver:
+        mpsc::Receiver<Result<Box<crate::headless::interference::LinkScenarioReport>, String>>,
+}
+
+impl InterferenceJob {
+    pub fn start(
+        request: crate::headless::interference::ScenarioRequest,
+        terrain: Arc<crate::engine::terrain::TerrainManager>,
+        land_cover: Arc<crate::engine::landcover::LandCoverManager>,
+        population: Arc<crate::engine::population::PopulationManager>,
+    ) -> Self {
+        let cancel = crate::analysis::jobs::CancellationToken::new();
+        let worker_cancel = cancel.clone();
+        let download_generation = crate::engine::download_tracker::cancel_all_generation();
+        let revisions = [
+            terrain.configuration_revision(),
+            land_cover.worldcover_configuration_revision(),
+        ];
+        let terrain_source = Arc::downgrade(&terrain);
+        let cover_source = Arc::downgrade(&land_cover);
+        let (tx, receiver) = mpsc::channel();
+        let _worker = std::thread::spawn(move || {
+            if revisions.iter().any(|v| !v.is_multiple_of(2)) {
+                let _ = tx.send(Err(
+                    "Terrain or WorldCover update in progress. Run the scenario again.".into(),
+                ));
+                return;
+            }
+            let root = terrain
+                .cache_dir()
+                .parent()
+                .unwrap_or(terrain.cache_dir())
+                .to_owned();
+            let engine = crate::headless::Engine::from_shared_managers(
+                &root,
+                terrain,
+                land_cover,
+                population,
+                request.settings.propagation.clone(),
+                request.settings.land_cover.clone(),
+            );
+            let result = crate::engine::download_tracker::with_download_generation(
+                download_generation,
+                || {
+                    crate::headless::interference::run(&engine, &request, &worker_cancel)
+                        .map(Box::new)
+                },
+            );
+            if !worker_cancel.is_canceled() {
+                let _ = tx.send(result);
+            }
+        });
+        Self {
+            cancel,
+            download_generation,
+            terrain: terrain_source,
+            land_cover: cover_source,
+            revisions,
+            #[cfg(test)]
+            worker: _worker,
+            receiver,
+        }
+    }
+    pub fn poll(
+        &self,
+        terrain: &Arc<crate::engine::terrain::TerrainManager>,
+        land_cover: &Arc<crate::engine::landcover::LandCoverManager>,
+    ) -> Option<Result<Box<crate::headless::interference::LinkScenarioReport>, String>> {
+        // A completed reply can sit in the channel across a publication.
+        // Check identities and stable (even) generations after reading it.
+        let reply = self.receiver.try_recv();
+        if self.terrain.as_ptr() != Arc::as_ptr(terrain)
+            || self.land_cover.as_ptr() != Arc::as_ptr(land_cover)
+            || self.revisions.iter().any(|v| !v.is_multiple_of(2))
+            || self.revisions
+                != [
+                    terrain.configuration_revision(),
+                    land_cover.worldcover_configuration_revision(),
+                ]
+        {
+            return Some(Err(
+                "Terrain or WorldCover changed. Run the scenario again.".into(),
+            ));
+        }
+        if !crate::engine::download_tracker::is_cancel_generation_current(self.download_generation)
+        {
+            return Some(Err("Downloads canceled. Run the scenario again.".into()));
+        }
+        match reply {
+            Ok(result) => Some(result),
+            Err(mpsc::TryRecvError::Empty) => None,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                Some(Err("Interference worker stopped.".into()))
+            }
+        }
+    }
+}
+impl Drop for InterferenceJob {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
 }
 
 /// Synchronous preparation shared by the desktop and export workers.
@@ -503,23 +616,43 @@ pub(crate) fn profile_inputs_text(snapshot: &ProfileSnapshot) -> String {
     text
 }
 
-impl crate::app::RidgeCastApp {
-    /// Copies retained sample data or inputs to the clipboard on a worker.
-    pub(crate) fn start_link_profile_export(&mut self, format: ProfileCopyFormat) {
-        let Some(snapshot) = self.link_profile_snapshot.clone() else {
+impl crate::app::state::LinkProfile {
+    pub(crate) fn poll_link_profile_export(&mut self) {
+        let Some(rx) = &self.export_rx else {
             return;
         };
-        if self.link_profile_export_rx.is_some() {
+        match rx.try_recv() {
+            Ok(result) => {
+                self.export_status = match result {
+                    Ok(()) => "Link Profile data copied".into(),
+                    Err(error) => error,
+                };
+                self.export_rx = None;
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.export_status = "Profile copy worker stopped".into();
+                self.export_rx = None;
+            }
+            Err(mpsc::TryRecvError::Empty) => {}
+        }
+    }
+
+    /// Copies retained sample data or inputs to the clipboard on a worker.
+    pub(crate) fn start_link_profile_export(&mut self, format: ProfileCopyFormat) {
+        let Some(snapshot) = self.snapshot.clone() else {
+            return;
+        };
+        if self.export_rx.is_some() {
             return;
         }
-        let flatten = self.link_profile_ui.flatten;
+        let flatten = self.ui.flatten;
         let kind = match format {
             ProfileCopyFormat::Csv => "profile CSV",
             ProfileCopyFormat::Inputs => "frozen profile inputs",
         };
         let (tx, rx) = mpsc::channel();
-        self.link_profile_export_rx = Some(rx);
-        self.link_profile_export_status = format!("Copying {kind}…");
+        self.export_rx = Some(rx);
+        self.export_status = format!("Copying {kind}…");
         std::thread::spawn(move || {
             let result = (|| {
                 let text = match format {
@@ -534,25 +667,6 @@ impl crate::app::RidgeCastApp {
             })();
             let _ = tx.send(result);
         });
-    }
-    pub(crate) fn poll_link_profile_export(&mut self) {
-        let Some(rx) = &self.link_profile_export_rx else {
-            return;
-        };
-        match rx.try_recv() {
-            Ok(result) => {
-                self.link_profile_export_status = match result {
-                    Ok(()) => "Link Profile data copied".into(),
-                    Err(error) => error,
-                };
-                self.link_profile_export_rx = None;
-            }
-            Err(mpsc::TryRecvError::Disconnected) => {
-                self.link_profile_export_status = "Profile copy worker stopped".into();
-                self.link_profile_export_rx = None;
-            }
-            Err(mpsc::TryRecvError::Empty) => {}
-        }
     }
 }
 

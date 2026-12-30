@@ -1,0 +1,311 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ridgecast:optimization:1.0",
+  "title": "RidgeCast optimization 1.0",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "before": {
+      "type": "object",
+      "properties": {
+        "hops": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "covered": {
+          "type": "number"
+        },
+        "backup": {
+          "type": "number"
+        },
+        "strong": {
+          "type": "number"
+        },
+        "cost": {
+          "type": "number"
+        },
+        "worst_loss": {
+          "type": "number"
+        },
+        "area_km2": {
+          "type": "number"
+        },
+        "people": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hops",
+        "covered",
+        "backup",
+        "strong",
+        "cost",
+        "worst_loss",
+        "area_km2",
+        "people"
+      ]
+    },
+    "portfolios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "objective": {
+            "type": "string"
+          },
+          "after": {
+            "type": "object",
+            "properties": {
+              "hops": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "covered": {
+                "type": "number"
+              },
+              "backup": {
+                "type": "number"
+              },
+              "strong": {
+                "type": "number"
+              },
+              "cost": {
+                "type": "number"
+              },
+              "worst_loss": {
+                "type": "number"
+              },
+              "area_km2": {
+                "type": "number"
+              },
+              "people": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "hops",
+              "covered",
+              "backup",
+              "strong",
+              "cost",
+              "worst_loss",
+              "area_km2",
+              "people"
+            ]
+          },
+          "sites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bridge": {
+                  "type": "boolean"
+                },
+                "unique_km2": {
+                  "type": "number"
+                },
+                "unique_people": {
+                  "type": "number"
+                },
+                "backup_weight": {
+                  "type": "number"
+                },
+                "lost_without_site": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "index",
+                "bridge",
+                "unique_km2",
+                "unique_people",
+                "backup_weight",
+                "lost_without_site"
+              ]
+            }
+          },
+          "gained": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "b": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "forward_db": {
+                  "type": "number"
+                },
+                "reverse_db": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "a",
+                "b",
+                "forward_db",
+                "reverse_db"
+              ]
+            }
+          },
+          "added_weight": {
+            "type": "number"
+          },
+          "added_km2": {
+            "type": "number"
+          },
+          "added_people": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "objective",
+          "after",
+          "sites",
+          "gained",
+          "links",
+          "added_weight",
+          "added_km2",
+          "added_people"
+        ]
+      }
+    },
+    "locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "id": {
+            "type": "string"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "existing": {
+            "type": "boolean"
+          },
+          "config": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cost": {
+            "type": "number"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "azimuth_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "id",
+          "index",
+          "existing",
+          "config",
+          "cost",
+          "height_m",
+          "azimuth_deg"
+        ]
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "demand_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "candidate_configurations": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "backbone_links": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "resolution_m": {
+      "type": "number"
+    },
+    "preparation_ms": {
+      "type": "number"
+    },
+    "solver_ms": {
+      "type": "number"
+    },
+    "verification_ms": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "schema_version",
+    "before",
+    "portfolios",
+    "locations",
+    "demand_count",
+    "candidate_configurations",
+    "backbone_links",
+    "resolution_m",
+    "preparation_ms",
+    "solver_ms",
+    "verification_ms",
+    "summary"
+  ]
+}

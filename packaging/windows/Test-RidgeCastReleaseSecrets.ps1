@@ -19,7 +19,8 @@ function Invoke-Git {
 }
 
 function Assert-PublicPaths([string[]]$Paths) {
-    $blocked = '^(?:target|amateur|networks|output|worldpop_tiles|chatgpt-tunnel-client|\.(?:feature-work|review)|docs/(?:development|superpowers|private))/' +
+    $blocked = '^(?:target|amateur|networks|output|trailer|worldpop_tiles|chatgpt-tunnel-client|\.(?:feature-work|review|superpowers)|docs/(?:development|superpowers|private))(?:/|$)' +
+        '|(?:^|/)ridgecast-pugetmesh-prototype\.json$' +
         '|^(?:tools/worldpop\.py|docs/review/mcp-limitations\.md|node_sources\.json|links\.csv|ridgecast_export_[^/]+|[^/]+\.zip)$' +
         '|(?:^|/)(?:\.aws|\.ssh)(?:/|$)' +
         '|(?:^|/)(?:network\.(?:json|yaml)|(?:terrain|window)_config\.json|amateur\.sqlite(?:-shm|-wal)?)$' +
@@ -151,9 +152,9 @@ try {
     $config = Join-Path $PSScriptRoot 'gitleaks.toml'
     $emptyIgnore = (New-Item -ItemType Directory -Path (Join-Path $scratch 'empty-ignore')).FullName
     $metadata = (New-Item -ItemType Directory -Path (Join-Path $scratch 'metadata')).FullName
-    $scanner = Get-Scanner $scratch
     $sourceFiles = @(Get-GitFiles $Commit)
     Assert-PublicPaths $sourceFiles.Path
+    $scanner = Get-Scanner $scratch
     $pathMetadata = Join-Path $metadata 'paths.txt'
     $sourceFiles.Path | Set-Content -LiteralPath $pathMetadata -Encoding utf8
     Invoke-Scan 'committed filenames' @('dir', $metadata)

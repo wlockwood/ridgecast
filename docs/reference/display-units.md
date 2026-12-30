@@ -10,9 +10,9 @@ show the equivalent in parentheses:
 - **Metric**: `m` (heights and distances below 1 km), `km` (distances ≥ 1 km and long distances), `km²` (area), `dB/m`, and `people/km²`.
 - **US customary**: `ft` (heights and distances below 1 mi), `mi` (distances ≥ 1 mi and long distances), `mi²` (area), `dB/ft`, and `people/mi²`.
 
-Distance and height sliders use convenient
-steps in the selected system. A slider rounds to its step only when you move
-it, so opening a network never changes its stored values. Geodata source titles such as **3m** and **10m**
+Click a distance or height field to type a value in your selected units. The
+numeric fields use the same physical limits in either unit system. Opening a
+network preserves its stored values. Geodata source titles such as **3m** and **10m**
 retain their names because those numbers identify the source data.
 
 Radio and terrain controls follow the same choice:

@@ -17,6 +17,19 @@ pub(crate) struct RangeRingNodeKey {
     pub label: String,
 }
 
+/// Number of complete intervals before the map's rendering budget is applied.
+pub(crate) fn range_circle_count(spacing_m: f64, limit_m: f64) -> u64 {
+    if !spacing_m.is_finite() || !limit_m.is_finite() || spacing_m <= 0.0 || limit_m <= 0.0 {
+        return 0;
+    }
+    let intervals = ((limit_m + 0.001) / spacing_m).floor();
+    if intervals >= u64::MAX as f64 {
+        0
+    } else {
+        intervals as u64
+    }
+}
+
 /// Everything the ring geometry depends on; the cache is rebuilt only when this changes.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct RangeRingGeomKey {
@@ -30,6 +43,7 @@ pub(crate) struct RangeRingGeomKey {
 #[derive(Clone, Debug)]
 pub(crate) struct GeographicRing {
     pub label: String,
+    pub id: NodeId,
     pub node_lat: f64,
     pub node_lon: f64,
     pub range_m: f64,
@@ -38,28 +52,104 @@ pub(crate) struct GeographicRing {
     pub faint_chains: Vec<Vec<(f64, f64)>>,
 }
 
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+    mpsc,
+};
+
+/// Only one in-flight computation per layer. A pan can reuse geographic points.
+/// Editing a site cancels obsolete work before another worker can start.
+struct Pending {
+    key: Arc<RangeRingGeomKey>,
+    cancel: Arc<AtomicBool>,
+    result: mpsc::Receiver<Vec<GeographicRing>>,
+}
+impl Drop for Pending {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct RangeRingCache {
-    geom_key: Option<RangeRingGeomKey>,
+    geom_key: Option<Arc<RangeRingGeomKey>>,
     cached_rings: Vec<GeographicRing>,
+    pending: Option<Pending>,
 }
 
 impl RangeRingCache {
-    /// Returns the rings for `key`, recomputing only when it differs from the
-    /// last call. Nodes with a non-positive range get no ring.
-    pub fn get_or_update(&mut self, key: RangeRingGeomKey) -> &[GeographicRing] {
-        if self.geom_key.as_ref() == Some(&key) {
+    pub(crate) fn frame(
+        &mut self,
+        ctx: &egui::Context,
+        key: RangeRingGeomKey,
+        classify: bool,
+    ) -> &[GeographicRing] {
+        if let Some(job) = &self.pending {
+            if *job.key != key {
+                job.cancel.store(true, Ordering::Relaxed);
+            }
+            match job.result.try_recv() {
+                Ok(rings) => {
+                    if !job.cancel.load(Ordering::Relaxed) {
+                        self.geom_key = Some(job.key.clone());
+                        self.cached_rings = rings;
+                    }
+                    self.pending = None;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.pending = None,
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        if self.geom_key.as_deref() == Some(&key) {
             return &self.cached_rings;
         }
+        if self.pending.is_none() && !key.nodes.is_empty() {
+            let key = Arc::new(key);
+            let cancel = Arc::new(AtomicBool::new(false));
+            let (send, result) = mpsc::sync_channel(1);
+            let job = Pending {
+                key: key.clone(),
+                cancel: cancel.clone(),
+                result,
+            };
+            let ctx = ctx.clone();
+            if std::thread::Builder::new()
+                .name("map-rings".into())
+                .spawn(move || {
+                    let rings = Self::compute(&key, classify, &cancel);
+                    let _ = send.send(rings);
+                    ctx.request_repaint();
+                })
+                .is_ok()
+            {
+                self.pending = Some(job);
+            }
+        }
+        &[]
+    }
 
+    #[cfg(test)]
+    fn get_or_update(&mut self, key: RangeRingGeomKey) -> &[GeographicRing] {
+        if self.geom_key.as_deref() != Some(&key) {
+            self.cached_rings = Self::compute(&key, true, &AtomicBool::new(false));
+            self.geom_key = Some(Arc::new(key));
+        }
+        &self.cached_rings
+    }
+
+    fn compute(key: &RangeRingGeomKey, classify: bool, cancel: &AtomicBool) -> Vec<GeographicRing> {
         const RING_SEGMENTS: usize = 256;
 
         let mut rings: Vec<GeographicRing> = Vec::with_capacity(key.nodes.len());
         for node in &key.nodes {
+            if cancel.load(Ordering::Relaxed) {
+                return Vec::new();
+            }
             let lat = f64::from_bits(node.lat_bits);
             let lon = f64::from_bits(node.lon_bits);
             let range_m = f64::from_bits(node.range_bits);
-            if range_m <= 0.0 {
+            if !range_m.is_finite() || range_m <= 0.0 {
                 continue;
             }
 
@@ -73,6 +163,7 @@ impl RangeRingCache {
 
             rings.push(GeographicRing {
                 label: node.label.clone(),
+                id: node.id,
                 node_lat: lat,
                 node_lon: lon,
                 range_m,
@@ -82,20 +173,41 @@ impl RangeRingCache {
             });
         }
 
-        let is_outside_others =
-            |rings: &[GeographicRing], idx: usize, lat: f64, lon: f64| -> bool {
-                rings.iter().enumerate().all(|(other_idx, other)| {
-                    other_idx == idx
-                        || crate::engine::terrain::haversine_distance_m(
-                            lat,
-                            lon,
+        if !classify {
+            return rings;
+        }
+        for idx in 0..rings.len() {
+            if cancel.load(Ordering::Relaxed) {
+                return Vec::new();
+            }
+            // Both distance and destination use the same 6371 km sphere. By
+            // the triangle inequality, separated circles cannot hide any arc.
+            // Include near-tangencies so roundoff cannot change classification.
+            let origin = &rings[idx];
+            let neighbors: Vec<_> = rings
+                .iter()
+                .enumerate()
+                .filter(|(j, other)| {
+                    *j != idx
+                        && crate::engine::terrain::haversine_distance_m(
+                            origin.node_lat,
+                            origin.node_lon,
                             other.node_lat,
                             other.node_lon,
-                        ) >= other.range_m
+                        ) <= origin.range_m + other.range_m + 0.01
+                })
+                .map(|(_, other)| other)
+                .collect();
+            let is_outside_others = |lat, lon| {
+                neighbors.iter().all(|other| {
+                    crate::engine::terrain::haversine_distance_m(
+                        lat,
+                        lon,
+                        other.node_lat,
+                        other.node_lon,
+                    ) >= other.range_m
                 })
             };
-
-        for idx in 0..rings.len() {
             let n = rings[idx].points.len();
             if n < 3 {
                 continue;
@@ -103,9 +215,7 @@ impl RangeRingCache {
 
             // PA13: Classify each endpoint once into a slice rather than evaluating twice per segment.
             let is_outside: Vec<bool> = (0..n)
-                .map(|i| {
-                    is_outside_others(&rings, idx, rings[idx].points[i].0, rings[idx].points[i].1)
-                })
+                .map(|i| is_outside_others(rings[idx].points[i].0, rings[idx].points[i].1))
                 .collect();
 
             type RingSubsegment = ((f64, f64), (f64, f64), bool);
@@ -138,7 +248,7 @@ impl RangeRingCache {
                             th,
                             rings[idx].range_m,
                         );
-                        if is_outside_others(&rings, idx, mid_lat, mid_lon) == out0 {
+                        if is_outside_others(mid_lat, mid_lon) == out0 {
                             t_low = t_mid;
                         } else {
                             t_high = t_mid;
@@ -200,9 +310,7 @@ impl RangeRingCache {
             rings[idx].faint_chains = faint_chains;
         }
 
-        self.geom_key = Some(key);
-        self.cached_rings = rings;
-        &self.cached_rings
+        rings
     }
 }
 
@@ -235,6 +343,35 @@ fn rejoin_closed_chains(chains: &mut Vec<Vec<(f64, f64)>>) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn superseded_worker_never_paints_an_old_center() {
+        let ctx = egui::Context::default();
+        let mut cache = RangeRingCache::default();
+        let key = |lat: f64| RangeRingGeomKey {
+            default_range_bits: 0,
+            nodes: vec![RangeRingNodeKey {
+                id: 1,
+                lat_bits: lat.to_bits(),
+                lon_bits: 0,
+                range_bits: 1000f64.to_bits(),
+                label: String::new(),
+            }],
+        };
+        assert!(RangeRingCache::compute(&key(2.), true, &AtomicBool::new(true)).is_empty());
+        assert!(cache.frame(&ctx, key(1.), true).is_empty());
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            let rings = cache.frame(&ctx, key(2.), true);
+            if !rings.is_empty() {
+                assert_eq!(rings[0].node_lat, 2.);
+                assert_eq!(rings[0].outer_chains.len(), 1);
+                assert!(rings[0].faint_chains.is_empty());
+                break;
+            }
+            assert!(std::time::Instant::now() < until);
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
     #[test]
     fn rejoin_merges_wrapped_chain_and_leaves_single_chain_closed() {
         let mut wrapped = vec![

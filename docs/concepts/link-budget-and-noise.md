@@ -91,24 +91,26 @@ decibels *weaker* the antenna is directly behind the boresight than along it: a
 20 dB front-to-back ratio on a 10 dBi antenna means the back of the antenna
 behaves like −10 dBi.
 
-RidgeCast applies the rated gain along the boresight and tapers it to the
-front-to-back figure directly behind. This is a two-point pattern, not a measured
-one: RidgeCast knows the gain forward and the gain backward and interpolates
-between them. A real antenna pattern has sidelobes and nulls that this will not
-reproduce.
+With the default directional settings, RidgeCast tapers the rated gain from
+the boresight to the front-to-back figure directly behind. To account for
+sidelobes and nulls, assign a [measured azimuth cut](../reference/nodes-and-systems.md#optional-vertical-response-and-measured-cuts).
+The measured cut replaces this taper and rotates with the antenna.
+The map can draw that polar pattern for the selected site.
 
 An azimuth can be **locked onto another node**, in which case it is recomputed
 whenever either node moves. Both ends of a link are evaluated along the
 end-to-end bearing.
 
 An antenna also carries a **tilt**: where its main lobe points in elevation,
-positive above the horizon and negative below. Tilt is aiming information only -
-it is shown against each path but is not charged against any computed loss.
+positive above the horizon and negative below. By default tilt is aiming
+information only. An optional vertical RF taper uses tilt and a supplied
+beamwidth to adjust the link budget; imported measured cuts can instead supply
+an elevation response. See [optional vertical response and measured cuts](../reference/nodes-and-systems.md#optional-vertical-response-and-measured-cuts).
 
 ### Beamwidth
 
-RidgeCast never asks for a beamwidth, but the link profile plot draws one for
-each end, because the numbers you do enter imply it.
+The link profile can draw a simplified beam for each end using the stored
+antenna parameters. It is an aiming aid, not a plot of imported measured cuts.
 
 Each antenna's beam is drawn **twice**, because one chart cannot show both things
 at once:
@@ -145,15 +147,14 @@ An antenna aimed away from the path in azimuth is drawn faintly: its elevation
 cut is still true, but it is a cut through a direction that antenna is not
 covering.
 
-The **azimuth beamwidth** is exactly where the front-to-back taper above passes
+For the default analytic horizontal pattern, the **azimuth beamwidth** is where the front-to-back taper above passes
 3 dB below the boresight, so it is the true half-power width of the pattern the
 link budget uses - not a separate estimate. It works out to
 `2 · arccos(1 − 6 / front_to_back)`: a 20 dB front-to-back ratio is 91° wide, 30 dB
 is 74°, and 40 dB is 64°. A ratio below 3 dB never drops half its power anywhere,
 so it reports the full circle, as does every omni.
 
-The **elevation beamwidth** has nothing behind it in the stored parameters, so it
-is inferred from the power budget instead. Gain and the two half-power widths are
+The displayed **elevation beamwidth** is inferred from the power budget. Gain and the two half-power widths are
 tied together by `gain ≈ 32400 / (azimuth_width · elevation_width)` in degrees, so
 an antenna concentrating its rated gain into the azimuth width above has to be
 about that many degrees tall. This is why an omni still reports one: a 6 dBi omni
@@ -380,10 +381,10 @@ turn.
 
 Man-made noise comes from electrical activity, and electrical activity roughly
 tracks development. RidgeCast has no census of switching supplies, but it does
-have **NLCD** - the National Land Cover Database, a 30 m raster published by the
-USGS and MRLC that labels every 30 m square of the United States with one of
-about twenty land-cover classes (open water, deciduous forest, developed high
-intensity, and so on). Each class carries a **normalized source-density weight**
+have **NLCD** - the National Land Cover Database, a US land-cover classification
+published by USGS and MRLC. Registered categorical crops and automatic ESA
+WorldCover provide additional coverage using an approximate mapping to NLCD-style
+classes. Each mapped class carries a **normalized source-density weight**
 between 0 and 1:
 
 | NLCD class | Weight |
@@ -405,7 +406,7 @@ that move an answer.)
 ### Two rings, blended
 
 Noise is local but not *only* local. A quiet clearing in the middle of an
-industrial park is not a quiet site. So RidgeCast area-weights NLCD pixels over
+industrial park is not a quiet site. So RidgeCast area-weights land-cover pixels over
 two regions around the receiving node:
 
 - a **local circle**, 0–200 m, weighted **80%**
@@ -457,7 +458,10 @@ and on a shared band, radios:
   where `nlcd_density` is the local/context blend from above, and
   `clamp(x, 0, 1)` means "hold x between 0 and 1" so a city denser than the
   reference cannot push the index past 1.
-- Where land-cover coverage falls below the minimum - outside the United States, NLCD simply does not exist - population becomes the **whole** density index rather than being discarded. Outside the US it is usually the only signal there is.
+- Where usable land-cover coverage falls below the minimum, population becomes
+  the **whole** density index rather than being discarded. Beyond NLCD's US
+  coverage, registered crops or automatically downloaded ESA WorldCover 2021
+  can also supply land-cover classifications when available.
 - If neither source has usable data for the region, RidgeCast falls back to the receiver's own noise floor and says so in the breakdown's warnings.
 
 The breakdown in the node inspector and link profile window explicitly reports the
@@ -622,12 +626,12 @@ coverage overlays without requiring any manual JSON editing:
 | Control | Field | Default | What it does |
 | --- | --- | ---: | --- |
 | **Model in-band traffic** | `shared_band_occupancy_enabled` | `true` | Turns mechanism 2 off entirely across all shared spectrum bands |
-| **In-band traffic seeds** | `shared_band_occupancy_db` | see band table | Per-band occupancy reference (dB above kTB at density index 1.0). Sliders and Reset buttons adjust each band |
+| **In-band traffic seeds** | `shared_band_occupancy_db` | see band table | Per-band occupancy reference (dB above kTB at density index 1.0). Enter a value or use Reset for each band |
 | **Receiver desense** | `adjacent_band_desense_db` | `6.0 dB` | Desense at full density; `0.0 dB` disables mechanism 3 (for well-filtered radios) |
-| **Population weight** | `population_blend` | `0.20` | WorldPop population's share of the density index vs NLCD land cover (0.0 = Land cover only, 1.0 = Population only) |
+| **Population weight** | `population_blend` | `0.20` | WorldPop population's share of the density index (0% = land cover only, 100% = population only) |
 | **Reference density** | `population_reference_density` | `3000` | People/km² mapping to 1.0 density index (dense urban) |
 
-Each slider includes an individual **Reset** button to return to its default, and
+Each setting includes an individual **Reset** button to return to its default, and
 **Reset All to Defaults** restores the entire noise model. In saved `.json` network
 files, values are stored in the `ambient_noise` object, where omitted fields keep
 their defaults.
@@ -649,10 +653,10 @@ a warning rather than a silent substitution. Three cases do that:
 - **Frequency outside 0.3–1000 MHz.** The model is not extrapolated past the data
   behind it. (Every shared band in the table sits inside this range, so this case
   only ever silences mechanism 1.)
-- **NLCD coverage below 90%** of the requested area *and* no population data for
-  the site. Coverage is measured against the area actually requested, so a node
-  near a coastline or outside the United States falls short on land cover alone -
-  but if WorldPop covers it, the model runs on population instead of giving up.
+- **Land-cover coverage below 90%** of the requested area *and* no population
+  data for the site. Coverage is measured against the area actually requested;
+  if WorldPop covers a site with insufficient land cover, the model uses
+  population instead of giving up.
 - **A land-cover class with no configured weight.** An unknown class is treated
   like raster NoData rather than being quietly assigned a weight of zero, which
   would make unknown ground read as perfectly quiet.
@@ -904,19 +908,22 @@ what the word *margin* is doing in the name.
 - **Desense is a guess about hardware RidgeCast cannot see.** 6 dB at full urban
   density is a plausible unfiltered module. A filtered one deserves near 0. Only
   a blocking test on your own radio settles it.
-- **United States only.** NLCD covers the US; elsewhere the land-cover gate fails
-  and WorldPop population carries the model on its own, or the receiver reference
-  is used with a warning if neither is available.
+- **Land-cover coverage and freshness vary.** NLCD is preferred where available;
+  registered crops and automatic WorldCover can supplement it. When available
+  land cover is insufficient, WorldPop can carry the model on its own; otherwise
+  the receiver reference is used with a warning.
 - **The receive threshold used by Site Finder is not this one.** Site Finder
   scores thousands of hypothetical antenna positions that are not nodes, so it
   works from its selected receiver threshold (−100 dBm in the legacy preset)
   plus, optionally, the environmental penalty for
   each candidate. See **[Finding sites](site-finder.md)**.
-- **Antenna patterns are two points.** A boresight gain and a front-to-back
-  ratio. Real patterns have structure this does not reproduce.
-- **Beamwidths are derived, and only the azimuth one is charged.** The azimuth
-  width is the pattern's own −3 dB crossing; the elevation width is inferred from
-  gain, and neither it nor antenna tilt changes any computed loss.
+- **Default antenna patterns are simplified.** A boresight gain and a
+  front-to-back ratio cannot reproduce all the structure of a real pattern.
+  Optional vertical taper or imported measured cuts change the modeled response;
+  separable measured cuts still do not form a full 3D pattern.
+- **The displayed beam is an aiming aid.** Its elevation width is inferred from
+  gain. The optional vertical RF taper instead uses the beamwidth and tilt you
+  supply when adjusting the computed loss.
 - **Feedline, duplexer, and connector losses are one number you enter.** Nothing
   is derived from cable type or run length.
 

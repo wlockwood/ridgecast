@@ -300,6 +300,7 @@ impl ColumnPickerCache {
 /// Results are accepted only if they match the current pair, so out-of-date workers cannot overwrite a
 /// newer answer. Revisions start at 1 so the cached revision 0 means "nothing cached".
 pub(crate) struct BulkParseManager {
+    pub inventory: Option<crate::app::ui::menu_bar::inventory::Dialog>,
     pub pattern_rev: u64,
     pub text_rev: u64,
 
@@ -320,6 +321,7 @@ pub(crate) struct BulkParseManager {
 impl Default for BulkParseManager {
     fn default() -> Self {
         Self {
+            inventory: None,
             pattern_rev: 1,
             text_rev: 1,
             cached_pattern_rev: 0,
@@ -349,6 +351,16 @@ impl BulkParseManager {
 
     pub(crate) fn cached_result(&self) -> Option<Arc<BulkParseResult>> {
         self.cached_result.clone()
+    }
+
+    /// Inventory tables have no valid_nodes. Retire their separately allocated
+    /// strings and attribute maps off the UI on replacement as well as reset.
+    fn replace_result(&mut self, result: Option<Arc<BulkParseResult>>) {
+        if let Some(old) = std::mem::replace(&mut self.cached_result, result)
+            && (!old.inventory.is_empty() || old.valid_nodes.len() > 256)
+        {
+            thread::spawn(move || drop(old));
+        }
     }
 
     pub(crate) fn result_is_current(&self) -> bool {
@@ -408,11 +420,7 @@ impl BulkParseManager {
         self.column_cache.clear();
         self.input_summary.clear();
         self.cached_result_rev = None;
-        if let Some(res) = self.cached_result.take()
-            && res.valid_nodes.len() > 256
-        {
-            thread::spawn(move || drop(res));
-        }
+        self.replace_result(None);
         if let Some((_, old)) = self.cached_text.take()
             && old.len() > OFF_THREAD_DROP_BYTES
         {
@@ -456,7 +464,7 @@ impl BulkParseManager {
                             self.cached_compiled = Some(comp);
                         }
                         self.cached_result_rev = Some((self.pattern_rev, self.text_rev));
-                        self.cached_result = Some(resp.result);
+                        self.replace_result(Some(resp.result));
                         self.active_job = None;
                     } else {
                         // Stale completion from an earlier revision; discard payload on background thread.
@@ -491,7 +499,7 @@ impl BulkParseManager {
                 ..Default::default()
             });
             self.cached_result_rev = Some((self.pattern_rev, self.text_rev));
-            self.cached_result = Some(res.clone());
+            self.replace_result(Some(res.clone()));
             return BulkParseStatus::Ready(res);
         }
 
@@ -525,7 +533,7 @@ impl BulkParseManager {
 
             let res = Arc::new(res);
             self.cached_result_rev = Some((self.pattern_rev, self.text_rev));
-            self.cached_result = Some(res.clone());
+            self.replace_result(Some(res.clone()));
             return BulkParseStatus::Ready(res);
         }
 

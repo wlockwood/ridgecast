@@ -6,14 +6,78 @@ adjust country totals to UN estimates. Keep the exact filename, for example
 `usa_ppp_2020_UNadj_constrained.tif`; an unconstrained raster is a different
 dataset and must not be renamed to match.
 
+## Rehearse a change offline
+
+The [version 1 inventory](../reference/worldpop-inventory-v1.json) records
+a local staging snapshot for WorldPop 2020 UN-adjusted constrained data.
+Of 46 catalog countries, 20 had staged files and 26 were missing locally.
+One additional file (RUS) was outside the discovery catalog. All 21 files
+together occupied 1,945,468,458 bytes. No live mirror was inspected.
+An absent staging file does not establish a production gap.
+
+1. Run `python -B tools/worldpop_inventory.py` from the checkout to print
+   a fresh inventory. It reads only the top level of `worldpop_tiles/`,
+   validates TIFF metadata and hashes each candidate. Keep previous manifests
+   and matching files in separate versioned directories. A nonempty file
+   skipped by the download helper still needs validation.
+2. Compare byte lengths and SHA-256 values with trusted source records.
+   Confirm product identity, attribution and redistribution permission for
+   each country. WFP cites CC BY 4.0 for the collection, but the
+   inventory leaves per-file permission unverified. Obtain independent
+   expected national totals and known sample values. A null field means
+   unknown. Do not approve distribution with missing evidence.
+3. Run `cargo test -p ridgecast-engine --locked international_source_fallback`
+   to rehearse a missing country, a failed TIFF check followed by the next
+   source, a real zero, and rollback with synthetic data. For a candidate,
+   compare known points and totals in an isolated cache. Check that missing
+   pixels remain unavailable. On failure, restore the previous manifest and
+   its matching files together and repeat the checks before considering a change.
+4. Rank verified production gaps by documented user request counts. Keep
+   unconfirmed cases unranked. No request counts were available for this
+   snapshot. Publishing is a separate operator decision.
+
+## Check the independent references
+
+The [comparison snapshot](../reference/worldpop-comparison-v1.json) pairs
+each inventory row with a rounded population reference. It identifies the
+inventory by SHA-256 after normalizing line endings to LF. Recheck the file
+hashes before using the comparison with another staging directory.
+
+[WorldPop Global1](https://hub.worldpop.org/Global1_2000-2020) describes
+the constrained UN-adjusted product. [WFP](https://source.coop/wfp/wp-pop-icunadj)
+identifies WorldPop as producer, WFP as processor and Source Cooperative
+as host. It lists Cloud-Optimized GeoTIFFs under CC BY 4.0 and cites two constrained
+datasets, [WP00683](https://doi.org/10.5258/SOTON/WP00683) for 51 countries
+in sub-Saharan Africa and [WP00684](https://doi.org/10.5258/SOTON/WP00684)
+for the other group. The [WFP index](https://data.source.coop/wfp/wp-pop-icunadj/collection.geoparquet)
+lists constrained paths for all 46 catalog countries and RUS. Dimensions,
+coordinate system, pixel type and NoData agree for all 21 staged files.
+The index provides neither lengths nor checksums for the rasters. Their
+acquisition history, any conversion steps and individual permissions remain
+unverified.
+
+The [UN World Population Prospects 2019 tables](https://population.un.org/wpp/assets/Files/WPP2019_Volume-I_Comprehensive-Tables.pdf)
+give 2020 mid-year medium projections in thousands (tables A.9 and A.18).
+Compare these with the sum of full-resolution pixels, excluding NoData and
+tile padding. The stored sums are rounded to whole people. Keep exact
+`expected_people` unknown until confirmed independently.
+
+Investigate differences before publication. For example, the staged US
+raster sums to about 309.7 million against 331.0 million in the UN table.
+Canada and Italy also differ by roughly a million or more. Check territorial
+definitions first. The UN includes Norfolk Island with Australia and excludes
+Puerto Rico from the US and the Cook Islands from New Zealand. The matching
+ISO codes alone cannot establish equivalent boundaries. Neither the cause
+of the differences nor an acceptance tolerance has been established.
+
 ## Download country tiles
 
-Use PowerShell 7 in a working directory containing a `tools/` folder. Download
-the linked helpers below into that folder, keeping `Publish-WorldPopRelease.ps1`
-and `validate_worldpop_tiff.py` together. Published Windows and documentation ZIPs
-already include them in `docs/tools/`; after extracting either ZIP, open
-PowerShell in its `docs/` directory to run the examples below. From a source
-checkout, use the repository root.
+Use PowerShell 7 in a working directory containing a `tools/` folder. The
+published Windows and documentation ZIPs include the helpers in `docs/tools/`;
+after extracting either ZIP, open PowerShell in its `docs/` directory to run the
+examples below. From a source checkout, use the repository root. If you copy
+individual linked helpers instead, keep `Publish-WorldPopRelease.ps1` and
+`validate_worldpop_tiff.py` together in `tools/`.
 
 The
 [`tools/Download-WorldPop2020.ps1`](../../tools/Download-WorldPop2020.ps1) script

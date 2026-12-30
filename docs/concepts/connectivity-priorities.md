@@ -123,3 +123,112 @@ Two proposed relays can be useful only when built together. Such dependencies
 need connected packages or construction stages, rather than a standalone node
 color or greedy single-site ranking. Use the new topology views to shortlist
 connectivity opportunities before those deployment studies.
+
+## Checking a finalist
+
+Suppose a hub serves three cells. Two isolated repeaters could serve six
+more if they could reach the hub. A hilltop with eight new cells can win a
+scan yet add zero connected cells if it has no qualifying path. A bridge
+that reaches just one new cell itself could bring all six into service.
+Overlapping coverage in that town counts once.
+
+[Compare Builds](../reference/network-analysis.md#compare-builds) tests the
+options on a fixed set of radio predictions. To check a decision independently,
+[pin the proposed sites](../how-to/find-and-validate-a-site.md#verify-pinned-finalists)
+and verify their exact locations. Full CPU ranks eligible builds by gained
+cells on a common grid. It uses the analysis direction for both user links
+and hub reachability. Two-way user service needs both directions at the same
+repeater. A handheld cannot relay traffic between sites. Local service drops
+the hub requirement, so the isolated town may already count in that baseline.
+For population or facility priorities, read those columns in Compare Builds
+separately.
+
+## Test which assumptions reverse a choice
+
+Suppose the east site reaches more homes at the current reserve. Some of
+those signals are weak. Would the west site serve more cells if every path
+needed another 3 dB? Test that specific change before buying a kit.
+
+1. Prepare local terrain and any enabled land cover and surface layers.
+   In a project of up to 32 nodes, select every proposed host on the map.
+   Use enabled project repeaters that are willing hosts and have no hub
+   role. Leave at least one other radio enabled. The other active radios
+   form the baseline, including hidden ones.
+2. Open **Analysis → Planning → Compare Builds…**. Choose **Cells gained**,
+   the service direction and local or connected service. Connected service
+   needs an active baseline hub. Check placement separately. Sensitivity
+   requires **Use Site Finder placement constraints** off.
+   - For **1** kit, select exactly two hosts and open **Sensitivity • one kit**.
+   - For **2** kits, keep all 3–8 proposals selected. Use Compare Builds to
+     shortlist two pairs. Open **Sensitivity • two kits** and choose two
+     site IDs each for **A** and **B**. They may share one site.
+     Pair sensitivity requires no active Site Finder rules. If rules apply,
+     keep the screened comparison for eligibility decisions.
+3. Name the unmodified reference, for
+   example *Nominal*. Use **Add case** for up to 12 independent changes.
+   Give each a distinct name, source and rationale. For *High reserve*,
+   if the current minimum is 5 dB and you want 3 dB more, enter **8 dB**.
+   Values are absolute. No combinations are generated.
+4. Review the upper bound on Full CPU coverage solves, then choose
+   **Run sensitivity**. Each full batch checks the baseline, both choices
+   and the full host pool. The last solve establishes the common grid
+   and data sources. Only the two chosen builds compete. The absolute
+   limit is 52 coverage solves, and large projects can reach the work
+   limit sooner. Try shorter ranges, coarser cells or fewer cases.
+
+For example, if eight hosts offer space, keep all eight selected while
+comparing **A** (#4 and #7) with **B** (#4 and #81). The other five
+proposals provide no service or relay paths for either pair. Deselecting
+them would put those enabled radios into the baseline. Changing the
+selection resets the pair choices. Site-specific cases must concern a
+baseline radio or a member of A or B. An outage at #4 affects both pairs.
+
+**Reserve** changes the minimum margin, applied in 0.1 dB steps. Local
+service can reuse complete directional margins from the same run.
+Connected service rechecks links and requires a reserve at or above
+the link retention cutoff. **Height**
+sets metres above the radio's existing ground or surface reference.
+Use the project site ID. Height and applicable noise changes trigger
+fresh Full CPU calculations.
+
+**Noise** sets one site's receiver noise figure in dB. It can affect
+incoming network links in connected studies. For local service, choose
+uplink or two-way with [atmospheric noise](../reference/propagation-settings.md)
+enabled for 20–30 MHz. Ordinary coverage uses rated sensitivity, and
+the downlink receiver is the handheld. A compatible measured floor
+takes precedence over noise figure. Cases with no applicable receiver,
+a matching measurement or an unchanged figure are omitted.
+
+A dated reading with age checking enabled could expire between solves.
+Sensitivity stops before calculation if such a reading exists on a
+radio using Automatic or Measured override for connected service or
+atmospheric coverage. This also covers the test receiver for atmospheric
+coverage. On a project copy, select **Modeled only** for those radios,
+or review the readings before disabling age checking. Atmospheric month
+and UTC hour come from your saved settings.
+
+**Role** lets User radios forward over available links in a connected
+study. Only repeaters serve cells. **Outage** removes one site's service
+and transit while preserving the study area. Each choice uses the same
+grid and counts all cells served after the change, including overlap
+only once. Cell counts are independent of population.
+
+Read the minimum and maximum service and the winner for each tested
+scenario. Counts include the reference and carry no probability estimate.
+Incomplete comparisons are omitted from wins, ties and ranges. Missing
+reference evidence prevents a new report. The smallest tested reversal is
+shown separately for each assumption and site. A tied reference has no
+winner to reverse. If different cases favor different sites, the report
+names two conflicting cases and suggests a measurement or record to
+check, even when the reference ties. For example, sample the margin at
+the edge of service for both proposals and compare the observed fades
+with the tested reserves. Try another nearby value to narrow the interval.
+
+**Cancel sensitivity** keeps the last accepted result. The project radios
+stay unchanged. Use **Copy sensitivity JSON** to retain the authored cases,
+radio locations, settings, requested and actual grid, source fingerprints
+and omissions before switching projects. Treat exported coordinates as
+private. Repeating a study needs the matching local datasets. Pair reports
+use schema 2 and include the full host list, both memberships and four
+receipts per verified batch. One-kit reports keep schema 1. Return to
+Compare Builds to review which proposal to save or apply.

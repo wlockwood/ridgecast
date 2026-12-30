@@ -161,7 +161,7 @@ impl RidgeCastApp {
             Some("Use Review Sync Conflict to compare your draft with the current host data.")
         } else if active.pending_shared {
             Some("Wait for your shared edits to upload before refreshing.")
-        } else if self.editing_node.is_some() || self.dragging_node.is_some() {
+        } else if self.node_edit.editing_node.is_some() || self.dragging_node.is_some() {
             Some("Finish editing the site before refreshing.")
         } else {
             None

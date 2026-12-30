@@ -4,9 +4,10 @@
 //! terrain, propagation and network-planning engine to an AI client.
 //!
 //! Anything written to stdout that is not a protocol message corrupts the
-//! session, so all diagnostics go to stderr. Some engine code paths still use
-//! `println!` for timing and download notes; nothing here redirects them, so new
-//! server code must not add to that.
+//! session, so diagnostics go to stderr.
+
+use ridgecast_engine::headless::launch;
+use std::process::ExitCode;
 
 mod params;
 mod paths;
@@ -48,20 +49,39 @@ The server speaks MCP on stdin/stdout and never loads a network on its own: a
 client must name a file to work on.
 ";
 
-fn main() -> anyhow::Result<()> {
-    if matches!(std::env::args().nth(1).as_deref(), Some("--version" | "-V")) {
-        println!("RidgeCast MCP {}", ridgecast::version::short());
-        return Ok(());
-    }
-    let options = match parse_arguments(std::env::args().skip(1))? {
-        Some(options) => options,
-        None => {
-            print!("{USAGE}");
-            return Ok(());
+fn main() -> ExitCode {
+    let args = match launch::arguments() {
+        Ok(args) => args,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::from(launch::USAGE_ERROR);
         }
     };
+    if matches!(args.first().map(String::as_str), Some("--version" | "-V")) {
+        println!("RidgeCast MCP {}", ridgecast_engine::version::short());
+        return ExitCode::SUCCESS;
+    }
+    match parse_arguments(args.into_iter()) {
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::from(launch::USAGE_ERROR)
+        }
+        Ok(None) => {
+            print!("{USAGE}");
+            ExitCode::SUCCESS
+        }
+        Ok(Some(options)) => match run(options) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error:#}");
+                ExitCode::FAILURE
+            }
+        },
+    }
+}
 
-    ridgecast::update::startup_guard().map_err(anyhow::Error::msg)?;
+fn run(options: ServerOptions) -> anyhow::Result<()> {
+    ridgecast_engine::installation::startup_guard().map_err(anyhow::Error::msg)?;
     // Deliberately not `crate::engine::terrain::register_main_thread()`. A
     // registered thread skips terrain downloads and solves links serially, so a
     // headless server that registered would silently return empty results.
@@ -72,7 +92,7 @@ fn main() -> anyhow::Result<()> {
     let server = RidgeCastServer::new(options).map_err(anyhow::Error::msg)?;
     eprintln!(
         "RidgeCast MCP {} ready; cache root {}",
-        ridgecast::version::short(),
+        ridgecast_engine::version::short(),
         server.state().engine.cache_root().display()
     );
     // Said out loud because these files steer where downloads come from, and a
@@ -129,30 +149,26 @@ fn parse_arguments(
     arguments: impl Iterator<Item = String>,
 ) -> anyhow::Result<Option<ServerOptions>> {
     let mut options = ServerOptions::default();
-    let mut arguments = arguments.peekable();
+    let mut arguments = arguments;
     while let Some(argument) = arguments.next() {
+        if options
+            .engine
+            .parse_flag(&argument, &mut arguments)
+            .map_err(anyhow::Error::msg)?
+        {
+            continue;
+        }
         match argument.as_str() {
             "-h" | "--help" => return Ok(None),
-            "--offline" => options.offline = true,
-            "--gpu" => options.use_gpu = true,
-            "--allow-dir" => {
-                options
-                    .allowed_dirs
-                    .push(PathBuf::from(expect_value(&mut arguments, "--allow-dir")?));
-            }
-            "--cache-dir" => {
-                options.cache_dir =
-                    Some(PathBuf::from(expect_value(&mut arguments, "--cache-dir")?))
-            }
-            "--limitation-log" => {
-                options.limitation_log = Some(PathBuf::from(expect_value(
-                    &mut arguments,
-                    "--limitation-log",
-                )?))
-            }
-            "--workspace" => {
-                options.workspace =
-                    Some(PathBuf::from(expect_value(&mut arguments, "--workspace")?))
+            "--allow-dir" | "--limitation-log" => {
+                let path = PathBuf::from(
+                    launch::value(&mut arguments, &argument).map_err(anyhow::Error::msg)?,
+                );
+                if argument == "--allow-dir" {
+                    options.allowed_dirs.push(path);
+                } else {
+                    options.limitation_log = Some(path);
+                }
             }
             other => {
                 anyhow::bail!("unrecognised argument {other:?}. Run with --help for usage.");
@@ -160,15 +176,6 @@ fn parse_arguments(
         }
     }
     Ok(Some(options))
-}
-
-fn expect_value(
-    arguments: &mut impl Iterator<Item = String>,
-    flag: &str,
-) -> anyhow::Result<String> {
-    arguments
-        .next()
-        .ok_or_else(|| anyhow::anyhow!("{flag} needs a value"))
 }
 
 #[cfg(test)]
@@ -182,12 +189,15 @@ mod tests {
     #[test]
     fn the_default_invocation_is_online_with_shared_caches() {
         let options = parse(&[]).unwrap().expect("not help");
-        assert!(!options.offline);
-        assert!(!options.use_gpu);
+        assert_eq!(
+            options.engine.access,
+            ridgecast_engine::headless::NetworkAccess::Online
+        );
+        assert!(!options.engine.use_gpu);
         assert!(options.allowed_dirs.is_empty());
-        assert!(options.cache_dir.is_none());
+        assert!(options.engine.cache_dir.is_none());
         assert!(options.limitation_log.is_none());
-        assert!(options.workspace.is_none());
+        assert!(options.engine.workspace.is_none());
     }
 
     #[test]
@@ -208,8 +218,11 @@ mod tests {
         ])
         .unwrap()
         .expect("not help");
-        assert!(options.offline);
-        assert!(options.use_gpu);
+        assert_eq!(
+            options.engine.access,
+            ridgecast_engine::headless::NetworkAccess::Offline
+        );
+        assert!(options.engine.use_gpu);
         assert_eq!(
             options.allowed_dirs,
             vec![
@@ -217,9 +230,12 @@ mod tests {
                 PathBuf::from("/tmp/allowed2")
             ]
         );
-        assert_eq!(options.cache_dir, Some(PathBuf::from("/tmp/cache")));
+        assert_eq!(options.engine.cache_dir, Some(PathBuf::from("/tmp/cache")));
         assert_eq!(options.limitation_log, Some(PathBuf::from("/tmp/gaps.md")));
-        assert_eq!(options.workspace, Some(PathBuf::from("/tmp/workspace")));
+        assert_eq!(
+            options.engine.workspace,
+            Some(PathBuf::from("/tmp/workspace"))
+        );
     }
 
     #[test]

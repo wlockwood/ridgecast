@@ -82,7 +82,7 @@ impl SourceTests {
         if let Some(active) = &self.active
             && active.source == source
         {
-            if ui.add_enabled(!active.cancel.load(Ordering::Relaxed), egui::Button::new("Cancel")).on_hover_text("Cancel this source test. A pending network request may take up to 25 seconds to stop.").clicked() {
+            if ui.add_enabled(!active.cancel.load(Ordering::Relaxed), egui::Button::new("Cancel")).on_hover_text("Cancel this source test. A pending network request may take up to 25 seconds to stop.").on_disabled_hover_text("Cancellation requested. Waiting for the current sample request to end.").clicked() {
                 active.cancel.store(true, Ordering::Relaxed);
             }
         } else if ui

@@ -8,6 +8,7 @@ param(
     [Parameter(Mandatory = $true)][string]$OutputPath,
     [Parameter(Mandatory = $true)][string]$ApplicationExecutable,
     [Parameter(Mandatory = $true)][string]$McpExecutable,
+    [Parameter(Mandatory = $true)][string]$CliExecutable,
     [string]$NotesFile
 )
 $ErrorActionPreference = 'Stop'
@@ -17,9 +18,17 @@ $key = (Resolve-Path -LiteralPath $SigningKeyPath).Path
 if ($key.StartsWith($sourceRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Keep private signing material outside the source repository.' }
 $asset = Get-Item -LiteralPath $AssetPath
 $version = $Version.TrimStart('v')
-foreach ($executable in @($ApplicationExecutable, $McpExecutable)) {
-    $identity = & $executable --version
-    if ($LASTEXITCODE -ne 0 -or $identity -notmatch ("^RidgeCast (MCP )?" + [regex]::Escape($version) + ' \(')) { throw 'Signed version must match both built application identities.' }
+$programs = @(
+    @{ File = $ApplicationExecutable; Prefix = 'RidgeCast ' }
+    @{ File = $McpExecutable; Prefix = 'RidgeCast MCP ' }
+    @{ File = $CliExecutable; Prefix = 'RidgeCast CLI ' }
+)
+foreach ($program in $programs) {
+    $identity = & $program.File --version
+    $expected = $program.Prefix + $version + ' ('
+    if ($LASTEXITCODE -ne 0 -or -not ([string]$identity).StartsWith($expected, [StringComparison]::Ordinal)) {
+        throw 'Signed version must match all three built application identities.'
+    }
 }
 $expectedName = "RidgeCast-v$version-windows-x64.zip"
 if ($asset.Name -ne $expectedName) { throw "Update asset must be named $expectedName." }

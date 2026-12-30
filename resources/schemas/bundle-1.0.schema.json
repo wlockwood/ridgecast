@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ridgecast:bundle:1.0",
+  "title": "RidgeCast bundle 1.0",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "version": {
+      "const": 1
+    },
+    "network": {
+      "const": "network.json"
+    },
+    "referenced_layers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assumptions": {
+      "type": "object",
+      "properties": {
+        "propagation": {
+          "type": "object"
+        },
+        "site_finder": {
+          "type": "object"
+        },
+        "terrain": {
+          "type": "object"
+        },
+        "land_cover": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "propagation",
+        "site_finder",
+        "terrain"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "version",
+    "network",
+    "assumptions",
+    "referenced_layers"
+  ]
+}

@@ -1,0 +1,11 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "ridgecast-py"
+requires-python = ">=3.10"
+dynamic = ["version"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "jsonschema>=4.21"]

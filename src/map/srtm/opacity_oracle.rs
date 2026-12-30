@@ -111,6 +111,12 @@ impl Legacy {
 
         let range = options.top_elevation_m - options.bottom_elevation_m;
         let contour_intervals = contour_intervals(&options);
+        let row_pixel_m: Vec<f64> = (0..height)
+            .map(|py| {
+                let lat = crate::map::mercator_latitude(bounds, py as f64 / (height - 1) as f64);
+                tile_pixel_metres(tile_id.zoom, lat)
+            })
+            .collect();
 
         // Step 4: Calculate slopes, shadows, and pixel colors.
         for py in 0..height {
@@ -158,17 +164,11 @@ impl Legacy {
                 let dy = (elevations[py_next * width + px] - elevations[py_prev * width + px])
                     / ((py_next - py_prev) as f64);
 
-                // The dot product of the slope vector and the light vector gives the light intensity.
-                let slope_intensity = -(dx * light_dx + dy * light_dy);
-                let slope_intensity = slope_intensity.clamp(-1.0, 1.0);
-
-                // Normalize intensity to [0.0, 1.0]
-                let slope_intensity = (slope_intensity + 1.0) * 0.5;
-
-                // Apply contrast and brightness adjustments.
-                let shade = (slope_intensity * (options.contrast_pct / 100.0) * 5.0
-                    + (options.brightness_pct / 100.0))
-                    .clamp(0.0, 1.0);
+                // Shading follows the live shader (shared function); the oracle only freezes
+                // how opacity is baked into alpha.
+                let facing_slope = -(dx * light_dx + dy * light_dy) / row_pixel_m[py];
+                let shade =
+                    terrain_shade(facing_slope, options.contrast_pct, options.brightness_pct);
 
                 // Normalize the elevation within the user-defined limits.
                 let norm_e = ((e - options.bottom_elevation_m) / range.max(1.0)).clamp(0.0, 1.0);

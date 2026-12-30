@@ -1,0 +1,260 @@
+{
+  "schema": 1,
+  "checked_utc": "2026-12-13",
+  "product": "WorldPop 2020 UN-adjusted constrained",
+  "local_inventory": "worldpop-inventory-v1.json",
+  "inventory_sha256_lf": "aaa35dab6c7a473f103301905c92bfe0efe59867246b1410162c9b8b12424ffd",
+  "collection": {
+    "url": "https://source.coop/wfp/wp-pop-icunadj",
+    "license": "CC BY 4.0 (collection only)",
+    "index_url": "https://data.source.coop/wfp/wp-pop-icunadj/collection.geoparquet",
+    "index_bytes": 42737,
+    "index_sha256": "597fc3acca6fac712fd744071937b35e8aea98473b7645f9b5e3c97ebc2acd05",
+    "index_rows": 234,
+    "comparison": "All listed ISO3 codes have a unique matching constrained asset URL. All 21 staged files match index shape, EPSG:4326, float32 and NoData -99999. The index supplies no object sizes or checksums for these assets."
+  },
+  "reference": {
+    "url": "https://population.un.org/wpp/assets/Files/WPP2019_Volume-I_Comprehensive-Tables.pdf",
+    "series": "UN WPP 2019, Volume I, Table A.9, mid-year 2020 medium variant. Table A.18 for JPN, KOR and TWN.",
+    "units": "Thousands of people, rounded. Geographic equivalence to each raster unverified."
+  },
+  "method": "Local SHA-256 verified against inventory. Sum full-resolution TIFF page 0 within image bounds, excluding NoData. Float64 accumulation, rounded to nearest person. Null means no staged raster.",
+  "scope": "Diagnostic only. No exact expected totals, verified file provenance, redistribution determination, request counts or production checks.",
+  "countries": [
+    {
+      "iso3": "ARG",
+      "wpp_thousands": 45196,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "AUS",
+      "wpp_thousands": 25500,
+      "staged_sum_people": 25485031
+    },
+    {
+      "iso3": "AUT",
+      "wpp_thousands": 9006,
+      "staged_sum_people": 9006400
+    },
+    {
+      "iso3": "BEL",
+      "wpp_thousands": 11590,
+      "staged_sum_people": 11589616
+    },
+    {
+      "iso3": "BRA",
+      "wpp_thousands": 212559,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "CAN",
+      "wpp_thousands": 37742,
+      "staged_sum_people": 36343869
+    },
+    {
+      "iso3": "CHE",
+      "wpp_thousands": 8655,
+      "staged_sum_people": 8653054
+    },
+    {
+      "iso3": "CHL",
+      "wpp_thousands": 19116,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "COL",
+      "wpp_thousands": 50883,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "CZE",
+      "wpp_thousands": 10709,
+      "staged_sum_people": 10708666
+    },
+    {
+      "iso3": "DEU",
+      "wpp_thousands": 83784,
+      "staged_sum_people": 83783659
+    },
+    {
+      "iso3": "DNK",
+      "wpp_thousands": 5792,
+      "staged_sum_people": 5792189
+    },
+    {
+      "iso3": "ESP",
+      "wpp_thousands": 46755,
+      "staged_sum_people": 46751599
+    },
+    {
+      "iso3": "FIN",
+      "wpp_thousands": 5541,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "FRA",
+      "wpp_thousands": 65274,
+      "staged_sum_people": 65247676
+    },
+    {
+      "iso3": "GBR",
+      "wpp_thousands": 67886,
+      "staged_sum_people": 67824714
+    },
+    {
+      "iso3": "GRC",
+      "wpp_thousands": 10423,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "HUN",
+      "wpp_thousands": 9660,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "IDN",
+      "wpp_thousands": 273524,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "IND",
+      "wpp_thousands": 1380004,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "IRL",
+      "wpp_thousands": 4938,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "ISL",
+      "wpp_thousands": 341,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "ISR",
+      "wpp_thousands": 8656,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "ITA",
+      "wpp_thousands": 60462,
+      "staged_sum_people": 59510346
+    },
+    {
+      "iso3": "JPN",
+      "wpp_thousands": 126476,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "KOR",
+      "wpp_thousands": 51269,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "MEX",
+      "wpp_thousands": 128933,
+      "staged_sum_people": 128932753
+    },
+    {
+      "iso3": "MYS",
+      "wpp_thousands": 32366,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "NLD",
+      "wpp_thousands": 17135,
+      "staged_sum_people": 17134873
+    },
+    {
+      "iso3": "NOR",
+      "wpp_thousands": 5421,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "NZL",
+      "wpp_thousands": 4822,
+      "staged_sum_people": 4627790
+    },
+    {
+      "iso3": "PER",
+      "wpp_thousands": 32972,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "PHL",
+      "wpp_thousands": 109581,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "POL",
+      "wpp_thousands": 37847,
+      "staged_sum_people": 37846605
+    },
+    {
+      "iso3": "PRT",
+      "wpp_thousands": 10197,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "ROU",
+      "wpp_thousands": 19238,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "RUS",
+      "wpp_thousands": 145934,
+      "staged_sum_people": 145846215
+    },
+    {
+      "iso3": "SGP",
+      "wpp_thousands": 5850,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "SVK",
+      "wpp_thousands": 5460,
+      "staged_sum_people": 5459643
+    },
+    {
+      "iso3": "SWE",
+      "wpp_thousands": 10099,
+      "staged_sum_people": 10097582
+    },
+    {
+      "iso3": "THA",
+      "wpp_thousands": 69800,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "TUR",
+      "wpp_thousands": 84339,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "TWN",
+      "wpp_thousands": 23817,
+      "staged_sum_people": 23816255
+    },
+    {
+      "iso3": "UKR",
+      "wpp_thousands": 43734,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "USA",
+      "wpp_thousands": 331003,
+      "staged_sum_people": 309677605
+    },
+    {
+      "iso3": "VNM",
+      "wpp_thousands": 97339,
+      "staged_sum_people": null
+    },
+    {
+      "iso3": "ZAF",
+      "wpp_thousands": 59309,
+      "staged_sum_people": null
+    }
+  ]
+}

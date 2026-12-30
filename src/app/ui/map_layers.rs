@@ -8,7 +8,10 @@ impl RidgeCastApp {
     /// visible; settings are persisted only when an edit finishes (drag release or discrete
     /// change), not on every slider frame.
     pub(crate) fn show_map_layers(&mut self, ui: &mut egui::Ui) {
-        if super::interface_level::shows(crate::app::InterfaceLevel::Advanced)
+        let flat_map = !self.map_3d.active();
+        let advanced_layers = super::interface_level::shows(crate::app::InterfaceLevel::Advanced);
+        if flat_map
+            && advanced_layers
             && self
                 .surface_level(crate::app::UiSurface::MapViewport)
                 .is_basic()
@@ -48,21 +51,21 @@ impl RidgeCastApp {
                 // is triggered when a drag ends rather than every frame.
                 if advanced {
                     let blur_slider = ui.add(
-                        crate::app::ui::slider(&mut self.coverage_blur_radius, 0..=20).text("Blur Radius (Heatmap)")
+                        crate::app::ui::slider(&mut self.coverage_settings.blur_radius, 0..=20).text("Blur Radius (Heatmap)")
                     ).on_hover_text("Averages fade margins over visible coverage hexes within this many hex steps. Ownership and Redundancy blend their category colors instead. Hidden hexes stay hidden. Set to 0 to show each hex's own prediction. Does not change coverage statistics.");
                     if blur_slider.drag_stopped() || (blur_slider.changed() && !blur_slider.dragged()) {
                         visual_changed = true;
                     }
 
                     let cluster_slider = ui.add(
-                        crate::app::ui::slider(&mut self.coverage_min_cluster_size, 1..=20).text("Min Cluster Size")
+                        crate::app::ui::slider(&mut self.coverage_settings.min_cluster_size, 1..=20).text("Min Cluster Size")
                     ).on_hover_text("Hides groups with fewer than this many edge-connected visible coverage hexes before applying blur. Set to 1 to keep all visible groups. Adjacency uses the calculated grid. Does not change coverage statistics.");
                     if cluster_slider.drag_stopped() || (cluster_slider.changed() && !cluster_slider.dragged()) {
                         visual_changed = true;
                     }
                 }
 
-                if ui.checkbox(&mut self.coverage_use_patterns, "Use Patterns (Colorblind)").on_hover_text("Draws characters inside hexes to represent signal strength for better colorblind accessibility.").changed() {
+                if ui.checkbox(&mut self.coverage_settings.use_patterns, "Use Patterns (Colorblind)").on_hover_text("Draws characters inside hexes to represent signal strength for better colorblind accessibility.").changed() {
                     visual_changed = true;
                 }
 
@@ -72,16 +75,16 @@ impl RidgeCastApp {
 
                 let mut map_settings_changed = false;
                 if advanced {
-                    let previous_blend_mode = self.coverage_blend_mode;
+                    let previous_blend_mode = self.coverage_settings.blend_mode;
                     ui.horizontal(|ui| {
                         ui.label("Blend")
                             .on_hover_text("How this overlay is combined with the base map.");
                         egui::ComboBox::from_id_salt("coverage_blend")
-                            .selected_text(self.coverage_blend_mode.label())
+                            .selected_text(self.coverage_settings.blend_mode.label())
                             .width(90.0)
                             .show_ui(ui, |ui| {
                                 for mode in crate::map::tiles::OverlayBlendMode::ALL {
-                                    ui.selectable_value(&mut self.coverage_blend_mode, mode, mode.label())
+                                    ui.selectable_value(&mut self.coverage_settings.blend_mode, mode, mode.label())
                                         .on_hover_text(match mode {
                                             crate::map::tiles::OverlayBlendMode::Normal => {
                                                 "Alpha-composite this overlay above the base map."
@@ -93,11 +96,11 @@ impl RidgeCastApp {
                                 }
                             }).response.on_hover_text("Choose how coverage colors combine with the base map.");
                     });
-                    map_settings_changed |= self.coverage_blend_mode != previous_blend_mode;
+                    map_settings_changed |= self.coverage_settings.blend_mode != previous_blend_mode;
                 }
 
                 // The slider edits a whole-percent copy; the stored opacity is a 0..=1 fraction.
-                let mut opacity_pct = (self.coverage_opacity * 100.0).round() as u32;
+                let mut opacity_pct = (self.coverage_settings.opacity * 100.0).round() as u32;
                 let opacity_response = ui.add(
                     crate::app::ui::slider(&mut opacity_pct, 0..=100)
                         .suffix("%")
@@ -109,7 +112,7 @@ impl RidgeCastApp {
                     "Adjust how strongly coverage colors show over the map. At 0%, the coverage layer disappears."
                 });
                 if opacity_response.changed() {
-                    self.coverage_opacity = opacity_pct as f32 / 100.0;
+                    self.coverage_settings.opacity = opacity_pct as f32 / 100.0;
                 }
                 map_settings_changed |= opacity_response.drag_stopped()
                     || (opacity_response.changed() && !opacity_response.dragged());
@@ -119,7 +122,7 @@ impl RidgeCastApp {
                 }
 
                 }).header_response.on_hover_text("Coverage styling changes the map appearance without changing the calculated prediction or statistics.");
-        if super::interface_level::shows(crate::app::InterfaceLevel::Advanced) {
+        if flat_map && advanced_layers {
             // Amateur Licenses
             let mut amateur_visibility_changed = false;
             ui.horizontal(|ui| {
@@ -288,29 +291,29 @@ impl RidgeCastApp {
                     .id_salt("vector_layers_panel")
                     .default_open(true)
                     .show(ui, |ui| {
-                        if ui.add_enabled(!self.vector_import.busy(), egui::Button::new("Import Vector File(s)..."))
+                        if ui.add_enabled(!self.vectors.import.busy(), egui::Button::new("Import Vector File(s)..."))
                             .on_hover_text("Import KML, KMZ, GeoJSON, or GPX on a cancellable worker.").on_disabled_hover_text("A layer import is already running; wait for it or cancel it below.")
                             .clicked()
                         {
                             self.import_vector_layers(ui.ctx(), None);
                         }
-                        if self.vector_import.busy() {
+                        if self.vectors.import.busy() {
                             ui.horizontal(|ui| {
                                 ui.spinner();
-                                if ui.button("Cancel layer import").on_hover_text("Stop reading vector layers and keep the current document.").clicked() { self.vector_import.cancel(); }
+                                if ui.button("Cancel layer import").on_hover_text("Stop reading vector layers and keep the current document.").clicked() { self.vectors.import.cancel(); }
                             });
                         }
                         // Snapshot so `finish_vector_edit` can tell whether this frame changed anything;
                         // if so it records one undo command and saves the network.
-                        let before_layers = self.vector_overlays.clone();
+                        let before_layers = self.vectors.overlays.clone();
                         let mut relink_layer = None;
 
 
-                        if self.vector_overlays.is_empty() {
+                        if self.vectors.overlays.is_empty() {
                             ui.small("No custom vector layers loaded.");
                         } else {
                             let mut to_remove = None;
-                            for (idx, layer) in self.vector_overlays.iter_mut().enumerate() {
+                            for (idx, layer) in self.vectors.overlays.iter_mut().enumerate() {
                                 ui.push_id(format!("vec_layer_{idx}"), |ui| {
                                     ui.horizontal(|ui| {
                                         ui.checkbox(&mut layer.enabled, &layer.name)
@@ -321,6 +324,9 @@ impl RidgeCastApp {
                                     });
 
                                     if let Some(error) = &layer.load_error { ui.colored_label(ui.visuals().error_fg_color, error); }
+                                    if layer.routes_v1.is_none() && !layer.features.is_empty() {
+                                        ui.colored_label(ui.visuals().warn_fg_color, "Older overlay. Reimport GPX tracks to restore original segment breaks.");
+                                    }
                                     if ui.small_button("Relink source…").on_hover_text("Choose the source file for this layer, preserving its name, style, and visibility.").clicked() { relink_layer = Some(layer.id.clone()); }
                                     if layer.enabled {
                                         ui.indent("layer_details", |ui| {
@@ -348,7 +354,7 @@ impl RidgeCastApp {
                                 });
                             }
                             if let Some(idx) = to_remove {
-                                self.vector_overlays.remove(idx);
+                                self.vectors.overlays.remove(idx);
                             }
                         }
                         self.finish_vector_edit(before_layers);
@@ -357,33 +363,34 @@ impl RidgeCastApp {
         }
 
         // Terrain Toggle
-        ui.separator();
+        if flat_map {
+            ui.separator();
 
-        let mut terrain_overlay_changed = false;
-        if ui
-                    .checkbox(&mut self.show_srtm_options, "Terrain overlay")
+            let mut terrain_overlay_changed = false;
+            if ui
+                    .checkbox(&mut self.layers.show_srtm_options, "Terrain overlay")
                     .on_hover_text("Show elevation using Terrain & Geodata Settings and the appearance controls below. Oceans and lakes reveal the basemap; land below sea level remains visible.")
                     .changed()
                 {
                     terrain_overlay_changed = true;
                 }
 
-        if self.show_srtm_options {
-            egui::CollapsingHeader::new("Terrain Options")
+            if self.layers.show_srtm_options {
+                egui::CollapsingHeader::new("Terrain Options")
                         .id_salt("terrain_options")
                         .default_open(false)
                         .show(ui, |ui| {
                             if super::interface_level::shows(crate::app::InterfaceLevel::Advanced) {
-                                let previous_blend_mode = self.terrain_blend_mode;
+                                let previous_blend_mode = self.layers.terrain_blend_mode;
                                 ui.horizontal(|ui| {
                                     ui.label("Blend")
                                         .on_hover_text("How this overlay is combined with the base map.");
                                     egui::ComboBox::from_id_salt("terrain_blend")
-                                        .selected_text(self.terrain_blend_mode.label())
+                                        .selected_text(self.layers.terrain_blend_mode.label())
                                         .width(90.0)
                                         .show_ui(ui, |ui| {
                                             for mode in crate::map::tiles::OverlayBlendMode::ALL {
-                                                ui.selectable_value(&mut self.terrain_blend_mode, mode, mode.label())
+                                                ui.selectable_value(&mut self.layers.terrain_blend_mode, mode, mode.label())
                                                     .on_hover_text(match mode {
                                                         crate::map::tiles::OverlayBlendMode::Normal => {
                                                             "Alpha-composite this overlay above the base map."
@@ -399,10 +406,10 @@ impl RidgeCastApp {
                                             "Choose how this overlay is combined with the base map: Normal alpha compositing or Multiply.",
                                         );
                                 });
-                                terrain_overlay_changed |= self.terrain_blend_mode != previous_blend_mode;
+                                terrain_overlay_changed |= self.layers.terrain_blend_mode != previous_blend_mode;
                             }
 
-                            let mut opacity_pct = (self.terrain_opacity * 100.0).round() as u32;
+                            let mut opacity_pct = (self.layers.terrain_opacity * 100.0).round() as u32;
                             let opacity_response = ui
                                 .add(
                                     crate::app::ui::slider(&mut opacity_pct, 0..=100)
@@ -413,7 +420,7 @@ impl RidgeCastApp {
                                     "Adjust how strongly this overlay appears without changing the underlying data.",
                                 );
                             if opacity_response.changed() {
-                                self.terrain_opacity = opacity_pct as f32 / 100.0;
+                                self.layers.terrain_opacity = opacity_pct as f32 / 100.0;
                             }
                             terrain_overlay_changed |= opacity_response.drag_stopped()
                                 || (opacity_response.changed() && !opacity_response.dragged());
@@ -423,10 +430,10 @@ impl RidgeCastApp {
 
                                 ui.indent("srtm_settings", |ui| {
                                     let config = self.terrain_manager.config();
-                                    let has_any_source = config.enable_3dep || config.enable_3dep_s3_mirror || config.enable_glo30 || config.enable_legacy_skadi_fallback;
-                                    ui.add_enabled_ui(has_any_source, |ui| {
+                                    let has_any_source = config.enable_3dep || config.enable_3dep_s3_mirror || config.enable_gedtm30 || config.enable_glo30 || config.enable_legacy_skadi_fallback;
+                                    crate::app::ui::enabled_group(ui,has_any_source,"Enable an elevation source in Terrain Settings before choosing a relief style.", |ui| {
                                         egui::ComboBox::from_label("Draw Mode")
-                                            .selected_text(match self.srtm_options.draw_mode {
+                                            .selected_text(match self.layers.srtm_options.draw_mode {
                                                 crate::map::srtm::SrtmDrawMode::GrayScaledSlope => {
                                                     "Gray Scaled Slope"
                                                 }
@@ -442,32 +449,32 @@ impl RidgeCastApp {
                                             })
                                             .show_ui(ui, |ui| {
                                                 ui.selectable_value(
-                                                    &mut self.srtm_options.draw_mode,
+                                                    &mut self.layers.srtm_options.draw_mode,
                                                     crate::map::srtm::SrtmDrawMode::GrayScaledSlope,
                                                     "Gray Scaled Slope",
                                                 ).on_hover_text("Renders only slope shadows (hillshading) as a translucent grayscale layer, with no elevation colors. Useful for studying terrain roughness, ridges, and valleys without color clutter.");
                                                 ui.selectable_value(
-                                                    &mut self.srtm_options.draw_mode,
+                                                    &mut self.layers.srtm_options.draw_mode,
                                                     crate::map::srtm::SrtmDrawMode::ColoredSlopeAbsolute,
                                                     "Colored Slope (Absolute)",
-                                                ).on_hover_text("Colors terrain by absolute elevation using fixed limits set in the 'Bottom/Top Elev' sliders below, shaded by slope. Best for comparing absolute elevation values consistently across the entire map.");
+                                                ).on_hover_text("Colors terrain by absolute elevation using the lower and upper elevation limits below, shaded by slope. Best for comparing absolute elevation values consistently across the entire map.");
                                                 ui.selectable_value(
-                                                    &mut self.srtm_options.draw_mode,
+                                                    &mut self.layers.srtm_options.draw_mode,
                                                     crate::map::srtm::SrtmDrawMode::ColoredSlopeRelative,
                                                     "Colored Slope (Relative)",
                                                 ).on_hover_text("Colors terrain by relative elevation, automatically mapping the color gradient to the min/max elevations currently visible on screen. Best for magnifying local height differences in any terrain.");
                                                 ui.selectable_value(
-                                                    &mut self.srtm_options.draw_mode,
+                                                    &mut self.layers.srtm_options.draw_mode,
                                                     crate::map::srtm::SrtmDrawMode::XRay,
                                                     "X-Ray",
                                                 ).on_hover_text("Renders elevation as raw grayscale values (higher is brighter), with no slope shading or shadows. Automatically scales to the visible viewport. Useful for seeing clear height contours.");
                                                 ui.selectable_value(
-                                                    &mut self.srtm_options.draw_mode,
+                                                    &mut self.layers.srtm_options.draw_mode,
                                                     crate::map::srtm::SrtmDrawMode::XRayInverted,
                                                     "X-Ray (Inverted)",
                                                 ).on_hover_text("Renders inverted elevation as raw grayscale values (lower is brighter), with no slope shading or shadows. Automatically scales to the visible viewport. Useful for identifying low-lying areas or valleys.");
                                                 ui.selectable_value(
-                                                    &mut self.srtm_options.draw_mode,
+                                                    &mut self.layers.srtm_options.draw_mode,
                                                     crate::map::srtm::SrtmDrawMode::Rainbow,
                                                     "Rainbow",
                                                 ).on_hover_text("Colors terrain using a high-contrast rainbow spectrum mapped to elevation. Automatically scales to the visible viewport. Useful for spotting subtle elevation differences.");
@@ -475,30 +482,30 @@ impl RidgeCastApp {
                                             .response
                                             .on_hover_text("Select how terrain elevation and shading are rendered on the map.");
 
-                                        let show_elevation_sliders = self.srtm_options.draw_mode == crate::map::srtm::SrtmDrawMode::ColoredSlopeAbsolute;
+                                        let show_elevation_sliders = self.layers.srtm_options.draw_mode == crate::map::srtm::SrtmDrawMode::ColoredSlopeAbsolute;
                                         let show_shading_sliders = matches!(
-                                            self.srtm_options.draw_mode,
+                                            self.layers.srtm_options.draw_mode,
                                             crate::map::srtm::SrtmDrawMode::GrayScaledSlope
                                                 | crate::map::srtm::SrtmDrawMode::ColoredSlopeAbsolute
                                                 | crate::map::srtm::SrtmDrawMode::ColoredSlopeRelative
                                         );
 
                                         if show_elevation_sliders {
-                                            crate::app::units::height_slider(
+                                            crate::app::units::height_input(
                                                 ui,
                                                 self.unit_system,
-                                                &mut self.srtm_options.bottom_elevation_m,
+                                                &mut self.layers.srtm_options.bottom_elevation_m,
                                                 -100.0..=1000.0,
-                                                "Bottom Elev",
+                                                "Lower elevation",
                                                 10.0,
                                                 "Lowest elevation value to use for color mapping gradients. Elevations below this will be clamped.",
                                             );
-                                            crate::app::units::height_slider(
+                                            crate::app::units::height_input(
                                                 ui,
                                                 self.unit_system,
-                                                &mut self.srtm_options.top_elevation_m,
+                                                &mut self.layers.srtm_options.top_elevation_m,
                                                 100.0..=9000.0,
-                                                "Top Elev",
+                                                "Upper elevation",
                                                 100.0,
                                                 "Highest elevation value to use for color mapping gradients. Elevations above this will be clamped.",
                                             );
@@ -506,26 +513,26 @@ impl RidgeCastApp {
 
                                         if show_shading_sliders {
                                             ui.add(
-                                                crate::app::ui::slider(&mut self.srtm_options.contrast_pct, 0.0..=200.0).step_by(1.0)
+                                                crate::app::ui::slider(&mut self.layers.srtm_options.contrast_pct, 0.0..=200.0).step_by(1.0)
                                                     .text("Contrast %"),
                                             ).on_hover_text("Adjusts the contrast of the terrain slope shading. High contrast makes hills look steeper.");
                                             ui.add(
-                                                crate::app::ui::slider(&mut self.srtm_options.brightness_pct, 0.0..=200.0).step_by(1.0)
+                                                crate::app::ui::slider(&mut self.layers.srtm_options.brightness_pct, 0.0..=200.0).step_by(1.0)
                                                     .text("Brightness %"),
                                             ).on_hover_text("Adjusts the base brightness of the terrain layer.");
                                             ui.add(
-                                                crate::app::ui::slider(&mut self.srtm_options.light_azimuth_deg, 0.0..=360.0).step_by(1.0)
+                                                crate::app::ui::slider(&mut self.layers.srtm_options.light_azimuth_deg, 0.0..=360.0).step_by(1.0)
                                                 .text("Light Azimuth (deg)"),
                                             ).on_hover_text("Direction of the light source for calculating terrain shadows (Hillshading). Usually 315 degrees (NW) looks most natural.");
                                         }
                                     });
 
                                     ui.collapsing("Contours", |ui| {
-                                        ui.checkbox(&mut self.srtm_options.contour_10m, "10m Contours")
+                                        ui.checkbox(&mut self.layers.srtm_options.contour_10m, "10m Contours")
                                             .on_hover_text("Draw contour lines at 10-meter elevation intervals.");
-                                        ui.checkbox(&mut self.srtm_options.contour_100m, "100m Contours")
+                                        ui.checkbox(&mut self.layers.srtm_options.contour_100m, "100m Contours")
                                             .on_hover_text("Draw contour lines at 100-meter elevation intervals.");
-                                        ui.checkbox(&mut self.srtm_options.contour_500m, "500m Contours")
+                                        ui.checkbox(&mut self.layers.srtm_options.contour_500m, "500m Contours")
                                             .on_hover_text("Draw contour lines at 500-meter elevation intervals.");
                                     }).header_response.on_hover_text(
                                         "Add elevation contour lines to the terrain visualization.",
@@ -533,42 +540,44 @@ impl RidgeCastApp {
                                 });
                             }
                         }).header_response.on_hover_text("Terrain appearance: blending, opacity, draw style, hillshade, and contours.");
+            }
+
+            if terrain_overlay_changed {
+                self.save_map_settings();
+                ui.ctx().request_repaint();
+            }
         }
 
-        if terrain_overlay_changed {
-            self.save_map_settings();
-            ui.ctx().request_repaint();
-        }
-
-        if super::interface_level::shows(crate::app::InterfaceLevel::Advanced) {
+        if flat_map && advanced_layers {
             // Land Cover Toggle
             ui.separator();
             let mut land_cover_overlay_changed = false;
             if ui
-                .checkbox(&mut self.show_land_cover_overlay, "Land cover overlay")
+                .checkbox(&mut self.layers.show_land_cover_overlay, "Land cover overlay")
                 .on_hover_text(
-                    "Show the cached NLCD or WorldCover classes as a colored map overlay.",
+                    "Show cached land-cover categories as a colored map overlay. Zoom in to reload downloaded crops after reopening the app. This changes map visibility only.",
                 )
                 .changed()
             {
                 land_cover_overlay_changed = true;
             }
 
-            if self.show_land_cover_overlay {
+            if self.layers.show_land_cover_overlay {
                 egui::CollapsingHeader::new("Land Cover Options")
                         .id_salt("land_cover_options")
                         .default_open(false)
                         .show(ui, |ui| {
-                            let previous_blend_mode = self.land_cover_blend_mode;
+                            ui.small("Zoom in to load cached crops. In Advanced, use Layers → Data preparation → Download Visible Land Cover to fetch missing data.");
+                            let previous_blend_mode = self.layers.land_cover_blend_mode;
                             ui.horizontal(|ui| {
                                 ui.label("Blend")
                                     .on_hover_text("How this overlay is combined with the base map.");
                                 egui::ComboBox::from_id_salt("land_cover_blend")
-                                    .selected_text(self.land_cover_blend_mode.label())
+                                    .selected_text(self.layers.land_cover_blend_mode.label())
                                     .width(90.0)
                                     .show_ui(ui, |ui| {
                                         for mode in crate::map::tiles::OverlayBlendMode::ALL {
-                                            ui.selectable_value(&mut self.land_cover_blend_mode, mode, mode.label())
+                                            ui.selectable_value(&mut self.layers.land_cover_blend_mode, mode, mode.label())
                                                 .on_hover_text(match mode {
                                                     crate::map::tiles::OverlayBlendMode::Normal => {
                                                         "Alpha-composite this overlay above the base map."
@@ -584,9 +593,9 @@ impl RidgeCastApp {
                                         "Choose how this overlay is combined with the base map: Normal alpha compositing or Multiply.",
                                     );
                             });
-                            land_cover_overlay_changed |= self.land_cover_blend_mode != previous_blend_mode;
+                            land_cover_overlay_changed |= self.layers.land_cover_blend_mode != previous_blend_mode;
 
-                            let mut opacity_pct = (self.land_cover_opacity * 100.0).round() as u32;
+                            let mut opacity_pct = (self.layers.land_cover_opacity * 100.0).round() as u32;
                             let opacity_response = ui
                                 .add(
                                     crate::app::ui::slider(&mut opacity_pct, 0..=100)
@@ -597,40 +606,52 @@ impl RidgeCastApp {
                                     "Adjust how strongly this overlay appears without changing the underlying data.",
                                 );
                             if opacity_response.changed() {
-                                self.land_cover_opacity = opacity_pct as f32 / 100.0;
+                                self.layers.land_cover_opacity = opacity_pct as f32 / 100.0;
                             }
                             land_cover_overlay_changed |= opacity_response.drag_stopped()
                                 || (opacity_response.changed() && !opacity_response.dragged());
+                            ui.collapsing("High-Arctic data credits", |ui| {
+                                ui.hyperlink_to(
+                                    "Natural Resources Canada · Land Cover of Canada 2020",
+                                    "https://open.canada.ca/data/en/dataset/ee1580ab-a23d-4f86-a09b-79763677eb47",
+                                ).on_hover_text("Open the Canadian land-cover dataset and its reuse terms.");
+                                ui.hyperlink_to(
+                                    "2021 MODIS mosaic · Rolf Simoes / OpenGeoHub",
+                                    "https://doi.org/10.5281/zenodo.8338928",
+                                ).on_hover_text("Open the source mosaic. RidgeCast resamples the categories for display.");
+                                ui.hyperlink_to("MODIS mosaic license · CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")
+                                    .on_hover_text("Open the license terms for the northern Greenland mosaic.");
+                            }).header_response.on_hover_text("See the source and license for automatic high-Arctic land cover.");
                         }).header_response.on_hover_text("Land-cover map blending and opacity; RF clutter is configured separately.");
             }
 
-            if self.propagation_settings.model
+            if self.radio_settings.propagation_settings.model
                 == crate::engine::propagation::PropagationModel::ItmLongleyRice
-                && self.propagation_settings.itm_dsm.enabled()
+                && self.radio_settings.propagation_settings.itm_dsm.enabled()
             {
                 ui.separator();
                 // The DSM controls share the land-cover change flag, so they persist together.
                 land_cover_overlay_changed |= ui
-                        .checkbox(&mut self.show_dsm_overlay, "Cached LiDAR hillshade")
+                        .checkbox(&mut self.layers.show_dsm_overlay, "Cached LiDAR hillshade")
                         .on_hover_text(
-                            "Shows the exact cached LiDAR surfaces used by the enabled ITM options: bounded land-cover blobs and/or narrow link corridors. Gray relief is raw surface elevation; transparent areas have no cached LiDAR surface. This display never downloads data—run a link or coverage calculation to populate the cache.",
+                            "Shows cached LiDAR surfaces and registered local surfaces, including node areas and link corridors. Gray relief shows surface elevation. This cache view does not prove which surface a particular prediction used. Viewing it does not download data; calculations can populate the cache.",
                         )
                         .changed();
-                if self.show_dsm_overlay {
+                if self.layers.show_dsm_overlay {
                     egui::CollapsingHeader::new("LiDAR Hillshade Options")
                             .id_salt("dsm_hillshade_options")
                             .default_open(false)
                             .show(ui, |ui| {
-                                let previous_blend_mode = self.dsm_blend_mode;
+                                let previous_blend_mode = self.layers.dsm_blend_mode;
                                 ui.horizontal(|ui| {
                                     ui.label("Blend")
                                         .on_hover_text("How this overlay is combined with the base map.");
                                     egui::ComboBox::from_id_salt("dsm_blend")
-                                        .selected_text(self.dsm_blend_mode.label())
+                                        .selected_text(self.layers.dsm_blend_mode.label())
                                         .width(90.0)
                                         .show_ui(ui, |ui| {
                                             for mode in crate::map::tiles::OverlayBlendMode::ALL {
-                                                ui.selectable_value(&mut self.dsm_blend_mode, mode, mode.label())
+                                                ui.selectable_value(&mut self.layers.dsm_blend_mode, mode, mode.label())
                                                     .on_hover_text(match mode {
                                                         crate::map::tiles::OverlayBlendMode::Normal => {
                                                             "Alpha-composite this overlay above the base map."
@@ -646,19 +667,19 @@ impl RidgeCastApp {
                                             "Choose how this overlay is combined with the base map: Normal alpha compositing or Multiply.",
                                         );
                                 });
-                                land_cover_overlay_changed |= self.dsm_blend_mode != previous_blend_mode;
+                                land_cover_overlay_changed |= self.layers.dsm_blend_mode != previous_blend_mode;
 
-                                let previous_draw_mode = self.dsm_draw_mode;
+                                let previous_draw_mode = self.layers.dsm_draw_mode;
                                 ui.horizontal(|ui| {
                                     ui.label("Shading")
                                         .on_hover_text("What the overlay colors: relief only, or measured height above bare earth.");
                                     egui::ComboBox::from_id_salt("dsm_draw_mode")
-                                        .selected_text(self.dsm_draw_mode.label())
+                                        .selected_text(self.layers.dsm_draw_mode.label())
                                         .width(170.0)
                                         .show_ui(ui, |ui| {
                                             for mode in crate::map::dsm::DsmDrawMode::ALL {
                                                 ui.selectable_value(
-                                                    &mut self.dsm_draw_mode,
+                                                    &mut self.layers.dsm_draw_mode,
                                                     mode,
                                                     mode.label(),
                                                 )
@@ -666,11 +687,11 @@ impl RidgeCastApp {
                                             }
                                         })
                                         .response
-                                        .on_hover_text(self.dsm_draw_mode.description());
+                                        .on_hover_text(self.layers.dsm_draw_mode.description());
                                 });
-                                land_cover_overlay_changed |= self.dsm_draw_mode != previous_draw_mode;
+                                land_cover_overlay_changed |= self.layers.dsm_draw_mode != previous_draw_mode;
 
-                                let mut opacity_pct = (self.dsm_overlay_opacity * 100.0).round() as u32;
+                                let mut opacity_pct = (self.layers.dsm_overlay_opacity * 100.0).round() as u32;
                                 let response = ui
                                     .add(
                                         crate::app::ui::slider(&mut opacity_pct, 0..=100)
@@ -681,7 +702,7 @@ impl RidgeCastApp {
                                         "Controls only the diagnostic hillshade strength. It does not alter LiDAR heights or propagation results.",
                                     );
                                 if response.changed() {
-                                    self.dsm_overlay_opacity = opacity_pct as f32 / 100.0;
+                                    self.layers.dsm_overlay_opacity = opacity_pct as f32 / 100.0;
                                 }
                                 land_cover_overlay_changed |= response.drag_stopped()
                                     || (response.changed() && !response.dragged());
@@ -727,12 +748,17 @@ impl RidgeCastApp {
                 self.save_map_settings();
                 ui.ctx().request_repaint();
             }
+        }
+        if advanced_layers {
             ui.separator();
             egui::CollapsingHeader::new("Data preparation").default_open(true).show(ui, |ui| {
-            if ui.button("Terrain & Geodata Settings…").on_hover_text("Configure terrain providers, resolution, downloads, and data-source testing. Available even with terrain hidden.").clicked() { self.show_terrain_settings_window = true; }
-                            let has_viewport = self.visible_bounds.is_some();
+            if ui.button("Terrain & Geodata Settings…").on_hover_text("Configure terrain providers, resolution, downloads, and data-source testing. Available even with terrain hidden.").clicked() { self.layers.show_terrain_settings_window = true; }
+                            let area_bounds = self.map_area_bounds();
+                            let has_viewport = area_bounds.is_some();
+                            let terrain_areas = self.terrain_download_bounds();
+                            let has_terrain_area = !terrain_areas.is_empty();
                             let mut current_bounds = None;
-                            if let Some((min_lon, min_lat, max_lon, max_lat)) = self.visible_bounds {
+                            if let Some((min_lon, min_lat, max_lon, max_lat)) = area_bounds {
                                 current_bounds = Some(crate::engine::terrain::RasterBounds {
                                     west: min_lon,
                                     south: min_lat,
@@ -743,8 +769,8 @@ impl RidgeCastApp {
 
                             let offline = self.terrain_manager.download_control_state()
                                 == crate::engine::download_tracker::DownloadControlState::Offline;
-                            let checking_area = self.download_area_count_rx.is_some();
-                            let can_download = has_viewport && !offline && !checking_area;
+                            let checking_area = self.downloads.download_area_count_rx.is_some();
+                            let can_download = has_terrain_area && !offline && !checking_area;
                             let btn = ui.add_enabled(
                                 can_download,
                                 egui::Button::new(if checking_area {
@@ -759,33 +785,23 @@ impl RidgeCastApp {
 
                             // The missing-tile count runs on a worker; the result arrives on
                             // `download_area_count_rx`, whose presence also disables the button.
-                            let tooltip = if !has_viewport {
-                                "Force-download full-detail terrain for everything currently on screen, regardless of node coverage. Use for areas you'll work in that are away from your nodes.\n\n\
-                                Disabled because there is no active map viewport to download.".to_string()
+                            let tooltip = if !has_terrain_area {
+                                "Check for missing full-detail terrain in the visible area, regardless of node coverage. Use for areas you'll work in that are away from your nodes.\n\n\
+                                Pan or tilt until the camera shows a ground area.".to_string()
                             } else if offline {
-                                "Force-download full-detail terrain for everything currently on screen, regardless of node coverage.\n\n\
+                                "Check for missing full-detail terrain in the visible area, regardless of node coverage.\n\n\
                                 Disabled while Work Offline is enabled in the Downloads window.".to_string()
                             } else if checking_area {
                                 "Checking the terrain cache for the selected visible area.".to_string()
                             } else {
-                                "Check for and download full-detail terrain for everything currently on screen, regardless of node coverage. Use for areas you'll work in that are away from your nodes.".to_string()
+                                "Check for missing full-detail terrain in the visible area and offer to download it, regardless of node coverage. Use for areas you'll work in that are away from your nodes.".to_string()
                             };
 
-                            if btn.on_disabled_hover_text(&tooltip).on_hover_text(tooltip).clicked()
-                                && let Some(bounds) = current_bounds {
-                                    let terrain_manager = self.terrain_manager.clone();
-                                    let (tx, rx) = std::sync::mpsc::channel();
-                                    self.download_area_count_rx = Some(rx);
-                                    let ctx = ui.ctx().clone();
-                                    std::thread::spawn(move || {
-                                        let (count, capped) =
-                                            terrain_manager.count_area_missing_tiles(bounds);
-                                        let _ = tx.send((bounds, count, capped));
-                                        ctx.request_repaint();
-                                    });
+                            if btn.on_disabled_hover_text(&tooltip).on_hover_text(tooltip).clicked() {
+                                    self.check_visible_terrain(ui.ctx(), terrain_areas);
                                 }
 
-                            let checking_lc = self.land_cover_download_area_count_rx.is_some();
+                            let checking_lc = self.downloads.land_cover_download_area_count_rx.is_some();
                             let can_dl_lc = has_viewport && !offline && !checking_lc;
                             let lc_btn = ui.add_enabled(
                                 can_dl_lc,
@@ -800,27 +816,29 @@ impl RidgeCastApp {
                             }
 
                             let lc_tooltip = if !has_viewport {
-                                "Force-download land cover for everything currently on screen, regardless of node coverage.\n\n\
+                                "Check for missing land cover available in the visible area, regardless of node coverage.\n\n\
                                 Disabled because there is no active map viewport to download.".to_string()
                             } else if offline {
-                                "Force-download land cover for everything currently on screen, regardless of node coverage.\n\n\
+                                "Check for missing land cover available in the visible area, regardless of node coverage.\n\n\
                                 Disabled while Work Offline is enabled in the Downloads window.".to_string()
                             } else if checking_lc {
                                 "Checking the land cover cache for the selected visible area.".to_string()
                             } else {
-                                "Check for and download land cover for everything currently on screen, regardless of node coverage.".to_string()
+                                "Check for missing land cover available in the visible area and offer to download it, regardless of node coverage.".to_string()
                             };
 
                             if lc_btn.on_disabled_hover_text(&lc_tooltip).on_hover_text(lc_tooltip).clicked()
                                 && let Some(bounds) = current_bounds {
                                     let lcm = self.land_cover_manager.clone();
                                     let (tx, rx) = std::sync::mpsc::channel();
-                                    self.land_cover_download_area_count_rx = Some(rx);
+                                    self.downloads.land_cover_download_area_count_rx = Some(rx);
                                     let ctx = ui.ctx().clone();
                                     std::thread::spawn(move || {
-                                        let (count, capped) =
-                                            lcm.count_area_missing_tiles(bounds);
-                                        let _ = tx.send((bounds, count, capped));
+                                        let (missing, capped, applicable) =
+                                            lcm.inspect_landcover_area(bounds);
+                                        let _ = tx.send(crate::app::VisibleLandCoverAvailability {
+                                            bounds, missing, capped, applicable,
+                                        });
                                         ctx.request_repaint();
                                     });
                                 }
@@ -830,7 +848,7 @@ impl RidgeCastApp {
                     .on_hover_text("Choose geographic coordinates, inspect cached terrain and land cover, and download missing tiles before working offline.")
                     .clicked()
                 {
-                    if let Some((west, south, east, north)) = self.visible_bounds
+                    if let Some((west, south, east, north)) = self.map_area_bounds()
                         && self.offline_area.bounds().is_none()
                     {
                         self.offline_area.select(crate::engine::terrain::RasterBounds {

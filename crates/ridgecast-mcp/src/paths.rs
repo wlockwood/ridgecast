@@ -220,7 +220,9 @@ impl AllowedDirs {
         for path in paths {
             self.check_write_path(
                 &path.to_string_lossy(),
-                &[".geojson", ".kml", ".kmz", ".tif", ".tfw"],
+                &[
+                    ".geojson", ".kml", ".kmz", ".tif", ".tfw", ".png", ".jpg", ".html",
+                ],
             )?;
         }
         Ok(())
@@ -364,6 +366,9 @@ pub fn check_forbidden_path_patterns(raw: &str) -> Result<(), String> {
 
     Ok(())
 }
+
+/// Only local project formats. Online authority files are never project inputs.
+pub(crate) const NETWORK_EXTENSIONS: &[&str] = &[".ridgecast", ".json", ".yaml", ".yml"];
 
 /// Checks that a file path satisfies the tool's extension allowlist.
 ///
@@ -561,7 +566,10 @@ mod tests {
 
     #[test]
     fn extension_allowlist_matching() {
-        let exts = &[".json", ".yaml", ".yml"];
+        let exts = NETWORK_EXTENSIONS;
+        assert!(check_extension("net.ridgecast", exts).is_ok());
+        assert!(check_extension("net.ridgecast-online", exts).is_err());
+        assert!(check_extension("net.ridgecast.exe", exts).is_err());
         assert!(check_extension("net.json", exts).is_ok());
         assert!(check_extension("net.JSON", exts).is_ok());
         assert!(check_extension("net.yaml", exts).is_ok());

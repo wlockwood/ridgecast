@@ -201,12 +201,12 @@ impl TopSitesCache {
 impl super::RidgeCastApp {
     /// Data/ranking identity is independent of opacity and other render settings.
     pub(crate) fn invalidate_site_rankings(&mut self) {
-        self.site_finder_results_revision = self.site_finder_results_revision.wrapping_add(1);
-        self.site_finder_top_sites.invalidate();
-        self.site_finder_hover_index.invalidate();
+        self.site_scan.results_revision = self.site_scan.results_revision.wrapping_add(1);
+        self.site_scan.top_sites.invalidate();
+        self.site_scan.hover_index.invalidate();
         super::site_hover::Hover::Pending.capture_menu(
-            &mut self.context_menu_target_result,
-            &mut self.context_menu_site_pending,
+            &mut self.map_menu.target_result,
+            &mut self.map_menu.site_pending,
         );
     }
 }

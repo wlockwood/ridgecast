@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use crate::export_job::ExportControl;
 
+use super::aggregate::AggregateMapV1;
 use super::coverage::CoverageImage;
 use super::google_static::GoogleStaticPreview;
 use super::model::{PairKey, WebMapModel};
@@ -24,15 +25,15 @@ const MAPLIBRE_JS: &str = include_str!("viewer/vendor/maplibre-5.24.0/maplibre-g
 const MAPLIBRE_CSS: &str = include_str!("viewer/vendor/maplibre-5.24.0/maplibre-gl.css");
 const MAPLIBRE_LICENSE: &str = include_str!("viewer/vendor/maplibre-5.24.0/LICENSE.txt");
 
+const BASEMAP_HEAD: &[&str] = &[HEAD, MAPLIBRE_CSS];
 const BEFORE_DATA: &[&str] = &[
-    HEAD,
-    MAPLIBRE_CSS,
     "\n",
     CSS,
     "</style>\n</head>\n<body>\n",
     BODY,
-    "\n<script id=\"export-data\" type=\"application/json\">{\"model\":",
+    "\n<script id=\"export-data\" type=\"application/json\">{",
 ];
+const BEGIN_MODEL: &str = "\"model\":";
 const BEGIN_IMAGES: &str = ",\"images\":[";
 const BEGIN_PROFILES: &str = "],\"profiles\":";
 const BEGIN_GOOGLE: &str = ",\"google_preview\":";
@@ -60,12 +61,14 @@ fn maplibre_runtime() -> &'static str {
 
 /// Embedded bytes other than variable serialized model, profile and image data.
 pub(super) fn fixed_html_bytes() -> u64 {
-    BEFORE_DATA
+    BASEMAP_HEAD
         .iter()
+        .chain(BEFORE_DATA)
         .chain(AFTER_RUNTIME)
         .map(|part| part.len() as u64)
         .sum::<u64>()
-        + (BEGIN_IMAGES.len()
+        + (BEGIN_MODEL.len()
+            + BEGIN_IMAGES.len()
             + BEGIN_PROFILES.len()
             + BEGIN_GOOGLE.len()
             + END_DATA.len()
@@ -138,9 +141,10 @@ fn write_document<W: Write>(
     profiles: &[(PairKey, WebProfileStatus)],
     google_preview: Option<&GoogleStaticPreview>,
 ) -> io::Result<()> {
-    for part in BEFORE_DATA {
+    for part in BASEMAP_HEAD.iter().chain(BEFORE_DATA) {
         writer.write_all(part.as_bytes())?;
     }
+    writer.write_all(BEGIN_MODEL.as_bytes())?;
     write_json(&mut writer, model)?;
     writer.write_all(BEGIN_IMAGES.as_bytes())?;
     write_images(&mut writer, images)?;
@@ -148,14 +152,56 @@ fn write_document<W: Write>(
     write_json(&mut writer, &profiles)?;
     writer.write_all(BEGIN_GOOGLE.as_bytes())?;
     write_json(&mut writer, &google_preview)?;
+    finish_document(writer, true)
+}
+
+pub(super) fn write_aggregate<W: Write>(
+    writer: W,
+    aggregate: &AggregateMapV1,
+    control: &ExportControl,
+) -> Result<(), String> {
+    let mut writer = control.writer(writer);
+    let write = || -> io::Result<()> {
+        let head = if aggregate.remote_background {
+            BASEMAP_HEAD
+        } else {
+            // Enforce the author's offline choice even if viewer code changes.
+            &[OFFLINE_HEAD]
+        };
+        for part in head.iter().chain(BEFORE_DATA) {
+            writer.write_all(part.as_bytes())?;
+        }
+        writer.write_all(br#""aggregate":"#)?;
+        write_json(&mut writer, aggregate)?;
+        finish_document(writer, aggregate.remote_background)
+    };
+    write().map_err(|error| error.to_string())
+}
+
+const OFFLINE_HEAD: &str = r#"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>RidgeCast coverage</title>
+<style>"#;
+
+fn finish_document<W: Write>(mut writer: W, with_basemap: bool) -> io::Result<()> {
     writer.write_all(END_DATA.as_bytes())?;
-    for part in [
-        BEGIN_LICENSE,
-        MAPLIBRE_LICENSE,
-        END_LICENSE,
-        maplibre_runtime(),
-    ] {
-        writer.write_all(part.as_bytes())?;
+    if with_basemap {
+        for part in [
+            BEGIN_LICENSE,
+            MAPLIBRE_LICENSE,
+            END_LICENSE,
+            maplibre_runtime(),
+        ] {
+            writer.write_all(part.as_bytes())?;
+        }
+    } else {
+        writer.write_all(b"<script>")?;
     }
     for part in AFTER_RUNTIME {
         writer.write_all(part.as_bytes())?;

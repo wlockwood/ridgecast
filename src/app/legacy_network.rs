@@ -2,6 +2,13 @@
 use crate::graph::routing::MeshNetwork;
 use std::{path::PathBuf, sync::atomic::AtomicBool};
 
+type StartupNetwork = (
+    PathBuf,
+    MeshNetwork,
+    bool,
+    crate::network_file::NetworkRevision,
+);
+
 /// Reopens the network the previous run left open, falling back to the legacy
 /// working-directory defaults when no remembered file survives.
 ///
@@ -12,7 +19,7 @@ pub(super) fn load_startup(
     recent: &[PathBuf],
     legacy: &[PathBuf],
     cancel: &AtomicBool,
-) -> Result<Option<(PathBuf, MeshNetwork, bool)>, String> {
+) -> Result<Option<StartupNetwork>, String> {
     let remembered = recent
         .iter()
         .find(|path| std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file()));
@@ -21,9 +28,12 @@ pub(super) fn load_startup(
         // and host confirmation. Do not reopen a different project silently.
         Some(path) if crate::network_file::is_online_admin_path(path) => Ok(None),
         Some(path) => {
-            let (mesh, migrated) =
-                crate::network_file::read_network_file_cancellable(path, cancel)?;
-            Ok(Some((path.clone(), mesh, migrated)))
+            let (mesh, migrated, revision) = crate::network_file::read_network_versioned(
+                path,
+                cancel,
+                &crate::path_safety::refuse_remote_reference,
+            )?;
+            Ok(Some((path.clone(), mesh, migrated, revision)))
         }
         None => load_default(legacy, cancel),
     }
@@ -37,7 +47,7 @@ pub(super) fn load_startup(
 pub(super) fn load_default(
     paths: &[PathBuf],
     cancel: &AtomicBool,
-) -> Result<Option<(PathBuf, MeshNetwork, bool)>, String> {
+) -> Result<Option<StartupNetwork>, String> {
     let mut candidates: Vec<_> = paths
         .iter()
         .filter_map(|path| {
@@ -50,8 +60,12 @@ pub(super) fn load_default(
     candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.0));
     let mut errors = Vec::new();
     for (_, path) in candidates {
-        match crate::network_file::read_network_file_cancellable(&path, cancel) {
-            Ok((mesh, migrated)) => return Ok(Some((path, mesh, migrated))),
+        match crate::network_file::read_network_versioned(
+            &path,
+            cancel,
+            &crate::path_safety::refuse_remote_reference,
+        ) {
+            Ok((mesh, migrated, revision)) => return Ok(Some((path, mesh, migrated, revision))),
             Err(error) => errors.push(error),
         }
     }
@@ -79,7 +93,7 @@ mod tests {
         let legacy = directory.path().join("network.yaml");
         write(&remembered, 146.52);
         write(&legacy, 446.0);
-        let (path, mesh, _) = load_startup(
+        let (path, mesh, _, _) = load_startup(
             std::slice::from_ref(&remembered),
             &[legacy],
             &AtomicBool::new(false),
@@ -110,7 +124,7 @@ mod tests {
         let moved = directory.path().join("moved.yaml");
         let surviving = directory.path().join("surviving.yaml");
         write(&surviving, 146.52);
-        let (path, _, _) = load_startup(
+        let (path, _, _, _) = load_startup(
             &[moved, surviving.clone()],
             &[directory.path().join("network.yaml")],
             &AtomicBool::new(false),
@@ -135,7 +149,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let legacy = directory.path().join("network.yaml");
         write(&legacy, 446.0);
-        let (path, _, _) =
+        let (path, _, _, _) =
             load_startup(&[], std::slice::from_ref(&legacy), &AtomicBool::new(false))
                 .unwrap()
                 .unwrap();
@@ -173,7 +187,7 @@ mod tests {
         let mut newer = old.clone();
         newer.frequency_mhz += 1.0;
         crate::network_file::write_network_file(&json, &newer).unwrap();
-        let (path, mesh, _) = load_default(&[yaml, json.clone()], &AtomicBool::new(false))
+        let (path, mesh, _, _) = load_default(&[yaml, json.clone()], &AtomicBool::new(false))
             .unwrap()
             .unwrap();
         assert_eq!(path, json);

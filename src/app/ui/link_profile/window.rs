@@ -302,6 +302,10 @@ fn path_inspector(
     });
     ui.add_space(4.);
     ui.strong("Radio budget");
+    if snapshot.input.propagation.point_buildings.is_some() {
+        ui.label(format!("Session estimate · {} OSM profile samples · © OpenStreetMap contributors",snapshot.evaluation.provenance.building_samples))
+            .on_hover_text("Estimated roofs fill gaps in measured obstructions. Land cover controls attenuation. The network graph and coverage do not include this study layer.");
+    }
     ui.horizontal(|ui| {
         for (i, label) in [(0, "A → B"), (1, "B → A")] {
             choice(
@@ -330,6 +334,13 @@ fn path_inspector(
                         "EIRP toward receiver",
                         format!("{:.1} dBm", value.budget.eirp_toward_far_end_dbm),
                     );
+                    if value.budget.calibration_db != 0. {
+                        value_row(
+                            ui,
+                            "TX field calibration",
+                            format!("{:+.2} dB", value.budget.calibration_db),
+                        );
+                    }
                     value_row(
                         ui,
                         "Path loss",
@@ -357,6 +368,20 @@ fn path_inspector(
             ui.label("Budget Unknown").on_hover_text(error);
         }
     }
+    let [a, b] = &snapshot.geometry.endpoints;
+    state.weather.show(
+        ui,
+        super::weather::Link {
+            endpoints: [(a.node.lat, a.node.lon), (b.node.lat, b.node.lon)],
+            mhz: snapshot.input.frequency_mhz,
+            margin: snapshot.budgets[state.budget_direction.min(1)]
+                .as_ref()
+                .ok()
+                .map(|v| v.budget.fade_margin_db),
+            elevation: Some(snapshot.evaluation.geometric_ray_elevation_deg()),
+        },
+        crate::app::ui::interface_level::shows(crate::app::InterfaceLevel::Experimental),
+    );
     disclosure(
         ui,
         "Endpoint installation",
@@ -446,7 +471,10 @@ fn path_inspector(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Borrow independent inspector state and output actions without borrowing the app"
+)]
 fn inspector(
     ui: &mut egui::Ui,
     snapshot: &ProfileSnapshot,
@@ -494,7 +522,7 @@ fn inspector(
     egui::ScrollArea::vertical().id_salt("link_profile_inspector").max_height((height - (ui.cursor().min.y - top)).max(80.)).auto_shrink([false,false]).show(ui,|ui|match state.tab {
         InspectorTab::Path=>path_inspector(ui,snapshot,state,units,actions),
         InspectorTab::Inputs=>super::inputs::show_inputs(ui,snapshot,units),
-        InspectorTab::Heights=>{ui.add_enabled_ui(access != ProfileAccess::PriorResult,|ui| {actions.height=super::heights::show_heights(ui,snapshot,solve,proposal,units,access == ProfileAccess::Editable);ui.checkbox(&mut state.preview,"Preview proposed geometry").on_hover_text("Overlay the proposed ray and 60% boundary while keeping the accepted current result faintly visible.");});}
+        InspectorTab::Heights=>{crate::app::ui::enabled_group(ui,access != ProfileAccess::PriorResult,"This profile belongs to an earlier result. Recalculate the current path to adjust heights.",|ui| {actions.height=super::heights::show_heights(ui,snapshot,solve,proposal,units,access == ProfileAccess::Editable);ui.checkbox(&mut state.preview,"Preview proposed geometry").on_hover_text("Overlay the proposed ray and 60% boundary while keeping the accepted current result faintly visible.");});}
     });
 }
 pub(crate) fn render_ready(
@@ -516,9 +544,16 @@ pub(crate) fn render_ready(
             snapshot.evaluation.freq_mhz
         ))
         .on_hover_text(units.long_distance(snapshot.evaluation.distance_m));
-        if advanced {
+        let provenance = &snapshot.evaluation.provenance;
+        if advanced
+            || provenance.modeled_global_obstruction_used
+            || provenance.modeled_global_obstruction_missing
+            || provenance.glo_surface_clutter_suppressed
+        {
             ui.weak("·");
-            ui.small(snapshot.evaluation.provenance.badge());
+            ui.small(provenance.badge()).on_hover_text(
+                "Reports which model and clutter inputs this link used. Missing modeled clutter inputs mean some locations lacked a usable surface paired with the selected ground. GLO surface clutter suppression avoids adding heights already in the terrain profile.",
+            );
         }
         let surface_summary = super::inputs::surface_summary(&snapshot.evaluation.surface_status);
         if advanced || surface_summary.warning {
@@ -780,41 +815,42 @@ impl RidgeCastApp {
             || {
                 let advanced =
                     crate::app::ui::interface_level::shows(crate::app::InterfaceLevel::Advanced);
-                if !advanced && self.link_profile_ui.tab == InspectorTab::Inputs {
-                    self.link_profile_ui.tab = InspectorTab::Path;
+                if !advanced && self.profile.ui.tab == InspectorTab::Inputs {
+                    self.profile.ui.tab = InspectorTab::Path;
                 }
-                if self.evaluate_link.is_none() {
-                    self.cancel_height_proposal();
-                    self.link_profile_job = None;
-                    self.link_profile_snapshot = None;
-                    self.link_profile_accepted_token = None;
-                    self.link_profile_ui
+                if self.link_inspection.evaluate_link.is_none() {
+                    self.profile.ui.interference = Default::default();
+                    self.profile.cancel_height_proposal();
+                    self.profile.job = None;
+                    self.profile.snapshot = None;
+                    self.profile.accepted_token = None;
+                    self.profile
+                        .ui
                         .guide
-                        .sync(false, self.link_profile_settings.guide_auto_show);
+                        .sync(false, self.profile.settings.guide_auto_show);
                     return;
                 }
                 self.invalidate_stale_height_solve();
-                self.link_profile_ui
+                self.profile
+                    .ui
                     .guide
-                    .sync(true, self.link_profile_settings.guide_auto_show);
-                let Some((source_id, target_id, _)) = self.evaluate_link.as_ref() else {
+                    .sync(true, self.profile.settings.guide_auto_show);
+                let Some((source_id, target_id, _)) = self.link_inspection.evaluate_link.as_ref()
+                else {
                     return;
                 };
                 let (source_id, target_id) = (*source_id, *target_id);
-                let snapshot = self
-                    .link_profile_snapshot
-                    .clone()
-                    .filter(|s| s.input.source.id == source_id && s.input.target.id == target_id);
-                let proposal = self.height_proposal.clone();
-                let running = self
-                    .link_profile_job
-                    .as_ref()
-                    .is_some_and(|j| !j.is_finished());
-                let current = self.link_evaluation_identity(source_id, target_id);
+                let snapshot =
+                    self.profile.snapshot.clone().filter(|s| {
+                        s.input.source.id == source_id && s.input.target.id == target_id
+                    });
+                let proposal = self.profile.height_proposal.clone();
+                let running = self.profile.job.as_ref().is_some_and(|j| !j.is_finished());
+                let current = self.point_profile_identity(source_id, target_id);
                 let read_only = running
-                    || current.as_ref() != self.link_profile_identity.as_ref()
-                    || self.link_profile_accepted_token.as_ref().is_none_or(|t| {
-                        t.generation != self.link_profile_generation
+                    || current.as_ref() != self.profile.identity.as_ref()
+                    || self.profile.accepted_token.as_ref().is_none_or(|t| {
+                        t.generation != self.profile.generation
                             || Some(&t.identity) != current.as_ref()
                     });
                 let access = if read_only {
@@ -824,25 +860,37 @@ impl RidgeCastApp {
                 } else {
                     ProfileAccess::ViewOnlyNetwork
                 };
-                if self.link_profile_export_rx.is_some() || self.solve_height_state.running {
+                if self.profile.export_rx.is_some() || self.profile.solve_height_state.running {
                     ui.ctx()
                         .request_repaint_after(std::time::Duration::from_millis(50));
                 }
                 let screen = ui.ctx().content_rect();
                 let max = (screen.size() - egui::vec2(20., 20.)).max(egui::vec2(100., 100.));
                 let mut actions = ProfileWindowActions::default();
-                let default_size = egui::vec2(1100., 760.).min(max);
-                let default_pos = egui::pos2(
-                    (screen.left() + 16.0)
-                        .min(screen.right() - default_size.x)
-                        .max(screen.left()),
-                    (screen.top() + 16.0)
-                        .min(screen.bottom() - default_size.y)
-                        .max(screen.top()),
-                );
+                let in_scene = self.map_3d.active();
+                let default_size = if in_scene {
+                    (screen.size() * egui::vec2(0.46, 0.52))
+                        .min(egui::vec2(860., 560.))
+                        .max(egui::vec2(260., 180.))
+                        .min(max)
+                } else {
+                    egui::vec2(1100., 760.).min(max)
+                };
+                let default_pos = if in_scene {
+                    screen.right_bottom() - default_size - egui::vec2(12., 12.)
+                } else {
+                    egui::pos2(
+                        (screen.left() + 16.0)
+                            .min(screen.right() - default_size.x)
+                            .max(screen.left()),
+                        (screen.top() + 16.0)
+                            .min(screen.bottom() - default_size.y)
+                            .max(screen.top()),
+                    )
+                };
                 let mut is_open = true;
                 let window = egui::Window::new("Link Profile")
-            .id(egui::Id::new("link_profile"))
+            .id(egui::Id::new(if in_scene { "link_profile_3d" } else { "link_profile" }))
             .open(&mut is_open)
             .collapsible(false)
             .default_pos(default_pos)
@@ -852,55 +900,81 @@ impl RidgeCastApp {
             .constrain_to(screen)
             .resizable(true)
             .show(ui.ctx(), |ui| {
-            actions = show_toolbar(ui,snapshot.is_some(),self.link_profile_export_rx.is_some(),running);
+            actions = show_toolbar(ui,snapshot.is_some(),self.profile.export_rx.is_some(),running);
+            if snapshot.is_some() {
+                ui.horizontal_wrapped(|ui| {
+                    self.show_profile_scene_action(ui);
+                    if crate::app::ui::interface_level::shows(crate::app::InterfaceLevel::Experimental) && ui.add_enabled(!read_only,egui::Button::new("Interference"))
+                        .on_hover_text("Compare signal and noise with named co-channel transmitters at one receiver.")
+                        .on_disabled_hover_text("Refresh the current profile before studying interference.")
+                        .clicked(){
+                        self.profile.ui.interference.open=true;
+                    }
+                    if in_scene {
+                        ui.weak("Profile calculation").on_hover_text("These values come from the accepted profile evaluation and its retained inputs. Directed Link reports the stored network calculation.");
+                    }
+                });
+            }
             if snapshot.is_none() || running || read_only {
             ui.horizontal_wrapped(|ui| {
                 if running {ui.spinner();}
-                ui.label(&self.link_profile_status).on_hover_text("Availability counts probes, not confidence or an exact fraction of path length. Accepted results require an explicit refresh to use background cache arrivals.");
-                if advanced && snapshot.is_some()&&ui.button("Details").on_hover_text("Open Inputs for retained source, noise and preparation details.").clicked(){self.link_profile_ui.tab=InspectorTab::Inputs;self.link_profile_ui.inspector_open=true;}
+                ui.label(&self.profile.status).on_hover_text("Availability counts probes, not confidence or an exact fraction of path length. Accepted results require an explicit refresh to use background cache arrivals.");
+                if advanced && snapshot.is_some()&&ui.button("Details").on_hover_text("Open Inputs for retained source, noise and preparation details.").clicked(){self.profile.ui.tab=InspectorTab::Inputs;self.profile.ui.inspector_open=true;}
             });
             }
-            if !self.link_profile_export_status.is_empty(){ui.small(&self.link_profile_export_status);}
+            if !self.profile.export_status.is_empty(){ui.small(&self.profile.export_status);}
             if let Some(snapshot)=snapshot.as_ref() {
                 if read_only{ui.colored_label(egui::Color32::from_rgb(244,153,66),"Prior result — retained inputs; solving and applying disabled");}
-                let ready=render_scrollable(ui,snapshot,&mut self.link_profile_ui,&mut self.solve_height_state,proposal.as_deref(),access,self.unit_system);
+                let ready=render_scrollable(ui,snapshot,&mut self.profile.ui,&mut self.profile.solve_height_state,proposal.as_deref(),access,self.unit_system);
                 actions.fit_path=ready.fit_path;actions.select_sample=ready.select_sample;actions.height=ready.height;
             }else{ui.label(if running{"Preparing a coherent terrain, geometry and radio result…"}else{"No accepted profile. Refresh to retry or close this tool."});}
         });
                 let parent_rect = window.map(|w| w.response.rect);
+                self.show_profile_interference(
+                    ui.ctx(),
+                    crate::app::ui::interface_level::shows(
+                        crate::app::InterfaceLevel::Experimental,
+                    ) && !read_only
+                        && is_open
+                        && !actions.close
+                        && !actions.refresh
+                        && !actions.height.apply
+                        && snapshot.is_some(),
+                );
                 if actions.close || !is_open {
                     self.cancel_link_profile();
-                    self.cancel_height_proposal();
-                    self.evaluate_link = None;
-                    self.link_profile_snapshot = None;
-                    self.link_profile_accepted_token = None;
-                    self.link_profile_identity = None;
-                    self.link_profile_job = None;
+                    self.profile.cancel_height_proposal();
+                    self.link_inspection.evaluate_link = None;
+                    self.profile.snapshot = None;
+                    self.profile.accepted_token = None;
+                    self.profile.identity = None;
+                    self.profile.job = None;
                 }
                 if actions.cancel_preparation {
                     self.cancel_link_profile();
-                    self.cancel_height_proposal();
+                    self.profile.cancel_height_proposal();
                 }
                 if actions.refresh {
-                    self.link_profile_job = None;
+                    self.profile.job = None;
                     self.request_link_profile(source_id, target_id);
                 }
                 if actions.fit_path {
-                    self.link_profile_ui.fit_requested = true;
+                    self.profile.ui.fit_requested = true;
                 }
                 if let Some(index) = actions.select_sample {
-                    self.link_profile_ui.selected_sample = Some(index);
+                    self.profile.ui.selected_sample = Some(index);
                 }
                 self.invalidate_stale_height_solve();
                 if actions.height.cancel {
-                    self.cancel_height_proposal();
-                    self.solve_height_state.search_status = Some("Height search canceled.".into());
+                    self.profile.cancel_height_proposal();
+                    self.profile.solve_height_state.search_status =
+                        Some("Height search canceled.".into());
                 }
                 if actions.height.solve {
                     self.start_solve_height(source_id, target_id);
                 }
                 if actions.height.apply
-                    && let Some(p) = self.height_proposal.clone()
+                    && let Some(p) = self.profile.height_proposal.clone()
                 {
                     self.apply_solved_heights(
                         ui.ctx(),
@@ -912,26 +986,26 @@ impl RidgeCastApp {
                     );
                 }
                 if actions.copy_csv {
-                    self.start_link_profile_export(
+                    self.profile.start_link_profile_export(
                         crate::app::link_profile_jobs::ProfileCopyFormat::Csv,
                     );
                 } else if actions.copy_inputs {
-                    self.start_link_profile_export(
+                    self.profile.start_link_profile_export(
                         crate::app::link_profile_jobs::ProfileCopyFormat::Inputs,
                     );
                 }
                 if let Some(opener) = actions.open_guide {
-                    self.link_profile_ui.guide.reopen(Some(opener));
+                    self.profile.ui.guide.reopen(Some(opener));
                 }
-                self.link_profile_ui.guide.sync(
-                    self.evaluate_link.is_some(),
-                    self.link_profile_settings.guide_auto_show,
+                self.profile.ui.guide.sync(
+                    self.link_inspection.evaluate_link.is_some(),
+                    self.profile.settings.guide_auto_show,
                 );
-                let response = self.link_profile_ui.guide.show(
+                let response = self.profile.ui.guide.show(
                     ui.ctx(),
                     parent_rect,
                     &super::guide::LINK_PROFILE_GUIDE,
-                    &mut self.link_profile_settings.guide_auto_show,
+                    &mut self.profile.settings.guide_auto_show,
                 );
                 if response.auto_show_changed {
                     self.save_link_profile_settings();

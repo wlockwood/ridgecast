@@ -103,6 +103,34 @@ test('mobile navigation supports keyboard dismissal and resets when returning fr
   await expect(mobileMenu).toBeHidden();
 });
 
+test('video guides link to a practice kit and a working companion example', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(url('/'));
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: 'Video Guides' }).click();
+
+  await expect(page).toHaveURL(url('/videos/'));
+  const episodes = page.getByRole('list', { name: 'Episodes' });
+  await expect(episodes.getByRole('listitem')).toHaveCount(11);
+  await episodes.getByRole('link', { name: /How High Should Your Antenna Be/ }).click();
+
+  await expect(page).toHaveURL(url('/videos/03-antenna-height/'));
+  const watchLink = page.getByRole('link', { name: 'Watch on YouTube' });
+  await expect(watchLink).toBeVisible();
+  await expect(watchLink).toHaveAttribute('href', 'https://www.youtube.com/watch?v=hWUR5976yRE');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+
+  const downloadLink = page.getByRole('link', { name: 'Download practice files (ZIP)' });
+  const [download] = await Promise.all([page.waitForEvent('download'), downloadLink.click()]);
+  expect(download.suggestedFilename()).toBe('Follow-along.zip');
+  expect(await download.failure()).toBeNull();
+
+  await page.getByRole('link', { name: 'Open the interactive height comparison' }).click();
+  await expect(page.getByRole('heading', { name: 'North Bend, Washington' })).toBeVisible();
+  await page.getByRole('link', { name: 'Reproduce the study' }).click();
+  await expect(page).toHaveURL(url('/videos/03-antenna-height/#follow-along-near-north-bend'));
+});
+
 test('download page links to public GitHub releases and the current documentation snapshot', async ({ page }) => {
   await page.goto(url('/download/'));
   await expect(page.locator('h1')).toHaveText('Install RidgeCast');
@@ -163,10 +191,10 @@ test('documentation links to the interface modes and first-network tutorial', as
   await sidebar.getByText('Check links and coverage', { exact: true }).click();
   await expect(sidebar.getByRole('link', { name: 'Generate and export a coverage map' })).toBeVisible();
   await expect(docsLink).toHaveAttribute('aria-current', 'page');
-  await sidebar.getByRole('link', { name: 'Basic and Advanced modes' }).click();
-  await expect(page).toHaveURL(url('/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced'));
+  await sidebar.getByRole('link', { name: 'Interface modes' }).click();
+  await expect(page).toHaveURL(url('/docs/reference/controls-and-shortcuts/#interface-mode-basic-advanced-and-experimental'));
   await expect(docsLink).not.toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { name: 'Interface mode (Basic and Advanced)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Interface mode (Basic, Advanced and Experimental)' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Canonical source on GitHub' }))
     .toHaveAttribute('href', /\/docs\/reference\/controls-and-shortcuts\.md$/);
 

@@ -26,7 +26,7 @@ function cargo {
         Assert ((Get-Location).Path -ne $source) 'Candidate gates ran in the original worktree.'
         Assert (-not (Test-Path -LiteralPath 'docs/terrain_config.json')) 'An ignored file entered the candidate checkout.'
         if ($args[0] -eq 'metadata') {
-            return (@{packages = @(@{name = 'ridgecast'; version = $global:releaseTest_version}, @{name = 'ridgecast-mcp'; version = $global:releaseTest_version})} | ConvertTo-Json -Depth 4)
+            return (@{packages = @(@{name = 'ridgecast'; version = $global:releaseTest_version}, @{name = 'ridgecast-mcp'; version = $global:releaseTest_version}, @{name = 'ridgecast-engine'; version = $global:releaseTest_version}, @{name = 'ridgecast-cli'; version = $global:releaseTest_version})} | ConvertTo-Json -Depth 4)
         }
         if ($args[0] -eq 'test' -and $global:releaseTest_failValidation) { $global:LASTEXITCODE = 1 }
         return
@@ -35,6 +35,7 @@ function cargo {
     [void][IO.Directory]::CreateDirectory((Join-Path $target 'release'))
     [IO.File]::WriteAllText((Join-Path $target 'release/ridgecast.exe'), 'fixture desktop')
     [IO.File]::WriteAllText((Join-Path $target 'release/ridgecast-mcp.exe'), 'fixture MCP')
+    [IO.File]::WriteAllText((Join-Path $target 'release/ridgecast-cli.exe'), 'fixture CLI')
     if ($global:releaseTest_dirtyBuild) { Add-Content (Join-Path $source 'src/main.rs') '// concurrent edit' }
     if ($global:releaseTest_buildAction) { & $global:releaseTest_buildAction }
 }
@@ -117,7 +118,7 @@ if ($AdditionalFile) {
     }
     foreach ($name in @('README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'CONTRIBUTING.md', 'SECURITY.md',
             'resources/sources/lidar_sources.json', 'resources/sources/lidar_sources.schema.json',
-            'resources/sources/us-lidar-dsm-sources-by-state.json')) {
+            'resources/sources/us-lidar-dsm-sources-by-state.json', 'example-seattlenet.yaml')) {
         $destination = Join-Path $source $name
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $destination))
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "../../../$name") -Destination $destination
@@ -134,7 +135,7 @@ if ($AdditionalFile) {
     $archivePath = Join-Path $source 'target/package/v1.2.0/RidgeCast-v1.2.0-windows-x64.zip'
     $archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
     try {
-        foreach ($name in @('ridgecast.exe', 'ridgecast-mcp.exe', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/README.md', 'docs/tools/validate_worldpop_tiff.py')) {
+        foreach ($name in @('ridgecast.exe', 'ridgecast-mcp.exe', 'ridgecast-cli.exe', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'example-seattlenet.yaml', 'docs/README.md', 'docs/example-seattlenet.yaml', 'docs/tools/validate_worldpop_tiff.py')) {
             Assert (@($archive.Entries | Where-Object FullName -eq "RidgeCast/$name").Count -eq 1) "Missing packaged file: $name"
         }
     } finally { $archive.Dispose() }

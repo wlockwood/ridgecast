@@ -4,6 +4,10 @@ use crate::jobs::{BestUnitCoverage, CoverageNodeMargin};
 fn source(nodes: Arc<[CoverageNodeSummary]>) -> CoverageReportSource {
     CoverageReportSource {
         version: 7,
+        positions: nodes
+            .iter()
+            .map(|_| Some(walkers::Position::new(-122.33, 47.6)))
+            .collect(),
         nodes,
         mode: CoverageMode::TwoWayCoverage,
         minimum_margin_db: 5.0,
@@ -20,8 +24,13 @@ fn source(nodes: Arc<[CoverageNodeSummary]>) -> CoverageReportSource {
                 smooth: false,
             },
             cutoff_db: 5.0,
-            solver: "ITM Longley-Rice · Vertex Grid · CPU".into(),
-            test_radio: "Custom test radio · TX power 22 dBm".into(),
+            propagation_model: "ITM / Longley-Rice",
+            algorithm: "Vertex Grid",
+            backend: "CPU",
+            clutter: "On",
+            test_radio_label: "Custom test radio",
+            test_radio_rf: vec![("TX power", "22 dBm".into())],
+            test_radio_height: "0.91 m above ground".into(),
         },
         outcome: CoverageOutcome::default(),
         duration_ms: None,
@@ -139,13 +148,17 @@ fn population_ranking_preserves_missing_samples_and_genuine_zero() {
 #[test]
 fn report_export_uses_custom_headings_and_escapes_markup() {
     let nodes = Arc::from([node(1, "<script>")]);
-    let report = CoverageReport::build(
-        &source(nodes),
-        &[],
-        |_, _| None,
-        &CancellationToken::default(),
-    )
-    .unwrap();
+    let mut source = source(nodes);
+    source.facts.cutoff_db = 3.0;
+    source.outcome.unavailable_paths = 12;
+    let report =
+        CoverageReport::build(&source, &[], |_, _| None, &CancellationToken::default()).unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let manager = crate::map::tiles::MapManager::new(
+        eframe::egui::Context::default(),
+        Some(cache.path().to_owned()),
+        crate::basemap::BaseMap::None,
+    );
     let headings = ReportHeadings {
         title: "North & West".into(),
         columns: [
@@ -155,17 +168,37 @@ fn report_export_uses_custom_headings_and_escapes_markup() {
             "Residents".into(),
         ],
     };
-    let html = report.html(
-        &headings,
-        Ranking::Population,
-        crate::app::units::UnitSystem::Metric,
-        true,
-    );
+    let html = report
+        .html(
+            &headings,
+            Ranking::Population,
+            crate::app::units::UnitSystem::Metric,
+            true,
+            ReportBasemap::capture(&manager, true),
+        )
+        .unwrap();
     assert!(html.contains("<h1>North &amp; West</h1>"));
     assert!(html.contains("Radio &lt;site&gt;"));
     assert!(html.contains("Residents"));
-    assert!(html.contains("Vertex Grid · CPU"));
-    assert!(html.contains("Custom test radio"));
+    let table = html.find("<table>").unwrap();
+    let settings = html.find("<h2>Run settings</h2>").unwrap();
+    assert!(html[..table].contains("Run 7 · Selected radios · 1 radio evaluated"));
+    assert!(
+        html[..table].contains(
+            "Two-way at 915 MHz. Rankings count cells with at least 5 dB of fade margin."
+        )
+    );
+    assert!(html[..table].contains("Missing terrain for 12 path evaluations."));
+    let map = html.find("<figure class=\"locations\">").unwrap();
+    assert!(html[table..map].contains("api=1&amp;query=47.6%2C-122.33"));
+    assert!(html.find("</table>").unwrap() < map);
+    assert!(map < settings);
+    assert!(html[map..settings].contains("data:image/png;base64,iVBOR"));
+    assert!(html[settings..].contains("<dt>Coverage cutoff</dt><dd>3 dB</dd>"));
+    assert!(html[settings..].contains("<dt>Algorithm</dt><dd>Vertex Grid</dd>"));
+    assert!(html[settings..].contains("<dt>Backend</dt><dd>CPU</dd>"));
+    assert!(html[settings..].contains("<h3>Custom test radio</h3>"));
+    assert!(html[settings..].contains("<dt>Antenna height</dt><dd>0.91 m above ground</dd>"));
     assert!(html.contains("Saved from an earlier coverage calculation."));
     assert!(html.contains("&lt;script&gt;"));
     assert!(!html.contains("<script>"));
@@ -193,4 +226,116 @@ fn a_single_radio_can_use_coverage_without_per_node_margins() {
     let row = report.rows(Ranking::Area).next().unwrap();
     assert!((row.area_km2 - 1.24).abs() < 0.02);
     assert_eq!(row.population(), None);
+}
+
+#[test]
+fn service_coverage_provenance_pins_the_accepted_contributors_and_mode() {
+    let run = source(Arc::from([
+        CoverageNodeSummary {
+            id: 41,
+            name: "A".into(),
+        },
+        CoverageNodeSummary {
+            id: 7,
+            name: "B".into(),
+        },
+    ]));
+    let metadata = run.run_metadata();
+    let source = metadata.service_source();
+    assert_eq!(source.version, 7);
+    assert_eq!(source.mode, CoverageMode::TwoWayCoverage);
+    assert_eq!(source.merge, CoverageMergeMode::MaxFadeMargin);
+    assert_eq!(&*source.contributors, &[41, 7]);
+    use crate::app::coverage_workspace::full_rf_source_is_current;
+    assert!(full_rf_source_is_current(source.version, 7, true, false));
+    assert!(!full_rf_source_is_current(source.version, 8, true, false));
+    assert!(!full_rf_source_is_current(source.version, 7, false, false));
+    assert!(!full_rf_source_is_current(source.version, 7, true, true));
+}
+
+#[test]
+fn unique_comparison_restores_selection_or_all_sites_when_leaving_advanced() {
+    use crate::app::coverage_workspace::CoverageSelection;
+    use CoverageMergeMode::{MaxFadeMargin, UniqueCoverage};
+
+    let mut mesh = crate::graph::routing::MeshNetwork::new();
+    for id in [7, 23] {
+        mesh.add_node(crate::graph::models::NodeProfile {
+            id,
+            ..Default::default()
+        });
+    }
+    let selected = std::collections::HashSet::from([7]);
+    let selection = CoverageSelection {
+        radios: 1,
+        selected_node_count: 1,
+        amateur_locations: 0,
+    };
+    let unique = selection.effective(UniqueCoverage, true);
+    let basic = selection.effective(UniqueCoverage, false);
+    assert_eq!(unique, UniqueCoverage);
+    assert_eq!(basic, MaxFadeMargin);
+    let mut run = source(Arc::from([node(7, "Target"), node(23, "Comparison")]));
+    run.facts.merge_mode = unique;
+    assert!(
+        run.comparison_contributors(&mesh, basic, &selected)
+            .is_none(),
+        "the normal selection command must drop the extra comparison radio"
+    );
+
+    run.facts.all_sites = true;
+    run.facts.merge_mode = MaxFadeMargin;
+    for merge in [unique, basic] {
+        let (radios, all_sites) = run
+            .comparison_contributors(&mesh, merge, &selected)
+            .unwrap();
+        assert!(all_sites);
+        assert_eq!(
+            radios.iter().map(|node| node.id).collect::<Vec<_>>(),
+            [7, 23]
+        );
+        run.facts.merge_mode = merge;
+    }
+}
+
+#[test]
+fn service_coverage_comparison_keeps_full_run_with_candidate_rows_selected() {
+    let mut mesh = crate::graph::routing::MeshNetwork::new();
+    let mut run = source(
+        [41, 7, 23]
+            .into_iter()
+            .map(|id| {
+                mesh.add_node(crate::graph::models::NodeProfile {
+                    id,
+                    ..Default::default()
+                });
+                CoverageNodeSummary {
+                    id,
+                    name: format!("Radio {id}"),
+                }
+            })
+            .collect(),
+    );
+    run.facts.all_sites = true;
+    for merge in [
+        CoverageMergeMode::BestUnit,
+        CoverageMergeMode::Redundancy,
+        CoverageMergeMode::UniqueCoverage,
+        CoverageMergeMode::MaxFadeMargin,
+    ] {
+        let selected = if merge == CoverageMergeMode::UniqueCoverage {
+            std::collections::HashSet::from([7])
+        } else {
+            std::collections::HashSet::from([7, 23])
+        };
+        let (contributors, all_sites) = run
+            .comparison_contributors(&mesh, merge, &selected)
+            .unwrap();
+        assert!(all_sites);
+        assert_eq!(
+            contributors.iter().map(|node| node.id).collect::<Vec<_>>(),
+            [41, 7, 23]
+        );
+        run.facts.merge_mode = merge;
+    }
 }

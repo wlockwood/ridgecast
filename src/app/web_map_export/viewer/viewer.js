@@ -20,6 +20,89 @@ function pairId(key) {
     return key.a + ':' + key.b;
 }
 
+function mapControls() {
+    const controls = {
+        basemap: $('basemap'),
+        tools: document.querySelector('.map-tools'),
+        footer: document.querySelector('.map-footer'),
+        status: $('basemap-status'),
+        basemapToggle: $('basemap-toggle'),
+        coverageToggle: $('coverage-toggle'),
+        coverageOpacity: $('coverage-opacity'),
+        siteToggle: $('site-toggle'),
+        linkToggle: $('link-toggle'),
+        zoomIn: $('zoom-in'),
+        zoomOut: $('zoom-out'),
+        reset: $('reset-view'),
+        hover: $('map-hover'),
+    };
+    const opacityOutput = $('opacity-value');
+    function updateOpacity() {
+        controls.coverageOpacity.disabled = !controls.coverageToggle.checked;
+        opacityOutput.value = controls.coverageOpacity.value + '%';
+    }
+    controls.coverageToggle.addEventListener('input', updateOpacity);
+    controls.coverageOpacity.addEventListener('input', updateOpacity);
+    updateOpacity();
+    return controls;
+}
+
+function appendLegend(coverageSummary, entries) {
+    const legend = element('ul');
+    legend.className = 'coverage-legend';
+    for (const { label, rgba: [red, green, blue, alpha] } of entries ?? []) {
+        const sample = element('li');
+        const swatch = element('i');
+        swatch.className = 'swatch';
+        swatch.style.backgroundColor = 'rgba(' + [red, green, blue, alpha / 255].join(',') + ')';
+        sample.append(swatch, label);
+        legend.append(sample);
+    }
+    if (legend.children.length) coverageSummary.append(legend);
+}
+
+function startAggregate(map) {
+    if (map.schema_version !== 1 || !map.cells?.length) throw new Error('No supported coverage cells.');
+    const controls = mapControls();
+    document.title = 'Coverage only · RidgeCast';
+    $('network-title').textContent = 'Coverage only';
+    $('network-count').textContent = map.direction + ' · ' + map.cells.length + ' cells';
+    for (const toggle of [controls.siteToggle, controls.linkToggle]) {
+        toggle.checked = false;
+        toggle.disabled = true;
+        toggle.closest('label').hidden = true;
+    }
+    $('details').remove();
+    document.querySelector('.network-list').remove();
+    document.querySelector('.sidebar').setAttribute('aria-label', 'Coverage information');
+    $('serving-view').disabled = true;
+    $('open-google-preview').remove();
+    $('google-preview').remove();
+    controls.basemapToggle.checked = false;
+    controls.basemapToggle.disabled = !map.remote_background;
+    $('basemap-help').textContent = map.remote_background
+        ? 'Request tiles from OpenFreeMap. This reveals your IP address and the area in view.'
+        : 'The author disabled remote backgrounds. No tiles are requested.';
+    document.querySelector('.attribution').hidden = !map.remote_background;
+    $('reset-help').textContent = 'Fit the map to the shared coverage cells.';
+    $('coverage-help').textContent = 'Show aggregate fade margin bands and cells with no estimate.';
+    $('coverage-title').textContent = 'Strongest fade margin';
+    const summary = $('coverage-summary');
+    summary.replaceChildren(
+        element('p', 'Colors show the strongest predicted margin above the receiver noise floor in each cell. A positive margin does not guarantee decoding.'),
+        metrics([['Cell radius', map.grid_resolution_m + ' m'], ['Cutoff', map.cutoff_db + ' ' + map.units]]),
+        element('p', 'Unknown means no estimate was available. Blank areas have no shared cells.'),
+    );
+    appendLegend(summary, map.legend);
+    summary.append(element('p', map.remote_background
+        ? 'Turning on Basemap requests OpenFreeMap tiles and reveals your IP address and the area in view.'
+        : 'This map works offline without remote tiles.'));
+    const canvas = $('network-map');
+    canvas.title = 'Drag to pan. Scroll or pinch to zoom. Use the arrow keys to pan, plus and minus to zoom, or Home to fit.';
+    canvas.setAttribute('aria-label', 'Interactive coverage map. ' + canvas.title);
+    createNetworkMap(canvas, controls, map, () => '', () => {});
+}
+
 function start({ model, images, profiles, google_preview: googlePreview }) {
     if (model.schema_version !== 1) throw new Error('Unsupported network map format');
     const { title, sites, pairs, coverage, notices } = model;
@@ -93,7 +176,7 @@ function start({ model, images, profiles, google_preview: googlePreview }) {
                 card.append(element('p', records.length === 1 ? 'Stored result' : 'Stored results'));
                 for (const record of records) card.append(metrics([
                     ['Propagation model', record.model || 'Unavailable'],
-                    ['Margin above receiver sensitivity', measure(record.snr_db, 'dB')],
+                    ['Margin above receiver noise floor', measure(record.snr_db, 'dB')],
                     ['Received signal', measure(record.rsl_dbm, 'dBm')],
                     ['Path loss', measure(record.path_loss_db, 'dB')],
                 ]));
@@ -161,22 +244,7 @@ function start({ model, images, profiles, google_preview: googlePreview }) {
         container.append(group);
     }
 
-    const controls = {
-        basemap: $('basemap'),
-        tools: document.querySelector('.map-tools'),
-        footer: document.querySelector('.map-footer'),
-        status: $('basemap-status'),
-        basemapToggle: $('basemap-toggle'),
-        coverageToggle: $('coverage-toggle'),
-        coverageOpacity: $('coverage-opacity'),
-        siteToggle: $('site-toggle'),
-        linkToggle: $('link-toggle'),
-        zoomIn: $('zoom-in'),
-        zoomOut: $('zoom-out'),
-        reset: $('reset-view'),
-        hover: $('map-hover'),
-    };
-    const opacityOutput = $('opacity-value');
+    const controls = mapControls();
     const coverageSummary = $('coverage-summary');
     const serving = $('serving-view');
     $('serving-control').hidden = !coverage;
@@ -192,9 +260,10 @@ function start({ model, images, profiles, google_preview: googlePreview }) {
         serving.setAttribute('aria-pressed', String(!site));
         $('coverage-title').textContent = site ? 'Fade margin' : 'Best serving site';
         if (site) {
-            coverageSummary.replaceChildren(element('p', 'Coverage from ' + site.name));
+            const direction = coverage.direction_label ? coverage.direction_label + ' coverage' : 'Coverage';
+            coverageSummary.replaceChildren(element('p', direction + ' · ' + site.name));
             coverageSummary.append(element('p', records.length
-                ? 'Colors show how far the predicted signal is above the level needed for reception.'
+                ? 'Colors show how far the predicted signal is above the receiver noise floor. A positive margin does not guarantee the radio can decode it.'
                 : 'No coverage is available for this site.'));
         } else {
             coverageSummary.replaceChildren(element('p', coverage.description));
@@ -207,31 +276,14 @@ function start({ model, images, profiles, google_preview: googlePreview }) {
             if (coverage.contributors?.length) coverageSummary.append(element('p', 'Contributing sites · ' + coverage.contributors.join(', ')));
             if (!records.length) coverageSummary.append(element('p', 'The completed run produced no network coverage to display.'));
         }
-        const legend = element('ul');
-        legend.className = 'coverage-legend';
-        const entries = site ? (records.length ? coverage.fade_legend : []) : coverage.legend;
-        for (const { label, rgba: [red, green, blue, alpha] } of entries ?? []) {
-            const sample = element('li');
-            const swatch = element('i');
-            swatch.className = 'swatch';
-            swatch.style.backgroundColor = 'rgba(' + [red, green, blue, alpha / 255].join(',') + ')';
-            sample.append(swatch, label);
-            legend.append(sample);
-        }
-        if (legend.children.length) coverageSummary.append(legend);
+        appendLegend(coverageSummary, site ? (records.length ? coverage.fade_legend : []) : coverage.legend);
     }
     if (!images.length) {
         controls.coverageToggle.checked = false;
         controls.coverageToggle.disabled = true;
         $('coverage-help').textContent = coverage ? 'The completed run produced no coverage shape to display.' : 'This HTML file contains no coverage layer.';
+        controls.coverageOpacity.disabled = true;
     }
-    function updateOpacity() {
-        controls.coverageOpacity.disabled = !controls.coverageToggle.checked;
-        opacityOutput.value = controls.coverageOpacity.value + '%';
-    }
-    controls.coverageToggle.addEventListener('input', updateOpacity);
-    controls.coverageOpacity.addEventListener('input', updateOpacity);
-    updateOpacity();
     if (notices.length) {
         $('notice-list').append(...notices.map((notice) => element('li', notice)));
         $('export-notices').hidden = false;
@@ -250,7 +302,9 @@ function start({ model, images, profiles, google_preview: googlePreview }) {
 }
 
 try {
-    start(JSON.parse($('export-data').textContent));
+    const data = JSON.parse($('export-data').textContent);
+    if (data.aggregate) startAggregate(data.aggregate);
+    else start(data);
 } catch (error) {
     const notice = element('p', 'RidgeCast could not open this network map. ' + error.message);
     notice.className = 'fatal';

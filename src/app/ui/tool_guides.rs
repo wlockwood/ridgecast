@@ -13,6 +13,8 @@ pub(crate) enum ToolGuide {
     Analysis,
     Reports,
     PacketDelivery,
+    TrafficSimulation,
+    WaevComparison,
     RepeaterChain,
     HeightStudy,
     Performance,
@@ -261,7 +263,7 @@ impl ToolGuide {
                     ),
                     (
                         "Choose the map detail and radius",
-                        "Draft samples more coarsely, Planning is for everyday work, and Detailed samples more finely. Default evaluation radius sets how far RidgeCast checks around each site that uses the default."
+                        "Set Default evaluation radius around a site, then use Hex radius to choose a whole-number cell size within the displayed limits. Smaller cells show finer detail and take longer to calculate."
                     )
                 ],
                 [
@@ -287,7 +289,7 @@ impl ToolGuide {
                     ),
                     (
                         "Bound and run the calculation",
-                        "Check Default evaluation radius, site overrides, and the workload estimate. Calculation options holds finer sampling controls. Selection and input changes request coverage automatically. Check Results for the completed run's scope, map key, and data gaps."
+                        "Set the evaluation radius and use Hex radius to choose a whole-number cell size within the displayed limits. Check site overrides and the workload estimate. Calculation options sets the algorithm and the Radial Sweep angular step."
                     )
                 ],
                 [
@@ -333,7 +335,7 @@ impl ToolGuide {
                     )
                 ],
                 [
-                    "Map-provider tiles, bare-earth terrain, measured surfaces and categorical land cover are different datasets."
+                    "Map-provider tiles, elevation data, measured surfaces and categorical land cover are different datasets. Elevation sources can include trees or buildings."
                 ]
             ),
             Self::Analysis => guide!(
@@ -365,11 +367,11 @@ impl ToolGuide {
                 [
                     (
                         "Calculate coverage",
-                        "Select the radios to compare and wait for Coverage to finish. For multiple radios, choose Two-way, or use Best serving site or Coverage redundancy with TX or RX."
+                        "Select the radios to compare and wait for Coverage to finish. For multiple radios, choose Two-way, or use Best serving site or Coverage redundancy with TX or RX. To evaluate every active site, first use Settings → Recalculate All Links & Coverage in Basic or Analysis → Recalculate → Coverage for All Active Radio Nodes in Advanced."
                     ),
                     (
                         "Rank the nodes",
-                        "Generate report, then choose People covered or Area covered. For every active site, use Settings → Recalculate All Links & Coverage in Basic or Analysis → Recalculate → Coverage for All Active Radio Nodes in Advanced."
+                        "Generate report, then choose People covered or Area covered. The report ranks the radios evaluated in the completed run."
                     ),
                     (
                         "Customize and save",
@@ -394,13 +396,93 @@ impl ToolGuide {
                         "Choose a Map Point or Existing Node as Packet Origin. A map target uses the Coverage Test Radio or custom receiver settings. A single existing target uses that node's own radio. Press Esc while drawing a target circle to keep the previous circle."
                     ),
                     (
+                        "Set the map cell size",
+                        "Under Grid & Link Reliability Settings, choose a preset or type the requested cell radius. If a target circle needs larger cells, RidgeCast shows the size it will use."
+                    ),
+                    (
                         "Read overlays and circle averages",
-                        "Single Point accounts for shared links in its combined delivery chance. The map and circle approximate covering repeaters as independent. The circle mean includes unreached cells at 0%. A * marks relay chances estimated by simulation, and 'about' marks a simulated point result."
+                        "All three scopes count shared relay links once. Map and circle results combine final hops over exact or simulated relay outcomes. The circle mean includes unreached cells at 0%. A * marks simulated relay chances. Summary identifies sampled point and map results."
+                    ),
+                    (
+                        "Study timed messages separately",
+                        "In Experimental mode, choose Traffic Simulation to model timed messages, interference and replies across the radios in your open network."
                     )
                 ],
                 [
                     "Packet Delivery is strictly one-way (Origin -> Target) using its own settings under Grid & Link Reliability Settings.",
-                    "Static logistic snapshot model: half-duplex collisions, ACKs, duty limits, and retries are not modeled."
+                    "The probability analysis excludes collisions, ACKs, duty limits and retries. Traffic Simulation, available in Experimental mode, estimates terrain paths and uses experimental receiver and forwarding models."
+                ]
+            ),
+            Self::TrafficSimulation => guide!(
+                "Traffic Simulation Guide",
+                "Try traffic on the radios in your open network and watch a message move across the map.",
+                "docs/how-to/analyze-packet-delivery.md",
+                [
+                    (
+                        "Choose two radios",
+                        "In Setup, choose From (A) and To (B) by name, or use Map beside either field. Press Esc to cancel picking. Try Burst of 3 to send three messages from A to B."
+                    ),
+                    (
+                        "Choose how to run the study",
+                        "Choose the firmware your radios use. Watch live shows one run on the map. Run trials checks delivery and collisions across the displayed number of seeds. Enable sender start jitter in Advanced timing and limits to vary when senders start."
+                    ),
+                    (
+                        "Follow a collision from Results to the map",
+                        "After Run trials, choose a receiver with collisions and pick Inspect collisions on a seed. The map shows the wanted signal in blue and the interferer in orange. Back to trials restores your selection. While watching live, click a recent event to hold it on the map."
+                    ),
+                    (
+                        "Compare a network change",
+                        "Choose Compare a change to keep a baseline. Change a relay under Radio assumptions and keep the message endpoints and timing. Run comparison to see the paired collision rates and which receivers changed most."
+                    )
+                ],
+                [
+                    "If paths lack terrain data, open Layers → Data preparation → Prepare Offline Area, cover the study area, then rerun. The Layers Drawer must be in Advanced mode."
+                ]
+            ),
+            Self::WaevComparison => guide!(
+                "Waev Comparison (experimental) Guide",
+                "Compare observations from a Waev export with the current RidgeCast link calculation. This experimental feature is still being refined; review its results and proposed settings before changing your network.",
+                "docs/how-to/compare-waev-observations.md",
+                [
+                    (
+                        "Load a Waev export",
+                        "Use Load Waev JSON… and choose a Waev RF dataset. Orange dots show its stations on the map; Fit Waev stations brings them into view. Select a station under Nodes and choose Show selected on map to find one. Review the prototype label, dates, and Dataset caveats."
+                    ),
+                    (
+                        "Review or add stations",
+                        "Choose Compare before adding stations. Bulk addition skips existing matches and holds stations within 100 m of an available node for review. Add an individual station if you know it is a separate radio. Review the repeater and radio defaults. Undo removes the added nodes as one edit."
+                    ),
+                    (
+                        "Check station matches",
+                        "Compare matches unique Waev IDs or public keys first. Under Nodes, review Close pairs and choose Accept close pairs to use them for this session. Each must be the other's nearest clear choice within 5 m by default. Undo last batch restores prior assignments. For competing radios, open Needs review and use Assign on a suggestion or under All enabled network nodes."
+                    ),
+                    (
+                        "Compare links in the measured direction",
+                        "Run Recalculate → All Links, then choose Compare again to see modeled signal and noise. Compare Waev RSSI with RidgeCast received signal level from sender to receiver. Equipment, modulation, bandwidth and radio settings can affect RSSI. Reported SNR and modeled margin use different noise references."
+                    ),
+                    (
+                        "Compare receiver noise",
+                        "Waev observer noise summarizes heartbeat measurements. The delta is observed minus modeled. The effective floor is the value RidgeCast used for the receiver. The export gives no receiver noise bandwidth for the measurement."
+                    ),
+                    (
+                        "Read the comparison summaries",
+                        "Links and Noise start with Only comparable enabled. Clear it on either tab to see every observation. Matched sample counts rows with both values. Median delta shows the middle signed difference. Mean absolute delta shows the average size of the difference. The summaries describe matched observations, drawn from received packets and observers that reported noise."
+                    ),
+                    (
+                        "Set the solver ranges",
+                        "Roofs and towers tests mounts up to 150 ft and refines nearby heights in 0.5 m steps. Use Custom range for your own height limits. Provisional roofs fix the height at eligible sites with sparse readings. Power and gain prefers 22–30 dBm and 5–8 dBi. Allow exceptions lets the solver consider lower settings and existing values. Fitted gain cannot be negative. Keep known settings fixed."
+                    ),
+                    (
+                        "Run and interpret the search",
+                        "After matching both ends, choose Solve network settings. Expand Excluded measured links to see why a direction was left out. Choose Prepare measured paths to download missing data. Validate on withheld paths reports prediction error and shows how consistently different groups of measured links support a proposed height."
+                    ),
+                    (
+                        "Review and apply proposed settings",
+                        "Check the height range, reference and peer count. A wide range means several heights give similar errors. Outgoing readings alone cannot separate power and gain. Choose sites under Node overrides. Pinning saves even matching inherited values. Fixed radio settings and receive-only TX power stay untouched. Apply as node overrides recalculates links. Edit → Undo reverses the edits together. Recalculate coverage separately."
+                    )
+                ],
+                [
+                    "Use the comparisons to investigate signal and noise independently. An RSSI difference alone cannot identify what caused it."
                 ]
             ),
             Self::RepeaterChain => guide!(
@@ -436,15 +518,15 @@ impl ToolGuide {
                     ),
                     (
                         "Set the comparison",
-                        "Set Lower height and Higher height. Height impact map compares these two heights; Animated GIF also uses Height step. This study always uses TX coverage to the current Test Node, regardless of the map's coverage direction."
+                        "Type Lower height and Higher height in your display units. Animated GIF and Web page also use Height step. This study uses TX coverage to the current Test Node, with an optional two-way view in the web page."
                     ),
                     (
                         "Add trackers and links",
-                        "Check Covered population or Link count to chart them beside covered area and show them on GIF frames. Show links draws this transmitter's links. Check Covered area in GIF mode to stamp it on frames."
+                        "Check Covered population or Link count to chart them beside covered area and include them in a saved GIF or web page. Show links draws this transmitter's links. Check Covered area in GIF mode to stamp it on frames."
                     ),
                     (
                         "Inspect gains and losses",
-                        "Green cells gain coverage and red cells lose coverage at the higher height. Existing map coverage is preserved. GIF output uses the current map viewport and labels each frame's height."
+                        "Green cells gain coverage and red cells lose coverage at the higher height. Existing map coverage is preserved. GIF and web page output use the current map viewport. A web page is one file with a view for each height and one for the changes, outbound and optionally two-way; it can name the other radios."
                     )
                 ],
                 [
@@ -461,12 +543,12 @@ impl ToolGuide {
                         "Wait for network links, Coverage and Site Finder to finish. Use the progress shortcuts to inspect work that prevents starting a benchmark."
                     ),
                     (
-                        "Choose workloads and backends",
-                        "Select Propagation, LiDAR preparation or both, then CPU/GPU and Quick or Extended. LiDAR comparisons require CPU. Workloads share the measurement budget; setup and admitted batches can extend elapsed time."
+                        "Run the benchmark",
+                        "Press Start benchmark and allow about a minute. RidgeCast measures Coverage, Site Finder and LiDAR preparation using local test data. Supported GPU measurements run automatically when available."
                     ),
                     (
-                        "Interpret calibration",
-                        "Successful measurements are saved for compatible hardware, build and workload scope. Closing this window leaves the benchmark running; Cancel benchmark preserves previous successful calibration."
+                        "Read the measured times",
+                        "Lower times mean faster work on the test data. Successful measurements are saved for compatible hardware, build and workloads. Closing this window leaves the test running. Cancel benchmark keeps the previous calibration."
                     )
                 ],
                 [
@@ -506,7 +588,7 @@ impl ToolGuide {
                     ),
                     (
                         "Prepare the data",
-                        "Configure terrain sources, the LiDAR scopes and extraction settings, and cache limits here. Register local surveys through Local Terrain and Surface Sources; use offline preparation for bounded provider downloads."
+                        "Choose the LiDAR scopes for measured surfaces. Pick a cell size or type a custom one, then check the estimated storage. For modeled obstruction heights, enable GEDTM30 and GLO-30, then turn on Modeled clutter fallback."
                     ),
                     (
                         "Recalculate after input changes",
@@ -514,7 +596,7 @@ impl ToolGuide {
                     )
                 ],
                 [
-                    "Bare-earth terrain and obstacle surfaces differ. Missing measured surfaces can fall back to modeled clutter; neither is a survey guarantee."
+                    "The modeled fallback estimates obstruction heights from two roughly 30 m grids. For class-based signal loss, also turn on Enable Land Cover in Propagation in Land Cover Settings."
                 ]
             ),
             Self::LandCover => guide!(
@@ -524,15 +606,15 @@ impl ToolGuide {
                 [
                     (
                         "Check the source and categories",
-                        "Land-cover classes describe ground use, not a detailed inventory of every tree and building. Prepare data for the area before interpreting unknown pixels."
+                        "Land-cover classes group areas by type, such as forest or crops. Valid US NLCD takes priority, then registered crops and automatic fallback sources. Prepare data for the area before interpreting unknown pixels."
                     ),
                     (
                         "Review clutter assumptions",
-                        "Inspect class heights and attenuation settings and whether clutter treatment is enabled. These settings affect RF modeling independently of the land-cover overlay."
+                        "Use ESA WorldCover to see the source classes and their mapped height and density settings. Both views edit shared categories. Use All modeling categories to see the rest of the list."
                     ),
                     (
                         "Validate sensitive paths",
-                        "Compare important paths with measured surfaces where available and check installation conditions. Registered WorldCover crops supplement valid NLCD categories rather than replacing them."
+                        "Compare important paths with measured surfaces where available and check installation conditions. Registered categorical crops supplement valid NLCD categories rather than replacing them."
                     )
                 ],
                 [
@@ -546,7 +628,7 @@ impl ToolGuide {
                 [
                     (
                         "Choose the right source kind",
-                        "DEM supplies bare-earth terrain. A matched DSM/DTM pair supplies measured obstruction heights. ESA WorldCover 2021 v200 crops supply categorical classes, not elevation."
+                        "A DEM supplies elevations for the terrain profile; choose a bare-earth source when that is needed. A matched DSM/DTM pair supplies measured obstruction heights. WorldCover and CLCplus crops supply categorical classes, not elevation."
                     ),
                     (
                         "Check the file requirements",
@@ -558,7 +640,7 @@ impl ToolGuide {
                     )
                 ],
                 [
-                    "NoData remains unknown. WorldCover RGB images are not categorical Map inputs; do not interpolate category codes when cropping."
+                    "NoData remains unknown. RGB images are not categorical inputs. Reproject CLCplus to WGS84 externally with nearest-neighbor sampling to preserve category codes."
                 ]
             ),
             Self::Amateur => guide!(
@@ -568,7 +650,7 @@ impl ToolGuide {
                 [
                     (
                         "Load and filter the overlay",
-                        "Enable the overlay and check catalog freshness. Zoom in if the view is too broad. Use class filters, callsign search and marker colors to find relevant records."
+                        "Enable the overlay and check catalog freshness. Zoom in and select Find hams in current view, or enable automatic geocoding. Locations are cached locally as the visible map and its surroundings resolve."
                     ),
                     (
                         "Handle shared locations",
@@ -612,11 +694,15 @@ impl ToolGuide {
                 [
                     (
                         "Choose geographic bounds",
-                        "Use Visible Map copies the current extent into editable west, east, south and north coordinates. This tool checks terrain and NLCD land-cover files for those bounds. Large areas can require substantial downloads and storage."
+                        "Use Visible Map copies the current extent into editable west, east, south and north coordinates. This tool checks terrain and land-cover files for those bounds. Large areas can require substantial downloads and storage."
                     ),
                     (
                         "Check availability first",
                         "Check Availability counts missing terrain and land-cover files without downloading. Split the area if counts are capped. File presence alone does not validate sampled data or NoData coverage."
+                    ),
+                    (
+                        "Sample four layers",
+                        "Check two diagonal paths from disk for terrain, land cover, LiDAR and population. Country boxes can overlap. An unavailable sample leaves population unknown. Cancel sampling stops only this check."
                     ),
                     (
                         "Prepare and recheck",
@@ -638,11 +724,11 @@ impl ToolGuide {
                     ),
                     (
                         "Read missing requirements",
-                        "Checks inspect disk and usable sampled data without contacting providers. Unknown and incomplete inputs are different from a negative radio result."
+                        "Check task from disk looks for usable local data without contacting providers. Read any missing-data notes. For links and coverage, the Modeled clutter fallback row checks paired ground and surface inputs when the estimate is enabled."
                     ),
                     (
                         "Prepare then check again",
-                        "Preparation downloads only the selected requirements, then checks again. Review any remaining missing data before disconnecting."
+                        "Preparation downloads missing requirements and rechecks the cache. Water exclusion checks detail tiles across the search footprint. Select basemap zooms to check exact cached tiles. Topographic can prepare requests of up to 16 tiles."
                     )
                 ],
                 [
@@ -656,11 +742,11 @@ impl ToolGuide {
                 [
                     (
                         "Read status and source",
-                        "Inspect queued, active, completed and failed work by dataset. Map tiles, terrain, land cover and measured surfaces are distinct resources."
+                        "Inspect active and failed work by dataset. Expand Source results for this session's successful transfers, missing data, errors and retry waits by endpoint."
                     ),
                     (
                         "Inspect failures",
-                        "Read the reported error before retrying from the tool that requested the data. Provider availability, permissions and cache space can affect preparation."
+                        "Read the reported error before retrying from the original tool. At a location with missing data, right-click the map and choose Details at Point → Troubleshoot data to inspect the cache."
                     ),
                     (
                         "Confirm readiness",
@@ -673,12 +759,12 @@ impl ToolGuide {
             ),
             Self::CoverageExport => guide!(
                 "Coverage Image Export Guide",
-                "Create a shareable image of the current map viewport.",
+                "Create a shareable image of a coverage result.",
                 "docs/how-to/generate-and-export-coverage.md",
                 [
                     (
-                        "Frame the map first",
-                        "The image uses the map area currently on screen. Choose visible layers and coverage, then frame the area you want before opening the export."
+                        "Choose the image area",
+                        "Fit Coverage crops the image around the calculated coverage, including offscreen cells. Choose Current Map to frame the export by panning and zooming."
                     ),
                     (
                         "Set presentation and resolution",
@@ -722,7 +808,7 @@ impl ToolGuide {
                 [
                     (
                         "Choose or create a profile",
-                        "Expand a profile to inspect its power, receiver, antenna and coverage settings. Add New System creates another editable profile; starter profiles are editable too."
+                        "Expand a profile to inspect its power, receiver and antenna settings. Add New System creates another editable profile; starter profiles are editable too."
                     ),
                     (
                         "Understand inheritance",
@@ -730,11 +816,11 @@ impl ToolGuide {
                     ),
                     (
                         "Check receiver and height assumptions",
-                        "Review receive sensitivity, bandwidth, noise figure and system losses as well as power and gain. Ground and Surface height references produce different physical antenna elevations."
+                        "In Advanced, review receive sensitivity and system losses as well as power and gain. Receiver bandwidth and noise figure also affect noise calculations; inspect the resolved values in Link Profile → Inputs in Advanced. Ground measures height above the selected terrain elevation; Surface measures above the modeled roof or canopy."
                     )
                 ],
                 [
-                    "Network Frequency is a network setting. A profile name is not evidence that its defaults match installed equipment."
+                    "Set the shared frequency under Settings → Network Frequency. Enter it in MHz, for example 910.525. The dialog shows the range of the selected propagation model."
                 ]
             ),
             Self::Preferences => guide!(
@@ -764,11 +850,11 @@ impl ToolGuide {
                 [
                     (
                         "Set the visible-link cutoff",
-                        "Visible Link Threshold filters network link display and Viable Links. A hidden link is not deleted from the network."
+                        "Drag Visible Link Threshold to see which links meet the cutoff. The same cutoff applies to Viable Links."
                     ),
                     (
                         "Set coverage color bands",
-                        "Good, Fair and Marginal define coverage bands; Smooth coverage colors blends between them. Fade margin is predicted signal above the effective receiver noise floor, in dB."
+                        "Type the Good, Fair, and Marginal cutoffs in dB. The color scale shows each grade's span. Equal cutoffs collapse a band. Smooth coverage colors blends between the grade colors."
                     ),
                     (
                         "Check serving-site eligibility",
@@ -813,6 +899,10 @@ impl ToolGuide {
                     (
                         "Review the preview",
                         "Paste data, wait for parsing and inspect matched names, coordinates, settings, and attributes inside the collapsible Preview section. Check any skipped-row reasons and coordinate order before adding the nodes."
+                    ),
+                    (
+                        "Refresh an inventory",
+                        "Map Inventory source and External ID in Table Columns. Review changes by exact key. Use Legacy node ID once to link an unbound site. Leave a name or attribute blank to keep it, or enter [clear] to remove it. Missing sites stay in your project."
                     ),
                     (
                         "Add and inspect sites",
@@ -885,6 +975,26 @@ mod tests {
         assert!(guides.guides[&ToolGuide::Layers].is_open());
         guides.sync(&[owner(ToolGuide::Coverage, false)], &preferences);
         assert!(!guides.guides[&ToolGuide::Coverage].is_open());
+    }
+
+    #[test]
+    fn waev_guide_uses_the_companion_lifecycle_and_solver_documentation() {
+        let mut guides = ToolGuides::default();
+        let preferences = BTreeMap::new();
+        let spec = ToolGuide::WaevComparison.spec(InterfaceLevel::Advanced);
+        assert_eq!(
+            spec.documentation_route,
+            "docs/how-to/compare-waev-observations.md"
+        );
+        assert!(
+            spec.steps
+                .iter()
+                .any(|step| step.detail.contains("Solve network settings"))
+        );
+        guides.sync(&[owner(ToolGuide::WaevComparison, true)], &preferences);
+        assert!(guides.guides[&ToolGuide::WaevComparison].is_open());
+        guides.sync(&[], &preferences);
+        assert!(!guides.guides[&ToolGuide::WaevComparison].is_open());
     }
 
     #[test]

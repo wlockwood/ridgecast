@@ -1,0 +1,482 @@
+{
+  "schema": 1,
+  "product": "WorldPop 2020 UN-adjusted constrained",
+  "scope": "Local staging only. No upstream or production mirror checks.",
+  "expected_catalog_files": 46,
+  "missing_catalog_files": 26,
+  "staged_files": 21,
+  "staged_bytes": 1945468458,
+  "expected_catalog_bytes": null,
+  "countries": [
+    {
+      "iso3": "ARG",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "AUS",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 83192120,
+      "sha256": "b41e98d7f0ca235bfefd9ca7eb4c4229d940baa92facdbcd6e5c8b15d0f398d1",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "AUT",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 10143914,
+      "sha256": "f9962e25290890b9cd1673eec39b1f15fd805a3e0dd5d6cb7af845a4daa725d9",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "BEL",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 10557895,
+      "sha256": "c6729d36f7d1308f84be26e2231abe914f68e77322678ced4b9a3d364b516fe3",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "BRA",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "CAN",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 112394699,
+      "sha256": "762e4ad8657eb08ef6a4341f0fa08f5e1d8d1ea87744082e2a391c893f90ef79",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "CHE",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 5924246,
+      "sha256": "fb32bc68f87b783767a9a4978a78c1b2c5399df56f1eb3ee28d23f31360443c3",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "CHL",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "COL",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "CZE",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 11821823,
+      "sha256": "06d86a0b5820eb4c5759dc6ad842ceae51304b36a65f5c81199a14d9a2a3d439",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "DEU",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 69066902,
+      "sha256": "14a0e40a6f2a54016651dbf79f73c62a4317a1711d97fbbe35e4684c06820dbf",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "DNK",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 8526719,
+      "sha256": "59aaba5c42e5ec769c95931764a3ba102b689ac6b283c8767f12d12c9b3c03d5",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "ESP",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 41101405,
+      "sha256": "84ff6709f89e0556e2b7eec3631a7d6301a0487d9dae4b0573b8e547abfa7954",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "FIN",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "FRA",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 79874727,
+      "sha256": "e09832c8721315b25ad0b9cc7b8b6fab8af6a6576518702d20446d3b8bb9c6ef",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "GBR",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 39724654,
+      "sha256": "c20d3953c937af60f446af197f234dcc47d5eba7befb0e987c0422421cebb3bd",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "GRC",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "HUN",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "IDN",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "IND",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "IRL",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "ISL",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "ISR",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "ITA",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 47303421,
+      "sha256": "71b630e75e06eefceb811b46bd07762daec1a58d5ad1e674c240511de5b9d0e7",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "JPN",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "KOR",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "MEX",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 49634895,
+      "sha256": "0798e22d989ce3d5c8428927b8fbbb157222887abf3007149fcb8b775d5ab8f9",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "MYS",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "NLD",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 12088209,
+      "sha256": "e76ee66e45525c405d0e8beb740b91afdb3ff4398693ebde67cc98d6c43ab6da",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "NOR",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "NZL",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 163324905,
+      "sha256": "e418306ba92e7c6ae99fbb643590c03fcacf7870ff202c01a911b8883bdf0d07",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "PER",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "PHL",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "POL",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 113513991,
+      "sha256": "7cfbe0a95e8a918d92e010aa43b724db16ec5c5bb55707cb9e5f8037d3922943",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "PRT",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "ROU",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "RUS",
+      "catalog": false,
+      "staging": "metadata checked",
+      "bytes": 398811008,
+      "sha256": "0e6db6b47f42d9cba3c0e2ff553eab39052366105c3655c065fb45e745d5de65",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "SGP",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "SVK",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 8043536,
+      "sha256": "ef0a1851b188bdab97fe02bc8ae056bb5c6a83fb29a75d1d5f980e3183fc1b1c",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "SWE",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 15722613,
+      "sha256": "93299e6b12e1f4ba2a11e15e13a0a3794c29540fef607870f17c3caa28a7ec97",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "THA",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "TUR",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "TWN",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 5984769,
+      "sha256": "d62637aba383376266c2774b5a3a202ef2086d11702c2b821ea020e98633c233",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "UKR",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "USA",
+      "catalog": true,
+      "staging": "metadata checked",
+      "bytes": 658712007,
+      "sha256": "778d8c390772630ecd5fc808cf7e2b7fc0bd8d755bb49b31f9fdf674bddfd193",
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "VNM",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    },
+    {
+      "iso3": "ZAF",
+      "catalog": true,
+      "staging": "absent",
+      "bytes": null,
+      "sha256": null,
+      "expected_people": null,
+      "distribution_permission": "unverified",
+      "user_requests": null
+    }
+  ]
+}

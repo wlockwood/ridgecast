@@ -7,14 +7,22 @@ or clear Fresnel zone (the ellipsoid around the direct line of sight that carrie
 ## Open and check the endpoints
 
 1. Configure the intended radios, frequency, gains, losses, receiver bandwidth,
-   noise figure and antenna mounting heights.
+   noise figure and antenna mounting heights. See [Configure network nodes](configure-network-nodes.md)
+   for site and radio-system settings.
 2. Click the first site on the map, then **Control-click** the second (**Command-click** on macOS) to select both and preview a path if they are not already linked.
 3. Right-click the link or an available provisional path and choose **Show Link Profile**.
 4. Wait for the background terrain and optional LiDAR preparation. **Cancel
-   preparation** stops the request. Use **Refresh profile** once preparation is idle.
+   preparation** stops the request. Use **Refresh profile** once preparation is idle
+   if you need to request a fresh profile.
 
 With a profile ready, both **Basic** and **Advanced** offer **Path**, **Heights**,
 **View…** and **Fit path**.
+
+In 3D, you can open **Directed Link** by clicking a line, then choose **Show Link
+Profile**. To inspect a pair before it has a link in either map view, right-click the transmitter
+and choose **Start Path Here**, then right-click the receiver and choose
+**Inspect Path to This Site**. Right-clicking a site outside the selection
+selects it alone. You can switch map views between the two clicks.
 
 The initially selected source is **A**, at distance zero. The target is **B**, at
 the path end. Cyan **A** and magenta **B** endpoint cards identify each site,
@@ -59,6 +67,32 @@ minimum ratio** targets the sample with the lowest clearance ratio; the two
 locations can differ. **Select exact sample** contains the numeric sample
 control. Point-level measurement provenance is not retained in the profile.
 
+Choose **Locate Sample in 3D** to center the selected sample on the map. The
+diamond defaults to the limiting obstruction until you select a sample. The
+cyan ray uses the accepted profile geometry. Turn on **Preview proposed
+geometry** in **Heights** to compare the proposed ray in magenta.
+
+### Inspect clearance in 3D
+
+Open the path menu below **LiDAR / DSM** in the 3D compass panel. It becomes
+available after the selected link has an accepted profile.
+
+| Display | What to look for |
+| --- | --- |
+| **Path off** | Hide the inspected path and diamond. Network links keep their own visibility settings. |
+| **Chord** | Compare the straight line between the antenna tips in Earth-centered space. It has no atmospheric correction. |
+| **RF ray** | The cyan centerline applies the profile’s effective Earth radius. This is the default. |
+| **Ray + F1** | Green rings and rails show the full first Fresnel zone. Zoom in and tilt the view to see where terrain enters it. The profile’s 60% clearance test uses a smaller radius. |
+
+**Preview proposed geometry** adds the magenta trial ray in either RF mode.
+The green envelope stays tied to the accepted antennas. **Prior profile**
+means inputs have changed since the calculation. **Fallback** means at least
+one path sample used a substitute elevation. Hover the warning to see the
+count and sources. **Relief** stretches the displayed path and ground
+together. Set it to **1× True scale** to judge proportions and use the profile
+values to check clearance before changing a mast.
+The [model limitations](../reference/model-limitations.md) explain the transform.
+
 ## Compare both radio directions
 
 The top summary cards show the predicted margin and active receiver reference
@@ -78,6 +112,57 @@ usable. Missing requested noise does not silently substitute rated sensitivity.
 Use your radio's requirements and field measurements to judge acceptable margin;
 there is no universal positive-margin pass rule.
 
+## Allow for microwave weather
+
+> **Experimental.** Microwave weather is available in Experimental mode. It
+> assumes one rain rate and uniform air along the path. Verify its results.
+
+In Experimental mode, open **Microwave weather (experimental)** in Link Details, Directed Link or the **Path**
+inspector in Link Profile. First verify line of sight, terrain quality and
+the receiver reference for the chosen direction. On a link above 5 GHz with
+a valid budget, RidgeCast starts from the available margin. Otherwise the panel
+asks for a separate scenario. Enter the carrier and the receiver margin **before**
+rain and gas losses. The initial 18 GHz and 20 dB are examples.
+
+A separate scenario also lets you explore frequencies outside the network
+control's range. Supply a budget appropriate to that frequency, including your
+actual antenna gains, path loss and receiver requirement. Changing the scenario
+leaves the network, propagation settings, clearance plot and routing unchanged.
+The inputs are shared between link windows for this session. Recheck them when
+changing paths. The profile supplies the ray elevation. A window without that
+value displays the level-path assumption.
+
+1. Enter **R0.01** in mm/h. This is the one-minute rain rate exceeded for
+   0.01% of a typical year. The initial 25 mm/h is illustrative. Alternatively,
+   extract the annual R0.01 text matrix from the
+   [ITU-R P.837-8 supplement](https://www.itu.int/rec/R-REC-P.837-8-202509-I/en)
+   and choose **Load P.837 grid**. Use the 0.125° numeric matrix without headers,
+   1,441 rows from −90° to +90° and 2,881 columns from −180° to +180°,
+   separated by whitespace, up to 96 MiB. RidgeCast interpolates at the
+   great-circle midpoint. It reads the local file without any download.
+2. Choose annual availability between 99% and 99.999%. Set polarization tilt
+   to 0° for horizontal, 90° for vertical or 45° for circular.
+3. Set representative dry-air pressure, temperature and absolute humidity
+   for the path. Select **Calculate availability**.
+4. Read the gas loss and the rain reserve for the target. A negative remaining
+   margin is the shortfall. For example, a 20 GHz horizontal 10 km path at
+   25 mm/h needs about 17.87 dB for rain at 99.99%, plus about 1.09 dB for gas
+   with the example atmosphere.
+
+The calculation uses [P.838-3](https://www.itu.int/rec/R-REC-P.838-3-200503-I/en)
+for specific attenuation, [P.530-19](https://www.itu.int/rec/R-REC-P.530-19-202509-I/en)
+section 2.4.1 for effective rain distance and exceedance, and
+[P.676-13](https://www.itu.int/rec/R-REC-P.676-13-202208-I/en) Annex 1 for the
+gas spectrum. Gas tests use [published validation values](https://itu-rpy.readthedocs.io/en/latest/validation/itur676_12.html).
+The study accepts terrestrial paths up to 60 km and carriers above 5 through
+175 GHz. The availability estimate inverts the annual rain curve after subtracting
+gas loss. It reports bounds outside the supported percentage range. It excludes
+multipath, wet snow, variation along the route and non-weather outages.
+
+For local roof estimates, load a [building layer](inspect-a-viewshed.md#try-estimated-building-heights)
+in Viewshed, then refresh Link Profile. The radio budget shows the number of
+profile samples using this estimate. The layer applies only to point studies.
+
 ## Inspect frozen data and refresh
 
 The bordered **Path** and **Heights** tabs organize inspection and actions.
@@ -88,7 +173,7 @@ Switch to **Advanced**. Open **Inputs** or choose **Details** beside the
 provenance and LiDAR badges to inspect the retained DEM source summary,
 prediction model, and surface status, along with disclosures for **Endpoint radios & mounting**,
 **Receiver references & ambient noise**, and **Surface & DEM preparation
-diagnostics**. Bare-ground DEM coverage
+diagnostics**. Elevation-data coverage
 and LiDAR obstacle-surface availability are separate. Usable probe counts describe
 sample availability, not survey confidence or an exact percentage of path length.
 Unavailable LiDAR cells use categorical land-cover clutter estimates. Basic

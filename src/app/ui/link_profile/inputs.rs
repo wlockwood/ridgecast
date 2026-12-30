@@ -104,7 +104,7 @@ pub(crate) fn show_inputs(ui: &mut egui::Ui, snapshot: &ProfileSnapshot, units: 
     let status = &snapshot.evaluation.surface_status;
     show_surface_status(ui, &surface_summary(status));
     ui.label(format!(
-        "Bare-ground DEM: {}",
+        "Elevation sources: {}",
         snapshot.evaluation.terrain_source_summary
     ));
     ui.label(format!(
@@ -197,8 +197,15 @@ pub(crate) fn show_inputs(ui: &mut egui::Ui, snapshot: &ProfileSnapshot, units: 
                                 },
                                 noise.landcover_noise_model_version
                             ));
+                            let penalty_note = if noise.noise_floor_source
+                                == crate::engine::ambient_noise::NoiseFloorSource::MeasuredOverride
+                            {
+                                "describes the model; the measured floor is used instead"
+                            } else {
+                                "is already reflected in this floor; it is not subtracted again"
+                            };
                             ui.label(format!(
-                                "Environmental penalty {:.1} dB is already reflected in this floor; it is not subtracted again.",
+                                "Environmental penalty {:.1} dB {penalty_note}.",
                                 noise.environmental_noise_penalty_db
                             ));
                             for warning in noise.warnings.iter().take(16) {
@@ -264,17 +271,19 @@ pub(crate) fn show_inputs(ui: &mut egui::Ui, snapshot: &ProfileSnapshot, units: 
             ));
             let config = &snapshot.terrain_config;
             ui.label(format!(
-                "DEM policy: local first {} · 3DEP {} · 3DEP mirror {} · GLO-30 {} · legacy fallback {}",
+                "DEM policy: local first {} · 3DEP {} · 3DEP mirror {} · GEDTM30 {} · GLO-30 {} · legacy fallback {}",
                 config.local_dem_first,
                 config.enable_3dep,
                 config.enable_3dep_s3_mirror,
+                config.enable_gedtm30,
                 config.enable_glo30,
                 config.enable_legacy_skadi_fallback
             ));
             ui.label(format!(
-                "3DEP target {} · offsets 3DEP {} / GLO-30 {} · fallback elevation {}",
+                "3DEP target {} · offsets 3DEP {} / GEDTM30 {} / GLO-30 {} · fallback elevation {}",
                 units.height(config.three_dep_target_resolution_m),
                 units.height(config.three_dep_vertical_offset_m),
+                units.height(config.gedtm30_vertical_offset_m),
                 units.height(config.glo30_vertical_offset_m),
                 units.height(config.fallback_elevation_m)
             ));

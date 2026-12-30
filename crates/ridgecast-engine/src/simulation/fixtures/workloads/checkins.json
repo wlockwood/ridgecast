@@ -1,0 +1,12 @@
+{"schema":1,"traffic":[
+{"id":1,"source":1,"recipients":[2],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":0,"deadline_us":4000000},
+{"id":2,"source":1,"recipients":[2],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":5000000,"deadline_us":9000000},
+{"id":3,"source":1,"recipients":[2],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":10000000,"deadline_us":14000000},
+{"id":4,"source":1,"recipients":[2],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":15000000,"deadline_us":19000000},
+{"id":5,"source":1,"recipients":[2],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":20000000,"deadline_us":24000000},
+{"id":6,"source":1,"recipients":[2],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":25000000,"deadline_us":29000000},
+{"id":7,"source":1,"recipients":[3],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":30000000,"deadline_us":34000000},
+{"id":8,"source":1,"recipients":[3],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":35000000,"deadline_us":39000000},
+{"id":9,"source":1,"recipients":[4],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":40000000,"deadline_us":44000000},
+{"id":10,"source":1,"recipients":[4],"packet":"direct","direct":{"mesh_core":{"path":[],"retry":"repeat"}},"payload_bytes":8,"at_us":45000000,"deadline_us":49000000}
+]}

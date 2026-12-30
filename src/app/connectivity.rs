@@ -175,20 +175,20 @@ impl super::RidgeCastApp {
             ctx.request_repaint_after(remaining);
             return false;
         }
-        !self.is_calculating_coverage
+        !self.coverage_run.is_calculating_coverage
     }
 
     pub(crate) fn poll_connectivity(&mut self, ctx: &egui::Context) {
         let links = self.link_view_mode == super::LinkViewMode::ConnectivityPotential
             || (self.link_display.window_open && self.link_display.potential_section_open);
         let nodes = self.node_icon_view == super::NodeIconView::HarmonicConnectivity;
-        let prewarm = !self.is_calculating
+        let prewarm = !self.link_run.is_calculating
             && self.mesh.node_count() > 0
             && self.mesh.node_count() <= 2_500
             && self.mesh.link_count() <= 30_000
             && self.background_prewarm_allowed(ctx);
-        if !self.is_calculating && (links || nodes || prewarm) {
-            self.connectivity_cache.update(
+        if !self.link_run.is_calculating && (links || nodes || prewarm) {
+            self.graph_display.connectivity_cache.update(
                 &self.mesh,
                 &self.network_document,
                 Some(links || prewarm),
@@ -197,7 +197,7 @@ impl super::RidgeCastApp {
                 ctx,
             );
         } else {
-            self.connectivity_cache.retain_for_graph(
+            self.graph_display.connectivity_cache.retain_for_graph(
                 &self.mesh,
                 &self.network_document,
                 self.global_snr_threshold,
@@ -206,7 +206,7 @@ impl super::RidgeCastApp {
     }
 
     pub(crate) fn connectivity_scores(&self, links: bool) -> Option<Arc<ConnectivityScores>> {
-        self.connectivity_cache.current(
+        self.graph_display.connectivity_cache.current(
             &self.mesh,
             &self.network_document,
             self.global_snr_threshold,

@@ -39,15 +39,15 @@ pub(crate) const SITE_FINDER_GUIDE: CompanionGuideSpec = CompanionGuideSpec {
         },
         CompanionGuideStep {
             title: "Set tile size and scoring objective",
-            detail: "Tile size controls candidate spacing and search cost. Choose the ground or population objective that matches your planning question. Finer candidate tiles do not make the sampled radio rays cover every point.",
+            detail: "Type the Scan tile radius or drag Preview scan tile size to see the hex footprint. Smaller tiles add candidates and take longer to scan. Choose Geographic coverage, Population, or Target points. For Target points, add the locations or nodes you need to reach, then choose a scoring method and any minimum fade margin.",
         },
         CompanionGuideStep {
             title: "Check the comparison baseline",
-            detail: "Each location tests a hypothetical transmitter against the chosen reference receiver. The new default receiver is Pocket Node: 22 dBm TX power, 0 dBi antenna gain, 1 m above ground and 62.5 kHz bandwidth. Its TX power is part of the shared profile; this one-way receive calculation uses its receive parameters. Check frequency, range and radio details before starting.",
+            detail: "Each location tests a hypothetical radio against the selected reference radio. Check the frequency and equipment before scanning. Evaluation range is shared with Coverage. Enter Water coverage value as a percentage, with 100% giving served deep water the same credit as served land.",
         },
         CompanionGuideStep {
             title: "Choose full quality or fast",
-            detail: "Full quality (CPU) evaluates every candidate with your selected propagation model, including full ITM. Fast (CPU + GPUs) shares an approximation across CPU workers and available GPUs; it can rank sites differently and can run on CPU alone. Hover a disabled Fast button to see which setting requires Full quality. Refinement retains the saved mode. Fast has no calibrated mixed-device estimate yet; benchmark results do not validate RF predictions.",
+            detail: "Full quality (CPU) evaluates every candidate with your selected propagation model, including full ITM, and is always used for Target points scans (which evaluate direct paths to each target). Fast (CPU + GPUs) shares an approximation across CPU workers and available GPUs for radial scans; it can rank sites differently and can run on CPU alone. Hover a disabled Fast button to see which setting requires Full quality. Refinement retains the saved mode. Fast has no calibrated mixed-device estimate yet; benchmark results do not validate RF predictions.",
         },
         CompanionGuideStep {
             title: "Adjust diversity live",
@@ -59,19 +59,28 @@ pub(crate) const SITE_FINDER_GUIDE: CompanionGuideSpec = CompanionGuideSpec {
         },
     ],
     caveats: &[
-        "Scores sum weighted receive-grade contributions. A population score is not a total number of people, and a ground score is not a percentage of the full area covered.",
-        "Compare scores only with compatible objectives, radios, range, sampling, grade thresholds, models and data inputs. Retained results keep their scan assumptions when you edit next-scan controls.",
+        "Radial scores sum weighted receive-grade contributions. A population score is not a total number of people, and a ground score is not a percentage of the full area covered.",
+        "In Target points mode, network radios use their own settings. Map points and markers use the Reference target radio profile. Downlink sends from the candidate. Uplink sends from the target. Two-way uses the weaker path to each target. Candidates missing path data for any target or failing the optional minimum fade margin are omitted.",
+        "Compare scores only with compatible objectives, targets, radios, range, sampling, grade thresholds, models and data inputs. Retained results keep their scan assumptions when you edit next-scan controls.",
     ],
     documentation_label: "Find and validate candidate sites",
     documentation_route: "docs/how-to/find-and-validate-a-site.md",
     auto_show_label: "Show guide when Site Finder opens",
 };
 
-const fn viewport_steps(advanced_map: bool, advanced_layers: bool) -> [CompanionGuideStep; 8] {
+const fn viewport_steps(advanced_map: bool, advanced_layers: bool) -> [CompanionGuideStep; 10] {
     [
         CompanionGuideStep {
             title: "Pan and zoom the map",
             detail: "Drag empty map space to pan or scroll to zoom toward the pointer. Click the map or Tab to focus it for arrow-key panning and plus or minus zoom. Enter opens actions at the map center. Use the Fit menu to frame sites, their evaluation ranges, or the active coverage overlay.",
+        },
+        CompanionGuideStep {
+            title: "Inspect terrain and coverage in 3D",
+            detail: "Choose 3D on the map toolbar. Shift-drag to rotate and tilt, click the compass to face north, or choose Look down. Right-click a node for the same menu as in 2D. Opposite link directions run side by side. Click either line for its result. Open Link Profile to see the limiting obstruction and preview proposed heights. Hatched ground marks missing elevations. Load Terrain checks for downloads, and LiDAR / DSM shows cached surface heights at close range.",
+        },
+        CompanionGuideStep {
+            title: "Make subtle terrain easier to see",
+            detail: "In the 3D navigator, open Relief below Tilt and try 2× to make shallow ridges and valleys easier to see. Choose 1× True scale to restore the original proportions. Measurements and RF results use real heights at every setting.",
         },
         CompanionGuideStep {
             title: "Select and multi-select nodes",
@@ -100,9 +109,9 @@ const fn viewport_steps(advanced_map: bool, advanced_layers: bool) -> [Companion
         CompanionGuideStep {
             title: "Right-click context menus",
             detail: if advanced_map {
-                "Right-click to add a node or marker, copy coordinates, open a link profile, or inspect ground and any available surface details. Right-click a Site Finder candidate for scan and review actions."
+                "Right-click to add a node or marker, copy coordinates, open a link profile, or inspect ground and any available surface details. Right-click a node or marker to convert it. Right-click a Site Finder candidate for scan and review actions."
             } else {
-                "Right-click to add a node or marker, copy coordinates, open a link profile, or inspect ground elevation. Select one site and use Edit selected… in Network to open Site Parameters."
+                "Right-click to add a node or marker, copy coordinates, open a link profile, or inspect ground elevation. Right-click a node or marker to convert it. Select one site and use Edit selected… in Network to open Site Parameters."
             },
         },
         CompanionGuideStep {
@@ -146,11 +155,11 @@ pub(crate) fn main_viewport_guide(
         steps: &viewport_steps(false, true),
         ..MAIN_VIEWPORT_GUIDE
     };
-    match (viewport, layers) {
-        (InterfaceLevel::Basic, InterfaceLevel::Basic) => &BASIC,
-        (InterfaceLevel::Advanced, InterfaceLevel::Basic) => &ADVANCED_MAP,
-        (InterfaceLevel::Basic, InterfaceLevel::Advanced) => &ADVANCED_LAYERS,
-        (InterfaceLevel::Advanced, InterfaceLevel::Advanced) => &MAIN_VIEWPORT_GUIDE,
+    match (viewport.is_advanced(), layers.is_advanced()) {
+        (false, false) => &BASIC,
+        (true, false) => &ADVANCED_MAP,
+        (false, true) => &ADVANCED_LAYERS,
+        (true, true) => &MAIN_VIEWPORT_GUIDE,
     }
 }
 
@@ -160,19 +169,19 @@ pub(crate) const NODE_EDITOR_GUIDE: CompanionGuideSpec = CompanionGuideSpec {
     steps: &[
         CompanionGuideStep {
             title: "Assign name, shortname, and role",
-            detail: "Provide a descriptive site name and optional custom shortname for map labels and compact diagrams. Choose a role: User, Repeater, or Marker. Users do not link directly to other Users. Non-RF Marker nodes support customizable icons (pin, tower, vehicle, house, flag, star) without participating in propagation calculations.",
+            detail: "Provide a descriptive site name and optional custom shortname for map labels and compact diagrams. Choose Repeater for a relay or User for a client; Users link to Repeaters, not directly to other Users. Non-RF Marker nodes support customizable icons (pin, tower, vehicle, house, flag, star) without participating in propagation calculations.",
         },
         CompanionGuideStep {
             title: "Inherit systems or apply site overrides",
-            detail: "Nodes inherit radio parameters from their assigned System Profile. Check 'Override' beside any parameter—transmit power, receiver sensitivity, antenna gain, or antenna height—to customize that site without modifying shared network system templates.",
+            detail: "Radio & Antenna shows the values the node uses. Check Override to set a value for this node. Clear it to follow the System Profile, or the network setting for frequency. Experimental mode adds Simulation frequency, for a radio's own home channel, and Repeater directory, for coordination and export details.",
         },
         CompanionGuideStep {
             title: "Set coordinates and clipboard exchange",
-            detail: "Adjust latitude and longitude in decimal degrees with precision drag sliders (0.0001° steps). Click Copy to place coordinates on the system clipboard, or click Paste to parse clipboard coordinates in decimal or degrees-minutes-seconds formats directly into the node.",
+            detail: "Click latitude or longitude to type decimal degrees. Use Copy to share the coordinates, or Paste to enter decimal degrees or degrees, minutes and seconds.",
         },
         CompanionGuideStep {
             title: "Configure antenna height, datum, and tilt",
-            detail: "Specify antenna height above ground level (AGL) or above the modeled surface. The height reference can be overridden independently from the numeric height value. Antenna Tilt models electrical or mechanical tilt.",
+            detail: "Enable the height override and type the antenna height in your display units. Choose above ground level (AGL) or above the modeled surface as the height reference. Antenna Tilt models electrical or mechanical tilt.",
         },
         CompanionGuideStep {
             title: "Directional patterns and target aiming",
@@ -188,7 +197,7 @@ pub(crate) const NODE_EDITOR_GUIDE: CompanionGuideSpec = CompanionGuideSpec {
         },
         CompanionGuideStep {
             title: "Coverage limits and concentric range circles",
-            detail: "Override coverage evaluation radius (100 m to 500 km) for localized or long-range nodes. Enable concentric Range Circles on the map with customizable spacing, maximum distance, metric/imperial labels, font size, stroke weight, and RGBA ring colors.",
+            detail: "Under Coverage calculation, check Override beside Calculate out to to set the distance (100 m to 500 km). Clear it to follow the network. Under Map display, Range Circles add distance guides independently of coverage calculations.",
         },
         CompanionGuideStep {
             title: "Batch configure with bulk editing",
@@ -216,12 +225,12 @@ const fn bulk_editor_steps(advanced: bool) -> [CompanionGuideStep; 3] {
             detail: if advanced {
                 "Use Override for site-specific values or clear Override to use the system profile. Advanced also offers RX Sensitivity, Height Measured From, antenna pattern and tilt, Coverage Range, and Range Circles."
             } else {
-                "Set TX Power, Antenna Gain, or Antenna Height. Use Override for site-specific values or clear it to use the system profile. Changing just the height keeps its ground or surface reference."
+                "Type TX Power, Antenna Gain, or Antenna Height with Override enabled, or clear Override to use the system profile. Changing just the height keeps its ground or surface reference."
             },
         },
         CompanionGuideStep {
             title: "Apply the edit",
-            detail: "Choose Apply to N nodes. The changes form one undo step. Use File → Save for a local project. RidgeCast saves and syncs changes to an online network automatically.",
+            detail: "Choose Apply to N nodes. The changes form one undo step. Use File → Save for a local project. For an online network, finish or close the editor to save to the working file; check Your edits uploaded for host confirmation.",
         },
     ]
 }
@@ -232,11 +241,15 @@ pub(crate) fn node_editor_guide(level: InterfaceLevel, bulk: bool) -> &'static C
         steps: &[
             CompanionGuideStep {
                 title: "Name the site and choose its role",
-                detail: "Use Site Parameters for one site. Give it a name and choose User, Repeater, or Marker. Markers annotate the map without participating in RF calculations.",
+                detail: "Use Site Parameters for one site. Give it a name. Choose Repeater for a relay or User for a client; Users link to Repeaters, not directly to other Users. Markers annotate the map without participating in RF calculations.",
             },
             CompanionGuideStep {
                 title: "Choose a system profile",
-                detail: "A site inherits its system's radio settings. Use Override to set TX Power, Antenna Gain, or Antenna Height for that site. The height retains the current ground or surface reference.",
+                detail: "Radio & Antenna shows the transmit power, antenna gain, and height in use. Check Override to customize a value. Clear it to follow the system profile. Measured from shows where the height starts.",
+            },
+            CompanionGuideStep {
+                title: "Check the coverage distance",
+                detail: "Under Coverage calculation, check Override to set how far to calculate around this node. Open Advanced in Application Preferences for more radio, analysis, and map options.",
             },
             CompanionGuideStep {
                 title: "Set coordinates and groups",
@@ -258,11 +271,11 @@ pub(crate) fn node_editor_guide(level: InterfaceLevel, bulk: bool) -> &'static C
         steps: &bulk_editor_steps(true),
         ..BASIC_BULK
     };
-    match (level, bulk) {
-        (InterfaceLevel::Basic, false) => &BASIC,
-        (InterfaceLevel::Advanced, false) => &NODE_EDITOR_GUIDE,
-        (InterfaceLevel::Basic, true) => &BASIC_BULK,
-        (InterfaceLevel::Advanced, true) => &ADVANCED_BULK,
+    match (level.is_advanced(), bulk) {
+        (false, false) => &BASIC,
+        (true, false) => &NODE_EDITOR_GUIDE,
+        (false, true) => &BASIC_BULK,
+        (true, true) => &ADVANCED_BULK,
     }
 }
 
@@ -512,7 +525,7 @@ impl CompanionGuide {
     }
 
     /// Hides the guide for this owner opening. Keeps `opener` so `show` can still restore focus.
-    fn dismiss(&mut self) {
+    pub(super) fn dismiss(&mut self) {
         self.visible = false;
         self.just_opened = false;
         self.active = false;
@@ -1132,7 +1145,9 @@ mod tests {
         }
         let basic = details(node_editor_guide(InterfaceLevel::Basic, false));
         let advanced = details(node_editor_guide(InterfaceLevel::Advanced, false));
-        assert!(basic.contains("Antenna Height"));
+        assert!(basic.contains("Radio & Antenna"));
+        assert!(basic.contains("Measured from"));
+        assert!(basic.contains("Coverage calculation"));
         assert!(!basic.contains("Backbone Hub"));
         assert!(advanced.contains("Backbone Hub"));
         for level in InterfaceLevel::ALL {

@@ -1,6 +1,6 @@
 # A visual tour of RidgeCast
 
-These November 26, 2026 desktop captures show a proposed mountaintop network
+These December 4, 2026 desktop captures show a proposed mountaintop network
 along the I-5 corridor from Olympia to the Columbia River Gorge. The seven sites
 are Capitol Peak, Abernathy Mountain, Mount Brynion, Mount St. Helens, Davis
 Peak, Livingston Mountain, and Larch Mountain in Oregon. The radio settings
@@ -32,9 +32,10 @@ Ctrl-click to select several, or double-click a list row to center the map. Use
 The right **Coverage** workbench counts eligible selected sites. **TX** asks
 where a test radio can hear the site. **RX** asks where the site can hear the
 test radio. **Two-way** requires both directions to work with the same site.
-Choose **Draft**, **Planning**, or **Detailed**, then check **Default evaluation radius around a site**,
-the evaluation distance for sites that use the default. A ring around the site
-shows that extent.
+Set **Default evaluation radius around a site** to control the evaluation
+distance for sites that use the default. Then adjust **Hex radius**
+between **Finest** and **Coarsest** for that range. A ring around the site shows
+the evaluation extent.
 
 Both modes show the test radio modeled at each cell. A fresh network starts
 with a waist-height test radio. **Multi-site coverage** appears in Basic and

@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
+use std::time::{Duration, Instant};
 
 use eframe::{
     egui,
@@ -22,6 +23,8 @@ struct VertexOut {
 struct UvTransform {
     offset: vec2<f32>,
     scale: vec2<f32>,
+    // Scales the tile's alpha, so a tile can fade in or out of the multiply.
+    opacity: f32,
 };
 
 @group(0) @binding(0) var overlay_texture: texture_2d<f32>;
@@ -52,9 +55,10 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOut {
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let color = textureSample(overlay_texture, overlay_sampler, in.uv);
+    let alpha = color.a * uv_transform.opacity;
     // The blend state computes:
     //   destination * (1 - alpha) + destination * color * alpha
-    return vec4<f32>(color.rgb * color.a, color.a);
+    return vec4<f32>(color.rgb * alpha, alpha);
 }
 "#;
 
@@ -92,9 +96,13 @@ struct MultiplyVertex {
     color: [u8; 4],
 }
 
+/// Uniform contents for one tile draw: `[u_offset, v_offset, u_scale, v_scale, opacity, pad..]`,
+/// padded to 32 bytes to cover the WGSL struct.
+type SlotParams = [f32; 8];
+
 struct CachedUvSlot {
     uv_buffer: wgpu::Buffer,
-    uv_transform: [f32; 4],
+    uv_transform: SlotParams,
     bind_group: wgpu::BindGroup,
 }
 
@@ -103,6 +111,29 @@ struct GpuOverlayTexture {
     _texture: wgpu::Texture,
     view: wgpu::TextureView,
     slots: HashMap<[u32; 4], CachedUvSlot>,
+    /// Last frame that drew this texture; see [`sweep_idle`].
+    last_used: Instant,
+}
+
+/// A GPU tile texture nobody has drawn for this long is released. Drawing it again just
+/// uploads it from the CPU pixels the callback carries, so this only trades a little
+/// re-upload work for not holding every tile ever panned over.
+const TEXTURE_IDLE: Duration = Duration::from_secs(20);
+
+/// How often idle textures are looked for. The sweep walks every cached texture, so it runs
+/// well below the frame rate.
+const SWEEP_EVERY: Duration = Duration::from_secs(2);
+
+/// Drops the entries of `map` last used more than `idle` before `now`; returns how many.
+fn sweep_idle<T>(
+    map: &mut HashMap<u64, T>,
+    now: Instant,
+    idle: Duration,
+    last_used: impl Fn(&T) -> Instant,
+) -> usize {
+    let before = map.len();
+    map.retain(|_, entry| now.saturating_duration_since(last_used(entry)) <= idle);
+    before - map.len()
 }
 
 /// GPU buffers for one vector layer. The `Weak` handles identify which CPU payload the
@@ -116,8 +147,8 @@ struct GpuVectorMesh {
 }
 
 /// Pipelines and per-layer GPU state, stored in eframe's `callback_resources`. Only the
-/// render thread touches it, from `prepare` and `paint`. Entries are never evicted for
-/// textures; vector meshes are dropped once their CPU payload is gone.
+/// render thread touches it, from `prepare` and `paint`. Textures are released after
+/// [`TEXTURE_IDLE`] unused; vector meshes are dropped once their CPU payload is gone.
 struct MultiplyResources {
     pipeline: wgpu::RenderPipeline,
     vector_pipeline: wgpu::RenderPipeline,
@@ -125,6 +156,7 @@ struct MultiplyResources {
     sampler: wgpu::Sampler,
     textures: HashMap<u64, GpuOverlayTexture>,
     vectors: HashMap<u64, GpuVectorMesh>,
+    last_sweep: Instant,
 }
 
 impl MultiplyResources {
@@ -154,7 +186,7 @@ impl MultiplyResources {
                 },
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
-                    visibility: wgpu::ShaderStages::VERTEX,
+                    visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Buffer {
                         ty: wgpu::BufferBindingType::Uniform,
                         has_dynamic_offset: false,
@@ -283,7 +315,19 @@ impl MultiplyResources {
             sampler,
             textures: HashMap::new(),
             vectors: HashMap::new(),
+            last_sweep: Instant::now(),
         }
+    }
+
+    /// Releases tile textures idle for [`TEXTURE_IDLE`], at most every [`SWEEP_EVERY`].
+    /// Called at the start of `prepare`; anything drawn this frame is stamped after the
+    /// sweep and a texture drawn again after being swept is simply re-uploaded.
+    fn sweep(&mut self, now: Instant) {
+        if now.saturating_duration_since(self.last_sweep) < SWEEP_EVERY {
+            return;
+        }
+        self.last_sweep = now;
+        sweep_idle(&mut self.textures, now, TEXTURE_IDLE, |t| t.last_used);
     }
 }
 
@@ -347,10 +391,11 @@ pub fn callback(
     pixels: Arc<[u8]>,
     rect: egui::Rect,
 ) -> egui::PaintCallback {
-    callback_with_uv(layer, tile_id, revision, pixels, rect, full_tile_uv())
+    callback_with_uv(layer, tile_id, revision, pixels, rect, full_tile_uv(), 1.0)
 }
 
 /// Paint callback multiplying a UV sub-rectangle of one 256x256 map tile into `rect`.
+/// `opacity` (0..=1) scales the tile's own alpha, which is how tiles fade in or out.
 pub fn callback_with_uv(
     layer: u8,
     tile_id: TileId,
@@ -358,6 +403,7 @@ pub fn callback_with_uv(
     pixels: Arc<[u8]>,
     rect: egui::Rect,
     uv: egui::Rect,
+    opacity: f32,
 ) -> egui::PaintCallback {
     image_callback_with_uv(
         texture_key(layer, tile_id),
@@ -366,6 +412,7 @@ pub fn callback_with_uv(
         [256, 256],
         rect,
         uv,
+        opacity,
     )
 }
 
@@ -378,7 +425,7 @@ pub fn image_callback(
     size: [u32; 2],
     rect: egui::Rect,
 ) -> egui::PaintCallback {
-    image_callback_with_uv(key, revision, pixels, size, rect, full_tile_uv())
+    image_callback_with_uv(key, revision, pixels, size, rect, full_tile_uv(), 1.0)
 }
 
 fn image_callback_with_uv(
@@ -388,6 +435,7 @@ fn image_callback_with_uv(
     size: [u32; 2],
     rect: egui::Rect,
     uv: egui::Rect,
+    opacity: f32,
 ) -> egui::PaintCallback {
     egui_wgpu::Callback::new_paint_callback(
         rect,
@@ -398,6 +446,7 @@ fn image_callback_with_uv(
             size,
             rect,
             uv,
+            opacity: opacity.clamp(0.0, 1.0),
         },
     )
 }
@@ -409,6 +458,7 @@ struct MultiplyCallback {
     size: [u32; 2],
     rect: egui::Rect,
     uv: egui::Rect,
+    opacity: f32,
 }
 
 /// `[u_offset, v_offset, u_scale, v_scale]` selecting the on-screen part of the image.
@@ -454,12 +504,15 @@ impl egui_wgpu::CallbackTrait for MultiplyCallback {
         let Some(resources) = callback_resources.get_mut::<MultiplyResources>() else {
             return Vec::new();
         };
+        let now = Instant::now();
+        resources.sweep(now);
         let clip = clipped_uv_transform(
             self.rect,
             screen_descriptor.pixels_per_point,
             screen_descriptor.size_in_pixels,
         );
-        let uv_transform = compose_uv_transform(self.uv, clip);
+        let [u0, v0, du, dv] = compose_uv_transform(self.uv, clip);
+        let uv_transform: SlotParams = [u0, v0, du, dv, self.opacity, 0.0, 0.0, 0.0];
         let slot_key = uv_slot_key(self.uv);
         let needs_upload = resources
             .textures
@@ -513,6 +566,7 @@ impl egui_wgpu::CallbackTrait for MultiplyCallback {
                     _texture: texture,
                     view,
                     slots: HashMap::new(),
+                    last_used: now,
                 },
             );
         }
@@ -520,6 +574,7 @@ impl egui_wgpu::CallbackTrait for MultiplyCallback {
         let Some(texture) = resources.textures.get_mut(&self.key) else {
             return Vec::new();
         };
+        texture.last_used = now;
         if let Some(slot) = texture.slots.get_mut(&slot_key) {
             if slot.uv_transform != uv_transform {
                 queue.write_buffer(&slot.uv_buffer, 0, bytemuck::cast_slice(&uv_transform));
@@ -829,6 +884,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sweep_releases_only_entries_idle_longer_than_the_limit() {
+        let start = Instant::now();
+        let mut map: HashMap<u64, Instant> = HashMap::new();
+        map.insert(1, start);
+        map.insert(2, start + Duration::from_secs(15));
+        map.insert(3, start + Duration::from_secs(30));
+        let now = start + Duration::from_secs(30);
+
+        let released = sweep_idle(&mut map, now, Duration::from_secs(20), |t| *t);
+
+        assert_eq!(released, 1);
+        assert!(!map.contains_key(&1), "idle 30 s is released");
+        assert!(map.contains_key(&2), "idle 15 s is kept");
+        assert!(map.contains_key(&3), "just used is kept");
+    }
+
+    #[test]
+    fn sweep_tolerates_entries_stamped_after_now() {
+        let now = Instant::now();
+        let mut map: HashMap<u64, Instant> = HashMap::new();
+        map.insert(1, now + Duration::from_secs(5));
+        assert_eq!(sweep_idle(&mut map, now, Duration::ZERO, |t| *t), 0);
+    }
+
+    #[test]
     fn clipped_raster_viewport_keeps_the_matching_uv_slice() {
         assert_eq!(
             clipped_uv_transform(
@@ -857,6 +937,7 @@ mod tests {
 
     #[test]
     fn multiply_pipeline_passes_wgpu_validation() {
+        let _hardware = crate::engine::gpu::hardware_test_guard();
         let Some((device, _queue)) = pollster::block_on(async {
             let instance = wgpu::Instance::default();
             let adapter = instance

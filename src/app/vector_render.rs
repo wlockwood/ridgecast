@@ -8,6 +8,79 @@ use std::sync::{
 };
 use walkers::{Position, Projector};
 
+pub(super) fn route_point_visible(lat: f64) -> bool {
+    (-85.05112878..=85.05112878).contains(&lat)
+}
+
+/// One start marker and its supporting cell. The outline shows the sampling
+/// footprint so a boundary is not mistaken for an exact reception change.
+pub(crate) struct RoutePreview {
+    pub(super) start: crate::analysis::routes::Position,
+    pub(super) status: crate::analysis::routes::RouteStatus,
+    pub(super) cell: Option<(i32, i32)>,
+    pub(super) radius: f64,
+}
+
+impl RoutePreview {
+    pub(crate) fn paint(&self, ui: &egui::Ui, projector: &Projector) {
+        if !route_point_visible(self.start.lat) {
+            return;
+        }
+        use crate::analysis::routes::RouteStatus;
+        let project = |lat: f64, lon: f64| {
+            projector
+                .project(Position::new(
+                    lon.clamp(-180., 180.),
+                    lat.clamp(-85.05112878, 85.05112878),
+                ))
+                .to_pos2()
+        };
+        let pos = project(self.start.lat, self.start.lon);
+        if !ui.clip_rect().contains(pos) {
+            return;
+        }
+        let color = egui::Color32::YELLOW;
+        if let Some((q, r)) = self.cell {
+            let corners = crate::engine::site_finder::hex_cell_polygon(q, r, self.radius)
+                .map(|(lat, lon)| project(lat, lon));
+            ui.painter().add(egui::Shape::closed_line(
+                corners.to_vec(),
+                egui::Stroke::new(2., color),
+            ));
+        }
+        let label = match self.status {
+            RouteStatus::Failed => "Modeled gap",
+            RouteStatus::Missing => "Missing evidence",
+            RouteStatus::Outside => "Outside grid",
+            RouteStatus::Served => "Modeled service",
+        };
+        let text = format!("{label} · {:.1} m hex radius", self.radius);
+        ui.painter().circle_filled(pos, 5., color);
+        let galley = ui
+            .painter()
+            .layout_no_wrap(text, egui::FontId::proportional(14.), color);
+        let anchor = pos + egui::vec2(9., -8.);
+        ui.painter().rect_filled(
+            egui::Rect::from_min_size(anchor, galley.size()).expand(3.),
+            3.,
+            egui::Color32::BLACK,
+        );
+        ui.painter().galley(anchor, galley, color);
+    }
+}
+
+impl super::RidgeCastApp {
+    /// Use the measured coordinate directly, including for hidden overlays.
+    pub(super) fn zoom_to_route_point(&mut self, point: crate::analysis::routes::Position) {
+        if !route_point_visible(point.lat) {
+            return;
+        }
+        let memory = &mut self.map_manager.memory;
+        memory.center_at(Position::new(point.lon, point.lat));
+        let _ = memory.set_zoom(memory.zoom().max(15.));
+    }
+}
+
 // Bound retained GPU geometry and per-frame font work, even for embedded data
 // that bypasses the file import's feature limit. Authored geometry is unchanged.
 const MAX_SEGMENTS: usize = 50_000;
@@ -439,6 +512,46 @@ fn append_path(
 mod tests {
     use super::*;
     use crate::vector_layers::VectorFeature;
+    #[test]
+    fn polar_route_points_are_not_shifted_onto_the_map() {
+        assert!(route_point_visible(85.));
+        for lat in [86., -86., f64::NAN] {
+            assert!(!route_point_visible(lat));
+        }
+    }
+    #[test]
+    fn route_preview_marks_the_supporting_hex_at_high_dpi() {
+        use crate::app::test_frame::RunTestFrame;
+        let (projector, rect) = view();
+        let ctx = egui::Context::default();
+        ctx.set_pixels_per_point(2.);
+        let marker = RoutePreview {
+            start: crate::analysis::routes::Position {
+                lat: 47.,
+                lon: -122.,
+                segment_m: 0.,
+                route_m: 0.,
+            },
+            status: crate::analysis::routes::RouteStatus::Failed,
+            cell: Some(crate::engine::site_finder::latlon_to_hex_global(
+                47., -122., 100.,
+            )),
+            radius: 100.,
+        };
+        let out = ctx.run_test_frame(
+            egui::RawInput {
+                screen_rect: Some(rect),
+                ..Default::default()
+            },
+            |ui| marker.paint(ui, &projector),
+        );
+        assert!(
+            out.shapes
+                .iter()
+                .any(|s| matches!(&s.shape,egui::Shape::Path(p) if p.closed && p.points.len()==6))
+        );
+        assert!(out.shapes.iter().any(|s|matches!(&s.shape,egui::Shape::Text(t) if t.galley.text().contains("100.0 m hex radius"))));
+    }
     fn view() -> (Projector, egui::Rect) {
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 600.));
         let mut memory = walkers::MapMemory::default();

@@ -1,0 +1,15 @@
+Two radios sit on opposite sides of Mount Si. Where would you put a relay so both ends can answer? Follow the path across the mountain in RidgeCast, find the terrain obstruction, and compare a higher peak with a lower ridge. Pause at 03:43 to make your pick.
+
+Follow along with the Mount Si practice project and terrain setup instructions: https://ridgecast.org/videos/01-radio-link/
+
+Where Would You Put the Next Radio? · Episode 01
+
+00:00 Mount Si
+00:21 Add Southeast
+01:13 Inspect a pair without a link
+01:56 Find the obstruction
+02:38 Give the signal room
+03:15 Choose a peak
+03:47 Test the higher peak
+04:41 Test the ridge
+05:30 Decide

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>SeattleNet · Which file do I need?</title>
+<style>
+@page{size:17in 11in;margin:0}*{box-sizing:border-box}body{margin:0;font:16px/1.18 "Segoe UI",sans-serif;color:#122837;width:1632px;background:white}
+header{padding:16px 37px;background:#0a141e;color:#f8f7f0;display:flex;align-items:center;gap:30px}b{letter-spacing:2px;color:#ffb061}
+h1{font-size:34px;font-weight:600;letter-spacing:-.6px;margin:0;border-left:3px solid #ffb061;padding-left:26px}i{font:25px Georgia}header div{margin-left:auto;text-align:right;color:#d3eaff}
+main{margin:15px 35px 0}table{border-collapse:collapse;width:100%;table-layout:fixed}
+td,th{padding:5px 9px;text-align:left;border-bottom:1px solid #ccdae2;vertical-align:middle}td:first-child{font-weight:600}td:nth-child(2),th:nth-child(2){text-align:center}
+th{background:#e1ecf2;font-size:15px;text-transform:uppercase;letter-spacing:1.2px}tr:nth-child(even){background:#f4f8fa}
+tr.band td{padding:5px 9px;letter-spacing:.6px;color:#f8f7f0;background:#143d58;font-weight:600}
+.band span{color:#50c8ff;margin-right:14px}.band.out span{color:#efb3ff}strong{color:#843f00}
+footer{margin-top:12px;display:flex;justify-content:space-between;font-size:15px;color:#355064}
+</style>
+<header><b>RIDGECAST &nbsp; / &nbsp; 07</b><h1>Which file do I need?</h1><i>Seattle</i><div><strong style="color:#ffb061">Both</strong> &nbsp; Basic or Advanced &nbsp; • &nbsp; <strong style="color:#ffb061">Adv</strong> &nbsp; Advanced only<br>Fictional sites &nbsp; / &nbsp; Mode controls which commands appear.</div></header>
+<main><table>
+<colgroup><col style="width:23%"><col style="width:5%"><col style="width:22%"><col style="width:25%"><col style="width:25%"></colgroup>
+<thead><tr><th>Menu action</th><th>Mode</th><th>Start with</th><th>What you get</th><th>Check before you continue</th></tr></thead>
+<tr class="band"><td colspan="5"><span>01</span> File &nbsp; / &nbsp; Work on an editable copy</td></tr>
+<tr><td>Open Network…</td><td>Both</td><td>.ridgecast, YAML or JSON project</td><td>A different active network</td><td>Save pending changes before switching.</td></tr>
+<tr><td>Save As…</td><td>Both</td><td>Open local network and a new name</td><td>New active file in one of those formats</td><td>External references can still point elsewhere.</td></tr>
+<tr><td>Open Project Bundle…</td><td><strong>Adv</strong></td><td>.rcbundle and extraction folder</td><td>Unpacked project and included files</td><td>Review model settings before adopting them.</td></tr>
+<tr class="band"><td colspan="5"><span>02</span> File → Import &nbsp; / &nbsp; Decide what should change</td></tr>
+<tr><td>Merge Network…</td><td>Both</td><td>Local project plus another network</td><td>New sites and systems in this project</td><td>Existing same-name site wins. Read the report.</td></tr>
+<tr><td>Nodes from Online Sources…</td><td><strong>Adv</strong></td><td>Configured source or cached reply</td><td>Accept to replace the open network</td><td>Snapshot only. A cached reply may be old.</td></tr>
+<tr><td>Radio Mobile Units (CSV)…</td><td>Both</td><td>_Unit, _System and _NetData together</td><td>Sites with assigned radio parameters</td><td>Optional _Network guides system choice.</td></tr>
+<tr><td>Legacy Site List…</td><td>Both</td><td>Name, latitude, longitude per row</td><td>Site locations in the current project</td><td>Check the default radio and antenna values.</td></tr>
+<tr><td>Target Group for Imports</td><td>Both</td><td>Local project and group names</td><td>Assigns groups to newly added sites</td><td>Merge, Radio Mobile and Legacy Site List only.</td></tr>
+<tr><td>Vector Overlays (KML, GeoJSON, GPX)…</td><td><strong>Adv</strong></td><td>Places, lines or tracks. KMZ works too.</td><td>Reference geometry such as a route</td><td>Radio count stays the same.</td></tr>
+<tr><td>Legacy Terrain (.BIL)…</td><td><strong>Adv</strong></td><td>Compatible elevation tile</td><td>A copy in the terrain cache</td><td>No radios added. Check format and location.</td></tr>
+<tr class="band"><td colspan="5"><span>03</span> Edit &nbsp; / &nbsp; Keep more than coordinates</td></tr>
+<tr><td>Bulk Add Nodes by Coordinates…</td><td>Both</td><td>Table Columns and pasted rows</td><td>Sites plus mapped fields or attributes</td><td>Preview skipped fields. Team text ≠ a group.</td></tr>
+<tr class="band out"><td colspan="5"><span>04</span> File → Export &nbsp; / &nbsp; Choose by recipient</td></tr>
+<tr><td>Interactive Map (HTML)…</td><td>Both</td><td>Sites and any finished results to share</td><td>Browser map with optional link profiles</td><td>Check scope. The basemap needs internet.</td></tr>
+<tr><td>Repeaters to CHIRP CSV…</td><td>Both</td><td>Enabled repeater records</td><td>Subscriber memories, even for hidden sites</td><td>Verify equipment and channels before use.</td></tr>
+<tr><td>Cancel CHIRP export</td><td>Both</td><td>CHIRP export in progress</td><td>Stops a pending write when possible</td><td>A completed file stays on disk.</td></tr>
+<tr><td>Links to CSV…</td><td>Both</td><td>Calculated links</td><td>Spreadsheet row for each direction</td><td>Check source and target before counting pairs.</td></tr>
+<tr><td>geojson.io Link…</td><td>Both</td><td>At least one site and chosen results</td><td>URL carrying selected map data</td><td>Anyone can read it. Coverage may be simplified.</td></tr>
+<tr><td>GIS Data (KML, GeoJSON, GeoTIFF)…</td><td>Both</td><td>Sites or links, finished coverage for grids</td><td>KML/KMZ, GeoJSON or located raster</td><td>Selection limits sites and links only. Check units.</td></tr>
+<tr><td>Project Bundle…</td><td>Both</td><td>Project and accessible local files</td><td>.rcbundle with references and assumptions</td><td>Download and calculation caches stay behind.</td></tr>
+<tr><td>Coverage Image…</td><td>Both</td><td>Finished RF coverage or height impact</td><td>Fixed PNG or JPEG of the framed view</td><td>Check framing. A picture has no clickable sites.</td></tr>
+<tr class="band out"><td colspan="5"><span>05</span> File → Export → Analysis Results &nbsp; / &nbsp; Finish the run, then save or copy</td></tr>
+<tr><td>Coverage Reports…</td><td>Both</td><td>Calculated site coverage</td><td>Printable HTML ranking by area or people</td><td>People counts need population data.</td></tr>
+<tr><td>Site Finder Results…</td><td>Both</td><td>Completed or reopened scan</td><td>Scan JSON, PNG or CSV/GeoJSON candidates</td><td>Reopen the scan JSON to resume inspection.</td></tr>
+<tr><td>Height Study GIF…</td><td>Both</td><td>Transmitter, height range and step</td><td>Animated sequence of predictions</td><td>Keep other assumptions fixed for comparison.</td></tr>
+<tr><td>Packet Delivery Results…</td><td>Both</td><td>Origin and finished delivery calculation</td><td>Copy table CSV or report JSON</td><td>Probabilities depend on the scenario.</td></tr>
+<tr><td>Analysis Table…</td><td>Both</td><td>Finished health, route or service analysis</td><td>Copy table CSV or report JSON</td><td>Save the text separately. Reports cannot edit sites.</td></tr>
+</table>
+<footer><span>Practice &nbsp; / &nbsp; Merge South.json into a copy of SeattleNet.yaml. Find Fremont Relay, then check Phinney Hub’s height.</span><span>SeattleNet &nbsp; • &nbsp; RidgeCast 0.5.0 development &nbsp; / &nbsp; d5bf8d57</span></footer>
+</main></html>

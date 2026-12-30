@@ -1,0 +1,12 @@
+How much does raising an antenna from 5 to 15 meters buy you? Near North Bend, we solve for clearance to one receiver, compare five mast heights across the valley, and check how much of the footprint still works when a handheld has to answer.
+
+Get the RidgeCast projects, interactive height comparison, and results table: https://ridgecast.org/videos/03-antenna-height/
+
+Where Would You Put the Next Radio? · Episode 03
+
+00:00 A mast outside North Bend
+01:08 Solve for one receiver
+02:20 What changes across the valley
+03:43 Five heights on one scale
+04:47 Can the portable answer?
+05:21 Check the exact mount

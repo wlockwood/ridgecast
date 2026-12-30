@@ -1,10 +1,10 @@
 {
   "docsRoot": "docs",
   "repository": "wlockwood/ridgecast",
-  "channel": "development",
-  "versionLabel": "Development snapshot (0.5.0-dev)",
+  "channel": "release",
+  "versionLabel": "RidgeCast 0.6.0 documentation",
   "sourceRevision": "main",
-  "verifiedReleaseTag": null,
+  "verifiedReleaseTag": "v0.6.0",
   "legacyDocs": {
     "README": "docs",
     "visual-tour": "docs/visual-tour",
@@ -13,6 +13,7 @@
   },
   "excludedPatterns": [
     "docs/development/**",
+    "docs/private/**",
     "docs/superpowers/**",
     "docs/review/mcp-limitations.md",
     "amateur/**",
@@ -28,8 +29,16 @@
     "README.md": "current",
     "LICENSE": "current",
     "resources/sources/lidar_sources.json": "current",
+    "crates/ridgecast-engine/src/simulation/fixtures/profiles/meshcore.md": "current",
+    "crates/ridgecast-engine/src/simulation/fixtures/profiles/meshtastic.md": "current",
+    "crates/ridgecast-engine/src/simulation/fixtures/direct/meshcore.md": "current",
+    "crates/ridgecast-engine/src/simulation/fixtures/direct/meshtastic.md": "current",
+    "crates/ridgecast-engine/src/simulation/fixtures/validation/protocol.md": "current",
+    "crates/ridgecast-engine/src/simulation/fixtures/validation/group.csv": "current",
     "resources/sources/lidar_sources.schema.json": "current",
     "resources/sources/us-lidar-dsm-sources-by-state.json": "current",
+    "docs/reference/worldpop-inventory-v1.json": "current",
+    "docs/reference/worldpop-comparison-v1.json": "current",
     "tools/Download-WorldPop2020.ps1": "current",
     "tools/Upload-CloudflareR2.ps1": "current",
     "tools/Publish-WorldPopRelease.ps1": "current",
@@ -38,7 +47,8 @@
     "example-rm-imports/seattlenet_Unit.csv": "current",
     "example-rm-imports/seattlenet_System.csv": "current",
     "example-rm-imports/seattlenet_NetData.csv": "current",
-    "example-rm-imports/seattlenet_Network.csv": "current"
+    "example-rm-imports/seattlenet_Network.csv": "current",
+    "example-seattlenet.yaml": "current"
   },
   "assets": [
     {
@@ -72,6 +82,14 @@
     {
       "source": "docs/screenshots/guides/coverage.png",
       "publicTarget": "generated-doc-assets/screenshots/guides/coverage.png"
+    },
+    {
+      "source": "docs/screenshots/coverage/hex-shape-dallas.png",
+      "publicTarget": "generated-doc-assets/screenshots/coverage/hex-shape-dallas.png"
+    },
+    {
+      "source": "docs/screenshots/coverage/hex-shape-seattle.png",
+      "publicTarget": "generated-doc-assets/screenshots/coverage/hex-shape-seattle.png"
     }
   ],
   "pages": [
@@ -86,6 +104,13 @@
       "source": "docs/visual-tour.md",
       "slug": "docs/visual-tour",
       "title": "A visual tour of RidgeCast",
+      "section": "learn",
+      "search": true
+    },
+    {
+      "source": "docs/tutorials/offline-starters.md",
+      "slug": "docs/tutorials/offline-starters",
+      "title": "Explore the offline starters",
       "section": "learn",
       "search": true
     },
@@ -181,6 +206,20 @@
       "search": true
     },
     {
+      "source": "docs/how-to/python-planning.md",
+      "slug": "docs/how-to/python-planning",
+      "title": "Run RidgeCast from Python",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/optimize-network-sites.md",
+      "slug": "docs/how-to/optimize-network-sites",
+      "title": "Optimize a network of sites",
+      "section": "tasks",
+      "search": true
+    },
+    {
       "source": "docs/how-to/find-and-validate-a-site.md",
       "slug": "docs/how-to/find-and-validate-a-site",
       "title": "Find and validate a candidate site",
@@ -212,6 +251,41 @@
       "source": "docs/how-to/analyze-network-resilience.md",
       "slug": "docs/how-to/analyze-network-resilience",
       "title": "Analyze network resilience",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/inspect-a-viewshed.md",
+      "slug": "docs/how-to/inspect-a-viewshed",
+      "title": "Inspect a viewshed and 360° horizon",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/coordinate-repeaters.md",
+      "slug": "docs/how-to/coordinate-repeaters",
+      "title": "Coordinate repeaters",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/compare-field-logs.md",
+      "slug": "docs/how-to/compare-field-logs",
+      "title": "Compare a drive test with the model",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/compare-waev-observations.md",
+      "slug": "docs/how-to/compare-waev-observations",
+      "title": "Compare Waev observations with RidgeCast (experimental)",
+      "section": "tasks",
+      "search": true
+    },
+    {
+      "source": "docs/how-to/validate-field-observations.md",
+      "slug": "docs/how-to/validate-field-observations",
+      "title": "Test a receiver adjustment on withheld observations",
       "section": "tasks",
       "search": true
     },
@@ -391,6 +465,13 @@
       "search": true
     },
     {
+      "source": "docs/reference/packet-simulation.md",
+      "slug": "docs/reference/packet-simulation",
+      "title": "Traffic Simulation evidence and scorecard",
+      "section": "reference",
+      "search": true
+    },
+    {
       "source": "docs/reference/network-analysis.md",
       "slug": "docs/reference/network-analysis",
       "title": "Network-analysis commands",
@@ -426,6 +507,13 @@
       "search": true
     },
     {
+      "source": "docs/reference/regional-land-cover-sources.md",
+      "slug": "docs/reference/regional-land-cover-sources",
+      "title": "Regional land-cover sources",
+      "section": "reference",
+      "search": true
+    },
+    {
       "source": "docs/reference/terrain-subtile-access.md",
       "slug": "docs/reference/terrain-subtile-access",
       "title": "Terrain blocks, circles and profiles",
@@ -440,9 +528,30 @@
       "search": true
     },
     {
+      "source": "docs/reference/radio-checks.md",
+      "slug": "docs/reference/radio-checks",
+      "title": "Radio checks and LoRa packet timing",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/command-line.md",
+      "slug": "docs/reference/command-line",
+      "title": "Command-line planning",
+      "section": "reference",
+      "search": true
+    },
+    {
       "source": "docs/reference/model-limitations.md",
       "slug": "docs/reference/model-limitations",
       "title": "Model limitations",
+      "section": "reference",
+      "search": true
+    },
+    {
+      "source": "docs/reference/dependencies.md",
+      "slug": "docs/reference/dependencies",
+      "title": "Direct dependencies",
       "section": "reference",
       "search": true
     },
@@ -482,6 +591,13 @@
       "search": true
     },
     {
+      "source": "docs/concepts/site-portfolios.md",
+      "slug": "docs/concepts/site-portfolios",
+      "title": "How site portfolios are compared",
+      "section": "models",
+      "search": true
+    },
+    {
       "source": "docs/concepts/coverage.md",
       "slug": "docs/concepts/coverage",
       "title": "Coverage maps",
@@ -500,6 +616,13 @@
       "slug": "docs/concepts/network-analysis",
       "title": "Network analysis",
       "section": "models",
+      "search": true
+    },
+    {
+      "source": "docs/releases/0.6.0.md",
+      "slug": "docs/project/release-0-6-0",
+      "title": "RidgeCast 0.6.0 — Mind the Gaps",
+      "section": "project",
       "search": true
     },
     {

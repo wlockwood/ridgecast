@@ -18,7 +18,7 @@ const tilePng = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAQSURBVBhXY/j///9/BmQAAD3UA/0BtXjLAAAAAElFTkSuQmCC',
     'base64',
 );
-let browser, directory, file, html, googleFile, googleHtml;
+let browser, directory, file, html, googleFile, googleHtml, aggregateFile, remoteFile;
 
 const googleEndpoint = 'https://maps.googleapis.com/maps/api/staticmap';
 
@@ -83,13 +83,17 @@ before(async () => {
     directory = await mkdtemp(join(tmpdir(), 'ridgecast-web-map-'));
     file = process.env.RIDGECAST_WEB_MAP_TEST_ARTIFACT || join(directory, 'network.html');
     googleFile = process.env.RIDGECAST_WEB_MAP_TEST_GOOGLE_ARTIFACT || join(directory, 'google.html');
-    if (!process.env.RIDGECAST_WEB_MAP_TEST_ARTIFACT || !process.env.RIDGECAST_WEB_MAP_TEST_GOOGLE_ARTIFACT) {
-        execFileSync('cargo', ['test', '--lib', 'write_browser_fixture', '--', '--ignored'], {
+    aggregateFile = process.env.RIDGECAST_WEB_MAP_TEST_AGGREGATE_ARTIFACT || join(directory, 'coverage.html');
+    remoteFile = process.env.RIDGECAST_WEB_MAP_TEST_REMOTE_ARTIFACT || join(directory, 'remote.html');
+    if ([file, googleFile, aggregateFile, remoteFile].some((path) => !existsSync(path))) {
+        execFileSync('cargo', ['test', '--locked', '-p', 'ridgecast', '--lib', 'write_browser_fixture', '--', '--ignored'], {
             cwd: root,
             env: {
                 ...process.env,
                 RIDGECAST_BROWSER_FIXTURE: process.env.RIDGECAST_WEB_MAP_TEST_ARTIFACT ? join(directory, 'generated.html') : file,
                 RIDGECAST_BROWSER_GOOGLE_FIXTURE: process.env.RIDGECAST_WEB_MAP_TEST_GOOGLE_ARTIFACT ? undefined : googleFile,
+                RIDGECAST_BROWSER_AGGREGATE_FIXTURE: process.env.RIDGECAST_WEB_MAP_TEST_AGGREGATE_ARTIFACT ? join(directory, 'generated-coverage.html') : aggregateFile,
+                RIDGECAST_BROWSER_AGGREGATE_REMOTE_FIXTURE: process.env.RIDGECAST_WEB_MAP_TEST_REMOTE_ARTIFACT ? undefined : remoteFile,
             },
             stdio: 'inherit',
         });
@@ -111,10 +115,11 @@ after(async () => {
 
 async function openMap({
     block = false, host = false, noWebGl = false, google = false,
+    aggregate, deviceScaleFactor = 1,
     hostedBytes = google ? googleHtml : html,
     viewport = { width: 1200, height: 850 },
 } = {}) {
-    const page = await browser.newPage({ viewport });
+    const page = await browser.newPage({ viewport, deviceScaleFactor });
     page.setDefaultTimeout(8000);
     const requests = [], pageErrors = [];
     page.on('request', (request) => requests.push(request.url()));
@@ -127,6 +132,7 @@ async function openMap({
             };
         });
     }
+    await page.route(/^https?:/, (route) => route.abort());
     await page.route(hosted, (route) => route.fulfill({ contentType: 'text/html', body: hostedBytes }));
     const providerState = { block };
     await page.route(provider + '/**', async (route) => {
@@ -145,10 +151,112 @@ async function openMap({
         assert.match(pathname, /^\/fixture\/\d+\/\d+\/\d+\.png$/);
         return route.fulfill({ headers, contentType: 'image/png', body: tilePng });
     });
-    await page.goto(host ? hosted : pathToFileURL(google ? googleFile : file).href);
-    await page.locator('#site-list button').first().waitFor();
+    if (aggregate && !host) await page.context().setOffline(true);
+    await page.goto(host ? hosted : pathToFileURL(aggregate ?? (google ? googleFile : file)).href);
+    if (aggregate) await waitForText(page, '#coverage-summary', 'Unknown');
+    else await page.locator('#site-list button').first().waitFor();
     return { page, requests, pageErrors, providerState };
 }
+
+const privateData = /private-[a-z]+-Q\d+|95842760[12]|11\.753926|-35\.957214|22\.635917|27\.92873|window\.bad=1/;
+
+async function checkAggregate(page, requests, pageErrors) {
+    const data = JSON.parse(await page.locator('#export-data').textContent());
+    assert.deepEqual(Object.keys(data), ['aggregate']);
+    assert.deepEqual(Object.keys(data.aggregate).sort(), [
+        'bounds', 'cells', 'cutoff_db', 'direction', 'grid_resolution_m', 'legend', 'remote_background', 'schema_version', 'units',
+    ]);
+    for (const cell of data.aggregate.cells) assert.deepEqual(Object.keys(cell).sort(), ['band', 'polygon']);
+    for (const entry of data.aggregate.legend) assert.deepEqual(Object.keys(entry).sort(), ['band', 'label', 'rgba']);
+    assert.deepEqual(data.aggregate.cells.map((cell) => cell.band), ['Good', 'Fair', 'Marginal', 'Poor', 'Unknown']);
+    assert.equal(data.aggregate.schema_version, 1);
+    assert.equal(data.aggregate.units, 'dB');
+    assert.equal(await page.evaluate(() => window.bad), undefined);
+    assert.doesNotMatch(JSON.stringify(data), privateData);
+    assert.doesNotMatch(await page.content(), privateData);
+    assert.doesNotMatch(await page.locator('body').innerText(), privateData);
+    assert.doesNotMatch(decodeURIComponent(requests.join(' ')), privateData);
+    assert.equal(await page.locator('[download], #site-list, #link-list, #details, #google-preview, #open-google-preview').count(), 0);
+    for (const control of ['site-toggle', 'link-toggle', 'serving-view']) {
+        assert.ok(await page.locator('#' + control).isDisabled());
+        assert.ok(await page.locator('#' + control).isHidden());
+    }
+    assert.deepEqual(pageErrors, []);
+}
+
+function hasCoverage() {
+    const canvas = document.querySelector('#network-map');
+    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let good = false, unknown = false;
+    for (let i = 0; i < data.length; i += 4 * 23) {
+        if (!data[i + 3]) continue;
+        good ||= data[i + 1] > 180 && data[i] < 5;
+        unknown ||= data[i + 2] > 180 && data[i] > 125;
+        if (good && unknown) return true;
+    }
+    return false;
+}
+
+for (const host of [false, true]) {
+    test('coverage only keeps the map private at 2× ' + (host ? 'when hosted' : 'from disk offline'), async () => {
+        const bytes = await readFile(aggregateFile);
+        assert.doesNotMatch(bytes.toString(), privateData);
+        const { page, requests, pageErrors } = await openMap({
+            host, aggregate: aggregateFile, hostedBytes: bytes, deviceScaleFactor: 2,
+            viewport: { width: 980, height: 720 },
+        });
+        try {
+            await page.waitForFunction(hasCoverage);
+            const canvas = page.locator('#network-map');
+            const pixels = () => canvas.evaluate((map) => map.toDataURL());
+            const initial = await pixels();
+            assert.ok(await page.locator('#basemap-toggle').isDisabled());
+            await canvas.focus();
+            await page.keyboard.press('ArrowRight');
+            await page.waitForFunction((before) => document.querySelector('#network-map').toDataURL() !== before, initial);
+            await page.keyboard.press('Home');
+            await page.waitForFunction((before) => document.querySelector('#network-map').toDataURL() === before, initial);
+            await page.locator('#coverage-toggle').click();
+            assert.ok(await page.locator('#coverage-opacity').isDisabled());
+            await page.keyboard.press('Space');
+            await page.waitForFunction(hasCoverage);
+            await page.locator('#coverage-opacity').focus();
+            await page.keyboard.press('ArrowRight');
+            assert.equal(await page.locator('#opacity-value').textContent(), '71%');
+            await checkAggregate(page, requests, pageErrors);
+            assert.deepEqual(requests.filter((url) => /^https?:/.test(url)), host ? [hosted] : []);
+        } finally {
+            await page.close();
+        }
+    });
+}
+
+test('coverage tiles require both author and reader consent, with offline fallback', async () => {
+    const { page, requests, pageErrors, providerState } = await openMap({
+        host: true, aggregate: remoteFile, hostedBytes: await readFile(remoteFile), block: true,
+    });
+    try {
+        await page.waitForFunction(hasCoverage);
+        assert.deepEqual(requests.filter((url) => /^https?:/.test(url)), [hosted]);
+        await waitForText(page, '#coverage-summary', 'IP address');
+        const toggle = page.locator('#basemap-toggle');
+        await toggle.click();
+        await waitForText(page, '#basemap-status', 'unavailable');
+        await page.waitForFunction(hasCoverage);
+        await toggle.click();
+        providerState.block = false;
+        await toggle.click();
+        await page.waitForFunction(() => document.querySelector('#basemap-status').dataset.state === 'ready');
+        assert.ok(requests.some((url) => url.startsWith(provider + '/fixture/')));
+        for (const url of requests.filter((url) => /^https?:/.test(url))) {
+            assert.ok(url === hosted || url.startsWith(provider + '/'));
+            assert.equal(new URL(url).search, '');
+        }
+        await checkAggregate(page, requests, pageErrors);
+    } finally {
+        await page.close();
+    }
+});
 
 async function waitForText(page, selector, fragment) {
     await page.waitForFunction(({ selector, fragment }) => {
@@ -218,13 +326,25 @@ test('starts on the radio selected when the map was exported', async () => {
     const { page, pageErrors } = await openMap({ host: true, block: true, hostedBytes });
     try {
         await waitForText(page, '#details-title', 'East');
-        await waitForText(page, '#coverage-summary', 'Coverage from East');
+        await waitForText(page, '#coverage-summary', 'Two-way coverage · East');
         assert.equal(await page.locator('#serving-view').getAttribute('aria-pressed'), 'false');
         const empty = await fixturePoint(page, 0.0, 0.10);
         await page.mouse.click(empty.x, empty.y);
         await waitForText(page, '#coverage-title', 'Best serving site');
         assert.equal(await page.locator('#serving-view').getAttribute('aria-pressed'), 'true');
         assert.deepEqual(pageErrors, []);
+    } finally {
+        await page.close();
+    }
+});
+
+test('labels the selected site coverage as uplink when the source run used receive coverage', async () => {
+    const hostedBytes = html.toString()
+        .replace('"initial_site":null', '"initial_site":2')
+        .replace('"direction_label":"Two-way"', '"direction_label":"Uplink (RX)"');
+    const { page } = await openMap({ host: true, block: true, hostedBytes });
+    try {
+        await waitForText(page, '#coverage-summary', 'Uplink (RX) coverage · East');
     } finally {
         await page.close();
     }
@@ -243,7 +363,7 @@ test('opens offline from disk and keeps embedded coverage, site details and prof
 
         const link = await fixturePoint(page, -0.03, 0.04);
         await page.mouse.click(link.x, link.y);
-        await waitForText(page, '#details', 'Margin above receiver sensitivity');
+        await waitForText(page, '#details', 'Margin above receiver noise floor');
         const directions = await page.locator('#details .direction').allTextContents();
         assert.equal(directions.length, 2);
         assert.match(directions[0], /14\.5 dB/);

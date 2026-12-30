@@ -122,6 +122,8 @@ fn shell_open(target: &std::ffi::OsStr) -> Result<(), String> {
         ) -> isize;
     }
 
+    // SAFETY: both UTF-16 buffers are NUL-terminated and outlive the call.
+    // The optional owner, arguments and working directory may be null.
     let result = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),
@@ -209,7 +211,7 @@ fn reveal_command(path: &Path) -> Command {
 
 /// The folder holding `path`, falling back to `path` itself for a path with no
 /// parent (a bare filename, or a filesystem root).
-#[cfg_attr(any(target_os = "windows", target_os = "macos"), allow(dead_code))]
+#[cfg(any(test, not(any(target_os = "windows", target_os = "macos"))))]
 fn parent_or_self(path: &Path) -> &Path {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,

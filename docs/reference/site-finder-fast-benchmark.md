@@ -5,6 +5,8 @@ versioned Fast approximation at several CPU worker allowances, with CPU alone
 and with each available GPU or all available GPUs. This offline synthetic
 fixture uses 360 rays and 64 profile points per candidate. Each configuration
 warms once before the requested measured cohorts.
+In this command, `32` is the number of synthetic candidates and `5` is the
+number of measured trials after warmup.
 
 The benchmark includes input packing, dynamic batch scheduling, approximate CPU
 evaluation and GPU upload/readback. It excludes terrain and land-cover loading,

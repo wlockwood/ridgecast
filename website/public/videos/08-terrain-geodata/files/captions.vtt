@@ -1,0 +1,551 @@
+WEBVTT
+
+00:00:00.400 --> 00:00:02.635 line:73%
+I can see the whole valley on the map.
+
+00:00:02.655 --> 00:00:05.880 line:73%
+Do I have the data
+to calculate this path offline?
+
+00:00:06.986 --> 00:00:10.621 line:73%
+That's Mount Si, just outside
+North Bend, Washington.
+
+00:00:10.641 --> 00:00:14.166 line:73%
+Our volunteer group has two
+radios to try in the woods.
+
+00:00:14.652 --> 00:00:18.062 line:6%
+I've saved two fictional
+sites, Alder and Cedar.
+
+00:00:18.082 --> 00:00:21.682 line:6%
+Imagine we've reached the trailhead
+and lost our connection.
+
+00:00:22.168 --> 00:00:23.853
+Could we still check the path?
+
+00:00:23.873 --> 00:00:27.548
+Let's find out while we're home,
+where we can fix what's missing.
+
+00:00:28.034 --> 00:00:30.994
+Both antennas are 10 m above ground.
+
+00:00:31.014 --> 00:00:35.889
+We're using the same radio
+at each end, at 915 MHz.
+
+00:00:36.374 --> 00:00:38.984
+I'll keep those choices,
+these coordinates,
+
+00:00:39.004 --> 00:00:42.004
+and the way we predict
+the signal fixed throughout.
+
+00:00:42.490 --> 00:00:45.650 line:6%
+Right-click the line.
+Choose Show Link Profile.
+
+00:00:45.670 --> 00:00:48.670 line:6%
+Read from Alder on the left
+to Cedar on the right.
+
+00:00:49.406 --> 00:00:52.841
+Imagine slicing through
+the hillside along that line.
+
+00:00:52.861 --> 00:00:56.136
+The ground elevation gives
+us the shape underneath.
+
+00:00:56.622 --> 00:00:59.870
+Now add a forest.
+A land cover map can tell us
+
+00:00:59.890 --> 00:01:03.452
+which squares belong to a class
+like evergreen forest.
+
+00:01:03.938 --> 00:01:07.248
+RidgeCast can assign a typical
+height to that class.
+
+00:01:07.268 --> 00:01:11.193
+Two very different stands of trees
+could get the same estimate.
+
+00:01:11.679 --> 00:01:15.289
+LiDAR uses laser returns
+to measure the surface.
+
+00:01:15.309 --> 00:01:19.659
+With matching ground data we can
+estimate how high the trees rise.
+
+00:01:20.145 --> 00:01:22.005
+That works for buildings too.
+
+00:01:22.025 --> 00:01:25.125
+The survey records what was
+there when it was taken.
+
+00:01:25.611 --> 00:01:29.471 line:6%
+A photo on the basemap might
+help us recognize a clearing.
+
+00:01:29.491 --> 00:01:32.941 line:6%
+Its colors don't supply
+heights to this calculation.
+
+00:01:33.427 --> 00:01:36.012 line:6%
+Population belongs
+to a different question.
+
+00:01:36.032 --> 00:01:38.882 line:6%
+How many people might
+a proposed site reach?
+
+00:01:39.367 --> 00:01:42.877
+It can also matter for
+a population based noise estimate.
+
+00:01:42.897 --> 00:01:45.447
+We won't use either feature on this path.
+
+00:01:45.933 --> 00:01:49.468
+In Advanced, open the input
+details beside the badges.
+
+00:01:49.488 --> 00:01:53.863
+Look for Elevation sources.
+Here we can read what actually answered.
+
+00:01:55.089 --> 00:01:57.674
+All the ground came from static 3DEP.
+
+00:01:57.694 --> 00:02:01.819
+Above it, zero of 42
+probes found usable LiDAR.
+
+00:02:02.305 --> 00:02:04.565
+Stay in Advanced and open Settings.
+
+00:02:04.585 --> 00:02:07.285
+Choose Terrain & Geodata Settings.
+
+00:02:08.211 --> 00:02:10.221
+First find the active cache.
+
+00:02:10.241 --> 00:02:14.641
+That's the folder this copy
+of RidgeCast uses for downloaded data.
+
+00:02:15.127 --> 00:02:18.487
+Under Memory and Disk Budgets,
+think of two shelves.
+
+00:02:18.507 --> 00:02:21.382
+One holds data ready to use in memory.
+
+00:02:21.868 --> 00:02:25.103
+The other holds files that
+can survive a restart.
+
+00:02:25.123 --> 00:02:28.848
+Check that there's room for the trip
+before you start downloading.
+
+00:02:29.334 --> 00:02:32.719
+Open Terrain Data Sources.
+For our Washington path,
+
+00:02:32.739 --> 00:02:36.439
+start with the static USGS 3DEP tiles.
+
+00:02:36.925 --> 00:02:39.485
+These have roughly 10 m spacing.
+
+00:02:39.505 --> 00:02:43.830
+One big file covers a whole
+degree of latitude and longitude.
+
+00:02:44.315 --> 00:02:46.325
+Now look at Mirror Preferences.
+
+00:02:46.345 --> 00:02:49.670
+Several servers can
+deliver that same dataset.
+
+00:02:50.156 --> 00:02:53.216
+Switching mirrors can help
+if one server is busy.
+
+00:02:53.236 --> 00:02:56.011
+It won't fill a hole that's
+in the survey itself.
+
+00:02:56.497 --> 00:02:59.382
+The optional dynamic
+service works differently.
+
+00:02:59.402 --> 00:03:02.827
+You can request a finer grid, like 3 m.
+
+00:03:03.313 --> 00:03:07.598
+That's the spacing you ask for.
+If the underlying survey is coarser,
+
+00:03:07.618 --> 00:03:10.443
+you don't gain new measurements
+between those points.
+
+00:03:10.929 --> 00:03:14.239
+Across much of the world
+there's Copernicus GLO-30.
+
+00:03:14.259 --> 00:03:18.909
+It's a surface model. Trees and roofs
+can already be in those heights.
+
+00:03:19.395 --> 00:03:24.455
+The optional GEDTM30 tries
+to model the ground underneath.
+
+00:03:24.475 --> 00:03:28.900
+That's a statistical estimate.
+Check it against a survey you trust.
+
+00:03:29.386 --> 00:03:31.746
+A tick means the source is allowed.
+
+00:03:31.766 --> 00:03:36.641
+Even inside a downloaded tile,
+a particular spot can have no value.
+
+00:03:37.127 --> 00:03:40.712
+RidgeCast tries the next
+enabled source for that sample.
+
+00:03:40.732 --> 00:03:45.207
+If none answers, watch out for
+a constant fallback elevation.
+
+00:03:45.693 --> 00:03:49.403
+That's a placeholder. Never
+count it as measured ground.
+
+00:03:49.423 --> 00:03:53.073
+A plausible looking number can
+still mean we're missing the hill.
+
+00:03:53.558 --> 00:03:57.281
+Here's a test. This demonstration
+cache has the static tile
+
+00:03:57.301 --> 00:04:01.388
+and land cover. We're offline,
+with no dynamic tiles.
+
+00:04:01.874 --> 00:04:05.609
+I'll change just one thing.
+Allow dynamic 3DEP too.
+
+00:04:05.629 --> 00:04:08.379
+Would you expect a more detailed profile?
+
+00:04:08.865 --> 00:04:11.925
+Back at the same link,
+choose Refresh profile.
+
+00:04:11.945 --> 00:04:16.095
+Wait for the calculation to finish,
+then open the details again.
+
+00:04:17.451 --> 00:04:20.936
+The static tile still
+supplies every ground sample.
+
+00:04:20.956 --> 00:04:24.431
+The dynamic grid we
+requested isn't on this disk.
+
+00:04:25.497 --> 00:04:28.732
+Check the space around the ray,
+called the Fresnel zone.
+
+00:04:28.752 --> 00:04:33.577
+At 1.23 km, we're still 0.6 m short.
+
+00:04:34.063 --> 00:04:36.673
+We got the same answer. Enabling a source
+
+00:04:36.693 --> 00:04:39.543
+can't make missing
+measurements appear offline.
+
+00:04:40.029 --> 00:04:42.714
+If you have your own survey,
+look under Settings,
+
+00:04:42.734 --> 00:04:45.284
+Local Terrain and Surface Sources.
+
+00:04:45.770 --> 00:04:49.230
+A bare earth DEM gives ground elevations.
+
+00:04:49.250 --> 00:04:53.050
+Prefer local lets a valid
+local pixel answer first.
+
+00:04:53.536 --> 00:04:56.921
+For tree heights, choose
+a surveyed surface and ground pair.
+
+00:04:56.941 --> 00:05:00.191
+Match the grid, units
+and vertical reference.
+
+00:05:00.677 --> 00:05:04.112
+Subtracting ground from the surface
+gives height above ground.
+
+00:05:04.132 --> 00:05:06.807
+It leaves our choice of terrain separate.
+
+00:05:07.292 --> 00:05:10.827
+In Application Preferences,
+check the propagation model.
+
+00:05:10.847 --> 00:05:14.772
+Ours is ITM, also called Longley-Rice.
+
+00:05:15.258 --> 00:05:18.418
+Back under LiDAR surface clutter,
+there are two choices
+
+00:05:18.438 --> 00:05:20.438
+about where to look for measurements.
+
+00:05:20.924 --> 00:05:25.059
+Picture a patch of matching land
+cover connected to one radio.
+
+00:05:25.079 --> 00:05:28.754
+The first box follows that
+patch up to a distance limit.
+
+00:05:29.240 --> 00:05:32.775
+The second follows narrow
+strips along eligible links.
+
+00:05:32.795 --> 00:05:35.870
+That's the one we're using
+between Alder and Cedar.
+
+00:05:36.356 --> 00:05:41.066
+Our cells are 2 m across.
+Smaller cells can show finer gaps,
+
+00:05:41.086 --> 00:05:44.261
+but take more work and need
+enough laser returns.
+
+00:05:44.747 --> 00:05:47.707 line:6%
+Automatic tries regional providers first.
+
+00:05:47.727 --> 00:05:52.227 line:6%
+Watch the latest activity. Here's
+an attempt at a national fallback.
+
+00:05:52.713 --> 00:05:56.398
+Use one source only if you
+need that particular provider.
+
+00:05:56.418 --> 00:05:59.618
+You give up the chance to try
+another when there's a gap.
+
+00:06:00.104 --> 00:06:03.489
+Picking a provider alone
+doesn't switch either box on.
+
+00:06:03.509 --> 00:06:06.434
+Check the scope before
+you wait for a survey.
+
+00:06:06.920 --> 00:06:11.880
+On a separate online run, the saved
+survey came from NOAA Digital Coast.
+
+00:06:11.900 --> 00:06:16.175
+Now all 42 profile checks
+have usable surface data.
+
+00:06:16.660 --> 00:06:18.820
+Let's pack a separate cache for the trip.
+
+00:06:18.840 --> 00:06:21.440
+I've started it with
+just the ground tile.
+
+00:06:21.926 --> 00:06:26.561 line:6%
+Open Layers. Under Data preparation,
+choose Prepare Offline Area.
+
+00:06:26.581 --> 00:06:29.606 line:6%
+Use Visible Map fills in this rectangle.
+
+00:06:30.092 --> 00:06:32.352 line:6%
+Check Availability counts files.
+
+00:06:32.372 --> 00:06:36.222 line:6%
+We're short one land cover tile.
+Terrain looks complete.
+
+00:06:36.708 --> 00:06:39.768
+But do those files actually
+answer along our line?
+
+00:06:39.788 --> 00:06:42.588
+Select the link, then open Tools.
+
+00:06:43.074 --> 00:06:46.109
+Choose Prepare Data for
+Offline Calculations.
+
+00:06:46.129 --> 00:06:49.254
+Set the task to selected link or pairs.
+
+00:06:50.310 --> 00:06:52.520 line:6%
+We're checking every 50 m.
+
+00:06:52.540 --> 00:06:57.265 line:6%
+Include land cover and tick Measured
+obstruction surfaces explicitly.
+
+00:06:57.751 --> 00:07:01.536 line:6%
+This box adds a test. It doesn't
+turn on LiDAR in the solver.
+
+00:07:01.556 --> 00:07:04.081 line:6%
+Now choose Check task from disk.
+
+00:07:05.067 --> 00:07:08.927 line:6%
+Read across each row.
+All 27 ground checks pass.
+
+00:07:08.947 --> 00:07:12.522 line:6%
+Land cover and measured
+surfaces both score zero.
+
+00:07:13.008 --> 00:07:15.368
+A saved link can still be visible.
+
+00:07:15.388 --> 00:07:19.038
+That doesn't prove we could
+calculate it again from these files.
+
+00:07:19.523 --> 00:07:23.833 line:6%
+Turn off Work Offline and prepare
+the selected requirements online.
+
+00:07:23.853 --> 00:07:27.003 line:6%
+Watch the downloads indicator
+at the bottom right.
+
+00:07:28.329 --> 00:07:32.839 line:6%
+Here's land cover arriving.
+Now RidgeCast is looking for LiDAR.
+
+00:07:32.859 --> 00:07:36.384 line:6%
+A catalog request is just
+the search for a survey.
+
+00:07:36.870 --> 00:07:39.905 line:6%
+After preparation, check again from disk.
+
+00:07:39.925 --> 00:07:44.025 line:6%
+Now every row says verified,
+at all 27 locations.
+
+00:07:45.221 --> 00:07:47.981
+Still missing something?
+Right-click that spot.
+
+00:07:48.001 --> 00:07:51.151
+Under Details at Point,
+choose Troubleshoot data.
+
+00:07:51.637 --> 00:07:54.247 line:6%
+Check cached ground and land cover here.
+
+00:07:54.267 --> 00:07:58.167 line:6%
+The surface check only sees
+heights already loaded into memory.
+
+00:07:58.653 --> 00:08:02.413 line:6%
+Now for the real test.
+In Settings, turn on Work Offline.
+
+00:08:02.433 --> 00:08:04.508 line:6%
+Reopen the saved network.
+
+00:08:05.554 --> 00:08:09.839
+Find Alder and Cedar again.
+Open the profile and refresh it.
+
+00:08:09.859 --> 00:08:13.384
+Check the inputs before trusting
+the old line on the map.
+
+00:08:14.840 --> 00:08:19.200
+Static ground again.
+This time all 42 probes have LiDAR.
+
+00:08:19.220 --> 00:08:22.945
+The profile and the trip checker
+sample at different intervals.
+
+00:08:23.431 --> 00:08:26.391
+At the tightest interior
+sample, the gap improved
+
+00:08:26.411 --> 00:08:30.661
+from −0.6 m to +6.4 m.
+
+00:08:31.146 --> 00:08:34.231
+But look at the warning.
+At Cedar the antenna is still
+
+00:08:34.251 --> 00:08:38.326
+below the modeled surface.
+The direct ray is obstructed.
+
+00:08:38.812 --> 00:08:42.072
+That's a prediction.
+It doesn't guarantee reception,
+
+00:08:42.092 --> 00:08:44.992
+or tell us whether
+a different hillside is ready.
+
+00:08:45.478 --> 00:08:47.838
+Before you leave, remember three steps.
+
+00:08:47.858 --> 00:08:52.533
+Check the task, prepare the gaps,
+then repeat the calculation offline.
+
+00:08:53.019 --> 00:08:56.417
+Try one path of your own.
+Can you name the ground source
+
+00:08:56.437 --> 00:08:58.974
+and show what supplied
+the obstruction heights?
+
+00:09:05.970 --> 00:09:08.550
+Where would you put the next radio?

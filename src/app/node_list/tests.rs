@@ -1201,3 +1201,92 @@ fn group_filter_scopes_node_order_on_worker() {
         vec![2]
     );
 }
+
+#[test]
+fn link_recompute_keeps_previous_order_on_screen_until_rebuilt() {
+    let _offline = crate::engine::download_tracker::TestOfflineScope::new();
+    let (_dir, terrain) = terrain();
+    let mut mesh = mesh_fixture();
+    let document = NetworkDocumentState::default();
+    let (ctx, wake) = settled_context();
+    let mut cache = NodeRows::default();
+    let key = |mesh: &MeshNetwork, mode| NodeOrderKey::new(mesh, &document, mode, 0.0, &terrain);
+
+    assert!(
+        cache
+            .order
+            .frame(
+                Some(key(&mesh, NodeSortMode::Alphabetical)),
+                &mesh,
+                &terrain,
+                &ctx
+            )
+            .is_none()
+    );
+    wake.recv_timeout(std::time::Duration::from_secs(10))
+        .unwrap();
+    let first = cache
+        .order
+        .frame(
+            Some(key(&mesh, NodeSortMode::Alphabetical)),
+            &mesh,
+            &terrain,
+            &ctx,
+        )
+        .unwrap();
+
+    // A link recompute bumps the topology revision, so the key changes. The
+    // list must keep its rows (and scroll offset) while the worker rebuilds.
+    let before = mesh.topology_revision();
+    mesh.clear_links();
+    mesh.add_link(DirectedLink {
+        source_id: 1,
+        target_id: 2,
+        snr_db: 20.0,
+        path_loss_db: 100.0,
+        rsl_dbm: -80.0,
+        receiver_noise: None,
+        provenance: Default::default(),
+    });
+    assert_ne!(mesh.topology_revision(), before);
+    let during = cache
+        .order
+        .frame(
+            Some(key(&mesh, NodeSortMode::Alphabetical)),
+            &mesh,
+            &terrain,
+            &ctx,
+        )
+        .expect("previous order stays visible while the new one is built");
+    assert!(Arc::ptr_eq(&first, &during));
+
+    // A different sort mode is not a stand-in for the old order.
+    assert!(
+        cache
+            .order
+            .frame(
+                Some(key(&mesh, NodeSortMode::Elevation)),
+                &mesh,
+                &terrain,
+                &ctx
+            )
+            .is_none()
+    );
+
+    // Once the rebuild lands, the fresh order replaces the stale one.
+    let mut fresh = None;
+    for _ in 0..200 {
+        let _ = wake.recv_timeout(std::time::Duration::from_millis(50));
+        fresh = cache.order.frame(
+            Some(key(&mesh, NodeSortMode::Elevation)),
+            &mesh,
+            &terrain,
+            &ctx,
+        );
+        if fresh.is_some() {
+            break;
+        }
+    }
+    assert!(fresh.is_some_and(|fresh| !Arc::ptr_eq(&first, &fresh)));
+    assert!(cache.order.stale.is_none());
+}

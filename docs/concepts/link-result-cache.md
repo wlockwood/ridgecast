@@ -52,12 +52,13 @@ belong to a later save. Both positive links and outcome records use bounded
 publication batches; a worker interruption flushes its completed outcome tail
 when its receiver is still available. Unpublished or omitted pairs remain unknown.
 
-Recovery checkpoints also retain partial evidence, with cache-only checkpoint
-attempts throttled to once every two seconds. Streaming results do not make the
-authored network dirty or add an unsaved-edit marker. Recovered cache evidence
-remains protected until saved; recovery can lag the latest results. Normal
-shutdown retains the existing recovery-retirement behavior, so use **Save** to
-keep calculated work in the project file.
+Recovery checkpoints also retain partial evidence. For local documents, cache-only
+checkpoint attempts are throttled to once every two seconds. Streaming results do
+not make the authored network dirty or add an unsaved-edit marker. Recovered
+cache evidence remains eligible for recovery until explicitly saved, even if a
+later assessment marks the authored document clean; recovery can lag the latest
+results. Replacing the document or shutting down normally retires its recovery
+record, so use **Save** to keep calculated work in the project file.
 
 Headless jobs retain partial evidence on cancellation or incomplete completion
 only when the session topology and solve generation still match. A stale job

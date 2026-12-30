@@ -53,12 +53,7 @@ pub(crate) fn is_pending(ctx: &egui::Context, id: egui::Id) -> bool {
 /// when nothing was requested. Each answer is returned exactly once.
 pub(crate) fn take(ctx: &egui::Context, id: egui::Id) -> Option<Option<PathBuf>> {
     let pending = ctx.data(|data| data.get_temp::<PendingDialog>(id))?;
-    let answer = match pending
-        .0
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .try_recv()
-    {
+    let answer = match pending.0.try_lock().ok()?.try_recv() {
         Ok(answer) => answer,
         Err(TryRecvError::Empty) => return None,
         // The worker died without answering; treat it as a dismissal.
@@ -84,6 +79,20 @@ mod tests {
             );
             std::thread::yield_now();
         }
+    }
+
+    #[test]
+    fn a_busy_dialog_yields_the_frame_without_losing_the_reply() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::new("busy_dialog");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let pending = PendingDialog(Arc::new(Mutex::new(rx)));
+        ctx.data_mut(|d| d.insert_temp(id, pending.clone()));
+        tx.send(None).unwrap();
+        let guard = pending.0.lock().unwrap();
+        assert_eq!(take(&ctx, id), None);
+        drop(guard);
+        assert_eq!(take(&ctx, id), Some(None));
     }
 
     #[test]

@@ -2,23 +2,86 @@
 
 use eframe::egui;
 
-use crate::app::coverage_workspace::{CoverageSelection, coverage_radio_is_eligible};
-use crate::app::units::{UnitSystem, height_slider};
+use crate::app::coverage_workspace::{
+    CoverageSelection, whole_hex_radius, whole_hex_radius_bounds,
+};
+use crate::app::ui::{number_input, numeric_field};
+use crate::app::units::{MAX_ANTENNA_HEIGHT_M, UnitSystem, height_input};
 use crate::app::{CoverageAlgorithm, CoverageMergeMode, CoverageMode, RidgeCastApp};
+use crate::coverage_run::single_radio_hex_radius_bounds_m;
 use crate::coverage_workspace::default_coverage_test_node;
 use crate::graph::models::NodeProfile;
 
-/// Whether a coverage run would solve this node: it must be enabled, visible and not a marker,
-/// and either selected or, in Unique Coverage with exactly one node selected, any eligible node
-/// (the others are the comparison set the one selected radio is measured against).
-fn coverage_node_is_evaluated(
-    node: &crate::graph::models::NodeProfile,
-    selection: &std::collections::HashSet<crate::graph::models::NodeId>,
-    merge_mode: CoverageMergeMode,
+fn hex_radius_input(
+    ui: &mut egui::Ui,
+    units: UnitSystem,
+    meters: &mut f64,
+    bounds: std::ops::RangeInclusive<u32>,
 ) -> bool {
-    coverage_radio_is_eligible(node)
-        && (selection.contains(&node.id)
-            || (merge_mode == CoverageMergeMode::UniqueCoverage && selection.len() == 1))
+    let previous = whole_hex_radius(units, &bounds, *meters);
+    let mut radius = previous;
+    let unit = units.short_unit();
+    let adjustable = bounds.start() < bounds.end();
+    let field = numeric_field(
+        ui,
+        "Hex radius",
+        crate::app::ui::drag_value(&mut radius)
+            .range(bounds.clone())
+            .suffix(format!(" {unit}"))
+            .update_while_editing(false),
+        "Enter a whole-number radius from a cell center to its corner.",
+    );
+    let slider = ui.scope(|ui| {
+        ui.spacing_mut().slider_width = ui.available_width();
+        ui.add_enabled(
+            adjustable,
+            crate::app::ui::slider(&mut radius, bounds.clone())
+                .logarithmic(true)
+                .show_value(false),
+        )
+        .labelled_by(field.id)
+        .on_hover_text("Drag to change the radius from a cell center to its corner. Smaller cells take longer to calculate.")
+        .on_disabled_hover_text("Only one whole-number cell radius fits this run. Reduce the evaluation range or select fewer sites to widen the limits.")
+    }).inner;
+    ui.columns(2, |ends| {
+        ends[0]
+            .small(format!("Finest · {} {unit}", bounds.start()))
+            .on_hover_text("Smallest whole-number cell radius that fits the coverage cell budget.");
+        ends[1].with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+            ui.small(format!("Coarsest · {} {unit}", bounds.end()))
+                .on_hover_text(
+                    "Largest whole-number cell radius allowed for this evaluation range.",
+                );
+        });
+    });
+    if radius != previous {
+        *meters = units.meters_from_short_unit(f64::from(radius));
+    }
+    field.drag_stopped()
+        || slider.drag_stopped()
+        || (radius != previous && !field.dragged() && !slider.dragged())
+}
+
+/// Estimate one fresh coverage solve at the default radius with available geodata.
+fn single_site_coverage_work(
+    range_m: f64,
+    resolution_m: f64,
+    angular_deg: f64,
+    algorithm: CoverageAlgorithm,
+) -> (
+    crate::coverage_eta::CoverageGeometry,
+    crate::coverage_eta::CoverageWork,
+) {
+    let geometry =
+        crate::coverage_eta::CoverageGeometry::for_full_run(range_m, resolution_m, angular_deg);
+    let mut work = crate::coverage_eta::CoverageWork::default();
+    work.add_node(
+        geometry.range_m,
+        geometry.resolution_m,
+        geometry.angular_deg,
+        algorithm,
+    );
+    (geometry, work)
 }
 
 /// Rounds a population estimate to whole people and groups it in thousands.
@@ -159,63 +222,40 @@ fn show_test_radio(
 
             let mut radio = test_node.resolve(None);
             let mut changed = false;
-            let response = ui
-                .add(
-                    super::slider(&mut radio.tx_power_dbm, 0.0..=50.0)
-                        .step_by(1.0)
-                        .text("TX Power (dBm)"),
-                )
-                .on_hover_text("Transmit power of the test radio in dBm. In RX coverage, higher power can let the test radio reach selected sites from farther away.");
-            if response.changed() {
-                test_node.tx_power_dbm = Some(radio.tx_power_dbm);
+            for (caption, value, target, bounds, unit, tooltip) in [
+                ("TX Power", &mut radio.tx_power_dbm, &mut test_node.tx_power_dbm, super::rf_settings::TX_POWER_DBM, "dBm",
+                    "Transmit power of the test radio in RX coverage."),
+                ("RX Sensitivity", &mut radio.rx_sensitivity_dbm, &mut test_node.rx_sensitivity_dbm, super::rf_settings::RX_SENSITIVITY_DBM, "dBm",
+                    "Rated receiver sensitivity used in TX coverage. Sensitivity helps derive the noise floor when no noise figure is specified."),
+                ("Antenna Gain", &mut radio.antenna_gain_dbi, &mut test_node.antenna_gain_dbi, super::rf_settings::ANTENNA_GAIN_DBI, "dBi",
+                    "Antenna gain applies in both directions. A small handheld or whip antenna is typically 0–3 dBi."),
+                ("System loss", &mut radio.system_loss_db, &mut test_node.system_loss_db, super::rf_settings::SYSTEM_LOSS_DB, "dB",
+                    "Feedline and other system losses of the test radio."),
+            ] {
+                let previous = *value;
+                let response = numeric_field(ui, caption, number_input(value, bounds, 0.1, unit), tooltip);
+                let edited = *value != previous;
+                if edited {
+                    *target = Some(*value);
+                }
+                changed |= response.drag_stopped() || (edited && !response.dragged());
             }
-            changed |= response.drag_stopped() || (response.changed() && !response.dragged());
 
-            let response = ui
-                .add(
-                    super::slider(&mut radio.rx_sensitivity_dbm, -120.0..=-50.0)
-                        .step_by(1.0)
-                        .text("RX Sensitivity (dBm)"),
-                )
-                .on_hover_text("Weakest signal in dBm the test radio can still decode. It acts as the receiver in TX coverage; a more negative value (more sensitive) widens coverage.");
-            if response.changed() {
-                test_node.rx_sensitivity_dbm = Some(radio.rx_sensitivity_dbm);
-            }
-            changed |= response.drag_stopped() || (response.changed() && !response.dragged());
-
-            let response = ui
-                .add(
-                    super::slider(&mut radio.antenna_gain_dbi, 0.0..=30.0)
-                        .step_by(0.5)
-                        .text("Antenna Gain (dBi)"),
-                )
-                .on_hover_text("Antenna gain of the test radio in dBi, applied when it transmits and when it receives. A small handheld or whip antenna is typically 0–3 dBi.");
-            if response.changed() {
-                test_node.antenna_gain_dbi = Some(radio.antenna_gain_dbi);
-            }
-            changed |= response.drag_stopped() || (response.changed() && !response.dragged());
-
-            let response = height_slider(
+            let previous_height = radio.antenna_height_agl;
+            let response = height_input(
                 ui,
                 units,
                 &mut radio.antenna_height_agl,
-                0.0..=100.0,
+                0.0..=MAX_ANTENNA_HEIGHT_M,
                 "Antenna Height",
-                1.0,
+                0.1,
                 "Antenna height above ground level (AGL) of the test radio.",
             );
-            if response.changed() {
+            let edited = radio.antenna_height_agl != previous_height;
+            if edited {
                 test_node.antenna_height_agl = Some(radio.antenna_height_agl);
             }
-            changed |= response.drag_stopped() || (response.changed() && !response.dragged());
-
-            let response = ui
-                .add(super::slider(&mut radio.system_loss_db, 0.0..=30.0).text("System loss (dB)"))
-                .on_hover_text("Feedline and other system losses of the test radio.");
-            if response.changed() {
-                test_node.system_loss_db = Some(radio.system_loss_db);
-            }
-            changed |= response.drag_stopped() || (response.changed() && !response.dragged());
+            changed |= response.drag_stopped() || (edited && !response.dragged());
 
             if ui
                 .button("Reset to defaults")
@@ -231,7 +271,7 @@ fn show_test_radio(
     if editor.fully_closed() {
         let radio = test_node.resolve(None);
         ui.small(format!(
-            "TX {:.0} dBm · RX {:.0} dBm · Gain {:.1} dBi",
+            "TX {:.1} dBm · RX {:.1} dBm · Gain {:.1} dBi",
             radio.tx_power_dbm, radio.rx_sensitivity_dbm, radio.antenna_gain_dbi
         ));
         ui.small(format!(
@@ -249,7 +289,7 @@ fn show_test_radio(
 impl RidgeCastApp {
     /// Draws the Coverage side panel on the UI thread. Edits to the test radio, resolution,
     /// radius or question save the network and retrigger coverage for the selection, but only
-    /// once a slider is released, so dragging never starts a run per frame. A question the
+    /// when a numeric edit is committed, so dragging never starts a run per frame. A question the
     /// selection no longer supports silently falls back to Max Fade Margin.
     pub(crate) fn show_coverage_workbench(&mut self, ui: &mut egui::Ui) {
         super::interface_level::with_level(
@@ -278,31 +318,31 @@ impl RidgeCastApp {
                 ui.separator();
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .radio_value(&mut self.coverage_mode, CoverageMode::TxCoverage, "TX")
-                        .on_hover_text("Show where the selected nodes can transmit a usable signal.")
+                        .radio_value(&mut self.coverage_settings.mode, CoverageMode::TxCoverage, "TX")
+                        .on_hover_text("Predict where a test radio can hear the selected sites. The displayed signal margin does not guarantee decoding.")
                         .changed()
                     {
                         coverage_changed = true;
                     }
                     if ui
-                        .radio_value(&mut self.coverage_mode, CoverageMode::RxCoverage, "RX")
-                        .on_hover_text("Show where the selected nodes can receive a usable signal.")
+                        .radio_value(&mut self.coverage_settings.mode, CoverageMode::RxCoverage, "RX")
+                        .on_hover_text("Predict where the selected sites can hear a test radio. The displayed signal margin does not guarantee decoding.")
                         .changed()
                     {
                         coverage_changed = true;
                     }
-                    if ui.radio_value(&mut self.coverage_mode, CoverageMode::TwoWayCoverage, "Two-way")
+                    if ui.radio_value(&mut self.coverage_settings.mode, CoverageMode::TwoWayCoverage, "Two-way")
                         .on_hover_text(if advanced {
-                            "Require usable TX and RX from the same serving site. Combine each site's exact directional margins before choosing an owner; asymmetric radios and unavailable directions remain explicit. Uses CPU."
+                            "Require TX and RX to meet the selected threshold with the same site. Combine each site's directional margins before choosing an owner; asymmetric radios and unavailable directions remain explicit. Uses CPU. Meeting a threshold does not guarantee decoding."
                         } else {
-                            "Show where the same site can send and receive a usable signal."
+                            "Predict where the same site can send and receive at the selected threshold. Meeting that threshold does not guarantee decoding."
                         })
                         .changed() {
                         coverage_changed = true;
                     }
                 });
 
-                ui.small(match self.coverage_mode {
+                ui.small(match self.coverage_settings.mode {
                     CoverageMode::TxCoverage => "Site transmits to the test radio",
                     CoverageMode::RxCoverage => "Test radio transmits to the site",
                     CoverageMode::TwoWayCoverage => {
@@ -311,17 +351,18 @@ impl RidgeCastApp {
                 });
                 ui.separator();
                 if !advanced {
-                    let radio = self.test_node.resolve(None);
-                    let radio_kind = if self.test_node == default_coverage_test_node() {
-                        "Default"
-                    } else {
-                        "Custom"
-                    };
+                    let radio = self.coverage_settings.test_node.resolve(None);
+                    let radio_kind =
+                        if self.coverage_settings.test_node == default_coverage_test_node() {
+                            "Default"
+                        } else {
+                            "Custom"
+                        };
                     egui::CollapsingHeader::new(format!("{radio_kind} test radio"))
                         .show(ui, |ui| {
                             ui.small(crate::app::coverage_workspace::coverage_test_radio_summary(
                                 &radio,
-                                self.coverage_mode,
+                                self.coverage_settings.mode,
                                 &self.unit_system.height(radio.antenna_height_agl),
                             ));
                             ui.small("Open Coverage in Advanced mode to edit these settings.");
@@ -346,7 +387,7 @@ impl RidgeCastApp {
                 if advanced {
                     let mut is_flashing = false;
                     let mut alpha = 0.0;
-                    if let Some(until) = self.flash_test_node_until {
+                    if let Some(until) = self.coverage_settings.flash_test_node_until {
                         let now = std::time::Instant::now();
                         if now < until {
                             is_flashing = true;
@@ -354,7 +395,7 @@ impl RidgeCastApp {
                             let remaining = until.duration_since(now).as_secs_f32();
                             alpha = (remaining * 10.0).sin().abs() * 0.5;
                         } else {
-                            self.flash_test_node_until = None;
+                            self.coverage_settings.flash_test_node_until = None;
                         }
                     }
 
@@ -373,88 +414,76 @@ impl RidgeCastApp {
 
                     coverage_changed |= frame
                         .show(ui, |ui| {
-                            show_test_radio(ui, &mut self.test_node, self.unit_system, is_flashing)
+                            show_test_radio(
+                                ui,
+                                &mut self.coverage_settings.test_node,
+                                self.unit_system,
+                                is_flashing,
+                            )
                         })
                         .inner;
                 }
-                coverage_changed |= show_coverage_comparisons(
+                let merge_changed = show_coverage_comparisons(
                     ui,
                     &selection,
                     advanced,
-                    &mut self.coverage_merge_mode,
+                    &mut self.coverage_settings.merge_mode,
                 );
 
-                ui.horizontal_wrapped(|ui| {
-                    ui.label("Presets").on_hover_text(if advanced {
-                        "Quickly configure coverage resolution and angular step for common workflows."
-                    } else {
-                        "Choose how much map detail to calculate. Finer detail usually takes longer."
-                    });
-                    if ui.selectable_label(self.coverage_hex_resolution_m == 200.0 && self.coverage_angular_resolution_deg == 5.0, "⚡ Draft")
-                        .on_hover_text(if advanced {
-                            "Quick exploration with a 200 m hex radius and a 5.0° angular step for Radial Sweep."
-                        } else {
-                            "Use a coarse grid for a quick preview."
-                        })
-                        .clicked()
-                    {
-                        self.coverage_hex_resolution_m = 200.0;
-                        self.mesh.config.coverage_hex_resolution_m = 200.0;
-                        self.coverage_angular_resolution_deg = 5.0;
-                        coverage_changed = true;
-                    }
-                    if ui.selectable_label(self.coverage_hex_resolution_m == 50.0 && self.coverage_angular_resolution_deg == 1.0, "🎯 Planning")
-                        .on_hover_text(if advanced {
-                            "General planning with a 50 m hex radius and a 1.0° angular step for Radial Sweep."
-                        } else {
-                            "Balance map detail and calculation time for everyday planning."
-                        })
-                        .clicked()
-                    {
-                        self.coverage_hex_resolution_m = 50.0;
-                        self.mesh.config.coverage_hex_resolution_m = 50.0;
-                        self.coverage_angular_resolution_deg = 1.0;
-                        coverage_changed = true;
-                    }
-                    if ui.selectable_label(self.coverage_hex_resolution_m == 15.0 && self.coverage_angular_resolution_deg == 0.5, "🔬 Detailed")
-                        .on_hover_text(if advanced {
-                            "Finer sampling with a 15 m hex radius and a 0.5° angular step for Radial Sweep. Usually takes longer to calculate."
-                        } else {
-                            "Use a finer grid to see more detail. Calculation usually takes longer."
-                        })
-                        .clicked()
-                    {
-                        self.coverage_hex_resolution_m = 15.0;
-                        self.mesh.config.coverage_hex_resolution_m = 15.0;
-                        self.coverage_angular_resolution_deg = 0.5;
-                        coverage_changed = true;
-                    }
-                });
-
-                ui.small(format!(
-                    "Requested cell radius {}",
-                    self.unit_system.height(self.coverage_hex_resolution_m)
-                )).on_hover_text("Requested distance from the center of a map cell to its corner. The run can use larger cells to stay within calculation limits.");
-                ui.label("Default evaluation radius around a site");
-                let range_slider = crate::app::units::distance_slider(
+                let previous_range = self.coverage_settings.range_m;
+                let range_field = crate::app::units::distance_input(
                     ui,
                     self.unit_system,
-                    &mut self.coverage_range_m,
-                    100.0..=500_000.0,
-                    "",
-                    "Set how far to check for coverage around sites that use the default. Larger radii can take much longer to calculate.",
+                    &mut self.coverage_settings.range_m,
+                    crate::app::units::COVERAGE_RANGE_M,
+                    "Default evaluation radius around a site",
+                    "Set how far to evaluate coverage around sites that use the default. Select a site to see its evaluation boundary on the map.",
                 );
-                let range_released = range_slider.drag_stopped()
-                    || (range_slider.changed() && !range_slider.dragged());
+                let range_changed = self.coverage_settings.range_m != previous_range;
+                let range_released =
+                    range_field.drag_stopped() || (range_changed && !range_field.dragged());
 
-                if range_slider.changed() {
-                    self.mesh.config.coverage_range_m = self.coverage_range_m;
+                if range_changed {
+                    self.mesh.config.coverage_range_m = self.coverage_settings.range_m;
                 }
 
                 if range_released {
                     coverage_changed = true;
                 }
 
+                let range_m = self.coverage_settings.range_m;
+                let bounds_m = self
+                    .coverage_reports
+                    .map_cell_radius_bounds_m(self.coverage_run.active_coverage_version, range_m)
+                    .unwrap_or_else(|| single_radio_hex_radius_bounds_m(range_m));
+                let bounds = whole_hex_radius_bounds(self.unit_system, &bounds_m);
+                let previous_resolution = self.coverage_settings.hex_resolution_m;
+                if range_released && total_selected == 0 {
+                    let radius = whole_hex_radius(self.unit_system, &bounds, previous_resolution);
+                    self.coverage_settings.hex_resolution_m =
+                        self.unit_system.meters_from_short_unit(f64::from(radius));
+                }
+                coverage_changed |= hex_radius_input(
+                    ui,
+                    self.unit_system,
+                    &mut self.coverage_settings.hex_resolution_m,
+                    bounds,
+                );
+                if !self.coverage_run.adaptive.published_ranges.is_empty()
+                    && let Some(style) = self.coverage_display.visual_style
+                    && (style.resolution_m - previous_resolution).abs() > 0.01
+                {
+                    ui.small(format!(
+                        "Requested hex radius {} · Expanded map radius {}",
+                        self.unit_system.height(previous_resolution),
+                        self.unit_system.height(style.resolution_m),
+                    ))
+                    .on_hover_text("Expanded circles can require larger map hexes to fit the calculation budget. The requested radius is saved for future runs.");
+                }
+                if self.coverage_settings.hex_resolution_m != previous_resolution {
+                    self.mesh.config.coverage_hex_resolution_m =
+                        self.coverage_settings.hex_resolution_m;
+                }
                 let overrides = self
                     .mesh
                     .nodes()
@@ -465,147 +494,90 @@ impl RidgeCastApp {
                         "{overrides} sites have individual radius overrides"
                     ));
                 }
-                // Pre-flight estimate. Benchmark calibration is skipped when ambient-noise atmospherics
-                // or local DSM surfaces are configured, since the benchmark did not measure those.
+                // Estimate one fresh solve with the default radius and available geodata.
                 {
-                    let geometry_for = |range: Option<f64>| {
-                        crate::coverage_eta::CoverageGeometry::for_full_run(
-                            range.unwrap_or(self.coverage_range_m),
-                            self.coverage_hex_resolution_m,
-                            self.coverage_angular_resolution_deg,
-                        )
-                    };
-                    let geometries: Vec<_> = self
-                        .mesh
-                        .nodes()
-                        .filter(|node| {
-                            coverage_node_is_evaluated(
-                                node,
-                                &self.selected_nodes,
-                                self.effective_coverage_merge_mode(),
-                            )
-                        })
-                        .filter_map(|node| self.mesh.resolve_node(node.id))
-                        .map(|node| geometry_for(node.coverage_range_m))
-                        .chain(std::iter::repeat_n(geometry_for(None), ham_locations))
-                        .collect();
-                    let mut work = crate::coverage_eta::CoverageWork::default();
+                    let (geometry, work) = single_site_coverage_work(
+                        self.coverage_settings.range_m,
+                        self.coverage_settings.hex_resolution_m,
+                        self.coverage_settings.angular_resolution_deg,
+                        self.coverage_settings.algorithm,
+                    );
                     let benchmark_features = self.mesh.config.ambient_noise.atmospheric.is_none()
-                        && self.propagation_settings.itm_dsm.local_surfaces.is_empty();
-                    for geometry in &geometries {
-                        work.add_node(
-                            geometry.range_m,
-                            geometry.resolution_m,
-                            geometry.angular_deg,
-                            self.coverage_algorithm,
-                        );
-                    }
-                    let eval_node_count = work.nodes;
-                    let total_est_hexes = work.cells.round() as u64;
+                        && self
+                            .radio_settings
+                            .propagation_settings
+                            .itm_dsm
+                            .local_surfaces
+                            .is_empty();
                     let key = crate::coverage_eta::CoverageTimingKey {
-                        algorithm: self.coverage_algorithm,
-                        model: self.propagation_settings.model.coverage_model(),
+                        algorithm: self.coverage_settings.algorithm,
+                        model: self
+                            .radio_settings
+                            .propagation_settings
+                            .model
+                            .coverage_model(),
                         clutter: self.land_cover_config.enabled,
-                        measured_surface: self.propagation_settings.model
+                        measured_surface: self.radio_settings.propagation_settings.model
                             == crate::engine::propagation::PropagationModel::ItmLongleyRice
-                            && self.propagation_settings.itm_dsm.land_cover_blobs,
+                            && self
+                                .radio_settings
+                                .propagation_settings
+                                .itm_dsm
+                                .land_cover_blobs,
                     };
-                    let (cost_label, cost_color, cost_tooltip) = match if benchmark_features {
-                        self.coverage_eta.estimate_calibrated_nodes(
+                    let estimate = if benchmark_features {
+                        self.coverage_run.eta.estimate_calibrated_nodes(
                             key,
                             work,
-                            &self.propagation_settings,
-                            &geometries,
+                            &self.radio_settings.propagation_settings,
+                            &[geometry],
                         )
                     } else {
-                        self.coverage_eta.estimate(key, work)
-                    } {
-                        Some((seconds, calibrated)) => {
-                            let color = if seconds < 10.0 {
-                                egui::Color32::from_rgb(58, 170, 76)
-                            } else if seconds < 60.0 {
-                                egui::Color32::from_rgb(220, 160, 35)
-                            } else {
-                                egui::Color32::from_rgb(220, 80, 70)
-                            };
-                            if advanced {
-                                let basis = if calibrated {
-                                    "Uses measured timings for coverage settings within the benchmark's tested ranges"
-                                } else {
-                                    "Rough time estimate based on the current settings"
-                                };
-                                (
-                                    format!(
-                                        "Next selection run ≈ {}",
-                                        crate::coverage_eta::format_coverage_eta(seconds)
-                                    ),
-                                    color,
-                                    format!(
-                                        "{basis}. Downloads and LiDAR preparation can add time. Cached results can finish sooner."
-                                    ),
-                                )
-                            } else {
-                                (
-                                    format!("Next selection run ≈ {}", crate::coverage_eta::format_coverage_eta(seconds)),
-                                    color,
-                                    "Approximate calculation estimate for the selected sites and radius. Downloads can add time; cached coverage finishes sooner.".to_string(),
-                                )
-                            }
-                        }
-                        None => (
-                            "No nodes selected".to_string(),
-                            ui.visuals().weak_text_color(),
-                            if advanced {
-                                "Select radio nodes or amateur-license locations to calculate coverage. Ctrl+A selects all network nodes.".to_string()
-                            } else {
-                                "Select radio nodes to calculate coverage. Ctrl+A selects all network nodes.".to_string()
-                            },
-                        ),
+                        self.coverage_run.eta.estimate(key, work)
                     };
-
-                    ui.horizontal_wrapped(|ui| {
+                    let tooltip = "Estimated time to calculate coverage for one site using the default radius and current calculation settings, assuming required geodata is already available. A site with its own radius may take a different time. Downloads, data preparation and other activity can add time; reusing a saved coverage result can be faster.";
+                    if let Some((seconds, measured)) = estimate {
+                        let color = if seconds < 10.0 {
+                            egui::Color32::from_rgb(58, 170, 76)
+                        } else if seconds < 60.0 {
+                            egui::Color32::from_rgb(220, 160, 35)
+                        } else {
+                            egui::Color32::from_rgb(220, 80, 70)
+                        };
+                        let basis = if measured {
+                            "Based on measured calculation timings."
+                        } else {
+                            "A rough estimate; measured timings may not match these settings."
+                        };
+                        let tooltip = format!("{tooltip} {basis}");
+                        ui.horizontal_wrapped(|ui| {
+                            let (rect, response) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+                            ui.painter().circle_filled(rect.center(), 4.0, color);
+                            response.on_hover_text(&tooltip);
+                            ui.add(egui::Label::new(egui::RichText::new(format!(
+                                "One site: {}", crate::coverage_eta::format_coverage_eta(seconds)
+                            )).color(color)).wrap_mode(egui::TextWrapMode::Extend))
+                                .on_hover_text(&tooltip);
+                            if advanced
+                                && ui.add(egui::Button::new("Benchmark…").selected(self.show_performance_window).frame(true)).on_hover_text("Open the benchmark to improve calculation time estimates for Coverage and Site Finder.").clicked()
+                            {
+                                self.show_performance_window = !self.show_performance_window;
+                            }
+                        });
                         if advanced {
-                            ui.label(format!("≈{} hexes ({eval_node_count} nodes):", grouped_thousands(total_est_hexes as f64)))
-                                .on_hover_text("Approximate sum of per-node coverage cells, including range overrides and automatic grid limits. Overlapping nodes are counted separately; the merged map may contain fewer cells.");
+                            ui.small(format!("≈{} hexes per site", grouped_thousands(work.cells)))
+                                .on_hover_text("Approximate number of coverage cells for one site at the default radius, including automatic grid limits. Sites with individual radius overrides can differ.");
                         }
-                        let (rect, response) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
-                        ui.painter().circle_filled(rect.center(), 4.0, cost_color);
-                        response.on_hover_text(&cost_tooltip);
-                        ui.colored_label(cost_color, cost_label)
-                            .on_hover_text(cost_tooltip);
-                        if advanced
-                            && ui.add(egui::Button::new("Benchmark…").selected(self.show_performance_window).frame(true)).on_hover_text("Open the benchmark to improve calculation time estimates for Coverage and Site Finder.").clicked()
-                        {
-                            self.show_performance_window = !self.show_performance_window;
-                        }
-                    });
+                    }
                 }
 
                 if advanced {
                     egui::CollapsingHeader::new("Calculation options").show(ui, |ui| {
-
-
-                let res_slider1 = crate::app::units::height_slider(
-                    ui,
-                    self.unit_system,
-                    &mut self.coverage_hex_resolution_m,
-                    1.0..=1000.0,
-                    "Hex radius",
-                    1.0,
-                    "Set the requested radius from the center of a cell to a corner. Smaller cells add map detail and take more time to calculate and draw.",
-                );
-                if res_slider1.changed() {
-                    self.mesh.config.coverage_hex_resolution_m = self.coverage_hex_resolution_m;
-                }
-                let res_released = res_slider1.drag_stopped()
-                    || (res_slider1.changed() && !res_slider1.dragged());
-
-            coverage_changed |= res_released;
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Algorithm");
                     if ui
-                        .selectable_value(
-                            &mut self.coverage_algorithm,
+                        .radio_value(
+                            &mut self.coverage_settings.algorithm,
                             CoverageAlgorithm::VertexGrid,
                             "Vertex Grid",
                         )
@@ -615,8 +587,8 @@ impl RidgeCastApp {
                         coverage_changed = true;
                     }
                     if ui
-                        .selectable_value(
-                            &mut self.coverage_algorithm,
+                        .radio_value(
+                            &mut self.coverage_settings.algorithm,
                             CoverageAlgorithm::RadialSweep,
                             "Radial Sweep",
                         )
@@ -627,10 +599,15 @@ impl RidgeCastApp {
                     }
                 });
 
-            if self.coverage_algorithm == CoverageAlgorithm::RadialSweep {
-                let step = ui.add(crate::app::ui::slider(&mut self.coverage_angular_resolution_deg, 0.1..=10.0).text("Angular step (°)"))
-                    .on_hover_text("Angular spacing between radial sweep rays. Smaller steps calculate more paths; grid calculations do not use this control.");
-                coverage_changed |= step.drag_stopped() || (step.changed() && !step.dragged());
+            if self.coverage_settings.algorithm == CoverageAlgorithm::RadialSweep {
+                let previous = self.coverage_settings.angular_resolution_deg;
+                let step = numeric_field(
+                    ui,
+                    "Angular step",
+                    number_input(&mut self.coverage_settings.angular_resolution_deg, 0.1..=10.0, 0.1, "°"),
+                    "Angular spacing between rays. Smaller steps calculate more paths.",
+                );
+                coverage_changed |= step.drag_stopped() || (!step.dragged() && self.coverage_settings.angular_resolution_deg != previous);
             }
                 if ui
                     .add_enabled(overrides > 0, egui::Button::new(format!("Reset all {overrides} range overrides")))
@@ -649,8 +626,8 @@ impl RidgeCastApp {
                 ui.separator();
                 if advanced {
                     ui.small(format!(
-                        "{} · {:.1} MHz",
-                        self.propagation_settings.model.label(),
+                        "{} · {:.3} MHz",
+                        self.radio_settings.propagation_settings.model.label(),
                         self.mesh.frequency_mhz
                     ));
                     ui.small(format!(
@@ -664,23 +641,27 @@ impl RidgeCastApp {
                     ));
                     ui.horizontal_wrapped(|ui| {
                 if ui.add(egui::Button::new("Propagation…").selected(self.show_settings_window).frame(true)).on_hover_text("Show or hide application-wide propagation-model settings.").clicked() { self.show_settings_window = !self.show_settings_window; }
-                if ui.add(egui::Button::new("Frequency…").selected(self.show_network_frequency_window).frame(true)).on_hover_text("Show or hide Network Frequency settings for the network and node frequency overrides.").clicked() { self.show_network_frequency_window = !self.show_network_frequency_window; }
-                if ui.add(egui::Button::new("Clutter…").selected(self.show_land_cover_settings).frame(true)).on_hover_text("Show or hide land-cover settings for RF propagation, independently of map-layer visibility.").clicked() { self.show_land_cover_settings = !self.show_land_cover_settings; }
-                if ui.add(egui::Button::new("Thresholds…").selected(self.show_fade_margin_window).frame(true)).on_hover_text("Show or hide Fade Margin Settings for coverage colors and the visible-link threshold.").clicked() { self.show_fade_margin_window = !self.show_fade_margin_window; }
-                if ui.add(egui::Button::new("Layer appearance…").selected(self.show_layers_drawer).frame(true)).on_hover_text("Show or hide Layers for coverage opacity, blend, blur, small-cluster filtering, and patterns.").clicked() {
-                    self.show_layers_drawer = !self.show_layers_drawer; self.save_map_settings();
+                if ui.add(egui::Button::new("Frequency…").selected(self.radio_settings.show_network_frequency_window).frame(true)).on_hover_text("Show or hide the network-wide frequency setting used for link and coverage calculations.").clicked() { self.radio_settings.show_network_frequency_window = !self.radio_settings.show_network_frequency_window; }
+                if ui.add(egui::Button::new("Clutter…").selected(self.layers.show_land_cover_settings).frame(true)).on_hover_text("Show or hide land-cover settings for RF propagation, independently of map-layer visibility.").clicked() { self.layers.show_land_cover_settings = !self.layers.show_land_cover_settings; }
+                if ui.add(egui::Button::new("Thresholds…").selected(self.radio_settings.show_fade_margin_window).frame(true)).on_hover_text("Show or hide Fade Margin Settings for coverage colors and the visible-link threshold.").clicked() { self.radio_settings.show_fade_margin_window = !self.radio_settings.show_fade_margin_window; }
+                if ui.add(egui::Button::new("Layer appearance…").selected(self.layers.show_layers_drawer).frame(true)).on_hover_text("Show or hide Layers for coverage opacity, blend, blur, small-cluster filtering, and patterns.").clicked() {
+                    self.layers.show_layers_drawer = !self.layers.show_layers_drawer; self.save_map_settings();
                 }
             });
                 } else {
                     ui.small(format!(
-                        "{:.1} MHz · Link threshold {:.1} dB",
+                        "{:.3} MHz · Link threshold {:.1} dB",
                         self.mesh.frequency_mhz, self.global_snr_threshold
                     ));
                 }
-                if coverage_changed {
+                if coverage_changed || merge_changed {
                     self.packet_delivery.hide_probability_overlay();
                     self.save_network();
-                    self.trigger_coverage_for_selection(ui.ctx(), false);
+                    if merge_changed && !coverage_changed {
+                        self.trigger_coverage_for_comparison(ui.ctx());
+                    } else {
+                        self.trigger_coverage_for_selection(ui.ctx(), false);
+                    }
                 }
                 ui.separator();
                 self.show_coverage_results(ui, total_selected);
@@ -691,6 +672,7 @@ impl RidgeCastApp {
         use crate::app::coverage_workspace::ActiveCoverageOverlay;
 
         ui.strong("Results");
+        self.show_coverage_archive(ui);
         let overlay = self.active_coverage_overlay();
         match overlay {
             ActiveCoverageOverlay::HeightImpact => {
@@ -703,25 +685,29 @@ impl RidgeCastApp {
             }
             ActiveCoverageOverlay::Rf => {}
         }
-        if self.coverage_request_preview && self.is_calculating_coverage {
+        if self.coverage_run.request_preview && self.coverage_run.is_calculating_coverage {
             ui.label(format!(
                 "Calculating drag preview · {} · {}",
-                self.coverage_run_algorithm.label(),
-                self.coverage_backend.label()
+                self.coverage_run.run_algorithm.label(),
+                self.coverage_run.backend.label()
             ));
-        } else if self.pending_coverage_request.is_some() {
+        } else if self.coverage_run.pending_coverage_request.is_some() {
             ui.label("Waiting for approval to prepare terrain.");
-        } else if self.is_calculating_coverage {
+        } else if self.coverage_run.is_calculating_coverage {
             let phase = self
-                .coverage_phases
+                .coverage_run
+                .phases
                 .active()
                 .map_or("Preparing coverage", |(_, step)| step.phase.label());
-            let scope = if self.coverage_all_sites {
+            let scope = if self.coverage_settings.all_sites {
                 "all eligible network radios"
             } else {
                 "the selection"
             };
             ui.label(format!("{phase} for {scope}…"));
+            if self.coverage_run.adaptive.expansions > 0 {
+                ui.small("Adaptive Coverage Range is evaluating larger circles.");
+            }
             if ui
                 .button("Calculation Progress…")
                 .on_hover_text(
@@ -731,13 +717,13 @@ impl RidgeCastApp {
             {
                 self.show_calculation_dialog = true;
             }
-        } else if self.coverage_canceled {
+        } else if self.coverage_run.canceled {
             ui.label("Coverage calculation canceled.");
-        } else if self.coverage_display_preview {
+        } else if self.coverage_run.display_preview {
             ui.label(format!(
                 "Drag preview · {} · {}",
-                self.coverage_run_algorithm.label(),
-                self.coverage_backend.label()
+                self.coverage_run.run_algorithm.label(),
+                self.coverage_run.backend.label()
             ));
         } else if self.current_full_coverage().is_none() {
             ui.label(if selected_sites == 0 {
@@ -749,17 +735,17 @@ impl RidgeCastApp {
 
         let Some(run) = self.current_full_coverage() else {
             if overlay == ActiveCoverageOverlay::Rf
-                && !self.coverage_cache.is_empty()
-                && self.coverage_display_preview
-                && !self.coverage_request_preview
-                && !self.coverage_canceled
+                && !self.coverage_display.cache.is_empty()
+                && self.coverage_run.display_preview
+                && !self.coverage_run.request_preview
+                && !self.coverage_run.canceled
             {
                 ui.small("The map still shows an earlier drag preview.");
             } else if overlay == ActiveCoverageOverlay::Rf
-                && (!self.previous_coverage_cache.is_empty()
-                    || (!self.coverage_cache.is_empty()
-                        && self.coverage_cache_complete
-                        && !self.coverage_display_preview))
+                && (!self.coverage_display.previous_coverage_cache.is_empty()
+                    || (!self.coverage_display.cache.is_empty()
+                        && self.coverage_display.cache_complete
+                        && !self.coverage_run.display_preview))
             {
                 ui.small("The map retains coverage from an earlier run.");
             }
@@ -767,6 +753,11 @@ impl RidgeCastApp {
         };
 
         ui.strong(run.scope());
+        let expanded_sites = self.coverage_run.adaptive.published_ranges.len();
+        if expanded_sites > 0 {
+            ui.small(format!("Adaptive range expanded {expanded_sites} sites"))
+                .on_hover_text("Select an expanded site and hover over its evaluation circle to compare the configured and evaluated distances.");
+        }
         let needs_terrain = run.outcome.unavailable_paths > 0;
         if run.outcome.visible_cells == 0 {
             ui.label(if needs_terrain {
@@ -779,6 +770,12 @@ impl RidgeCastApp {
                 "{} coverage cells",
                 grouped_thousands(run.outcome.visible_cells as f64)
             ));
+            ui.small(format!(
+                "Map cell radius {:.0} {}",
+                self.unit_system.height_unit(run.grid_resolution_m),
+                self.unit_system.short_unit(),
+            ))
+            .on_hover_text("Radius from the center of a cell to its corner on the completed map. A large coverage area can require larger cells to stay within the calculation limits.");
         }
         if let Some(duration) = run.duration_ms {
             let duration = if duration < 1000 {
@@ -808,14 +805,14 @@ impl RidgeCastApp {
             .on_hover_text("Check available DEM sources and offline settings for the areas with missing terrain.")
             .clicked()
         {
-            self.show_terrain_settings_window = true;
+            self.layers.show_terrain_settings_window = true;
         }
 
-        if self.coverage_population_rx.is_some() {
+        if self.coverage_display.population_rx.is_some() {
             ui.label("Estimated population · Sampling raster data…");
         } else if self.population_manager.is_loading_data() {
             ui.label("Estimated population · Loading raster data…");
-        } else if let Some(pop) = self.coverage_population {
+        } else if let Some(pop) = self.coverage_display.population {
             let sampled: usize = pop.band_sampled.iter().sum();
             let missing: usize = pop.band_missing.iter().sum();
             if sampled == 0 && missing > 0 {
@@ -985,12 +982,144 @@ fn coverage_mode_label(mode: CoverageMergeMode) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{
-        coverage_node_is_evaluated, free_space_row, grouped_thousands, show_population_bands,
-        signal_band_row,
+        free_space_row, grouped_thousands, show_population_bands, signal_band_row,
+        single_site_coverage_work,
     };
     use crate::app::CoverageMergeMode;
     use crate::app::coverage_workspace::CoverageSelection;
     use crate::app::test_frame::RunTestFrame;
+
+    #[test]
+    fn coverage_displays_a_whole_cell_radius_inside_its_limits() {
+        let units = super::UnitSystem::UsCustomary;
+        let bounds_m = units.meters_from_short_unit(315.3)..=units.meters_from_short_unit(500.7);
+        let bounds = super::whole_hex_radius_bounds(units, &bounds_m);
+        assert_eq!(bounds, 316..=500);
+        for (stored_ft, shown) in [(50.0, 316), (420.546, 421), (700.0, 500)] {
+            let mut meters = units.meters_from_short_unit(stored_ft);
+            let output = egui::Context::default().run_test_frame(egui::RawInput::default(), |ui| {
+                super::hex_radius_input(ui, units, &mut meters, bounds.clone());
+            });
+            let labels: Vec<_> = output
+                .shapes
+                .iter()
+                .filter_map(|shape| match &shape.shape {
+                    egui::Shape::Text(text) => Some(text.galley.text()),
+                    _ => None,
+                })
+                .collect();
+            assert!(labels.contains(&"Hex radius"));
+            assert!(
+                labels.iter().any(|label| {
+                    label.strip_suffix("ft").unwrap_or(label).trim().parse() == Ok(shown)
+                }),
+                "Expected {shown} ft in {labels:?}"
+            );
+            assert!(labels.contains(&"Finest · 316 ft"));
+            assert!(labels.contains(&"Coarsest · 500 ft"));
+        }
+    }
+
+    #[test]
+    fn typing_hex_radius_commits_the_value_in_display_units() {
+        let range_m = 3_000.0;
+        let bounds_m = super::single_radio_hex_radius_bounds_m(range_m);
+        let metric_bounds = super::whole_hex_radius_bounds(super::UnitSystem::Metric, &bounds_m);
+        for (units, typed, expected_m) in [
+            (super::UnitSystem::UsCustomary, "5000", 1_524.0),
+            (super::UnitSystem::Metric, "1524", 1_524.0),
+            (
+                super::UnitSystem::Metric,
+                "0.5",
+                f64::from(*metric_bounds.start()),
+            ),
+            (
+                super::UnitSystem::Metric,
+                "3000",
+                f64::from(*metric_bounds.end()),
+            ),
+        ] {
+            let bounds = super::whole_hex_radius_bounds(units, &bounds_m);
+            let ctx = egui::Context::default();
+            let mut meters = 50.0;
+            let mut frame = |events| {
+                let mut changed = false;
+                let output = ctx.run_test_frame(
+                    egui::RawInput {
+                        events,
+                        ..Default::default()
+                    },
+                    |ui| changed = super::hex_radius_input(ui, units, &mut meters, bounds.clone()),
+                );
+                (output, meters, changed)
+            };
+            frame(vec![]);
+            let (output, initial, edited) = frame(vec![]);
+            assert_eq!(initial, 50.0);
+            assert!(!edited);
+            let labels = output.shapes.iter().filter_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) => Some(text.galley.text()),
+                _ => None,
+            });
+            assert!(labels.clone().any(|text| text.starts_with("Finest · ")));
+            assert!(labels.clone().any(|text| text.starts_with("Coarsest · ")));
+            let position = output
+                .shapes
+                .iter()
+                .find_map(|shape| match &shape.shape {
+                    egui::Shape::Text(text) => {
+                        let label = text.galley.text();
+                        label
+                            .strip_suffix(units.short_unit())
+                            .unwrap_or(label)
+                            .trim()
+                            .parse::<f64>()
+                            .ok()
+                            .map(|_| text.pos + text.galley.size() * 0.5)
+                    }
+                    _ => None,
+                })
+                .expect("the hex radius value is visible");
+            for pressed in [true, false] {
+                frame(vec![
+                    egui::Event::PointerMoved(position),
+                    egui::Event::PointerButton {
+                        pos: position,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ]);
+            }
+            let (_, while_typing, typed_edit) = frame(vec![egui::Event::Text(typed.into())]);
+            let (_, committed, commit_edit) = frame(vec![egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+            assert!(
+                (committed - expected_m).abs() < 1e-10,
+                "{typed} {} committed as {committed} m",
+                units.short_unit()
+            );
+            assert_eq!(while_typing, initial);
+            assert!(!typed_edit);
+            assert!(commit_edit);
+        }
+    }
+
+    #[test]
+    fn changing_evaluation_range_bounds_the_active_whole_radius() {
+        let units = super::UnitSystem::Metric;
+        let bounds = |range| {
+            super::whole_hex_radius_bounds(units, &super::single_radio_hex_radius_bounds_m(range))
+        };
+        assert_eq!(super::whole_hex_radius(units, &bounds(250.0), 1.0), 1);
+        assert_eq!(super::whole_hex_radius(units, &bounds(30_000.0), 1.0), 75);
+        assert_eq!(super::whole_hex_radius(units, &bounds(250.0), 500.0), 176);
+    }
 
     #[test]
     fn a_multi_site_choice_applies_in_both_modes_and_resumes_after_single_site_coverage() {
@@ -1115,14 +1244,14 @@ mod tests {
         };
 
         let (_, closed) = draw(vec![]);
-        assert!(find_label(&closed, "TX 12 dBm").is_some());
+        assert!(find_label(&closed, "TX 12.0 dBm").is_some());
         assert!(find_label(&closed, "TX Power").is_none());
         let header = find_label(&closed, "Edit test radio").unwrap();
 
         draw(pointer(header, true));
         let (changed, open) = draw(pointer(header, false));
         assert!(!changed);
-        assert!(find_label(&open, "TX 12 dBm").is_none());
+        assert!(find_label(&open, "TX 12.0 dBm").is_none());
         assert!(find_label(&open, "TX Power").is_some());
         let reset = find_label(&open, "Reset to defaults").unwrap();
 
@@ -1131,7 +1260,7 @@ mod tests {
         draw(pointer(header, true));
         let (changed, closed) = draw(pointer(header, false));
         assert!(!changed);
-        assert!(find_label(&closed, "TX 22 dBm · RX -105 dBm").is_some());
+        assert!(find_label(&closed, "TX 22.0 dBm · RX -105.0 dBm").is_some());
         assert_eq!(radio, defaults);
     }
 
@@ -1257,111 +1386,17 @@ mod tests {
 
     use eframe::egui;
 
-    fn estimate_coverage_cells(
-        ranges: impl Iterator<Item = Option<f64>>,
-        global_range_m: f64,
-        resolution_m: f64,
-    ) -> (usize, u64) {
-        let mut work = crate::coverage_eta::CoverageWork::default();
-        for range in ranges {
-            work.add_node(
-                range.unwrap_or(global_range_m),
-                resolution_m,
-                1.0,
-                crate::app::CoverageAlgorithm::VertexGrid,
-            );
-        }
-        (work.nodes, work.cells.round() as u64)
-    }
-
     #[test]
-    fn coverage_estimate_excludes_ineligible_selected_nodes() {
-        use crate::graph::models::{NodeProfile, NodeType};
-        let selected = [1].into_iter().collect();
-        for node in [
-            NodeProfile {
-                id: 1,
-                enabled: false,
-                ..Default::default()
-            },
-            NodeProfile {
-                id: 1,
-                hidden: true,
-                ..Default::default()
-            },
-            NodeProfile {
-                id: 1,
-                node_type: NodeType::Marker,
-                ..Default::default()
-            },
-        ] {
-            assert!(!coverage_node_is_evaluated(
-                &node,
-                &selected,
-                CoverageMergeMode::MaxFadeMargin
-            ));
-        }
-    }
-
-    #[test]
-    fn coverage_estimate_includes_unique_coverage_comparison_nodes() {
-        let node = crate::graph::models::NodeProfile {
-            id: 2,
-            ..Default::default()
-        };
-        let selected = [1].into_iter().collect();
-        assert!(coverage_node_is_evaluated(
-            &node,
-            &selected,
-            CoverageMergeMode::UniqueCoverage
-        ));
-        assert!(!coverage_node_is_evaluated(
-            &node,
-            &selected,
-            CoverageMergeMode::MaxFadeMargin
-        ));
-    }
-
-    #[test]
-    fn coverage_estimate_has_no_nodes_for_an_empty_selection() {
-        let node = crate::graph::models::NodeProfile::default();
-        assert!(!coverage_node_is_evaluated(
-            &node,
-            &Default::default(),
-            CoverageMergeMode::MaxFadeMargin
-        ));
-    }
-
-    #[test]
-    fn coverage_estimate_respects_the_engine_cell_limit() {
-        assert_eq!(
-            estimate_coverage_cells([None, None].into_iter(), 500_000.0, 1.0),
-            (2, 240_000)
+    fn single_site_estimate_uses_default_radius_and_engine_grid_limit() {
+        let (geometry, work) = single_site_coverage_work(
+            500_000.0,
+            1.0,
+            1.0,
+            crate::app::CoverageAlgorithm::VertexGrid,
         );
-    }
-
-    #[test]
-    fn coverage_estimate_uses_the_engine_minimum_resolution() {
-        assert_eq!(
-            estimate_coverage_cells([None].into_iter(), 1_000.0, 1.0),
-            (1, 12_092)
-        );
-    }
-
-    #[test]
-    fn coverage_estimate_honors_each_node_range() {
-        assert_eq!(
-            estimate_coverage_cells([Some(5_000.0), None].into_iter(), 10_000.0, 100.0),
-            (2, 15_115)
-        );
-    }
-
-    #[test]
-    fn coverage_estimate_is_zero_without_nodes() {
-        assert_eq!(
-            estimate_coverage_cells(std::iter::empty(), 10_000.0, 100.0),
-            (0, 0)
-        );
+        assert_eq!(geometry.range_m, 500_000.0);
+        assert_eq!(work.nodes, 1);
+        assert_eq!(work.cells.round() as u64, 250_000);
     }
 
     /// Renders the readout through real egui widgets and returns the text it

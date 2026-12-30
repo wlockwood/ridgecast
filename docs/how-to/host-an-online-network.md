@@ -506,7 +506,8 @@ the north and south sites. Refresh each working file before the test.
    Verify that north is listed under **Sites to review** and south under
    **Unrelated changes**. Optional exports should contain both draft names.
 5. Check **Send these unrelated changes**, leave north undecided, and
-   choose **Apply Reviewed Changes**. After the upload, refresh B and
+   choose **Preview Final Network**, then **Apply Reviewed Changes**.
+   After the upload, refresh B and
    verify it shows `North B` and `South A`. North should still need review on A.
    Choose **Use host version** for north and apply the remaining review.
 

@@ -56,16 +56,17 @@ something to design margin around.
 
 ## 2. What every model gets
 
-All three share the same front end, which matters: differences between them are
-differences in the *physics*, not in the data.
+All three start with the selected elevation data, antenna heights, and network
+frequency. They use those inputs differently, and the complete P.1812 model
+also requires explicit climate and clutter inputs.
 
-**A terrain profile.** A list of bare-earth ground elevations sampled at regular
-steps along the great-circle path, from RidgeCast's selected DEM source. **Bare
-earth** - vegetation and buildings removed.
+**A terrain profile.** Elevations sampled at regular steps along the great-circle
+path from RidgeCast's selected elevation source. Some sources represent bare
+earth; others, including Copernicus GLO-30, can include trees or buildings.
 
-**Clutter, kept separate.** Trees and buildings are not added onto the terrain
-profile as if they were ground. What happens to them differs by model (§4) and is
-explained at length in **[Clutter, LiDAR, and canopy
+**Clutter.** Trees and buildings are treated differently by each model (§4).
+For example, the complete P.1812 method uses representative exterior clutter.
+The distinction between elevation and clutter is explained in **[Clutter, LiDAR, and canopy
 density](clutter-and-lidar.md)**.
 
 **Antenna heights above ground** at each end.
@@ -202,8 +203,8 @@ dB-per-meter** penalty applied to a terminal sitting below the local clutter
 height. Every meter of vegetation costs the same as the last. On a node under a
 tall canopy this accumulates fast.
 
-The **terrain-diffraction approximation** receives a bare-earth profile and the
-physical antenna height above local ground. It does not move either endpoint by
+The **terrain-diffraction approximation** receives the selected elevation profile and the
+physical antenna height above the local elevation. It does not move either endpoint by
 the local clutter height and does not add a separate endpoint-clutter loss. An
 older implementation did both, double-charging clutter and sometimes placing a
 low antenna mathematically below the ground; that behavior was removed.
@@ -325,12 +326,12 @@ Every calculated result also records **which method produced it**.
 - **ITM and P.1812-7 assumptions are user supplied**, not inferred field conditions or
   availability guarantees. The terrain-diffraction approximation remains
   median-only and does not model climate.
-- **Nothing models interference.** Co-channel and adjacent-channel signals are
-  outside all three models. Ambient *noise* is modeled separately - see **[From
-  transmit power to fade margin](link-budget-and-noise.md)**.
-- **Antenna patterns are two points** - the gain along the direction the antenna
-  is aimed (its *boresight*) and how many dB weaker it is directly behind (its
-  *front-to-back ratio*) - not a measured pattern with real sidelobes and nulls.
+- **Ordinary link and coverage results do not model named interferers.** Ambient
+  *noise* is modeled separately. An optional [co-channel scenario](../reference/interference-scenarios.md)
+  can assess named transmitters, with its own limits; it does not change ordinary coverage.
+- **Default antenna patterns are simplified.** They use boresight gain and a
+  front-to-back ratio. Optional vertical response and imported measured cuts can
+  add detail, but separable cuts are not a full three-dimensional pattern.
 - **The terrain data has its own errors.** A 10 m DEM does not know about the
   cutting, the embankment, or the building that went up last year. Model accuracy
   is bounded above by data accuracy.

@@ -8,17 +8,51 @@ has separate overrides; recalculation preserves them. See
 [Network-analysis inputs](network-analysis.md#assumptions) for units, fallback
 semantics and the distinction between contention labels and RF frequency.
 
+## Radios at the same site
+
+> **Experimental.** Switch to **Experimental** mode to use this. Verify its results before acting on them.
+
+In a local project, open a node and choose **Add radio here** under **Advanced
+radio settings** in Experimental mode. The editor
+opens a copy with its own ID. Give it a short name, select a system and set
+the antenna height, pattern and pointing independently. Use the node list
+to select radios whose symbols overlap. Moving any member moves the whole
+site. **Detach** separates the selected radio at its current location.
+Removing a radio leaves its siblings intact. Undo restores the edit.
+
+Under **Simulation frequency**, check **Override** to set a channel center in
+MHz. Clear it to follow the network carrier. Two fixed radios need a matching center for a link. In
+Experimental mode, **Follow peer** models one tunable half-duplex radio serving
+one fixed peer at a time. Two followers use the network carrier. Coverage
+maps use each transmitter's home channel and a matching test receiver.
+Target-point Site Finder evaluates the candidate template separately on
+each target radio's band. **Simplex access** records a tone or code.
+A directory record supplies its own access method. **Lock assignment**
+keeps the planner from changing the radio.
+
+One node record describes one transceiver. A common `radio.site` key groups
+up to 64 transceivers at identical coordinates. Older projects keep their
+original nodes and inherit the project frequency. Matching coordinates
+alone never create a group. Each radio has independent links and packet
+delivery. No over-the-air link or wired bridge is inferred between siblings.
+Analysis includes the site in their shared risks. Use the
+[channel planner](network-analysis.md#channel-and-tone-planning) to check
+the whole network.
+
 ## Systems
 
 A system profile stores RF parameters shared by several nodes, including
 transmit power, receive characteristics, antenna gain and height,
-system losses, coverage settings, and an equipment-configuration identifier.
+system losses, and an equipment-configuration identifier.
 Editing a system updates nodes that inherit those values.
+For the controls to assign a system and set site-specific overrides, see
+[Configure network nodes](../how-to/configure-network-nodes.md).
 
 ### Starter systems
 
 A new network opens with four system profiles covering common install heights.
-Every other parameter starts at the same defaults, and all four are ordinary
+Parameters other than the power, gain, and height shown below start at the same
+defaults, and all four are ordinary
 systems you can edit, rename, duplicate, or delete.
 
 | System | TX power | Antenna gain | Antenna height AGL |
@@ -104,8 +138,8 @@ when coverage is newly calculated. The list re-sorts once scoring finishes, with
 unscored sites at the bottom.
 
 Select a row to show its details; Ctrl-click extends the selection,
-double-click centers the map, and right-click opens node actions. Choose
-**Open in Google Maps** to pin the right-clicked node in your browser. Click the
+double-click centers the map, and right-click opens node actions, including
+**Copy Lat/Long** and **Open in Google Maps** for the right-clicked node. Click the
 blank space beneath the list to clear the selection. **Details** continues to
 show all selected nodes (flagging any outside the active group filter) along with
 their group names. In Advanced, **Details** shows **Custom Attributes** and
@@ -123,8 +157,9 @@ and peer name. Arrows distinguish incoming and outgoing directed links.
 ## Antennas
 
 Use **Advanced** to inspect **Measured from** and antenna response settings.
-**Above ground (DEM)** references bare earth. **Above surface (LiDAR/clutter)**
-references the modeled surface. Basic keeps the saved or inherited reference
+**Above ground (DEM)** references the selected terrain elevation, which can
+include trees or buildings if the source is a surface model. **Above surface
+(LiDAR/clutter)** references the modeled surface. Basic keeps the saved or inherited reference
 when you change a site's antenna height.
 
 Antennas are omnidirectional by default. A system or individual node can define
@@ -143,24 +178,53 @@ either endpoint moves.
 
 ## Other node properties
 
+### Repeater records
+
+A [repeater record](../how-to/coordinate-repeaters.md) stores output and input
+frequencies with an access method. The node record overrides the entire
+system record. These values are independent of network-wide RF settings.
+
+### Packet timing and regional advisories
+
+Enable **LoRa packet timing** on a system to supply outgoing hop delays.
+The node editor shows peak EIRP and ERP with local overrides. Choose a region
+to see advisory warnings. See [Radio checks](radio-checks.md) for presets,
+the network-wide report and screening limits.
+
 ### Optional vertical response and measured cuts
 
 In node/system antenna editors, **Local vertical RF taper** enables
 `−min(Amax, 12 × ((ray elevation − stored tilt)/beamwidth)²)` dB. Supply full
 half-power width in (0,180] degrees and finite maximum attenuation at least
 3 dB. Half a width gives −3 dB; positive ray elevation and tilt are above the
-horizon. Ray elevation uses bare-earth endpoint altitudes plus physical AGL
-heights, including surface-reference offsets. This adds to horizontal response
+horizon. Ray elevation uses selected terrain endpoint elevations plus physical
+antenna heights, including surface-reference offsets. This adds to horizontal response
 once at each TX/RX. Legacy gain is unchanged when elevation options are absent.
 
-**Import measured cuts (CSV)…** validates a bounded file on a worker. The
-[CSV contract](files-and-formats.md#measured-antenna-cuts) supports periodic
-azimuth and optional elevation with linear interpolation in dB and a normalized
-0 dB peak relative to rated gain. Measured azimuth replaces cosine/omni response;
-measured elevation replaces analytic taper. This is a separable-cut approximation,
-not full 3D gain. Unset local responses inherit system responses. Changes
-invalidate RF results/coverage identity and use CPU coverage prediction.
-The shaded display wedge remains a simplified aiming aid.
+> **Experimental.** Measured cuts approximate a 3D pattern from two separate
+> cuts. Importing and browsing them requires Experimental mode. Basic and
+> Advanced still calculate with an assigned pattern and let you clear it.
+
+In Experimental mode, choose **Import measured cuts (experimental)…** in a system or node editor.
+The import assigns the pattern here and adds it to **Pattern library…**.
+Choose a library entry to preview it, then **Assign** to reuse it on another
+system or node. **Forget** removes a library entry and leaves assignments
+intact. The library keeps up to 64 recent patterns for this session. Assigned
+samples travel with saved networks. Open the library in an editor with an
+existing assignment to add it back. **Clear local measured cuts** on a node
+restores inheritance from its system.
+
+[Supported files](files-and-formats.md#measured-antenna-cuts) supply relative
+gain. Set rated peak gain separately. Measured azimuth replaces omni or cosine
+response even if **Directional antenna** is off. Enable that option to adjust
+aim or lock onto a target. A measured elevation cut replaces any analytic
+vertical taper. Changes invalidate affected predictions.
+
+Select just one site on the 2D map to see its horizontal response in gold.
+The outer ring is 0 dB. Each ring inward loses 10 dB, with the center at
+−40 dB or below. The plot turns with the site's bearing. The library preview
+always points the antenna up. The rings show gain, independent of map scale
+and terrain. The vertical wedge in the link profile remains an aiming aid.
 
 | Property | Effect |
 | --- | --- |

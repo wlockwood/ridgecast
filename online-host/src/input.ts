@@ -196,7 +196,7 @@ const rfNumbers = [
   "tx_power_dbm", "rx_sensitivity_dbm", "antenna_gain_dbi", "antenna_height_agl", "system_loss_db",
 ];
 const sharedRfFields = [
-  ...rfNumbers, "antenna_pattern", "antenna_vertical_response", "receiver_noise_figure_db",
+  ...rfNumbers, "repeater", "antenna_pattern", "antenna_vertical_response", "receiver_noise_figure_db",
   "noise_equivalent_bandwidth_hz", "equipment_configuration_id", "antenna_height_reference",
   "antenna_directional", "antenna_azimuth_deg", "antenna_azimuth_target_id", "antenna_front_to_back_db",
 ];
@@ -271,7 +271,44 @@ function antennaPattern(value: unknown) {
   }
 }
 
+// Mirror the Rust radio types, including displayed octal digits for DCS.
+function repeater(value: unknown) {
+  const fields = object(value);
+  checkKeys(fields, ["output_hz", "input_hz", "access"]);
+  integer(fields.output_hz, 1, 100_000_000_000);
+  integer(fields.input_hz, 1, 100_000_000_000);
+  if (fields.access === undefined || fields.access === "Open") return;
+  const code = object(fields.access);
+  checkKeys(code, ["Ctcss", "Dcs", "Dmr", "P25"]);
+  requireInput(Object.keys(code).length === 1);
+  optional(code, "Ctcss", (value) => integer(value, 501, 2999));
+  optional(code, "Dcs", (value) => requireInput(/^[0-7]+$/.test(String(integer(value, 0, 777)))));
+  optional(code, "Dmr", (value) => integer(value, 0, 15));
+  optional(code, "P25", (value) => integer(value, 0, 4095));
+}
+
+function lora(value: unknown) {
+  const fields = object(value);
+  checkKeys(fields, [
+    "spreading_factor", "bandwidth_hz", "coding_denominator", "preamble_symbols",
+    "payload_bytes", "transmissions_per_hour", "hop_limit", "extra_delay_ms",
+  ]);
+  integer(fields.spreading_factor, 7, 12);
+  requireInput([15625, 31250, 62500, 125000, 250000, 500000].includes(number(fields.bandwidth_hz)));
+  integer(fields.coding_denominator, 5, 8);
+  integer(fields.preamble_symbols, 6, 65535);
+  integer(fields.payload_bytes, 1, 255);
+  integer(fields.transmissions_per_hour, 0, 3_600_000);
+  integer(fields.hop_limit, 1, 255);
+  integer(fields.extra_delay_ms, 0, 3_600_000);
+}
+
 function rfFields(fields: Fields, system: boolean) {
+  nullable(fields, "repeater", repeater);
+  if (system) {
+    nullable(fields, "lora", lora);
+    nullable(fields, "calibration", (value) => number(value, -60, 60));
+  }
   const checkedOptional = system ? optional : nullable;
   for (const key of rfNumbers) {
     if (system) number(fields[key]);
@@ -354,7 +391,7 @@ function metadata(fields: Fields): Metadata {
   limit(Object.keys(systems).length <= 256 && Object.keys(groups).length <= 256);
   for (const [key, value] of Object.entries(systems)) {
     const system = object(value);
-    checkKeys(system, [...sharedRfFields, "id", "name"]);
+    checkKeys(system, [...sharedRfFields, "id", "name", "lora", "calibration"]);
     requireInput(string(key, 256, true) === system.id);
     string(system.name);
     rfFields(system, true);

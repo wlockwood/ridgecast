@@ -1,5 +1,6 @@
 //! Background preparation and atomic publication of the browser map.
 
+mod aggregate;
 mod coverage;
 mod google_static;
 mod html;
@@ -19,6 +20,8 @@ use std::sync::mpsc;
 use crate::export_job::ExportControl;
 
 use super::RidgeCastApp;
+pub(crate) use aggregate::AggregateOptions;
+use aggregate::{AggregateMapV1, aggregate_payload};
 use coverage::{
     CoverageImage, WebCoverageError, WebRasterLimits, image_bytes, render_web_coverage,
 };
@@ -32,6 +35,7 @@ use size::{ByteLimit, estimate_html_size, profile_samples};
 
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct WebMapOptions {
+    pub aggregate: Option<AggregateOptions>,
     pub scope: ExportScope,
     pub include_coverage: bool,
     pub include_profiles: bool,
@@ -42,6 +46,7 @@ pub(crate) struct WebMapOptions {
 impl Default for WebMapOptions {
     fn default() -> Self {
         Self {
+            aggregate: None,
             scope: ExportScope::Visible,
             include_coverage: true,
             include_profiles: true,
@@ -79,11 +84,15 @@ pub(crate) struct WebMapSourceKey(WebMapSourceIdentity);
 
 impl WebMapSourceKey {
     pub(crate) fn capture(app: &RidgeCastApp, options: &WebMapOptions) -> Self {
-        Self(WebMapSourceIdentity::from_app(
-            app,
-            options.scope,
-            options.include_coverage,
-        ))
+        Self(WebMapSourceIdentity::from_app(app, options))
+    }
+
+    pub(crate) fn checking_aggregate_sources(&self) -> bool {
+        self.0.checking_aggregate_sources()
+    }
+
+    pub(crate) fn same_aggregate_request(&self, other: &Self) -> bool {
+        self.0.same_aggregate_request(&other.0)
     }
 }
 
@@ -104,6 +113,7 @@ impl fmt::Display for WebMapExportError {
 }
 
 pub(crate) struct WebMapPreview {
+    pub aggregate_summary: Option<String>,
     pub site_count: usize,
     pub site_labels: Vec<String>,
     pub link_count: usize,
@@ -124,9 +134,15 @@ pub(crate) struct WebMapPreviewJob {
     control: ExportControl,
 }
 
+impl WebMapPreviewJob {
+    pub(crate) fn cancel(&self) {
+        self.control.cancel();
+    }
+}
+
 impl Drop for WebMapPreviewJob {
     fn drop(&mut self) {
-        self.control.cancel();
+        self.cancel();
     }
 }
 
@@ -152,6 +168,26 @@ fn prepare_preview(
     control: &ExportControl,
 ) -> Result<WebMapPreview, WebMapExportError> {
     capture.prepare_coverage(control)?;
+    if let Some(options) = &options.aggregate {
+        let map = prepare_aggregate(capture, options, control)?;
+        let bytes = write_aggregate_limited(io::sink(), &map, control)?;
+        return Ok(WebMapPreview {
+            aggregate_summary: Some(map.summary()),
+            site_count: 0,
+            site_labels: Vec::new(),
+            link_count: 0,
+            pair_count: 0,
+            coverage_cells: map.cells.len(),
+            coverage_status: CoverageStatus::Included,
+            initial_site_name: None,
+            coverage_contributors: Vec::new(),
+            prepared_coverage: capture.prepared_coverage(),
+            coverage_limit: None,
+            custom_fields: BTreeSet::new(),
+            estimated_min_bytes: bytes,
+            estimated_max_bytes: bytes,
+        });
+    }
     let model = build_model(capture, control).map_err(|message| failed(control, message))?;
     let (images, coverage_limit) = match render_coverage(capture, options, control) {
         Ok(images) => (images, None),
@@ -173,6 +209,7 @@ fn prepare_preview(
     let (estimated_min_bytes, estimated_max_bytes) =
         estimate_html_size(fixed, model_bytes, samples, profiled_pairs);
     Ok(WebMapPreview {
+        aggregate_summary: None,
         site_count: model.sites.len(),
         link_count: directed_count(&model),
         pair_count: model.pairs.len(),
@@ -218,6 +255,9 @@ pub(crate) struct WebMapWritten {
 }
 
 pub(crate) enum WebMapExportEvent {
+    /// Sent after the staged HTML has been flushed. A changed snapshot
+    /// requires a worker-side comparison and another check before renaming.
+    AggregateStaged(mpsc::Sender<Option<Box<WebMapCapture>>>),
     Progress {
         message: String,
         completed_links: usize,
@@ -270,6 +310,26 @@ pub(crate) fn start_export(
             destination,
             &worker_control,
             report,
+            || loop {
+                worker_control.check()?;
+                let (reply, decision) = mpsc::channel();
+                sender
+                    .send(WebMapExportEvent::AggregateStaged(reply))
+                    .map_err(|_| "Coverage export closed.".to_owned())?;
+                wake.notify();
+                let candidate = decision
+                    .recv()
+                    .map_err(|_| "Coverage export closed.".to_owned())?;
+                worker_control.check()?;
+                if let Some(candidate) = candidate {
+                    if capture.same_aggregate_inputs(&candidate, &worker_control)? {
+                        continue;
+                    }
+                } else if capture.profile_settings_current() {
+                    return Ok(());
+                }
+                return Err("Coverage inputs changed. The previous file was kept. Review the updated map before exporting again.".into());
+            },
         );
         let _ = sender.send(WebMapExportEvent::Complete(result));
         wake.notify();
@@ -284,7 +344,35 @@ fn export(
     destination: PathBuf,
     control: &ExportControl,
     report: impl Fn(&str, usize, usize),
+    validate_aggregate: impl FnOnce() -> Result<(), String>,
 ) -> Result<WebMapWritten, WebMapExportError> {
+    if let Some(options) = &options.aggregate {
+        report("Preparing coverage bands", 0, 0);
+        let map = prepare_aggregate(capture, options, control)?;
+        report("Writing the coverage map", 0, 0);
+        let mut bytes = 0;
+        control
+            .publish(&destination, |stage| {
+                let file = File::create(stage).map_err(|error| error.to_string())?;
+                bytes = write_aggregate_limited(BufWriter::new(file), &map, control)
+                    .map_err(|error| error.to_string())?;
+                validate_aggregate()?;
+                capture
+                    .check_aggregate_data(control)
+                    .map_err(|error| error.to_string())
+            })
+            .map_err(|message| failed(control, message))?;
+        return Ok(WebMapWritten {
+            path: destination,
+            bytes,
+            site_count: 0,
+            link_count: 0,
+            pair_count: 0,
+            profile_count: 0,
+            unavailable_profiles: 0,
+            coverage_cells: map.cells.len(),
+        });
+    }
     report("Preparing sites and links", 0, 0);
     let model = build_model(capture, control).map_err(|message| failed(control, message))?;
     let google_preview = google_credentials
@@ -364,6 +452,37 @@ fn export(
         unavailable_profiles,
         coverage_cells: coverage_cells(capture),
     })
+}
+
+fn prepare_aggregate(
+    capture: &WebMapCapture,
+    options: &AggregateOptions,
+    control: &ExportControl,
+) -> Result<AggregateMapV1, WebMapExportError> {
+    capture.check_aggregate_data(control)?;
+    let source = capture.coverage().ok_or_else(|| WebMapExportError::Failed(
+        "Coverage only needs completed coverage for the chosen radios. Check that at least one visible radio is enabled.".into(),
+    ))?;
+    aggregate_payload(source, options, control)
+}
+
+fn write_aggregate_limited(
+    writer: impl Write,
+    map: &AggregateMapV1,
+    control: &ExportControl,
+) -> Result<u64, WebMapExportError> {
+    let mut writer = ByteLimit::new(writer, MAX_HTML_BYTES);
+    html::write_aggregate(&mut writer, map, control).map_err(|message| {
+        if writer.exceeded {
+            WebMapExportError::Limit(format!(
+                "Coverage only exceeds the {} MiB HTML limit. Choose fewer radios, a shorter range or a larger cell radius.",
+                MAX_HTML_BYTES / (1024 * 1024)
+            ))
+        } else {
+            failed(control, message)
+        }
+    })?;
+    Ok(writer.bytes)
 }
 
 fn render_coverage(

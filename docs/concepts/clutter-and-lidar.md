@@ -77,9 +77,12 @@ is a factor of over a million in power, on a link that works, and no plausible
 600 m suburban path loses that much. The naive treatment is not slightly
 pessimistic; it is describing a different world.
 
-So RidgeCast keeps the terrain profile bare, and charges clutter as a separate
+RidgeCast treats the selected terrain profile as ground, and charges clutter as a separate
 **traversal loss**: signal lost by crossing the stuff, rather than by being
-stopped by it.
+stopped by it. That distinction is only as good as the elevation source: the
+global Copernicus GLO-30 fallback is a surface model and can already include
+trees and buildings. In those places the calculation can count obstacles in
+both terrain and clutter; use a suitable local bare-earth DEM when available.
 
 ### Two ways past a tree
 
@@ -89,6 +92,11 @@ A signal meeting a tree has two routes, and it takes both:
    vegetation it crossed.
 2. **Over** - diffracting across the top of the canopy, exactly the way it would
    over a ridge.
+
+For the through route, RidgeCast counts the part of the ray between the ground
+and the canopy. Bare-earth propagation accounts for ground obstruction. Where
+land cover changes along a profile, each sampled class applies up to the
+midpoint between samples. Reversing the link crosses the same clutter.
 
 **If route 2 sounds like the thing just condemned, that is the crux.** The error
 was never in *computing* diffraction over the canopy - that calculation is
@@ -135,8 +143,8 @@ Three public sources answer three different questions.
 
 | Source | Question it answers | Resolution |
 | --- | --- | --- |
-| **DEM** (digital elevation model) | Where is the bare ground? | ~10 m (USGS 3DEP) or ~30 m (Copernicus GLO-30) |
-| **NLCD** (National Land Cover Database) | What *kind* of stuff is standing here? | 30 m |
+| **Elevation model** | What elevation should the terrain profile use? | ~10 m (USGS 3DEP) or ~30 m (Copernicus GLO-30) |
+| **NLCD and ESA WorldCover** | What *kind* of stuff is standing here? | NLCD: 30 m; automatic WorldCover crops: sampled to approximately 30 m from the 10 m map |
 | **LiDAR** point clouds | How tall is it, and how much of it is there? | Sub-meter |
 
 These are not three isolated capabilities - LiDAR could in principle supply
@@ -146,17 +154,27 @@ substitute cleanly.
 
 ### DEM - the shape of the ground
 
-A grid of ground elevations. In the United States RidgeCast defaults to the USGS
-3D Elevation Program's 1/3-arcsecond tiles, roughly 10 m per pixel; elsewhere it
-uses the ESA Copernicus 30 m global DEM. This is the authoritative bare-earth
-terrain and nothing else is allowed to overwrite it - see §4.
+In the United States RidgeCast defaults to the USGS 3D Elevation Program's
+1/3-arcsecond tiles, roughly 10 m per pixel. Elsewhere it uses Copernicus GLO-30,
+an approximately 30 m global **surface** model. GLO-30 can include vegetation
+and structures; it is not a bare-earth guarantee. RidgeCast uses the selected
+elevations for the terrain profile and does not replace them with the separately
+computed LiDAR obstruction surface; see §4. For a closer ground representation,
+register a suitable local bare-earth DEM. [Copernicus explains the distinction](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM).
 
-### NLCD - what things are made of
+### Land cover - what things are made of
 
-A 30 m grid where every pixel carries a class: *Evergreen Forest*, *Developed,
+A categorical grid where every pixel carries a class: *Evergreen Forest*, *Developed,
 Medium Intensity*, *Open Water*, *Cultivated Crops*, and so on. It does not say
 how tall anything is or how dense it is; it says what *category* of thing is
 there.
+
+RidgeCast prefers valid US NLCD data. Elsewhere and in gaps it can automatically
+download a 2021 ESA WorldCover crop, sampling its 10 m categories on a roughly
+30 m grid. Registered WorldCover and Copernicus CLCplus crops can supply more
+detailed local classifications ahead of the automatic fallback. The category
+crosswalks are modeling approximations, and no category measures tree or
+building height.
 
 That matters, because the material determines how strongly something attenuates
 radio. RidgeCast maps each class to a **material rate**: forest classes 1.0 dB
@@ -172,10 +190,13 @@ immediately. So **along a path RidgeCast charges one tenth of the vertical
 rate.** Every horizontal figure in this document already has that tenth applied;
 only the vertical climb out of clutter at a node uses the full rate.
 
-NLCD also carries an *assumed* density per class - how much of a typical pixel of
-that class is actually solid. Evergreen Forest is assumed 85% full; Developed,
-Medium Intensity 70%; Shrub/Scrub 20%; grassland 0%. The charge per meter is the
-product:
+RidgeCast assigns each land-cover category a density factor that weights its
+material loss rate. Defaults include 85% for evergreen forest, 70% for
+medium-intensity development, 20% for shrubland and 0% for grassland. These
+factors are model inputs. See the
+[WorldCover defaults table](../how-to/register-local-raster-sources.md#esa-worldcover-2021-v200-categorical-crops)
+for the heights and factors assigned to each ESA class. The charge per meter is
+the product:
 
 ```
 along-path attenuation  =  material rate  ×  density  ÷  10
@@ -187,13 +208,10 @@ accumulates about 17 dB, which §2's saturating ceiling then compresses to about
 13 dB - significant, survivable, and nothing like the 170 dB the undivided
 vertical rate would imply.
 
-Those two figures sit inside the 0.08–0.12 dB/m that ITU-R P.833 - a
-recommendation of the International Telecommunication Union's radio arm, the body
-that publishes the standard reference models for this field - measures through
-woodland at 1 GHz. In fairness, that agreement is a **calibration** rather than
-an independent confirmation: the factor of ten was chosen partly *because* it
-lands the result there. It is a sanity check that the model is in the right
-regime, not proof arrived at from first principles.
+The forest figure is comparable in scale to some woodland observations near
+1 GHz in [ITU-R P.833](https://www.itu.int/rec/R-REC-P.833-10-202109-I/en).
+Those observations vary with frequency, vegetation and conditions. They inform
+the woodland assumptions. Developed-area loss requires separate evidence.
 
 Two things this does **not** account for, both of which reappear in §6:
 
@@ -202,8 +220,8 @@ Two things this does **not** account for, both of which reappear in §6:
   frequency-dependent, so the model is on its firmest ground near 1 GHz and
   progressively less so away from it.
 - **Reality.** The assumed densities are *assumptions about a category*, not
-  observations of a place. **They are the weak link**, and replacing them is what
-  §5 is about.
+  observations of a place. The LiDAR return ratio in §5 is a diagnostic; it does
+  not replace these density assumptions in RF calculations.
 
 ### LiDAR - actual measurement
 
@@ -251,7 +269,7 @@ the rest.
 ### Two gates, before anything is fetched
 
 **Gate one: could this link work at all?** At fixed antenna elevations, clutter
-only ever *adds* loss. Network link planning runs bare-earth ITM with the captured
+only ever *adds* loss. Network link planning runs terrain-only ITM with the captured
 environment settings and the final solve's terrain spacing (about 30 m, bounded
 to 10–600 samples). It skips a corridor only if both directions fail with 6 dB
 of safety margin. Missing terrain and surface-relative antennas retain their
@@ -572,9 +590,9 @@ different vertical reference datums (the agreed zero-height surface a survey
 measures against, which is not a single universal definition) and were captured
 years apart. Stitching them would create false cliffs at the edge of every
 surveyed patch. So the DEM remains the authoritative ground; LiDAR contributes
-only *height above* that ground, and NLCD remains authoritative for material.
+only *height above* that ground, and available land-cover categories supply the material assumptions.
 
-Where LiDAR is missing the model falls back to categorical NLCD clutter and says
+Where LiDAR is missing the model falls back to clutter from the available land-cover categories and says
 so, rather than treating unsurveyed ground as open air. An unmeasured gap reading
 as free space would make an obstructed link look excellent, which is exactly the
 class of confidently wrong answer this whole design exists to avoid.
@@ -616,8 +634,8 @@ those as independent observations makes the ratio depend on sensor configuration
 return mode, classification, and acquisition processing rather than only on how
 closed the canopy is.
 
-For that reason, measured return density does not replace the calibrated NLCD or
-WorldCover class density in path-loss calculations. A zero or 100% stored ratio
+For that reason, path-loss calculations use RidgeCast's class density factor
+for mapped NLCD or WorldCover. A zero or 100% stored LiDAR ratio
 has no direct attenuation meaning. The raster and profile plumbing remain so a
 future pulse-aware, acquisition-normalized estimator can be validated without
 changing the surface-cache format again.
@@ -674,7 +692,7 @@ diagnostic return ratio.
 
 ## LiDAR cache and build internals (for maintainers)
 
-Source: `src/engine/itm_dsm.rs`, `src/engine/lidar/`. Numbers here are the
+Source: `crates/ridgecast-engine/src/engine/itm_dsm.rs`, `crates/ridgecast-engine/src/engine/lidar/`. Numbers here are the
 constants in the code today.
 
 ### Stores and keys
@@ -869,6 +887,7 @@ remain visible as a raw diagnostic while the policy-usable height is absent.
 - [`docs/propagation-model-decisions.md`](../propagation-model-decisions.md) -
   the engineering decision record, including why each of these choices was made
   and what was tried first.
-- [RidgeCast documentation](../README.md) - the settings and task guides that
-  turn these scopes on, and
-  what they cost in disk and bandwidth.
+- [Propagation settings](../reference/propagation-settings.md) - how to enable
+  LiDAR scopes for links or coverage and configure their inputs. In Advanced,
+  open **Settings → Terrain & Geodata Settings → LiDAR surface clutter**.
+- [RidgeCast documentation](../README.md) - task guides and data-cost details.

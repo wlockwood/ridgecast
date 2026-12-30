@@ -35,16 +35,25 @@ pub(crate) fn fixture() -> (tempfile::TempDir, Arc<ProfileSnapshot>) {
     )
     .unwrap();
     let ambient_noise = Default::default();
-    let budgets = crate::engine::path_budget::build_directional_budgets(
-        &evaluation,
-        &endpoints,
-        crate::engine::path_budget::BudgetContext {
-            land_cover: &land_cover,
-            population: None,
-            ambient_noise: &ambient_noise,
-            reference: crate::engine::path_budget::ReferenceLevel::NoiseFloor,
-            canceled: &|| false,
-        },
+    let budgets = crate::engine::download_tracker::with_cached_downloads_only(|| {
+        crate::engine::path_budget::build_directional_budgets(
+            &evaluation,
+            &endpoints,
+            crate::engine::path_budget::BudgetContext {
+                land_cover: &land_cover,
+                population: None,
+                ambient_noise: &ambient_noise,
+                reference: crate::engine::path_budget::ReferenceLevel::NoiseFloor,
+                canceled: &|| false,
+            },
+        )
+    });
+    assert_eq!(
+        land_cover
+            .download_attempts
+            .load(std::sync::atomic::Ordering::Relaxed),
+        0,
+        "synthetic link profiles must not request land-cover tiles"
     );
     (
         scratch,
@@ -994,4 +1003,414 @@ fn link_profile_window_width_is_stable_across_frames() {
         "Window width should match default 1100px (+ window frame padding), but was: {}",
         widths[0]
     );
+}
+
+fn interference_identity() -> crate::app::LinkEvaluationIdentity {
+    let endpoint = |id| {
+        crate::graph::models::NodeProfile {
+            id,
+            name: format!("Site {id}"),
+            lat: 0.25,
+            lon: 0.30,
+            ..Default::default()
+        }
+        .resolve(None)
+    };
+    crate::app::LinkEvaluationIdentity {
+        document_epoch: 1,
+        authored_revision: 0,
+        propagation: Default::default(),
+        land_cover: crate::engine::landcover::LandCoverConfig {
+            enabled: false,
+            ..Default::default()
+        },
+        ambient_noise: Default::default(),
+        frequency_mhz: 915.,
+        source: endpoint(90201),
+        target: endpoint(90202),
+    }
+}
+
+#[test]
+fn desktop_interference_parity() {
+    use crate::analysis::jobs::CancellationToken;
+    use crate::engine::interference::{
+        BackgroundPolicy::*, CoChannelInterferer, CoChannelScenario,
+    };
+    use crate::headless::{
+        Engine,
+        interference::{ScenarioRequest, run},
+        link::LinkEvaluationSettings,
+    };
+    use ridgecast_engine::simulation::{
+        EnergySlice, PowerEvidence, Tick,
+        medium::{REJECTION_VERSION, Signal},
+        profiles::RADIO,
+    };
+    use tiff::encoder::{TiffEncoder, colortype::Gray32Float};
+    let _offline = crate::engine::download_tracker::TestOfflineScope::new();
+    let (scratch, _, terrain, cover) = crate::link_eval::preparation_tests::fixture();
+    let path = scratch
+        .path()
+        .join("terrain/glo30/Copernicus_DSM_COG_10_N00_00_E000_00_DEM.tif");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    TiffEncoder::new(std::fs::File::create(path).unwrap())
+        .unwrap()
+        .new_image::<Gray32Float>(2, 2)
+        .unwrap()
+        .write_data(&[100.; 4])
+        .unwrap();
+    let mut config = terrain.config();
+    config.enable_glo30 = true;
+    config.downloads_offline = true;
+    terrain.update_config(config);
+    let population = Arc::new(crate::engine::population::PopulationManager::with_sources(
+        Some(scratch.path().join("population")),
+        vec![],
+    ));
+    let mut identity = interference_identity();
+    let node = |id| {
+        crate::graph::models::NodeProfile {
+            id,
+            name: format!("Station {id}"),
+            lat: 0.25 + 0.01 * f64::from(id),
+            lon: 0.30,
+            ..Default::default()
+        }
+        .resolve(None)
+    };
+    identity.source = node(1);
+    identity.target = node(2);
+    identity.propagation.itm_dsm.land_cover_blobs = false;
+    let settings = LinkEvaluationSettings {
+        propagation: identity.propagation.clone(),
+        land_cover: identity.land_cover.clone(),
+    };
+    let engine = Engine::from_shared_managers(
+        scratch.path(),
+        terrain,
+        cover,
+        population,
+        settings.propagation.clone(),
+        settings.land_cover.clone(),
+    );
+    let mut direct = ScenarioRequest {
+        desired_transmitter: node(1),
+        receiver: node(2),
+        frequency_mhz: 915.,
+        ambient_noise: Default::default(),
+        settings,
+        scenario: CoChannelScenario {
+            background_policy: SelectedFloorExcludesInterferers,
+            interferers: vec![CoChannelInterferer {
+                id: "3".into(),
+                name: "Station 3".into(),
+                transmitter: node(3),
+                overlap_fraction: 0.5,
+            }],
+        },
+    };
+    let cancel = CancellationToken::new();
+    let sinr_without_source = run(&engine, &direct, &cancel).unwrap().scenario.sinr_db;
+    direct.scenario.interferers.push(CoChannelInterferer {
+        id: "4".into(),
+        name: "Station 4".into(),
+        transmitter: node(4),
+        overlap_fraction: 0.,
+    });
+    let expected = run(&engine, &direct, &cancel).unwrap().scenario;
+    let mut draft = interference::Draft {
+        reverse: false,
+        frequency_mhz: 915.,
+        policy: Some(SelectedFloorExcludesInterferers),
+        sources: vec![(3, 0.5), (4, 0.)],
+    };
+    let build = |d: &interference::Draft| d.build(&identity, |id| Some(node(id))).unwrap();
+    let launch = || {
+        crate::app::link_profile_jobs::InterferenceJob::start(
+            build(&draft),
+            engine.terrain().clone(),
+            engine.land_cover().clone(),
+            engine.population().clone(),
+        )
+    };
+    let job = launch();
+    let started = std::time::Instant::now();
+    let actual = loop {
+        if let Some(report) = job.poll(engine.terrain(), engine.land_cover()) {
+            break report.unwrap().scenario;
+        }
+        assert!(started.elapsed().as_secs() < 30);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    };
+    let mut token = ProfileJobToken {
+        identity: identity.clone(),
+        generation: 1,
+    };
+    let mut study = interference::Study::default();
+    study.sync(Some(&token));
+    study.job = Some(launch());
+    token.generation += 1;
+    study.sync(Some(&token));
+    assert!(
+        study.job.is_none(),
+        "The superseded worker must lose its reply channel"
+    );
+    // Queue the worker's reply before changing anything. A worker-side
+    // revision check alone would miss both publications below.
+    let queued = || {
+        let pending = launch();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !pending.worker.is_finished() {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        pending
+    };
+    let ctx = egui::Context::default();
+    study.open = true;
+    study.job = Some(queued());
+    study.finish_frame(&ctx, engine.terrain(), engine.land_cover());
+    let prior = study.result.as_deref().unwrap() as *const _;
+    study.job = Some(queued());
+    study.open = false;
+    study.finish_frame(&ctx, engine.terrain(), engine.land_cover());
+    assert!(study.job.is_none());
+    assert!(
+        std::ptr::eq(prior, study.result.as_deref().unwrap()),
+        "Closing must preserve the previous result"
+    );
+    let pending = queued();
+    engine
+        .land_cover()
+        .configure_worldcover(&[], &Default::default())
+        .unwrap();
+    assert!(
+        matches!(pending.poll(engine.terrain(),engine.land_cover()), Some(Err(e)) if e.contains("WorldCover"))
+    );
+    let pending = queued();
+    engine.terrain().update_config(engine.terrain().config());
+    assert!(
+        matches!(pending.poll(engine.terrain(),engine.land_cover()), Some(Err(e)) if e.contains("Terrain"))
+    );
+    let sinr_zero_overlap = actual.sinr_db;
+    assert!(sinr_without_source.is_some());
+    assert_eq!(sinr_without_source, sinr_zero_overlap);
+    assert_eq!(actual.desired_signal_dbm, expected.desired_signal_dbm);
+    assert_eq!(
+        actual.selected_background_dbm,
+        expected.selected_background_dbm
+    );
+    assert_eq!(
+        actual.background_plus_interference_dbm,
+        expected.background_plus_interference_dbm
+    );
+    assert_eq!(actual.sinr_db, expected.sinr_db);
+    assert_eq!(actual.contributions.len(), 2);
+    for (a, b) in actual.contributions.iter().zip(expected.contributions) {
+        assert_eq!(a.received_power_dbm, b.received_power_dbm);
+        assert_eq!(a.coupled_power_dbm, b.coupled_power_dbm);
+    }
+    let power = actual.contributions[0].received_power_dbm.unwrap();
+    let floor = actual.selected_background_dbm;
+    let total = 10. * (10f64.powf(floor / 10.) + 0.5 * 10f64.powf(power / 10.)).log10();
+    assert!((actual.background_plus_interference_dbm.unwrap() - total).abs() < 1e-9);
+    let signal = |tx, dbm, fraction| Signal {
+        tx,
+        arrival: Tick(0)..Tick(1),
+        profile: RADIO,
+        power: PowerEvidence::Known(dbm),
+        coupling: Some(fraction),
+    };
+    let slice = EnergySlice {
+        rejection_version: REJECTION_VERSION,
+        rx: 2,
+        interval: Tick(0)..Tick(1),
+        receiver: RADIO,
+        residual_dbm: Some(floor),
+        signals: vec![
+            signal(1, actual.desired_signal_dbm, 1.),
+            signal(3, power, 0.5),
+        ],
+    };
+    assert_eq!(slice.sinr_db(1), actual.sinr_db);
+    draft.policy = Some(SelectedFloorIncludesInterferers);
+    let inclusive = run(&engine, &build(&draft), &cancel).unwrap().scenario;
+    assert_eq!(inclusive.background_plus_interference_dbm, Some(floor));
+    assert_eq!(inclusive.sinr_db, Some(actual.legacy_snr_db));
+    draft.reverse = true;
+    let reverse = run(&engine, &build(&draft), &cancel).unwrap();
+    assert_eq!(
+        (reverse.desired_transmitter.id, reverse.receiver.id),
+        (2, 1)
+    );
+    let mut one_way = build(&draft);
+    one_way.ambient_noise.atmospheric =
+        Some(crate::engine::atmospheric::AtmosphericNoiseSettings::prepared(1, 0));
+    let rx = &mut one_way.receiver;
+    rx.measured_noise_floors.push(
+        serde_json::from_value(serde_json::json!({
+            "center_frequency_hz":915000000.0,
+            "noise_equivalent_bandwidth_hz":rx.noise_equivalent_bandwidth_hz,
+            "equipment_configuration_id":rx.equipment_configuration_id,
+            "value_dbm":-92.0
+        }))
+        .unwrap(),
+    );
+    let report = run(&engine, &one_way, &cancel).unwrap();
+    assert!(report.legacy_link.is_none());
+    let output = egui::Context::default().run_test_frame(Default::default(), |ui| {
+        interference::show_report(ui, &report);
+    });
+    let lines = text_shapes(&output);
+    assert!(
+        lines
+            .iter()
+            .any(|s| s.contains("Two-way report unavailable"))
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|s| s.contains(&format!("SINR {:.2} dB", report.scenario.sinr_db.unwrap())))
+    );
+}
+
+#[test]
+fn desktop_interference_rejects_bad_inputs() {
+    use crate::engine::interference::BackgroundPolicy;
+    let identity = interference_identity();
+    let mut draft = interference::Draft {
+        frequency_mhz: 915.,
+        ..Default::default()
+    };
+    let resolve = |id| {
+        Some(
+            crate::graph::models::NodeProfile {
+                id,
+                name: format!("Source {id}"),
+                ..Default::default()
+            }
+            .resolve(None),
+        )
+    };
+    assert!(draft.build(&identity, resolve).is_err());
+    draft.policy = Some(BackgroundPolicy::ModeledWithoutOccupancy);
+    draft.sources = vec![(3, 1.)];
+    assert!(draft.build(&identity, |_| None).is_err());
+    assert!(draft.build(&identity, resolve).is_ok());
+    let mut marker = resolve(3).unwrap();
+    marker.node_type = crate::graph::models::NodeType::Marker;
+    assert!(
+        draft.build(&identity, |_| Some(marker.clone())).is_err(),
+        "A previously selected transmitter converted to a marker must be rejected"
+    );
+    for frequency in [0., f64::NAN, f64::INFINITY, 6001.] {
+        draft.frequency_mhz = frequency;
+        assert!(draft.build(&identity, resolve).is_err());
+    }
+    draft.frequency_mhz = 915.;
+    for sources in [
+        vec![(1, -0.1)],
+        vec![(1, 1.1)],
+        vec![(3, f64::NAN)],
+        vec![(1, 1.), (1, 0.)],
+        vec![(identity.source.id, 1.)],
+        vec![(identity.target.id, 1.)],
+    ] {
+        draft.sources = sources;
+        assert!(draft.build(&identity, resolve).is_err());
+    }
+    draft.sources = (1..=64).map(|id| (id, 1.)).collect();
+    assert!(draft.build(&identity, resolve).is_ok());
+    draft.sources.push((65, 1.));
+    assert!(
+        draft
+            .build(&identity, |_| panic!("must reject before lookup"))
+            .is_err()
+    );
+}
+
+#[test]
+fn desktop_interference_picker_distinguishes_markers_and_radios() {
+    use crate::graph::models::{NodeProfile, NodeType};
+    egui::Context::default().run_test_frame(Default::default(), |ui| {
+        let mut node = NodeProfile {
+            id: 3,
+            name: "Hilltop".into(),
+            ..Default::default()
+        };
+        assert!(interference::transmitter_button(ui, &node, false).enabled());
+        assert!(!interference::transmitter_button(ui, &node, true).enabled());
+        node.node_type = NodeType::Marker;
+        assert!(!interference::transmitter_button(ui, &node, false).enabled());
+    });
+}
+
+#[test]
+fn desktop_interference_controls_reverse_at_high_dpi() {
+    let ctx = egui::Context::default();
+    ctx.set_pixels_per_point(2.);
+    let mut mesh = crate::graph::routing::MeshNetwork::new();
+    mesh.add_node(crate::graph::models::NodeProfile {
+        id: 3,
+        name: "Hilltop".into(),
+        ..Default::default()
+    });
+    let identity = interference_identity();
+    let mut draft = interference::Draft {
+        frequency_mhz: 915.,
+        ..Default::default()
+    };
+    let mut frame = |events| {
+        ctx.run_test_frame(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(800., 700.),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                assert!(!draft.controls(ui, &identity, &mesh));
+            },
+        )
+    };
+    frame(vec![]);
+    let output = frame(vec![]);
+    assert!(
+        text_shapes(&output)
+            .iter()
+            .any(|s| s.contains("Choose a background"))
+    );
+    let point = output
+        .shapes
+        .iter()
+        .find_map(|shape| match &shape.shape {
+            egui::Shape::Text(t) if t.galley.text() == "B → A" => {
+                Some(t.pos + t.galley.size() * 0.5)
+            }
+            _ => None,
+        })
+        .unwrap();
+    for pressed in [true, false] {
+        frame(vec![
+            egui::Event::PointerMoved(point),
+            egui::Event::PointerButton {
+                pos: point,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]);
+    }
+    frame(vec![egui::Event::Key {
+        key: egui::Key::Tab,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    }]);
+    assert!(ctx.memory(|m| m.focused().is_some()));
+    assert!(draft.reverse);
 }

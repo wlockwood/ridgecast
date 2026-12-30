@@ -414,6 +414,76 @@ pub(crate) const ALL_TAGS: &[BulkTag] = &[
     },
     // ---- Radio ----
     BulkTag {
+        name: "output_mhz",
+        aliases: &[],
+        group: TagGroup::Radio,
+        label: "Repeater output",
+        value: TagValue::Number,
+        unit: "MHz",
+        help: "Transmit frequency for the repeater record. Required for each row with repeater data.",
+        example: "146.94",
+    },
+    BulkTag {
+        name: "input_mhz",
+        aliases: &[],
+        group: TagGroup::Radio,
+        label: "Repeater input",
+        value: TagValue::Number,
+        unit: "MHz",
+        help: "Repeater receive frequency. Leave blank when using a signed offset.",
+        example: "146.34",
+    },
+    BulkTag {
+        name: "offset_mhz",
+        aliases: &[],
+        group: TagGroup::Radio,
+        label: "Repeater offset",
+        value: TagValue::Number,
+        unit: "MHz",
+        help: "Signed input minus output. Omit both input and offset for simplex.",
+        example: "-0.6",
+    },
+    BulkTag {
+        name: "ctcss",
+        aliases: &[],
+        group: TagGroup::Radio,
+        label: "CTCSS",
+        value: TagValue::Number,
+        unit: "Hz",
+        help: "Analog access tone in Hz. Choose only one access method per record.",
+        example: "88.5",
+    },
+    BulkTag {
+        name: "dcs",
+        aliases: &[],
+        group: TagGroup::Radio,
+        label: "DCS",
+        value: TagValue::Number,
+        unit: "",
+        help: "Access code in octal digits, with normal polarity.",
+        example: "023",
+    },
+    BulkTag {
+        name: "dmr_color",
+        aliases: &[],
+        group: TagGroup::Radio,
+        label: "DMR color code",
+        value: TagValue::Number,
+        unit: "",
+        help: "DMR color code from 0 to 15.",
+        example: "1",
+    },
+    BulkTag {
+        name: "p25_nac",
+        aliases: &[],
+        group: TagGroup::Radio,
+        label: "P25 NAC",
+        value: TagValue::Text,
+        unit: "",
+        help: "P25 network access code in hexadecimal from 000 to FFF.",
+        example: "293",
+    },
+    BulkTag {
         name: "tx_power",
         aliases: &["tx_power_dbm", "power"],
         group: TagGroup::Radio,
@@ -460,7 +530,7 @@ pub(crate) const ALL_TAGS: &[BulkTag] = &[
         label: "Noise floor mode",
         value: TagValue::Choice(ChoiceSet::NoiseFloorMode),
         unit: "",
-        help: "Whether the receiver's noise floor comes from the model, from field measurements, or from whichever is available.",
+        help: "Choose modeled noise or a compatible measured floor. Automatic prefers a compatible measurement; a requested measurement with no match falls back to the model.",
         example: "modeled",
     },
     BulkTag {
@@ -521,7 +591,7 @@ pub(crate) const ALL_TAGS: &[BulkTag] = &[
         label: "Height reference",
         value: TagValue::Choice(ChoiceSet::HeightReference),
         unit: "",
-        help: "Use surface for a mast height above the modeled roof or canopy, or ground for height above bare earth. Omit this field to inherit the system's reference.",
+        help: "Use surface for a mast height above the modeled roof or canopy, or ground for height above the selected terrain elevation. Omit this field to inherit the system's reference.",
         example: "surface",
     },
     BulkTag {
@@ -571,7 +641,7 @@ pub(crate) const ALL_TAGS: &[BulkTag] = &[
         label: "Antenna tilt",
         value: TagValue::Number,
         unit: "degrees",
-        help: "Mechanical or electrical tilt. Negative values point below the horizon.",
+        help: "Mechanical or electrical tilt; negative values point below the horizon. Tilt affects modeled loss only when a vertical response is enabled or measured elevation cuts are used.",
         example: "-3",
     },
     // ---- Coverage ----
@@ -612,7 +682,7 @@ pub(crate) const ALL_TAGS: &[BulkTag] = &[
         label: "Coverage resolution",
         value: TagValue::Number,
         unit: "meters",
-        help: "Step size along each coverage radial. Smaller is slower and more detailed.",
+        help: "Requested coverage resolution in meters. Smaller values can add detail but increase calculation time.",
         example: "50",
     },
     BulkTag {
@@ -976,9 +1046,25 @@ pub(crate) fn apply_tags(
     ctx: &TagContext<'_>,
 ) -> Vec<String> {
     let mut problems = Vec::new();
+    // Repeater columns form one record. Never retain a partial assignment
+    // if the input and offset disagree or a code fails validation.
+    let mut repeater = Vec::new();
     for value in values {
-        if let Err(err) = apply_tag(node, value.tag, &value.raw, ctx) {
+        if matches!(
+            value.tag,
+            "output_mhz" | "input_mhz" | "offset_mhz" | "ctcss" | "dcs" | "dmr_color" | "p25_nac"
+        ) {
+            if !value.raw.trim().is_empty() {
+                repeater.push((value.tag, value.raw.as_str()));
+            }
+        } else if let Err(err) = apply_tag(node, value.tag, &value.raw, ctx) {
             problems.push(err);
+        }
+    }
+    if !repeater.is_empty() {
+        match crate::graph::repeater::Repeater::from_columns(&repeater) {
+            Ok(r) => node.repeater = Some(r),
+            Err(err) => problems.push(err),
         }
     }
     problems
@@ -1008,6 +1094,7 @@ pub(crate) struct DelimitedRow {
 /// while tolerating spaces outside quotes (e.g. `45.8, "Capitol Peak"`), CRLF/LF/CR line endings,
 /// multiline quoted fields, and unquoted quotes such as DMS seconds (`45°57'10"N`).
 pub(crate) struct DelimitedRowsIter<'a> {
+    field_limit: usize,
     text: &'a str,
     delimiter: Delimiter,
     pos: usize,
@@ -1015,9 +1102,15 @@ pub(crate) struct DelimitedRowsIter<'a> {
 }
 
 impl<'a> DelimitedRowsIter<'a> {
+    pub(crate) fn limit_fields(mut self, limit: usize) -> Self {
+        self.field_limit = limit;
+        self
+    }
+
     fn new(text: &'a str, delimiter: Delimiter) -> Self {
         Self {
             text: text.trim_start_matches('\u{feff}'),
+            field_limit: usize::MAX,
             delimiter,
             pos: 0,
             line: 1,
@@ -1031,6 +1124,16 @@ impl<'a> DelimitedRowsIter<'a> {
         let is_hws = |b: u8| b == b' ' || (sep != b'\t' && b == b'\t');
 
         loop {
+            if fields.len() >= self.field_limit {
+                self.pos = bytes.len();
+                return Err((
+                    record_line,
+                    format!(
+                        "Line {record_line} exceeds the {} column limit.",
+                        self.field_limit
+                    ),
+                ));
+            }
             let raw_start = self.pos;
             let raw_line = self.line;
             let mut look = self.pos;
@@ -1170,7 +1273,7 @@ impl<'a> DelimitedRowsIter<'a> {
         }
         DelimitedRow {
             line: record_line,
-            fields: parse_whitespace_line(line_str),
+            fields: parse_whitespace_line(line_str, self.field_limit),
         }
     }
 }
@@ -1183,7 +1286,17 @@ impl Iterator for DelimitedRowsIter<'_> {
             let row = if let Some(sep) = self.delimiter.csv_separator() {
                 self.parse_separated_row(sep)
             } else {
-                Ok(self.parse_whitespace_row())
+                let row = self.parse_whitespace_row();
+                if row.fields.len() > self.field_limit {
+                    return Some(Err((
+                        row.line,
+                        format!(
+                            "Line {} exceeds the {} column limit.",
+                            row.line, self.field_limit
+                        ),
+                    )));
+                }
+                Ok(row)
             };
             if let Ok(ref parsed) = row
                 && parsed.fields.iter().all(String::is_empty)
@@ -1197,11 +1310,11 @@ impl Iterator for DelimitedRowsIter<'_> {
 }
 
 /// Splits one whitespace-separated line while preserving double-quoted fields.
-fn parse_whitespace_line(line: &str) -> Vec<String> {
+fn parse_whitespace_line(line: &str, limit: usize) -> Vec<String> {
     let mut fields = Vec::new();
     let mut i = 0;
     let len = line.len();
-    while i < len {
+    while i < len && fields.len() <= limit {
         while i < len {
             let Some(ch) = line[i..].chars().next() else {
                 break;
@@ -1231,7 +1344,9 @@ fn parse_whitespace_line(line: &str) -> Vec<String> {
                         break;
                     }
                 } else {
-                    let ch = line[j..].chars().next().expect("valid utf-8 boundary");
+                    let Some(ch) = line.get(j..).and_then(|tail| tail.chars().next()) else {
+                        break;
+                    };
                     buf.push(ch);
                     j += ch.len_utf8();
                 }
@@ -1606,6 +1721,37 @@ mod tests {
             &ctx(&systems, &nodes),
         );
         (node, problems)
+    }
+
+    #[test]
+    fn repeater_tags_work_out_of_order_and_fail_as_a_group() {
+        assert_eq!(guess_tag_for_header("Repeater output"), Some("output_mhz"));
+        let mut node = NodeProfile::default();
+        let mut tags = vec![
+            ParsedTagValue {
+                tag: "p25_nac",
+                raw: "0xAbC".into(),
+            },
+            ParsedTagValue {
+                tag: "offset_mhz",
+                raw: "5".into(),
+            },
+            ParsedTagValue {
+                tag: "output_mhz",
+                raw: "445".into(),
+            },
+        ];
+        assert!(apply_tags(&mut node, &tags, &ctx(&[], &[])).is_empty());
+        let r = node.repeater.unwrap();
+        assert_eq!(r.access, crate::graph::repeater::Access::P25(0xABC));
+        assert_eq!(r.input_hz, 450_000_000);
+        tags.push(ParsedTagValue {
+            tag: "dcs",
+            raw: "023".into(),
+        });
+        node.repeater = None;
+        assert_eq!(apply_tags(&mut node, &tags, &ctx(&[], &[])).len(), 1);
+        assert!(node.repeater.is_none());
     }
 
     #[test]

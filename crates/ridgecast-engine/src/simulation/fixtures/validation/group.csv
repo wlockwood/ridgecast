@@ -1,0 +1,8 @@
+event,event_id,sender,receiver,channel,packet_id,attempt_id,time,end
+transmission,t9,node1,node3,1,9,1,2026-01-02T12:00:02.001Z,
+transmission,t6,node2,node3,1,6,1,2026-01-01T12:00:00.001Z,
+reception,r6,node2,node3,1,6,1,2026-01-01T12:00:00.100Z,
+transmission,t7,node1,node3,1,7,1,2026-01-02T12:00:00.001Z,
+transmission,t8,node1,node3,1,8,1,2026-01-02T12:00:01.001Z,
+reception,r7,node1,node3,1,7,1,2026-01-02T12:00:00.100Z,
+monitoring,w,,node3,1,,,2026-01-02T12:00:00Z,2026-01-02T12:00:03.500Z

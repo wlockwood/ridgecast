@@ -5,7 +5,7 @@ pub(crate) const LINK_PROFILE_GUIDE: CompanionGuideSpec = CompanionGuideSpec {
     steps: &[
         CompanionGuideStep {
             title: "Check the endpoints and radios.",
-            detail: "Cyan A and magenta B cards identify the sites. Distance and frequency appear above them. Hover a card for mounting height, ground elevation, and antenna elevation in both units. Advanced also shows surface elevation and the height reference, and lists the retained radios under Inputs. Mounting heights use the site's ground or surface reference.",
+            detail: "Cyan A and magenta B cards identify the sites and show each mounting-height reference. Distance and frequency appear above them. Hover a card for mounting height, ground elevation, and antenna elevation in both units. Advanced also shows surface elevation and lists the retained radios under Inputs.",
         },
         CompanionGuideStep {
             title: "Read path clearance and the plot key.",
@@ -13,7 +13,7 @@ pub(crate) const LINK_PROFILE_GUIDE: CompanionGuideSpec = CompanionGuideSpec {
         },
         CompanionGuideStep {
             title: "Check the data used.",
-            detail: "Bare-ground terrain and obstacle surfaces can come from different sources. Missing LiDAR surface observations use land-cover clutter estimates. In Advanced, open Inputs to inspect retained sources and sample availability. Use Refresh profile to include newly available data.",
+            detail: "The selected elevation data and obstacle surfaces can come from different sources; some elevation sources include trees or buildings. Missing LiDAR surface observations use land-cover clutter estimates. In Advanced, open Inputs to inspect retained sources and sample availability. Use Refresh profile to include newly available data.",
         },
         CompanionGuideStep {
             title: "Compare both directions.",
@@ -25,7 +25,7 @@ pub(crate) const LINK_PROFILE_GUIDE: CompanionGuideSpec = CompanionGuideSpec {
         },
         CompanionGuideStep {
             title: "Inspect details and validate.",
-            detail: "In Path, Go to minimum ratio can select a different location from the limiting-obstruction diamond. Expand Select exact sample for a numeric sample control. Use View… and Legend & layers to adjust the plot. Confirm important paths with installation details and field measurements.",
+            detail: "In Path, Go to minimum ratio can select a different location from the limiting-obstruction diamond. Expand Select exact sample for a numeric sample control. Locate Sample in 3D centers that point on the map. Confirm important paths with installation details and field measurements.",
         },
     ],
     caveats: &[

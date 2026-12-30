@@ -9,7 +9,7 @@ const release = latestRelease(process.env.RIDGECAST_LATEST_RELEASE || '');
 
 <MarketingLayout
   title="Install RidgeCast - Downloads & Source Build Prerequisites"
-  description="Install RidgeCast on Windows with an installer or portable ZIP, or build it from source on macOS, Linux, or Windows."
+  description="Install RidgeCast on Windows x64 with an installer or portable ZIP, or build it from source on macOS, Linux, or Windows."
   currentPath="/download/"
 >
   <div class="rc-container rc-download">
@@ -18,7 +18,9 @@ const release = latestRelease(process.env.RIDGECAST_LATEST_RELEASE || '');
       <h1>Install RidgeCast</h1>
       <p class="rc-lead">
         Choose a Windows x64 installer or portable ZIP. On macOS and Linux, build RidgeCast
-        from source. No account or API key is required for built-in public map data.
+        from source or use a matching
+        <a href={withBase('/docs/how-to/install-and-run/#portable-linux-and-macos-builds')}>CI archive</a>
+        if you have one. No account or API key is required for built-in public map data.
       </p>
       <div class="rc-actions">
         <a class="rc-btn rc-btn-primary" href="#windows-heading">Windows installer or ZIP</a>
@@ -69,7 +71,7 @@ const release = latestRelease(process.env.RIDGECAST_LATEST_RELEASE || '');
           <ul>
             <li>Extract into any normal writable folder (such as <code>Documents</code> or <code>Desktop</code>, not <code>Program Files</code>) and double-click <code>ridgecast.exe</code>.</li>
             <li>Makes no Start Menu or registry changes.</li>
-            <li>Includes offline Help (<strong>Help → User Guide</strong>) and the optional <code>ridgecast-mcp.exe</code> command-line server for AI assistants (desktop users can ignore it).</li>
+            <li>Includes offline Help (<strong>Help → User Guide</strong>), <code>ridgecast-cli.exe</code> for scripts, and <code>ridgecast-mcp.exe</code> for AI assistants.</li>
           </ul>
         </div>
       </div>
@@ -157,10 +159,11 @@ cd my-radio-project
               <strong>Start in Basic.</strong> The version documented here opens in Basic with
               fresh settings and remembers your choice after you switch modes. Use{' '}
               <strong>Advanced</strong> at the top right for network analysis, LiDAR, or detailed
-              radio controls. Older releases may have different controls.{' '}
-              <a href={withBase('/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced')}>See the available controls</a>.
+              radio controls. Switch to <strong>Experimental</strong> for route coverage,
+              shared outages, and traffic simulation. Older releases may have different controls.{' '}
+              <a href={withBase('/docs/reference/controls-and-shortcuts/#interface-mode-basic-advanced-and-experimental')}>See the available controls</a>.
             </li>
-            <li><strong>Download data for your area.</strong> Keep internet access on while panning the map and running your first link or coverage calculation. Once the inputs are cached, turn on <strong>Settings → Work Offline</strong> in either mode.</li>
+            <li><strong>Download data for your area.</strong> Keep internet access on while panning the map and running your first link or coverage calculation. Once the inputs are cached, turn on <strong>Settings → Work Offline</strong>. You can also try the <a href={withBase('/docs/tutorials/offline-starters/')}>bundled offline starter scenarios</a>.</li>
             <li><strong>Saving projects:</strong> Use <strong>File → Save As…</strong> to save named <code>.json</code> or <code>.yaml</code> network files (either format stores the same network data) in a project folder.</li>
             <li><strong>Verify it works:</strong> Confirm the map opens, pans, and zooms, then follow <a href={withBase('/docs/tutorials/plan-your-first-network/')}>Plan your first network</a>.</li>
           </ul>

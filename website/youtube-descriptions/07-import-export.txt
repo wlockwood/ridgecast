@@ -1,0 +1,18 @@
+Three files are called SeattleNet. Which one lets a teammate move a radio, a GIS analyst read a signal margin, or a club member explore the map? Merge a new site into an existing RidgeCast project, then compare the files you can send.
+
+Get the SeattleNet practice kit, printable file chooser, and interactive map: https://ridgecast.org/videos/07-import-export/
+
+Where Would You Put the Next Radio? · Episode 07
+
+00:00 Three files with the same name
+00:39 What happens to my open network?
+01:28 Add one site without losing another
+02:18 Choose an input by its columns
+03:46 When accepting replaces the project
+04:39 A route and a terrain tile
+05:24 What does the recipient need?
+06:33 A picture or a map you can explore?
+07:51 Where is that pixel on Earth?
+08:57 Three kinds of spreadsheet
+09:33 Five ways to share results
+11:15 Check the handoff

@@ -2,7 +2,7 @@
 
 **Version**: 1.1<br>
 **Date**: 2026-08-25 (MCP controls integrated 2026-10-12)<br>
-**Scope**: RidgeCast Desktop Application (`src/`, `cpp/`, assets, external data pipelines, and local caching) and the `ridgecast-mcp` automation server (`crates/ridgecast-mcp`, `src/headless`)<br>
+**Scope**: RidgeCast Desktop Application (`src/`, `cpp/`, assets, external data pipelines, and local caching) and the `ridgecast-mcp` automation server (`crates/ridgecast-mcp`, `crates/ridgecast-engine/src/headless`)<br>
 **Methodology**: STRIDE + OWASP Threat Modeling Framework  
 
 Configured geodata and population mirrors have an HTTPS-only policy. Other
@@ -143,7 +143,7 @@ remains. Reassess a row when its code path or dependencies change.
 
 | Threat ID | Threat Description | Attack Vector | Existing Controls | Residual Risk | Severity |
 |-----------|--------------------|---------------|-------------------|---------------|----------|
-| **S-01** | Spoofed Geodata / Mirror Endpoint | Attacker sets up a rogue mirror URL in Settings or performs DNS spoofing on unencrypted HTTP endpoints. | TLS enforced via `reqwest` + `rustls-tls` default; mirror endpoints in Settings default to official HTTPS hosts; `geodata_sources::is_transport_secure` hard-rejects any non-`https://` mirror or population-source URL before it is ever rendered or fetched (`src/engine/geodata_sources.rs`). | Low (an `https://` endpoint can still be attacker-controlled if reached via a shared/malicious project config, but plaintext HTTP is no longer possible). | 🟢 Low |
+| **S-01** | Spoofed Geodata / Mirror Endpoint | Attacker sets up a rogue mirror URL in Settings or performs DNS spoofing on unencrypted HTTP endpoints. | TLS enforced via `reqwest` + `rustls-tls` default; mirror endpoints in Settings default to official HTTPS hosts; `geodata_sources::is_transport_secure` hard-rejects any non-`https://` mirror or population-source URL before it is ever rendered or fetched (`crates/ridgecast-engine/src/engine/geodata_sources.rs`). | Low (an `https://` endpoint can still be attacker-controlled if reached via a shared/malicious project config, but plaintext HTTP is no longer possible). | 🟢 Low |
 | **S-02** | Node Discovery Endpoint Impersonation | Malicious URL entered into Node Sources window returns crafted node definitions. | Strict JSON schema parsing; input coordinates bounds validation (`[-90, 90]`, `[-180, 180]`). | Low | 🟢 Low |
 
 ### 5.2 Tampering (T)
@@ -194,13 +194,13 @@ remains. Reassess a row when its code path or dependencies change.
 
 | Input Category | Format / Source | Validation Mechanism | Location |
 |----------------|-----------------|----------------------|----------|
-| **Geographic Coordinates** | User input, CSV, GPX, GeoJSON | Finiteness check (`is_finite`) and range bounds `[-90.0, 90.0]` lat, `[-180.0, 180.0]` lon. | `src/app/actions.rs`, `src/app/ui/menu_bar.rs`, `src/map/vector_layers.rs` |
-| **Archive Entry Paths** | 7z, ZIP, KMZ | `entry_name_is_contained`: rejects relative navigation (`..`), absolute paths, UNC paths, and Windows drive prefixes. | `src/engine/population.rs`, `src/amateur.rs`, `src/map/vector_layers.rs` |
-| **Geodata and population mirror URLs** | Mirror preferences | HTTPS-only scheme verification via `is_transport_secure`; plaintext endpoints are skipped before rendering or fetching. | `src/engine/geodata_sources.rs` |
-| **Other network URLs** | Node sources, ArcGIS responses, geocoding | Each caller validates and constructs its own request; this table does not imply that every URL class shares the mirrors' HTTPS-only policy. | `src/app/ui/windows.rs`, `src/engine/terrain/fetcher.rs`, `src/amateur.rs` |
-| **Database Queries** | Search parameters | Parameterized SQL queries via `rusqlite::params!` and `params_from_iter`. | `src/amateur.rs` |
-| **Overlay references in network files** | Referenced vector layers | Network-share and device paths are refused before any filesystem call; the layer keeps the reason as its load error. Mapped drive letters are allowed. | `src/path_safety.rs`, `src/vector_layers.rs` |
-| **Network file size** | `.json` / `.yaml` / `.yml` | Reads stop at 256 MiB, counted on bytes read, so a device or endless stream cannot exhaust memory. | `src/network_file.rs` |
+| **Geographic Coordinates** | User input, CSV, GPX, GeoJSON | Finiteness check (`is_finite`) and range bounds `[-90.0, 90.0]` lat, `[-180.0, 180.0]` lon. | `src/app/actions.rs`, `src/app/ui/menu_bar.rs`, `crates/ridgecast-engine/src/vector_layers.rs` |
+| **Archive Entry Paths** | 7z, ZIP, KMZ | `entry_name_is_contained`: rejects relative navigation (`..`), absolute paths, UNC paths, and Windows drive prefixes. | `crates/ridgecast-engine/src/engine/population.rs`, `crates/ridgecast-engine/src/amateur.rs`, `crates/ridgecast-engine/src/vector_layers.rs` |
+| **Geodata and population mirror URLs** | Mirror preferences | HTTPS-only scheme verification via `is_transport_secure`; plaintext endpoints are skipped before rendering or fetching. | `crates/ridgecast-engine/src/engine/geodata_sources.rs` |
+| **Other network URLs** | Node sources, ArcGIS responses, geocoding | Each caller validates and constructs its own request; this table does not imply that every URL class shares the mirrors' HTTPS-only policy. | `src/app/ui/windows.rs`, `crates/ridgecast-engine/src/engine/terrain/fetcher.rs`, `crates/ridgecast-engine/src/amateur.rs` |
+| **Database Queries** | Search parameters | Parameterized SQL queries via `rusqlite::params!` and `params_from_iter`. | `crates/ridgecast-engine/src/amateur.rs` |
+| **Overlay references in network files** | Referenced vector layers | Network-share and device paths are refused before any filesystem call; the layer keeps the reason as its load error. Mapped drive letters are allowed. | `crates/ridgecast-engine/src/path_safety.rs`, `crates/ridgecast-engine/src/vector_layers.rs` |
+| **Network file size** | `.json` / `.yaml` / `.yml` | Reads stop at 256 MiB, counted on bytes read, so a device or endless stream cannot exhaust memory. | `crates/ridgecast-engine/src/network_file.rs` |
 
 ### 6.2 Concurrency & Thread Isolation Model
 
@@ -260,7 +260,7 @@ settings with test sites before sharing real sites.
 
 ## 8. Security Architecture Recommendations & Roadmap
 
-1. **HTTP/HTTPS Mirror Policy**: ✅ **Implemented.** `is_transport_secure` (`src/engine/geodata_sources.rs`) rejects any mirror or population-source URL that isn't `https://` before it is rendered, so a plaintext endpoint can never be fetched - no warning badge needed, since the unencrypted path is refused outright rather than merely flagged.
+1. **HTTP/HTTPS Mirror Policy**: ✅ **Implemented.** `is_transport_secure` (`crates/ridgecast-engine/src/engine/geodata_sources.rs`) rejects any mirror or population-source URL that isn't `https://` before it is rendered, so a plaintext endpoint can never be fetched - no warning badge needed, since the unencrypted path is refused outright rather than merely flagged.
    - *Remaining recommendation*: Since scheme validation doesn't constrain which HTTPS host is contacted, consider an optional host allowlist (or an explicit confirmation prompt) for custom mirror URLs introduced via an imported/shared project config, to bound SSRF-style abuse of attacker-chosen HTTPS hosts.
 2. **Project File Integrity Verification**:
    - *Recommendation*: Include an optional HMAC or digital signature field in `.rcast` export packages to allow organizations to verify authentic field deployment plans.

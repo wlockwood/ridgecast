@@ -54,7 +54,7 @@ These settings use the **current working directory**.
 | File | Contents |
 | --- | --- |
 | `terrain_config.json` | Terrain and geodata settings, including registered DEMs |
-| `landcover_sources.json` | Registered WorldCover crops and category settings |
+| `landcover_sources.json` | Registered WorldCover and CLCplus crops and category settings |
 | `node_sources.json` | Configured JSON node-source APIs |
 | `window_config.json` | Window layout |
 
@@ -75,10 +75,10 @@ root**. The platform locations below apply to a default installation.
 
 **Settings → Terrain & Geodata Settings** displays the active root, including
 custom or migrated locations. Switch to **Advanced** at the right end of the
-menu bar. In [Custom mode](reference/controls-and-shortcuts.md#interface-mode-basic-and-advanced),
+menu bar. In [Custom mode](reference/controls-and-shortcuts.md#interface-mode-basic-advanced-and-experimental),
 set **Top Menu Bar** to **Advanced**.
 
-Keep the original DEMs, surveys and WorldCover crops outside managed cache
+Keep the original DEMs, surveys and categorical crops outside managed cache
 paths. Back up their registrations and the files at the recorded backing paths,
 including derived survey rasters. RidgeCast restores a registration from the
 backing copy. If the copy is lost, re-import the original explicitly. A
@@ -111,13 +111,13 @@ Each installation needs its own writable cache root.
 | Data | Sources |
 | --- | --- |
 | Basemaps | OpenStreetMap, OpenTopoMap, Esri World Imagery |
-| Elevation | Default static USGS 3DEP (10 m, US) and Copernicus GLO-30 (global). Optional dynamic USGS 3DEP and legacy Skadi/SRTM `.hgt`. Local DEMs require registration. |
-| Land cover | MRLC / NLCD (United States), with registered ESA WorldCover crops as fallback |
-| Regional water | OpenFreeMap / OpenMapTiles water polygons from OpenStreetMap, with cached land cover and bundled Natural Earth as fallback |
-| LiDAR | National and state point clouds and numerical clutter rasters in the [source catalog](reference/lidar-source-catalog.md), including USGS, NOAA and Microsoft Planetary Computer |
+| Elevation | Default static USGS 3DEP (10 m, US) and Copernicus GLO-30 (global surface elevation). Optional GEDTM30 modeled ground, dynamic USGS 3DEP and legacy Skadi/SRTM `.hgt`. Local DEMs require registration. |
+| Land cover | MRLC NLCD 2021 in the contiguous US, 2016 in Alaska and 2001 in Hawaii. Registered crops and automatic ESA WorldCover, Canadian high-Arctic land cover and northern Greenland MODIS fill available gaps. |
+| Regional water | OpenFreeMap / OpenMapTiles water polygons from OpenStreetMap; cached land cover can also inform candidate placement, while bundled Natural Earth is a display fallback |
+| LiDAR | National and regional point clouds and numerical clutter rasters in the [source catalog](reference/lidar-source-catalog.md), including USGS, NOAA and Microsoft Planetary Computer |
 | Population | WorldPop 2020 UN-adjusted constrained country rasters |
 | Amateur licenses | FCC ULS bulk amateur archive |
-| Geocoding | U.S. Census geocoder and postal-area data |
+| Geocoding | U.S. Census geocoder, Census TIGERweb county boundaries, and postal-area data |
 | Node sources | whatever URLs you configure |
 
 Elevation tiles can contain blank areas even when the tile downloads successfully.
@@ -151,10 +151,14 @@ downloads run only when requested through **Help → Check for Updates**.
 | `rockyweb.usgs.gov` | USGS 3DEP elevation (fallback) |
 | `copernicus-dem-30m.s3.amazonaws.com`, `copernicus-dem-30m.s3.eu-central-1.amazonaws.com` | Copernicus GLO-30 elevation |
 | `opentopography.s3.sdsc.edu` | Copernicus GLO-30 elevation (fallback) |
+| `s3.opengeohub.org` | Optional GEDTM30 modeled ground |
 | `s3.amazonaws.com` | optional legacy Skadi/SRTM elevation |
 | `www.mrlc.gov` | MRLC / NLCD land cover |
-| `worldpop.ridgecast.org` | population (first mirror) |
-| `data.source.coop` | population (WFP / Source Cooperative fallback) |
+| `esa-worldcover.s3.eu-central-1.amazonaws.com` | ESA WorldCover 2021 land-cover crops |
+| `datacube-prod-data-public.s3.ca-central-1.amazonaws.com` | Canadian 2020 high-Arctic land-cover classifications |
+| `zenodo.org` | Northern Greenland MODIS mosaic |
+| `worldpop.ridgecast.org` | population (project mirror) |
+| `data.source.coop` | population (WFP / Source Cooperative mirror) |
 | Selected LiDAR catalog's discovery and delivery hosts, including USGS, NOAA, Microsoft/Azure, NEON, OpenTopography and state programs | point clouds and numerical clutter rasters |
 | `data.fcc.gov` | FCC ULS amateur catalog |
 | `www2.census.gov` | Census postal-area index for nearby amateur geocoding |
@@ -174,8 +178,9 @@ and let the WFP / Source Cooperative collection serve instead -
 the fallback chain is designed for exactly that.
 
 The basemap endpoints in particular are **shared public services intended for
-interactive viewing**. RidgeCast requests only the tiles needed for the current
-view and does not prefetch or bulk-download them. Please do not work around that.
+interactive viewing**. RidgeCast requests tiles for the current view and may
+prefetch a small ring just outside it; it does not bulk-download basemaps.
+Please do not work around that.
 
 Cached third-party data is not part of this repository and carries its own
 license terms - WorldPop, for instance, is CC-BY-4.0 and its attribution must
@@ -197,9 +202,11 @@ The configurable USGS mirrors below serve static ~10 m tiles. The finer target
 no configurable mirror list. Requested pixel spacing and available native
 resolution are different: resampling to 3 m does not create finer source detail.
 
-Several data types are fetched through an **ordered list of mirrors**. Each entry
-has a label, a URL template, and an enabled flag; RidgeCast tries the enabled
-entries in order and moves to the next when one fails.
+Several data types use a **mirror preference list**. Each entry has a label, a
+URL template, and an enabled flag. RidgeCast distributes different terrain tiles
+across healthy equivalent mirrors, with more weight for higher entries. A 404
+on one terrain mirror can still leave the tile available from another mirror.
+See [mirror failover](reference/data-sources-and-caches.md#mirror-failover).
 
 LiDAR uses regional-first acquisition and national fallback in Automatic mode.
 In **Use one source only** mode, expand the active provider or inspect a provider
@@ -252,12 +259,12 @@ RidgeCast is launched from a terminal and easy to miss when it is launched from 
 desktop icon - if a mirror you configured never seems to be used, check its
 scheme first.
 
-Everything a mirror serves is fed straight into a parser - and, for the
-population GitHub layout, into an archive extractor - with **no signature checked
-afterwards**. There is no integrity check downstream that would catch a modified
-tile. A plaintext endpoint therefore hands an on-path attacker control of the
-elevation, land cover, and population data the application acts on. Refusing the
-fetch is the only defense available at that layer.
+Mirror content is fed into a parser - and, for the population GitHub layout,
+into an archive extractor - without a signed-data guarantee. Some managed crops
+carry checks that detect later corruption, and the MODIS source has a pinned
+checksum; these do not authenticate every mirrored dataset. A plaintext endpoint
+could let an on-path attacker alter data the application uses. RidgeCast rejects
+non-HTTPS mirrors at that layer.
 
 Endpoint lists arrive both from the settings UI and from configuration files that
 can be shared between people, so nothing guarantees the scheme without this
@@ -272,7 +279,7 @@ people per pixel, WGS 84, CC-BY-4.0). Population is restricted to mapped
 settlements and country totals are adjusted to UN estimates. The matching files
 in `worldpop_tiles/` are named `<iso3>_ppp_2020_UNadj_constrained.tif`.
 
-RidgeCast ships two sources tried in order:
+RidgeCast ships two equivalent sources in this preference order:
 
 | Order | Source | Layout | Multi-part |
 | --- | --- | --- | --- |
@@ -315,9 +322,12 @@ installations use the two defaults above. Recalculate coverage and
 population-weighted site results; the coverage calculation cache version has
 changed to prevent reuse of the previous population model.
 
-A country missing from the project mirror falls through to Source Cooperative.
-Mirror contents can change independently of RidgeCast; inspect **Downloads**
-for the source actually used. To acquire or publish additional countries, see
+RidgeCast distributes countries across the built-in mirrors and favors the
+higher entry when both are healthy. A country missing from one mirror can still
+be available from the other. Custom sources keep their configured positions, and
+an existing partial download gets preference within its group of equivalent
+mirrors. Inspect **Downloads** for the source actually used. To acquire or
+publish additional countries, see
 [Acquire constrained WorldPop tiles and publish a mirror](how-to/publish-a-worldpop-mirror.md).
 
 ### Interrupted downloads resume
@@ -365,13 +375,14 @@ The exact rules, for when a download behaves unexpectedly:
   attempt that makes no progress hands over to the next source. A single request
   may last up to 30 minutes before it is abandoned as hung, so a slow
   multi-gigabyte transfer converges across several requests.
-- **Cancel and failure.** Canceling keeps the partial. When no source can supply
-  a country, the failure is remembered in memory for that source configuration, so
-  the same session does not retry it until the sources change or RidgeCast
-  restarts; the partial stays on disk for a later attempt.
+- **Cancel and failure.** Canceling keeps the partial. If an attempt ends without
+  a usable file, a later calculation can retry the country after a short wait.
+  Endpoint cooldowns still apply, including retry timing requested by the
+  server. The partial stays on disk for a later attempt.
 - **Split archives.** For a GitHub 7z-parts source, parts `.001`, `.002`, ...
-  are downloaded until the first 404, up to **4 GiB** in total, joined, and
-  extracted in a scratch directory that is always removed. They are not resumed:
+  are downloaded until a 404 after the first part, up to **4 GiB** in total.
+  RidgeCast joins and extracts them in a scratch directory that it then removes.
+  Split archives cannot resume after interruption:
   a failure restarts the archive. An archive entry whose name is absolute or
   contains `..` is refused, and only a file with the exact expected constrained
   name is accepted as the country raster.
@@ -405,7 +416,7 @@ Population has no automatic eviction.
 | --- | --- | --- |
 | **Map tiles** | basemap imagery and regional water under `water_vector/` | 2 GiB |
 | **Terrain** | elevation rasters (3DEP, GLO-30, legacy HGT) | 20 GiB |
-| **Land cover** | NLCD rasters and registered WorldCover copies | 4 GiB |
+| **Land cover** | NLCD rasters, automatic crops, shared MODIS mosaic and registered categorical copies | 4 GiB |
 | **LiDAR surfaces** | derived DSM/DTM products and resolved catalogs | 16 GiB |
 | **Point clouds** | raw LiDAR source payloads, cached range blocks and bounded immutable exports/archives | 16 GiB |
 | **Coverage** | completed per-node coverage grids | 1 GiB |
@@ -435,10 +446,10 @@ without a timestamp are treated as recent.
 
 **Clear cache…** operates on the selected category regardless of its size cap.
 Clearing **Map tiles** removes downloaded regional water along with basemap
-imagery. A **Land cover** cap can evict registered WorldCover copies under
+imagery. A **Land cover** cap can evict registered WorldCover and CLCplus copies under
 `landcover/local-sources/`, and clearing **Land cover** or **Everything** can
 remove those copies even with limits disabled. Files protected by current use
-can be skipped. Keep the external WorldCover originals for re-import.
+can be skipped. Keep the external categorical crop originals for re-import.
 
 ### Local file inventory and LiDAR admission
 
@@ -517,8 +528,8 @@ for how outer compression affects selective terrain reads.
 - **Online working files stay available.** You can open the saved sites and
   complete edits offline if you have edit access. Shared edits sync after
   RidgeCast can reach the host again.
-- **Basemap tiles already drawn keep rendering**, coarsening as you zoom past
-  what is cached rather than disappearing.
+- **Basemap tiles load from disk** in the background, including after a restart.
+  Already-drawn coarser tiles can fill gaps as you zoom.
 - **Areas never downloaded are left blank** until downloads are re-enabled.
 
 If the map, overlay or basemap is unexpectedly blank, check whether Work Offline
@@ -529,6 +540,10 @@ is on and whether the required data was downloaded.
 The Downloads window shows active work with per-file download rates (MB/s), total
 network utilisation, and expandable URIs with copy and open controls. It provides
 pause, cancel, retry, and the offline toggle.
+
+Expand **Source results (this session)** for observed delivery rates and recent
+outcomes by dataset and endpoint. Use **Copy source details** to copy a summary
+without full request URLs. See [source results in Downloads](reference/data-sources-and-caches.md#source-results-in-downloads).
 
 LiDAR discovery shows when RidgeCast is querying a provider inventory and how many
 file headers it has checked when the inventory lacks tile footprints. Once the
@@ -572,10 +587,14 @@ FCC records contain **public mailing addresses**. When you choose **Find hams
 in current view** online, RidgeCast can fetch the public Census postal-area
 index and send selected licensees' street, city, state, ZIP and local row ID to
 the Census batch geocoder. Viewport, margin and license filters select those
-addresses. When you submit **Search** online with a street address or city and
-with callsign and name blank, RidgeCast sends the entered street, city, state and
-ZIP to Census even if a cached match exists. Callsign or name lookups,
-coordinates, and state or ZIP alone use local data. See [Use FCC amateur-license
+addresses. When you submit a single-line street address or city search online
+in **Auto** or **Address**, RidgeCast sends that text to the U.S. Census
+geocoder. When you search an uncached county online in **Auto** or **Counties**,
+RidgeCast queries the U.S. Census TIGERweb boundary service once and caches the
+polygon locally in `amateur.sqlite`. Callsign or name matching uses the local
+FCC catalog, and Find sends uncached street addresses among the first five
+results to the Census geocoder when online. Coordinates, mountain peaks, and
+state- or ZIP-only searches use local data. See [Use FCC amateur-license
 data](how-to/use-fcc-amateur-data.md#requests-and-privacy).
 
 ## 10. Cache troubleshooting

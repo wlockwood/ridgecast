@@ -48,8 +48,10 @@ Name: "{#WorkspaceDirectory}"; Flags: uninsneveruninstall
 [Files]
 Source: "{#PayloadRoot}\ridgecast.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadRoot}\ridgecast-mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadRoot}\ridgecast-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadRoot}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadRoot}\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PayloadRoot}\example-seattlenet.yaml"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#SourcePath}\installed-layout.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadRoot}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#PayloadRoot}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs

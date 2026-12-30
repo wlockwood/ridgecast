@@ -7,11 +7,12 @@ use super::{
     origin_text, parse_origin, valid_admin_token, valid_request_id, valid_uuid,
     validate_finite_numbers,
 };
+use crate::graph::models::NodeId;
 use crate::network_file::MAX_NETWORK_FILE_BYTES;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::fs::{File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Write};
@@ -19,7 +20,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
-const VERSION: u8 = 2;
+const WORKING_VERSION: u8 = 2;
+const EPOCH_RECOVERY_VERSION: u8 = 3;
 // The local draft can include the same settings and optional link evidence as
 // a local network file, with space for the baseline and escaped save body.
 const MAX_FILE_BYTES: u64 = MAX_NETWORK_FILE_BYTES + 8 * 1024 * 1024;
@@ -200,8 +202,42 @@ struct Record<'a> {
     prepared_scope: Option<[u8; 32]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     recovery: Option<Arc<RecoveryContext>>,
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeSet::is_empty",
+        deserialize_with = "epoch_drafts"
+    )]
+    epoch_drafts: Arc<BTreeSet<NodeId>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_loaded_at: Option<u64>,
+}
+
+fn epoch_drafts<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<Arc<BTreeSet<NodeId>>, D::Error> {
+    struct DraftIds;
+    impl<'de> serde::de::Visitor<'de> for DraftIds {
+        type Value = Arc<BTreeSet<NodeId>>;
+        fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            f.write_str("a bounded set of draft site IDs")
+        }
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut ids = BTreeSet::new();
+            while let Some(id) = seq.next_element()? {
+                if ids.len() >= super::MAX_NODES || !ids.insert(id) {
+                    return Err(serde::de::Error::custom("Too many or duplicate draft IDs"));
+                }
+            }
+            if ids.is_empty() {
+                return Err(serde::de::Error::custom("Empty draft identities"));
+            }
+            Ok(Arc::new(ids))
+        }
+    }
+    input.deserialize_seq(DraftIds)
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -223,6 +259,9 @@ pub(crate) struct WorkingFile {
     pub(crate) sync_blocked: bool,
     pub(crate) prepared_scope: Option<[u8; 32]>,
     pub(crate) recovery: Option<Arc<RecoveryContext>>,
+    /// These IDs may name other sites after a restore. Keep the distinction
+    /// across deferred choices and unconfirmed writes until the host accepts.
+    pub(crate) epoch_drafts: Arc<BTreeSet<NodeId>>,
     pub(crate) last_loaded_at: Option<u64>,
     saved_fingerprint: Option<[u8; 32]>,
 }
@@ -247,9 +286,39 @@ impl WorkingFile {
             sync_blocked: false,
             prepared_scope: None,
             recovery: None,
+            epoch_drafts: Default::default(),
             last_loaded_at: None,
             saved_fingerprint: None,
         }
+    }
+
+    /// Version 3 requires identity evidence that a v2 reader cannot interpret.
+    /// Only unresolved drafts or updates awaiting a receipt can own a marker.
+    fn record_version(&self) -> Result<u8, OnlineError> {
+        use super::NodeChange;
+        if self.epoch_drafts.is_empty() {
+            return Ok(WORKING_VERSION);
+        }
+        let pending: HashSet<_> = self
+            .prepared
+            .iter()
+            .flat_map(|save| &save.request.changes)
+            .filter_map(|change| match change {
+                NodeChange::Create { node } | NodeChange::Update { node, .. } => Some(node.id),
+                NodeChange::Delete { .. } => None,
+            })
+            .collect();
+        if self.epoch_drafts.len() > super::MAX_NODES
+            || self.epoch_drafts.iter().any(|id| {
+                !pending.contains(id)
+                    && !self.recovery.as_ref().is_some_and(|review| {
+                        review.required_sites.get(id).is_some_and(Option::is_some)
+                    })
+            })
+        {
+            return Err(OnlineError::InvalidOwnerFile);
+        }
+        Ok(EPOCH_RECOVERY_VERSION)
     }
 
     pub(crate) fn load(path: &Path) -> Result<Self, OnlineError> {
@@ -263,7 +332,9 @@ impl WorkingFile {
         drop(file);
         let record: Record<'_> =
             serde_json::from_slice(&bytes).map_err(|_| OnlineError::InvalidOwnerFile)?;
-        if record.version != VERSION || !valid_request_id(&record.revision) {
+        if !matches!(record.version, WORKING_VERSION | EPOCH_RECOVERY_VERSION)
+            || !valid_request_id(&record.revision)
+        {
             return Err(OnlineError::InvalidOwnerFile);
         }
         let connection = WorkingConnection(record.connection);
@@ -277,7 +348,7 @@ impl WorkingFile {
                 Ok(Arc::new(PreparedSave { request, body }))
             })
             .transpose()?;
-        Ok(Self {
+        let file = Self {
             connection,
             snapshot: record.snapshot,
             local: record.local,
@@ -285,9 +356,14 @@ impl WorkingFile {
             sync_blocked: record.sync_blocked,
             prepared_scope: record.prepared_scope,
             recovery: record.recovery,
+            epoch_drafts: record.epoch_drafts,
             last_loaded_at: record.last_loaded_at,
             saved_fingerprint: Some(Sha256::digest(&bytes[..]).into()),
-        })
+        };
+        if file.record_version()? != record.version {
+            return Err(OnlineError::InvalidOwnerFile);
+        }
+        Ok(file)
     }
 
     pub(crate) fn write_new(&mut self, path: &Path) -> Result<(), OnlineError> {
@@ -339,7 +415,7 @@ impl WorkingFile {
             Ok(Cow::Borrowed(body))
         });
         let record = Record {
-            version: VERSION,
+            version: self.record_version()?,
             revision: new_request_id().map_err(|_| OnlineError::OwnerFileUnavailable)?,
             connection: self.connection.0.clone(),
             snapshot: Arc::clone(&self.snapshot),
@@ -348,6 +424,7 @@ impl WorkingFile {
             sync_blocked: self.sync_blocked,
             prepared_scope: self.prepared_scope,
             recovery: self.recovery.clone(),
+            epoch_drafts: self.epoch_drafts.clone(),
             last_loaded_at: self.last_loaded_at,
         };
         let mut output = BoundedOutput::new(MAX_FILE_BYTES);

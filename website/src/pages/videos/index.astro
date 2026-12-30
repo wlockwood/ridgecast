@@ -1,0 +1,111 @@
+---
+import MarketingLayout from '../../layouts/MarketingLayout.astro';
+
+const guides = Object.entries(import.meta.glob<{ frontmatter: { title: string; description: string; episode: string } }>(
+  './*/index.md', { eager: true },
+)).sort(([first], [second]) => first.localeCompare(second)).map(([path, { frontmatter }]) => ({
+  route: path.replace('index.md', ''),
+  ...frontmatter,
+}));
+---
+
+<MarketingLayout
+  title="Video Guides - RidgeCast"
+  description="Follow the RidgeCast YouTube series with practice projects, interactive examples, and step-by-step guides."
+  currentPath="/videos/"
+>
+  <div class="rc-container">
+    <header class="video-index-header">
+      <h1>Video guides</h1>
+      <p>
+        Follow along with <em>Where Would You Put the Next Radio?</em>, the RidgeCast YouTube series.
+        Each episode has a practice project and instructions for the workflow shown in the video.
+      </p>
+      <p>The series was recorded with development builds. The controls available depend on your RidgeCast version.</p>
+    </header>
+    <ul class="video-grid" aria-label="Episodes">
+      {guides.map(({ route, episode, title, description }) => (
+        <li>
+          <a class="video-card rc-card" href={route}>
+            <img src={`${route}cover.webp`} alt="" width="960" height="540" loading="lazy" />
+            <div class="video-card-body">
+              <p class="episode">Episode {episode}</p>
+              <h2>{title}</h2>
+              <p>{description}</p>
+            </div>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</MarketingLayout>
+
+<style>
+  .video-index-header {
+    max-width: 74ch;
+    margin-block-end: 1.6rem;
+  }
+
+  .video-index-header h1 {
+    margin-block: 0 0.45rem;
+    font-size: clamp(2rem, 4vw, 3rem);
+    line-height: 1.12;
+  }
+
+  .video-index-header p {
+    margin-block: 0.5rem;
+    color: var(--rc-text-muted);
+  }
+
+  .video-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .video-card {
+    display: block;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+    color: var(--rc-text);
+    text-decoration: none;
+  }
+
+  .video-card:hover, .video-card:focus-visible {
+    border-color: var(--rc-link);
+    color: var(--rc-text);
+  }
+
+  .video-card:hover h2, .video-card:focus-visible h2 {
+    text-decoration: underline;
+  }
+
+  .video-card img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .video-card-body {
+    padding: 0.85rem 1rem 1rem;
+  }
+
+  .video-card h2 {
+    margin: 0.2rem 0 0.4rem;
+    font-size: 1.22rem;
+    line-height: 1.3;
+  }
+
+  .video-card p {
+    margin: 0;
+    color: var(--rc-text-muted);
+  }
+
+  .episode {
+    font-size: 0.85rem;
+  }
+</style>

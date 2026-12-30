@@ -41,6 +41,15 @@ pub(super) struct CoverageSample {
     pub population: Option<PopulationTotal>,
     /// `None` when links were not solved.
     pub links: Option<LinkTotal>,
+    /// `None` when the return direction was not computed.
+    pub two_way: Option<TwoWaySample>,
+}
+
+/// The part of the covered ground that can also answer the transmitter.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct TwoWaySample {
+    pub area_km2: f64,
+    pub population: Option<PopulationTotal>,
 }
 
 /// People modeled inside the covered cells.

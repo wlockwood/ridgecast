@@ -1,0 +1,13 @@
+A handheld at the bend by Three Forks Park can hear the North Bend repeater in the model. Can the repeater hear the reply? Compare transmit, receive, and two-way coverage in RidgeCast, then check what changes when you add a second rooftop site.
+
+Download the practice files or explore the saved coverage map in your browser: https://ridgecast.org/videos/02-coverage/
+
+Where Would You Put the Next Radio? · Episode 02
+
+00:00 The bend at Three Forks
+00:32 Frame the search in Basic
+01:44 Check both ends in Advanced
+02:54 Read a completed Planning run
+04:10 Reverse the arrow
+05:35 Which roof wins?
+06:16 Take the map along

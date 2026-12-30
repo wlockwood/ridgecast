@@ -1,5 +1,6 @@
 ---
 import MarketingLayout from '../layouts/MarketingLayout.astro';
+import downloads from '../data/downloads.json';
 import { siteManifest, withBase } from '../lib/site-meta';
 
 const screenshotUrl = withBase('/generated-doc-assets/screenshots/planning-workspace.png');
@@ -30,6 +31,7 @@ const screenshotUrl = withBase('/generated-doc-assets/screenshots/planning-works
 
         <p class="rc-subnote">
           Windows x64 installer and portable ZIP. Build from source on macOS or Linux.
+          <a href={withBase(downloads.releaseNotesSlug)}>What’s new in 0.6.0</a>
         </p>
       </div>
 
@@ -57,9 +59,10 @@ const screenshotUrl = withBase('/generated-doc-assets/screenshots/planning-works
       <p class="rc-section-intro">
         Start in <strong>Basic</strong> to place sites, inspect links, and map coverage. Switch to{' '}
         <strong>Advanced</strong> at the top right of the app for detailed radio settings, LiDAR,
-        and network analysis.{' '}
-        <a href={withBase('/docs/reference/controls-and-shortcuts/#interface-mode-basic-and-advanced')}>
-          Compare Basic and Advanced controls
+        and network analysis. Choose <strong>Experimental</strong> for route coverage,
+        shared outages, and traffic simulation.{' '}
+        <a href={withBase('/docs/reference/controls-and-shortcuts/#interface-mode-basic-advanced-and-experimental')}>
+          Compare interface modes
         </a>.
       </p>
       <div class="rc-grid-3">
@@ -69,6 +72,7 @@ const screenshotUrl = withBase('/generated-doc-assets/screenshots/planning-works
             Calculate links across dozens or hundreds of sites and compare A-to-B with B-to-A.
             A path can work in just one direction when transmit power, antenna height, or local
             noise differ. Open a link profile to see how terrain, trees, and buildings affect it.
+            Switch to 3D to see where terrain intrudes into the space a radio path needs to stay clear.
           </p>
           <p><a href={withBase('/docs/how-to/evaluate-a-radio-link/')}>Evaluate a radio link</a></p>
         </article>
@@ -88,8 +92,9 @@ const screenshotUrl = withBase('/generated-doc-assets/screenshots/planning-works
           <h3>Where should you add a site?</h3>
           <p>
             In Advanced, use <strong>Site Finder</strong> to rank candidate sites by geographic
-            coverage or a population-weighted score. You can skip areas your network already
-            covers. Check what happens when a relay fails, or use <strong>Packet Delivery</strong>{' '}
+            coverage or a population-weighted score. Restrict sites to willing hosts or permitted
+            ground and check access, slope and budget. You can skip areas your network already
+            covers. Use <strong>Packet Delivery</strong>{' '}
             to estimate the chance a one-way message reaches a destination through your repeaters.
           </p>
           <p>
@@ -107,9 +112,9 @@ const screenshotUrl = withBase('/generated-doc-assets/screenshots/planning-works
         <div class="rc-card">
           <h3>Geospatial inputs &amp; propagation models</h3>
           <p>
-            Predictions combine global bare-earth elevation (automatic U.S. and worldwide sources),
-            land-cover maps for tree and building loss (automatic in the U.S.; outside the U.S.,
-            terrain works globally and you can import local land-cover GeoTIFFs), and optional
+            Predictions combine elevation data (automatic U.S. and worldwide sources),
+            land-cover maps for tree and building loss (downloaded automatically in many regions,
+            with local land-cover GeoTIFFs also supported), and optional
             laser-scanned LiDAR heights fetched where public surveys exist or loaded from local
             files. Automatic LiDAR selection tries eligible state or provincial sources before
             national sources. Country population data downloads on demand when enabled.
@@ -152,6 +157,8 @@ const screenshotUrl = withBase('/generated-doc-assets/screenshots/planning-works
     <section class="rc-section" aria-labelledby="workflows-heading">
       <h2 id="workflows-heading">More planning workflows</h2>
       <ul class="rc-workflow-links">
+        <li><a href={withBase('/docs/how-to/generate-and-export-coverage/#the-height-study-web-page')}>Share an interactive antenna-height comparison</a></li>
+        <li><a href={withBase('/docs/how-to/import-overlays-and-export-gis/#find-a-service-gap-along-a-route')}>Find two-way coverage gaps along a route (Experimental)</a></li>
         <li><a href={withBase('/docs/how-to/create-coverage-reports/')}>Compare sites with coverage reports</a></li>
         <li><a href={withBase('/docs/how-to/use-fcc-amateur-data/')}>Find operator sites in U.S. amateur-license records</a></li>
         <li><a href={withBase('/docs/how-to/import-radio-mobile-network/')}>Import a Radio Mobile network</a></li>

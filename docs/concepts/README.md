@@ -27,11 +27,11 @@ read; after that, jump to the question in front of you.
 
 | Document | What it covers |
 | --- | --- |
-| [Choosing a propagation model](propagation-models.md) | The three pieces of code that turn a terrain profile into a path-loss number - bundled ITM/Longley–Rice, the P.1812-inspired terrain approximation, and the GPU approximation - what each actually computes, what each fixes or omits, and how to choose. |
+| [Choosing a propagation model](propagation-models.md) | The three selectable models - ITM/Longley–Rice, the P.1812-inspired terrain approximation, and complete P.1812-7 outdoor - plus the separate fast approximation, what each includes, and how to choose. |
 | [Clutter, LiDAR, and canopy density](clutter-and-lidar.md) | What sits between two radios and why it matters; the difference between terrain and clutter; the DEM, NLCD, and LiDAR data sources; and how point clouds are fetched, filtered, and turned into measured obstruction surfaces. |
-| [From transmit power to fade margin](link-budget-and-noise.md) | The whole chain: EIRP, path loss, received level, the receiver's own thermal floor, the NLCD-derived environmental noise prior, measured overrides, and the fade-margin bands everything else is graded on. |
+| [From transmit power to fade margin](link-budget-and-noise.md) | The whole chain: EIRP, path loss, received level, the receiver's own thermal floor, the land-cover and population environmental noise prior, measured overrides, and the fade-margin bands everything else is graded on. |
 | [Coverage maps](coverage.md) | What is at the far end of every coverage calculation, the two grid algorithms, TX versus RX, the four merge modes and why **Best Unit** is special, the per-node cache, and what makes a run slow. |
-| [Finding sites](site-finder.md) | The inverse of coverage: how a candidate location gets a score, where in a cell the antenna is assumed to stand, recursive refinement, cluster suppression and "jealousy", and what a site score is not. |
+| [Finding sites](site-finder.md) | How Site Finder compares candidate locations, chooses an antenna position, refines promising areas, and spreads the shortlist across distinct sites. |
 | [Network analysis](network-analysis.md) | Properties of the whole network rather than one link: backbone reachability, articulation points, N-1 failure sweeps, routes, route independence, multi-hop throughput, service impact, and the assumptions every result carries. |
 | [Application concurrency](app-concurrency.md) | For contributors: how the desktop application keeps work off the UI thread, the save queue, crash-recovery snapshots, stale-reply tokens, and the background-cache pattern. |
 

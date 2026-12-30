@@ -26,7 +26,6 @@ fn fspl_db(distance_m: f64, freq_mhz: f64) -> f64 {
 
 /// Straight Line-of-Sight check with early termination on first obstruction.
 /// Returns true if clear, false if obstructed.
-#[allow(clippy::needless_range_loop)]
 #[inline(always)]
 fn los_check_early_exit(tx_height_m: f64, rx_height_m: f64, step_m: f64, profile: &[f64]) -> bool {
     let n = profile.len();
@@ -37,12 +36,11 @@ fn los_check_early_exit(tx_height_m: f64, rx_height_m: f64, step_m: f64, profile
     let tx_asl = profile[0] + tx_height_m;
     let rx_asl = profile[n - 1] + rx_height_m;
 
-    for i in 1..n - 1 {
+    for (i, &ground) in profile.iter().enumerate().take(n - 1).skip(1) {
         let d1 = step_m * i as f64;
         let d2 = total_d - d1;
         let chord = tx_asl + (rx_asl - tx_asl) * (d1 / total_d);
         let bulge = (d1 * d2) / (2.0 * EARTH_RADIUS_EFF);
-        let ground = profile[i];
         if ground + bulge > chord {
             return false;
         }
@@ -52,7 +50,6 @@ fn los_check_early_exit(tx_height_m: f64, rx_height_m: f64, step_m: f64, profile
 
 /// Straight Line-of-Sight scan: checks all points, computing minimum clearance.
 /// Returns minimum clearance in meters (> 0 means clear, < 0 means obstructed).
-#[allow(clippy::needless_range_loop)]
 #[inline(always)]
 fn los_min_clearance(tx_height_m: f64, rx_height_m: f64, step_m: f64, profile: &[f64]) -> f64 {
     let n = profile.len();
@@ -64,12 +61,12 @@ fn los_min_clearance(tx_height_m: f64, rx_height_m: f64, step_m: f64, profile: &
     let rx_asl = profile[n - 1] + rx_height_m;
 
     let mut min_clearance = f64::INFINITY;
-    for i in 1..n - 1 {
+    for (i, &ground) in profile.iter().enumerate().take(n - 1).skip(1) {
         let d1 = step_m * i as f64;
         let d2 = total_d - d1;
         let chord = tx_asl + (rx_asl - tx_asl) * (d1 / total_d);
         let bulge = (d1 * d2) / (2.0 * EARTH_RADIUS_EFF);
-        let clearance = chord - (profile[i] + bulge);
+        let clearance = chord - (ground + bulge);
         if clearance < min_clearance {
             min_clearance = clearance;
         }

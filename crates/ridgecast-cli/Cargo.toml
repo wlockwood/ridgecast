@@ -1,0 +1,17 @@
+[package]
+name = "ridgecast-cli"
+version = "0.6.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Headless RidgeCast network planning commands"
+license = "GPL-3.0-only"
+repository = "https://github.com/wlockwood/ridgecast"
+publish = false
+
+[dependencies]
+ridgecast-engine = { path = "../ridgecast-engine" }
+serde_json = "1.0.150"
+tokio = { version = "1.53.1", features = ["rt", "signal", "time", "macros"] }
+
+[dev-dependencies]
+tempfile = "3.23.0"

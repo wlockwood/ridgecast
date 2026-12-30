@@ -13,7 +13,7 @@ data.
 ## Setup
 
 Follow the platform prerequisites and build instructions in [README.md](README.md).
-Check both the desktop and MCP packages before making changes:
+Check the desktop, engine, MCP and CLI packages before making changes:
 
 ```bash
 cargo check --workspace --locked
@@ -163,4 +163,4 @@ changes.
 
 ## C++ ITM changes
 
-The Rust bridge lives in `src/engine/itm.rs`; the wrapper and model implementation live in `cpp/`. Keep the bridge portable across MSVC, Clang, and GCC. Changes to propagation formulas should cite their source and include numeric regression tests.
+The shared `crates/ridgecast-engine` crate builds the ITM and P.1812 bridges in its own `build.rs`. Its `src/engine/itm.rs` declares the ITM interface. The wrappers and models live in `cpp/`. Keep the engine independent of windowing libraries and check `cargo tree -p ridgecast-mcp` and `cargo tree -p ridgecast-cli` after changing its dependencies. The root build script handles desktop resources. Keep the bridge portable across MSVC, Clang, and GCC. Changes to propagation formulas should cite their source and include numeric regression tests.

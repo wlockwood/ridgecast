@@ -225,6 +225,7 @@ mod tests {
                 radios: 5,
                 two_way: 4,
             }),
+            two_way: None,
         }
     }
 

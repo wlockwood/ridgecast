@@ -41,7 +41,7 @@ async function migrate(db, include = () => true) {
 before(async () => migrate(await worker.getD1Database("DB")));
 after(() => worker.dispose());
 
-function call(path, { method = "GET", token, body, raw, base = origin, accept } = {}) {
+function call(path, { method = "GET", token, body, raw, base = origin, accept, signal } = {}) {
   const headers = new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);
   if (accept) headers.set("Accept", accept);
@@ -49,6 +49,7 @@ function call(path, { method = "GET", token, body, raw, base = origin, accept } 
   return worker.dispatchFetch(base + path, {
     method,
     headers,
+    signal,
     body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
 }
@@ -86,10 +87,11 @@ function fetchNetwork(network, token = publisher) {
   return call(`/v1/networks/${network.id}`, { token });
 }
 
-function save(network, token, body) {
+function save(network, token, body, signal) {
   return call(`/v1/networks/${network.id}/save`, {
     method: "POST",
     token,
+    signal,
     body: { epoch: network.epoch, request_id: requestId(), ...body },
   });
 }
@@ -488,6 +490,49 @@ test("parallel disjoint edits succeed and simultaneous edits of one row conflict
   assert.deepEqual(collision.map((response) => response.status).sort(), [200, 409]);
 });
 
+test("two offline editors must refresh a reviewed row and can retry a lost reply exactly once", async () => {
+  const network = await publish([node(1)]);
+  const editor = async () => {
+    const grant = await invite(network, "edit");
+    const open = () => result(fetchNetwork(network, grant.token), 200);
+    const stage = (snapshot, patch) => ({
+      request_id: requestId(),
+      changes: [{ kind: "update", revision: snapshot.revisions[0].revision,
+        node: { ...snapshot.data.nodes[0], ...patch } }],
+    });
+    return { grant, open, stage, send: (body, signal) => save(network, grant.token, body, signal) };
+  };
+  const alice = await editor();
+  const bob = await editor();
+  const draft = alice.stage(await alice.open(), { name: "Summit" });
+  const cancelled = alice.stage(await alice.open(), { name: "Discarded" });
+  await assert.rejects(alice.send(cancelled, AbortSignal.abort()), { name: "AbortError" });
+  const before = await bob.open();
+  assert.deepEqual(before.data, network.data);
+  await result(bob.send(bob.stage(before, { antenna_height_agl: 17 })), 200);
+  assert.equal((await result(alice.send(draft), 409)).error, "node_conflict");
+  const reviewed = alice.stage(await alice.open(), { name: "Summit" });
+  await result(bob.send(bob.stage(await bob.open(), { antenna_height_agl: 19 })), 200);
+  assert.equal((await result(alice.send(reviewed), 409)).error, "node_conflict");
+  const retry = alice.stage(await alice.open(), { name: "Summit" });
+  const lost = await alice.send(retry);
+  await lost.body.cancel();
+  const receipt = await result(alice.send(retry), 200);
+  assert.deepEqual(receipt.rows, [{ id: 1, revision: 4 }]);
+  const shared = await bob.open();
+  assert.equal(shared.data.nodes[0].name, "Summit");
+  assert.equal(shared.data.nodes[0].antenna_height_agl, 19);
+  const identical = { hidden: true };
+  const a = alice.stage(await alice.open(), identical);
+  const b = bob.stage(shared, identical);
+  await result(bob.send(b), 200);
+  await result(alice.send(a), 409);
+  assert.deepEqual((await alice.open()).data.nodes[0], a.changes[0].node);
+  await result(call(`/v1/networks/${network.id}/invites/${alice.grant.id}`, { method: "DELETE", token: publisher }), 200);
+  await result(alice.send(retry), 401);
+  assert.equal((await bob.open()).revisions[0].revision, 5);
+});
+
 test("create IDs cannot be reused and old request IDs cannot replay", async () => {
   const network = await publish();
   await result(save(network, publisher, { changes: [{ kind: "create", node: node(3) }] }), 200);
@@ -592,6 +637,35 @@ test("unpublish closes guest access", async () => {
     method: "DELETE", token: publisher,
   }), 200), {});
   await result(fetchNetwork(network, view.token), 401);
+});
+
+test("shared RF extensions preserve valid radios and refuse malformed settings", async () => {
+  const repeater = { output_hz: 145500000, input_hz: 144900000, access: { Dcs: 23 } };
+  const lora = {
+    spreading_factor: 10, bandwidth_hz: 125000, coding_denominator: 5, preamble_symbols: 12,
+    payload_bytes: 12, transmissions_per_hour: 10, hop_limit: 3, extra_delay_ms: 200,
+  };
+  const radio = {
+    id: "a", name: "Radio", tx_power_dbm: 20, rx_sensitivity_dbm: -100,
+    antenna_height_agl: 10, antenna_gain_dbi: 2, system_loss_db: 0, calibration: -7, lora, repeater,
+  };
+  const nodes = [node(1, "Test", { system_id: "a", repeater })];
+  const published = await publish(nodes, { systems: { a: radio } });
+  const { data } = await result(fetchNetwork(published), 200);
+  assert.deepEqual(data.systems.a, radio);
+  assert.deepEqual(data.nodes[0].repeater, repeater);
+  for (const invalid of [
+    { lora: { ...lora, bandwidth_hz: 0 } }, { lora: { ...lora, hop_limit: 256 } },
+    { calibration: 61 }, { repeater: { ...repeater, output_hz: 0 } },
+    ...[{ Dcs: 98 }, { Dmr: 16 }, { Ctcss: 500 }, { P25: 4096 }, { Dmr: 0, P25: 1 }, {}]
+      .map((access) => ({ repeater: { ...repeater, access } })),
+  ]) {
+    await result(call("/v1/networks", {
+      method: "POST", token: publisher, body: { title: "Invalid", data: {
+        frequency_mhz: 915, systems: { a: { ...radio, ...invalid } }, groups: {}, nodes,
+      } },
+    }), 400);
+  }
 });
 
 test("invalid and oversized data is rejected before it is shared", async () => {

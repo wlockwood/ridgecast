@@ -7,7 +7,7 @@ New-Item -ItemType Directory -Path $scratch | Out-Null
 try {
     $payload = Join-Path $scratch 'RidgeCast'
     New-Item -ItemType Directory -Path (Join-Path $payload 'docs') -Force | Out-Null
-    foreach ($name in @('ridgecast.exe', 'ridgecast-mcp.exe', 'LICENSE', 'README.md', 'docs/README.md')) {
+    foreach ($name in @('ridgecast.exe', 'ridgecast-mcp.exe', 'ridgecast-cli.exe', 'LICENSE', 'README.md', 'docs/README.md')) {
         Set-Content -LiteralPath (Join-Path $payload $name) -Value 'fixture'
     }
     $compiler = Join-Path $scratch 'fake compiler.ps1'

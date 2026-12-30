@@ -19,12 +19,14 @@ function Assert-Fails([scriptblock]$Action, [string]$Pattern) {
 try {
     [void](New-Item -ItemType Directory -Path $scratch)
     $application = Join-Path $scratch 'ridgecast-built'
+    $cli = Join-Path $scratch 'ridgecast-cli-built'
+    [IO.File]::WriteAllText($cli, "cli`n")
     $mcp = Join-Path $scratch 'ridgecast-mcp-built'
     [IO.File]::WriteAllText($application, "desktop`n")
     [IO.File]::WriteAllText($mcp, "mcp`n")
     $output = Join-Path $scratch 'package'
 
-    & $script -Platform linux-x64 -ApplicationExecutable $application -McpExecutable $mcp `
+    & $script -Platform linux-x64 -ApplicationExecutable $application -CliExecutable $cli -McpExecutable $mcp `
         -OutputDirectory $output -Version 1.2.3 | Out-Null
 
     $archive = Join-Path $output 'RidgeCast-1.2.3-linux-x64.tar.gz'
@@ -46,23 +48,30 @@ try {
     Assert ($LASTEXITCODE -eq 0) 'The archive could not be extracted.'
     Assert (@(Get-ChildItem -LiteralPath $extract -Force).Count -eq 1) 'The archive does not have a single top-level directory.'
     $root = Join-Path $extract 'RidgeCast'
-    foreach ($file in @('ridgecast', 'ridgecast-mcp', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'docs/README.md')) {
+    foreach ($file in @('ridgecast', 'ridgecast-mcp', 'ridgecast-cli', 'example-seattlenet.yaml', 'LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'docs/README.md')) {
         Assert (Test-Path -LiteralPath (Join-Path $root $file) -PathType Leaf) "The package lacks $file."
     }
     Assert ((Get-Content -LiteralPath (Join-Path $root 'ridgecast') -Raw) -ceq "desktop`n") 'The desktop executable was not copied intact.'
     Assert ((Get-Content -LiteralPath (Join-Path $root 'ridgecast-mcp') -Raw) -ceq "mcp`n") 'The MCP executable was not copied intact.'
     Assert (-not (Test-Path -LiteralPath (Join-Path $root 'ridgecast.exe'))) 'The package contains a Windows executable name.'
 
+    Assert ((Get-Content -LiteralPath (Join-Path $root 'ridgecast-cli') -Raw) -ceq "cli`n") 'The CLI executable was not copied intact.'
+    Assert (@(Get-ChildItem -LiteralPath $output -Directory -Filter 'stage-*').Count -eq 0) 'Temporary directory left behind.'
+
     # Same exclusions as the Windows package: no source, no internal work plans.
     $rust = @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.rs')
     if ($rust.Count) { throw "The package contains Rust source: $($rust[0].FullName)" }
     Assert (-not (Test-Path -LiteralPath (Join-Path $root 'docs/development'))) 'The package contains internal work plans.'
+    Assert (-not (Test-Path -LiteralPath (Join-Path $root 'docs/superpowers'))) 'The package contains the internal roadmap.'
+    Assert (-not (Get-ChildItem -LiteralPath $root -Recurse -File -Filter 'ridgecast-pugetmesh-prototype.json')) 'The package contains a private recording.'
 
     # The README refers to docs/ for the files that ship inside it.
     $readme = Get-Content -LiteralPath (Join-Path $root 'README.md') -Raw -Encoding utf8
     Assert ($readme -notmatch '\]\(<?(CONTRIBUTING|SECURITY)\.md') 'The README still links CONTRIBUTING/SECURITY outside docs/.'
 
     if (-not $IsWindows) {
+        $mode = (Get-Item -LiteralPath (Join-Path $root 'ridgecast-cli')).UnixFileMode
+        Assert ($mode.HasFlag([IO.UnixFileMode]::UserExecute)) 'The CLI executable lost its execute bit.'
         $mode = (Get-Item -LiteralPath (Join-Path $root 'ridgecast')).UnixFileMode
         Assert ($mode.HasFlag([IO.UnixFileMode]::UserExecute)) 'The desktop executable lost its execute bit.'
         $mode = (Get-Item -LiteralPath (Join-Path $root 'ridgecast-mcp')).UnixFileMode
@@ -73,15 +82,15 @@ try {
     $cargo = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../../Cargo.toml') -Raw
     $expected = [regex]::Match($cargo, '(?ms)^\[package\].*?^version\s*=\s*"([^"]+)"').Groups[1].Value
     $second = Join-Path $scratch 'second'
-    & $script -Platform macos-arm64 -ApplicationExecutable $application -McpExecutable $mcp `
+    & $script -Platform macos-arm64 -ApplicationExecutable $application -CliExecutable $cli -McpExecutable $mcp `
         -OutputDirectory $second | Out-Null
     Assert (Test-Path -LiteralPath (Join-Path $second "RidgeCast-$expected-macos-arm64.tar.gz")) 'The default version or platform name was wrong.'
 
     # Refusals: a missing executable, identical executables, a bad version and a platform typo.
-    Assert-Fails { & $script -Platform linux-x64 -ApplicationExecutable (Join-Path $scratch 'missing') -McpExecutable $mcp -OutputDirectory (Join-Path $scratch 'x1') } '*does not exist*'
-    Assert-Fails { & $script -Platform linux-x64 -ApplicationExecutable $application -McpExecutable $application -OutputDirectory (Join-Path $scratch 'x2') } '*different files*'
-    Assert-Fails { & $script -Platform linux-x64 -ApplicationExecutable $application -McpExecutable $mcp -OutputDirectory (Join-Path $scratch 'x3') -Version 'one.two' } '*Invalid package version*'
-    Assert-Fails { & $script -Platform windows-x64 -ApplicationExecutable $application -McpExecutable $mcp -OutputDirectory (Join-Path $scratch 'x4') } '*windows-x64*'
+    Assert-Fails { & $script -Platform linux-x64 -ApplicationExecutable (Join-Path $scratch 'missing') -CliExecutable $cli -McpExecutable $mcp -OutputDirectory (Join-Path $scratch 'x1') } '*does not exist*'
+    Assert-Fails { & $script -Platform linux-x64 -ApplicationExecutable $application -CliExecutable $cli -McpExecutable $application -OutputDirectory (Join-Path $scratch 'x2') } '*different files*'
+    Assert-Fails { & $script -Platform linux-x64 -ApplicationExecutable $application -CliExecutable $cli -McpExecutable $mcp -OutputDirectory (Join-Path $scratch 'x3') -Version 'one.two' } '*Invalid package version*'
+    Assert-Fails { & $script -Platform windows-x64 -ApplicationExecutable $application -CliExecutable $cli -McpExecutable $mcp -OutputDirectory (Join-Path $scratch 'x4') } '*windows-x64*'
 
     Write-Host 'Unix package script tests passed.'
 }

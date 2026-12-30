@@ -5,6 +5,13 @@ The host stores the shared sites and radio settings. RidgeCast keeps a
 working file on each computer so people can reopen their work offline.
 Each computer calculates its own links and coverage.
 
+Shared radio settings include measured antenna cuts, repeater channels and
+access codes, LoRa packet settings and saved system calibration offsets.
+Review those values before publishing. The field measurements used to
+estimate an offset stay on your computer. Update the host and all editing
+clients before sharing these settings. Older hosts may reject the new fields
+and older editors may omit them when saving.
+
 ## Pick the action that matches your goal
 
 **File → Online Networks…** brings the common actions together. The
@@ -182,6 +189,15 @@ if you need to compare it or reapply edits.
 Use **File → Export Local Copy…** for a standalone JSON or YAML project
 with no connection credentials.
 
+Ordinary working files use version 2. After a host restore, RidgeCast
+temporarily writes version 3 when it needs to remember which site IDs
+still belong to an unresolved draft or an unconfirmed upload. Use a
+current RidgeCast build to reopen that file and finish
+[conflict review](#handle-a-sync-conflict). A build that only reads
+version 2 cannot open the pending recovery file. Keep the original file
+intact. Once those identities are settled and any affected uploads
+confirmed, RidgeCast saves the working file as version 2 again.
+
 ## Edit, save, and sync
 
 With edit access, hold **Shift** and drag a site with the primary mouse
@@ -255,18 +271,48 @@ identifier, or when a host restore makes the file's saved data too old to use.
 1. Choose **Review Sync Conflict…** below the map, then choose **Load
    Host Version**. RidgeCast shows the previous shared data, your draft,
    and the current host data together.
-2. Under **Sites to review**, expand a site and choose **Keep my change**
-   or **Use host version**. Read the preview before keeping a deletion
-   or adding a new site to resolve an ID collision. Sites you leave
-   undecided stay in the working file for later review.
-3. Review the separate shared-settings choice if shown. Under **Unrelated
-   changes**, check **Send these unrelated
-   changes**. You can do this while leaving the conflicting sites
-   undecided.
-4. Choose **Apply Reviewed Changes**. RidgeCast uses the host revisions
-   shown in the preview. If another editor changes a site during review,
-   RidgeCast may ask you to review it again. Wait for **Your edits
-   uploaded** when you have resolved the remaining conflicts.
+2. Under **Sites to review**, compare the values for each disputed field.
+   Choose **Keep my value** or **Use host version** for each one. RidgeCast
+   keeps latitude and longitude together, so two different moves cannot
+   put a site at a third location. It also keeps antenna mode and aim
+   together, and radio system assignments with their dependent settings.
+   Decide every disputed field at a site, or leave all of them on
+   **Decide later** to keep that site in your working file.
+3. Check any whole-site or shared-settings choices. **Delete host site**
+   removes the other editor's version for everyone. **Add as new site**
+   gives your edited site a fresh ID after a host deletion or ID collision.
+   **Use host version** accepts a host deletion or keeps the existing
+   occupant of the ID, discarding your draft for that site.
+   After a host restore, identical shared values can still leave a site's
+   identity uncertain. Choose **Keep my site identity** if the host
+   site is yours. This keeps your inventory key, local settings and
+   references without sending the same values again. **Use host version**
+   discards those private details. Choose **Decide later** if uncertain.
+   If you created a site offline and another editor used the same ID,
+   matching values alone cannot identify it. **Add as new site** keeps
+   both sites with separate IDs. Check for duplicates before choosing it.
+4. Under **Unrelated changes**, check **Send these unrelated changes**
+   to include independent edits. For example, your rename can travel
+   with another editor's height adjustment. Custom attributes merge by
+   key. Identical changes need no second upload.
+5. Choose **Preview Final Network** and expand **Preview final sites and
+   settings** to inspect the result. Check any reassigned IDs and antenna
+   targets. If a target, system or group would be missing, correct the
+   draft or change the choices and preview again.
+   If a host antenna would point to a different site in your working
+   file, resolve the site ID collision before applying other changes.
+6. Applying the review resets the current undo history. For a pre-merge
+   copy, choose **Export My Draft…** and wait for **Local copy saved**.
+   Then choose **Apply Reviewed Changes**. RidgeCast checks the host again.
+   If the host changed, review the new preview. Choices that still match
+   can carry over. Check the unrelated changes again before sending them.
+   A later race can still cause another refusal. Wait for **Your edits
+   uploaded** after resolving all conflicts.
+
+**Cancel Review** stops a pending check without replacing your working
+file. If you disconnect, reconnect and choose **Check Host Again**.
+If your access ends, you can still export your draft. Contact the network
+administrator for renewed access.
 
 Choose **Export My Draft…** at any point to save a standalone project.
 Wait for **Local copy saved** before using that export as a backup.

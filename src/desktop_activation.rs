@@ -47,6 +47,8 @@ fn claim_named(name: &str, from_invitation: bool) -> io::Result<Activation> {
     if last_error != ERROR_ALREADY_EXISTS {
         return Ok(Activation::Start(Some(event)));
     }
+    // Ordinary launches have independent documents. The event only routes
+    // invitations. Per-document recovery leases arbitrate between processes.
     if !from_invitation {
         return Ok(Activation::Start(None));
     }

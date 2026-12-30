@@ -1,5 +1,12 @@
 //! Advanced radio controls; imports execute entirely on a worker.
 use crate::engine::propagation::{ItmClimate, ItmPolarization, ItmSettings};
+
+// Keep common radio fields editable across single-site, bulk and test-radio forms.
+pub(crate) const TX_POWER_DBM: std::ops::RangeInclusive<f64> = -10.0..=50.0;
+pub(crate) const RX_SENSITIVITY_DBM: std::ops::RangeInclusive<f64> = -150.0..=0.0;
+pub(crate) const ANTENNA_GAIN_DBI: std::ops::RangeInclusive<f64> = -10.0..=30.0;
+pub(crate) const SYSTEM_LOSS_DB: std::ops::RangeInclusive<f64> = 0.0..=30.0;
+
 use crate::graph::models::{MeasuredAntennaPattern, VerticalAntennaResponse};
 use std::sync::{
     Arc, Mutex,
@@ -25,10 +32,10 @@ pub(crate) fn itm_settings_ui(ui: &mut egui::Ui, settings: &mut ItmSettings) -> 
                 .on_hover_text("Minimum monthly mean surface refractivity reduced to sea level: 250–400 N-units. Legacy preset: 301."); ui.end_row();
             ui.label("Statistical confidence (%)");
             ui.add(crate::app::ui::drag_value(&mut settings.confidence_percent).range(1.0..=99.0))
-                .on_hover_text("Situation/confidence loss non-exceedance percentile for point_to_point mdvar=12. Higher values generally request greater loss. Independent of kernel validity warnings and graph success probabilities. Legacy: 50%."); ui.end_row();
+                .on_hover_text("Controls how much predicted loss accounts for variation between situations. Higher percentages generally predict greater loss. This is separate from validity warnings and network success probabilities; it does not guarantee reception. Legacy: 50%."); ui.end_row();
             ui.label("Statistical reliability (%)");
             ui.add(crate::app::ui::drag_value(&mut settings.reliability_percent).range(1.0..=99.0))
-                .on_hover_text("Time/reliability loss non-exceedance percentile in the bundled mdvar=12 kernel. This is a model prediction, not guaranteed field uptime. Legacy: 50%."); ui.end_row();
+                .on_hover_text("Controls how much predicted loss accounts for variation over time. Higher percentages generally predict greater loss. This is a model assumption, not guaranteed field uptime. Legacy: 50%."); ui.end_row();
         });
         egui::ComboBox::from_label("ITM radio climate").selected_text(settings.climate.label()).show_ui(ui, |ui| {
             for climate in ItmClimate::ALL {
@@ -46,8 +53,20 @@ pub(crate) fn itm_settings_ui(ui: &mut egui::Ui, settings: &mut ItmSettings) -> 
     *settings != previous
 }
 
+pub(crate) mod patterns;
+
+// A cancelled native picker may still be open. Limit simultaneous workers
+// across all editors, including during document changes and spawn errors.
+static PICKING: AtomicBool = AtomicBool::new(false);
+struct Picker;
+impl Drop for Picker {
+    fn drop(&mut self) {
+        PICKING.store(false, Ordering::Release);
+    }
+}
+
 /// An in-flight measured-pattern import, kept in egui temp data. The worker owns the file
-/// picker and CSV parse; the UI polls `receiver` each frame. `original` is the pattern at start,
+/// picker and pattern parse; the UI polls `receiver` each frame. `original` is the pattern at start,
 /// so a result is dropped if the user edited the pattern meanwhile; `cancel` also drops it.
 #[derive(Clone)]
 struct PatternImport {
@@ -61,12 +80,13 @@ type PatternImportReceiver = mpsc::Receiver<Result<Option<Arc<MeasuredAntennaPat
 /// Caller gives each node/system editor a distinct ui.push_id scope. Returns
 /// true only after an authored change, including a current completed import.
 ///
-/// The file picker and CSV import run on a worker thread so the UI never blocks; import errors
+/// The file picker and pattern import run on a worker thread so the UI never blocks; import errors
 /// are shown inline until the next import starts.
 pub(crate) fn antenna_response_ui(
     ui: &mut egui::Ui,
     vertical: &mut Option<VerticalAntennaResponse>,
     pattern: &mut Option<Arc<MeasuredAntennaPattern>>,
+    experimental: bool,
 ) -> bool {
     let previous_vertical = vertical.clone();
     let previous_pattern = pattern.clone();
@@ -84,6 +104,16 @@ pub(crate) fn antenna_response_ui(
             ui.add(crate::app::ui::drag_value(&mut response.maximum_attenuation_db).range(3.0..=f64::MAX)).on_hover_text("Cap on vertical attenuation, finite and at least 3 dB. Applies once; a measured elevation cut takes precedence when present.");
         });
     }
+    if !experimental {
+        // Measured cuts stay in effect once assigned; Basic and Advanced can
+        // only see and remove them, not import or browse more.
+        if let Some(value) = pattern {
+            ui.weak(format!("Uses an experimental measured pattern: {}.", value.name))
+                .on_hover_text("Measured cuts are an approximation of the full 3D pattern. Switch to Experimental mode to import or compare patterns.");
+            if ui.button("Clear local measured cuts").on_hover_text("Remove this local pattern. Nodes inherit any system pattern; otherwise the legacy omni/cosine pattern resumes.").clicked() { *pattern = None; }
+        }
+        return *vertical != previous_vertical || *pattern != previous_pattern;
+    }
     let task_id = ui.make_persistent_id("measured_antenna_import");
     let error_id = task_id.with("error");
     let task = ui
@@ -91,7 +121,7 @@ pub(crate) fn antenna_response_ui(
         .data_mut(|data| data.get_temp::<PatternImport>(task_id));
     if let Some(task) = task {
         // A worker that died (or never started) reads as a failed import, not a pending one.
-        let reply = task.receiver.lock().ok().and_then(|receiver| match receiver.try_recv() {
+        let reply = task.receiver.try_lock().ok().and_then(|receiver| match receiver.try_recv() {
             Ok(reply) => Some(reply),
             Err(mpsc::TryRecvError::Empty) => None,
             Err(mpsc::TryRecvError::Disconnected) => {
@@ -101,7 +131,7 @@ pub(crate) fn antenna_response_ui(
         if let Some(reply) = reply {
             ui.ctx().data_mut(|data| data.remove::<PatternImport>(task_id));
             match reply {
-                Ok(Some(imported)) if *pattern == task.original && !task.cancel.load(Ordering::Relaxed) => *pattern = Some(imported),
+                Ok(Some(imported)) if *pattern == task.original && !task.cancel.load(Ordering::Relaxed) => {patterns::remember(ui, imported.clone()); *pattern = Some(imported);},
                 Ok(_) => {},
                 Err(error) => { ui.ctx().data_mut(|data| data.insert_temp(error_id, error)); },
             }
@@ -112,8 +142,12 @@ pub(crate) fn antenna_response_ui(
                 ui.ctx().data_mut(|data| data.remove::<PatternImport>(task_id));
             }
         }
-    } else if ui.button("Import measured cuts (CSV)…").on_hover_text("Import up to 1 MiB; header cut,angle_deg,relative_gain_db. Azimuth is periodic; optional elevation is separable. Each cut is normalized to a 0 dB peak relative to rated antenna gain.").clicked() {
-        let (sender, receiver) = mpsc::channel();
+    } else if ui.add_enabled(!PICKING.load(Ordering::Acquire),egui::Button::new("Import measured cuts (experimental)…"))
+        .on_disabled_hover_text("Finish or close the other antenna file picker first.")
+        .on_hover_text("Assign a CSV, Planet MSI/PLN, Radio Mobile ANT or NSMA ADF file up to 1 MiB. Azimuth is periodic; optional elevation is separable. Each cut is normalized to a 0 dB peak relative to rated antenna gain.").clicked() {
+        if PICKING.swap(true,Ordering::AcqRel) {return *vertical != previous_vertical || *pattern != previous_pattern;}
+        let permit = Picker;
+        let (sender, receiver) = mpsc::sync_channel(1);
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = cancel.clone();
         ui.ctx().data_mut(|data| {
@@ -123,13 +157,16 @@ pub(crate) fn antenna_response_ui(
         let context = ui.ctx().clone();
         // If the thread cannot start, the dropped sender reports the failure through the poll.
         let _ = std::thread::Builder::new().name("antenna-import".to_string()).spawn(move || {
-            let result = rfd::FileDialog::new().add_filter("Antenna cuts", &["csv"]).pick_file()
-                .map(|path| crate::graph::antenna_pattern::import_pattern_csv(&path, &worker_cancel).map(Arc::new)).transpose();
+            let _permit=permit;
+            let result = rfd::FileDialog::new().add_filter("Antenna cuts", &["csv","msi","pln","ant","adf"]).pick_file()
+                .map(|path| crate::graph::antenna_pattern::import_pattern(&path, &worker_cancel).map(Arc::new)).transpose();
             let _ = sender.send(result);
             context.request_repaint();
         });
     }
+    patterns::library(ui, pattern);
     if let Some(value) = pattern {
+        ui.small("Experimental. Measured azimuth replaces omni and front-to-back settings. Use Directional antenna to edit aim.");
         ui.label(format!(
             "{}: {} azimuth / {} elevation samples (separable cuts)",
             value.name,
@@ -174,8 +211,18 @@ pub(crate) fn p1812_settings_ui(
             egui::ComboBox::from_label("Uniform radio-climatic zone").selected_text(value.radio_climatic_zone.map_or("Choose required zone".to_owned(), |v| format!("{v:?}"))).show_ui(ui, |ui| {
                 for zone in [RadioClimaticZone::Sea,RadioClimaticZone::CoastalLand,RadioClimaticZone::Inland] {ui.selectable_value(&mut value.radio_climatic_zone,Some(zone),format!("{zone:?}")).on_hover_text("Explicit uniform path-zone assumption; coastal classification is not inferred from elevation or land cover.");}
             }).response.on_hover_text("Application-generated paths use this uniform zone. The engine profile API separately accepts mixed per-sample zones.");
-            ui.add(crate::app::ui::slider(&mut value.time_percent,1.0..=50.0).text("Loss non-exceedance time (%)")).on_hover_text("Genuine P.1812 time variability input, distinct from availability measured in the field.");
-            ui.add(crate::app::ui::slider(&mut value.location_percent,1.0..=99.0).text("Location percentile (%)")).on_hover_text("Outdoor location variation percentile; 50 is median location.");
+            crate::app::ui::numeric_field(
+                ui,
+                "Loss non-exceedance time",
+                crate::app::ui::number_input(&mut value.time_percent, 1.0..=50.0, 0.1, "%"),
+                "Genuine P.1812 time variability input, distinct from availability measured in the field.",
+            );
+            crate::app::ui::numeric_field(
+                ui,
+                "Location percentile",
+                crate::app::ui::number_input(&mut value.location_percent, 1.0..=99.0, 0.1, "%"),
+                "Outdoor location variation percentile. At 50%, the model predicts the median location.",
+            );
             units.height_drag(ui, &mut value.prediction_resolution_m, 1.0..=1000.0, " prediction resolution").on_hover_text("Prediction-area resolution used by P.1812 location variability, distinct from terrain profile spacing.");
             egui::ComboBox::from_label("P.1812 polarization").selected_text(format!("{:?}",value.polarization)).show_ui(ui, |ui| {
                 for polarization in [ItmPolarization::Vertical,ItmPolarization::Horizontal] {ui.selectable_value(&mut value.polarization,polarization,format!("{polarization:?}")).on_hover_text("Polarization supplied to the complete outdoor model.");}

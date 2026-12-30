@@ -4,6 +4,7 @@ use crate::map::water_vector::test_utils::{test_service, test_set_tile};
 use std::sync::Arc;
 use std::sync::atomic::AtomicUsize;
 use walkers::{TileId, Tiles};
+use crate::map::tiles::tile_key;
 
 type Ring = Vec<(i32, i32)>;
 type WaterFeature = Vec<Ring>;
@@ -102,7 +103,7 @@ fn render(
 fn authoritative_vector_land_overrides_raster_and_bundled_ocean() {
     let fixture = TerrainFixture::new(43.8, -78.7, (2, 2), &[75.0; 4], Some(11));
     let tile = fixture.tile_id(12);
-    let water = test_service(12, &[(tile, mvt(&[]))]);
+    let water = test_service(12, &[(tile_key(tile), mvt(&[]))]);
     for mode in modes() {
         let fallback = render(&fixture, tile, options(mode), None);
         assert!(fallback.pixels.iter().all(|pixel| pixel.a() == 0));
@@ -119,7 +120,7 @@ fn detailed_islands_and_fractional_shores_survive_every_style_and_opacity_path()
         vec![(0, 0), (4096, 0), (4096, 4096), (0, 4096)],
         vec![(1001, 997), (1001, 3003), (2997, 3003), (2997, 997)],
     ];
-    let water = test_service(12, &[(tile, mvt(&[lake]))]);
+    let water = test_service(12, &[(tile_key(tile), mvt(&[lake]))]);
     for mode in modes() {
         let content = render(&fixture, tile, options(mode), Some(water.clone()));
         assert_eq!(content.pixels[128 * 256 + 128].a(), 255, "island must remain land");
@@ -155,7 +156,7 @@ fn water_arrival_keeps_fallback_and_refreshes_only_the_affected_terrain_tile() {
     let original = tiles.tiles.test_pixels(first).unwrap();
     let other = tiles.tiles.test_pixels(second).unwrap();
     assert!(original.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255));
-    test_set_tile(&water, first, &mvt(&[vec![vec![(0, 0), (4096, 0), (4096, 4096), (0, 4096)]]]));
+    test_set_tile(&water, tile_key(first), &mvt(&[vec![vec![(0, 0), (4096, 0), (4096, 4096), (0, 4096)]]]));
     tiles.set_visible_tiles(visible);
     assert!(tiles.at(first).is_some(), "last fallback remains visible during refresh");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -179,7 +180,7 @@ fn pan_back_reuses_terrain_when_vector_water_is_unchanged() {
         x: first.x + 1,
         ..first
     };
-    let water = test_service(12, &[(first, mvt(&[])), (second, mvt(&[]))]);
+    let water = test_service(12, &[(tile_key(first), mvt(&[])), (tile_key(second), mvt(&[]))]);
     let mut tiles = SrtmTiles::new(fixture.terrain.clone(), egui::Context::default())
         .with_water(Arc::new(water.clone()));
     count("srtm", first);
@@ -202,7 +203,7 @@ fn pan_back_reuses_terrain_when_vector_water_is_unchanged() {
     tiles.set_visible_tiles(std::collections::HashSet::from([second]));
     test_set_tile(
         &water,
-        first,
+        tile_key(first),
         &mvt(&[vec![vec![(0, 0), (4096, 0), (4096, 4096), (0, 4096)]]]),
     );
     tiles.set_visible_tiles(std::collections::HashSet::from([first]));
@@ -267,7 +268,7 @@ fn capture_vector_water_terrain_comparisons() {
     for (name, features) in scenes() {
         for zoom in [10, 12, 14] {
             let tile = fixture.tile_id(zoom);
-            let water = test_service(zoom, &[(tile, mvt(&features))]);
+            let water = test_service(zoom, &[(tile_key(tile), mvt(&features))]);
             let mut sheet = image::RgbaImage::new(1024, 1536);
             for (row, mode) in modes().into_iter().enumerate() {
                 let settings = options(mode);

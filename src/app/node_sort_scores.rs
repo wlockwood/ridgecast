@@ -96,16 +96,16 @@ impl RidgeCastApp {
         let Some(population) = self.node_sort_mode.site_score_population() else {
             // Leaving a score sort cancels any outstanding scoring while keeping
             // already computed area and population buckets resident.
-            self.node_sort_scores.rx = None;
-            self.node_sort_scores.active_worker_population = None;
+            self.graph_display.node_sort_scores.rx = None;
+            self.graph_display.node_sort_scores.active_worker_population = None;
             return;
         };
 
-        let range = self.coverage_range_m;
+        let range = self.coverage_settings.range_m;
         let settings = self.node_site_score_settings_hash(population);
         let topology = self.mesh.topology_revision();
 
-        let state = &mut self.node_sort_scores;
+        let state = &mut self.graph_display.node_sort_scores;
         let mut changed = false;
         if state.population != Some(population) {
             state.population = Some(population);
@@ -144,7 +144,7 @@ impl RidgeCastApp {
                         sys.lat.to_bits().hash(h);
                         sys.lon.to_bits().hash(h);
                         sys.antenna_height_agl.to_bits().hash(h);
-                        sys.eirp().to_bits().hash(h);
+                        sys.prediction_dbm().to_bits().hash(h);
                         sys.antenna_gain_dbi.to_bits().hash(h);
                         sys.system_loss_db.to_bits().hash(h);
                         sys.coverage_range_m.map(f64::to_bits).hash(h);
@@ -204,15 +204,15 @@ impl RidgeCastApp {
                     })
                     .collect();
                 let (tx, rx) = mpsc::channel();
-                self.node_sort_scores.rx = Some(rx);
-                self.node_sort_scores.active_worker_population = Some(population);
+                self.graph_display.node_sort_scores.rx = Some(rx);
+                self.graph_display.node_sort_scores.active_worker_population = Some(population);
                 let terrain = self.terrain_manager.clone();
                 let freq = self.mesh.frequency_mhz;
                 let pop_mgr = population.then(|| self.population_manager.clone());
-                let water_weight = self.site_finder_water_weight as f64;
-                let coastline_attenuation = self.site_finder_coastline_attenuation;
+                let water_weight = self.site_settings.water_weight as f64;
+                let coastline_attenuation = self.site_settings.coastline_attenuation;
                 let coastline_falloff_m =
-                    self.site_finder_water_coastline_distance_km as f64 * 1000.0;
+                    self.site_settings.water_coastline_distance_km as f64 * 1000.0;
                 let noise_model = self.site_finder_noise_model();
                 let gpu_opt = if crate::engine::propagation::active_model().coverage_model()
                     == crate::engine::propagation::PropagationModel::ItmLongleyRice
@@ -237,7 +237,7 @@ impl RidgeCastApp {
                                 gpu_opt.as_deref(),
                                 sys.antenna_height_agl,
                                 2.0,
-                                sys.eirp(),
+                                sys.prediction_dbm(),
                                 sys.antenna_gain_dbi,
                                 sys.system_loss_db,
                                 20.0,
@@ -265,7 +265,7 @@ impl RidgeCastApp {
             }
         }
         if changed {
-            self.node_sort_scores.publish();
+            self.graph_display.node_sort_scores.publish();
         }
     }
 }

@@ -1,0 +1,23 @@
+{
+  "format": "waev-rf-dataset/1",
+  "region": "synthetic",
+  "generated_at": "2026-01-03T00:00:00Z",
+  "prototype": true,
+  "caveats": ["Synthetic lower assurance example"],
+  "axes": { "links": ["2026-01-01", "2026-01-02"], "noise": ["2026-01-01"] },
+  "nodes": [
+    {
+      "id": "000000000000000A", "role": "observer", "lat": 47.0, "lon": -122.0,
+      "noise_dbm": [-102], "noise_n": [2],
+      "links": [
+        { "p": "000000000000000B", "ch": "910525000:62500:7", "tx_rssi": -91, "rx_rssi": -82 }
+      ]
+    },
+    {
+      "id": "000000000000000B", "role": "repeater", "lat": 47.01, "lon": -122.0,
+      "links": [
+        { "p": "000000000000000A", "ch": "910525000:62500:7", "rx_rssi": -91, "tx_rssi": -82 }
+      ]
+    }
+  ]
+}

@@ -18,16 +18,17 @@ The short version, before any of the theory:
 2. **Select the nodes** you want coverage for - click one on the map,
    Control-click to add more.
 3. In **Coverage** in the right-hand panel, set the **coverage
-   direction** (TX or RX, §4). With two or more eligible sites selected, choose
+   direction** (TX, RX, or Two-way, §4). With two or more eligible sites selected, choose
    **Multi-site coverage** (§6). Check the test radio (§3) to see the radio
    RidgeCast models at each map cell.
-4. In **Coverage**, pick the **⚡ Draft** preset for a first pass.
-   The pre-flight estimate shows the cell count and an approximate calculation
-   time before you commit.
+4. Set the **Default evaluation radius around a site** and move the
+   **Hex radius** slider toward **Coarsest** for a first pass.
+   The estimate shows an approximate calculation time for one site; Advanced
+   also shows the estimated number of cells per site.
 5. Selection and coverage-setting changes start or update the calculation
    automatically; there is no separate Run button. Watch each node's badge for
    downloading or calculating.
-6. Confirm the area looks right, then re-run at **🎯 Planning** or **🔬 Detailed**.
+6. Confirm the area looks right, then move the slider toward **Finest** for more detail.
 
 Coverage hover details are prepared in the background. After moving the pointer
 or receiving new cells, details may briefly be absent while the current snapshot
@@ -107,7 +108,7 @@ Choose **Reset to defaults** to restore the waist-height pocket-node profile.
 | Parameter | Default | In plain terms |
 | --- | --- | --- |
 | Transmit power | 22 dBm | About 160 mW of conducted power |
-| Receive sensitivity | −105 dBm | The weakest signal the radio can use |
+| Receive sensitivity | −105 dBm | The radio's rated sensitivity for its stated settings; it is not automatically a pass/fail threshold for the displayed margin |
 | Antenna gain | 0 dBi | A simple omnidirectional antenna |
 | Antenna height above ground | 3 ft (0.9 m) | A pocket node at waist height |
 | System loss | 0 dB | A directly attached antenna with no modeled feedline loss |
@@ -177,6 +178,24 @@ sampled at roughly one point per 30 m of path, with at least 10 and at most 200
 points. Short paths therefore get relatively fine sampling; a 10 km path gets one
 sample every 50 m because 200 is the cap.
 
+### Why coverage hexes can look squished
+
+RidgeCast sizes the shared grid so hexagons have regular proportions at 45°
+latitude, north or south. The map shows the actual cell boundaries. Toward the
+equator, the cells look wider for their height. Toward the poles, they look
+narrower. This is expected. The same grid keeps neighboring cells edge to edge
+and lets different radios' coverage line up.
+
+| Dallas, Texas · 32.8° N | Seattle, Washington · 47.6° N |
+| --- | --- |
+| ![RidgeCast map with wide coverage hexagons in Dallas](../screenshots/coverage/hex-shape-dallas.png) | ![RidgeCast map with nearly regular coverage hexagons in Seattle](../screenshots/coverage/hex-shape-seattle.png) |
+| About 19% wider than a regular hexagon of the same height. | About 5% narrower than a regular hexagon of the same height. |
+
+Both examples use a 130 m hex radius. Compare individual cells along the edges
+of the colored area, where their shapes are easiest to see. **Hex radius** sets
+the cell size, latitude determines the proportions, and the fill color shows
+the predicted signal margin in these examples.
+
 ## 6. Merging several nodes
 
 Select several nodes to choose how their coverage combines on the map.
@@ -198,14 +217,14 @@ Advanced also lets you compare a selected radio with the rest of the network.
 deciding whether a site is worth keeping. It hides everywhere that has a backup,
 leaving only what would actually be lost.
 
-**Best Unit**, **Redundancy**, and **Unique Coverage** record a per-cell serving
-breakdown: which nodes reach each cell and their fade margins. Coverage-weighted
-network analyses and per-site export figures read that record. **Max Fade
-Margin** does not retain it, so those results can be *unavailable* rather than
-zero. The whole-image export stats card can still report area and, with loaded
-WorldPop data, population in any mode.
+**Two-way** coverage records both margins at each serving site under every
+merge, including **Max Fade Margin**. Coverage-weighted network analyses
+require a completed Two-way calculation for all enabled radios. One-way
+**Best Unit**, **Redundancy**, and **Unique Coverage** retain per-site
+details for reports in the chosen direction. The whole-image export stats
+card can report area and, with loaded WorldPop data, population in any mode.
 
-For a multi-node service analysis, choose **Best serving site** in
+To see the best site in each cell, choose **Best serving site** in
 **Multi-site coverage**. The menu appears in Basic and Advanced with at least
 two eligible selected sites. With exactly one selected network radio and no
 amateur locations, Advanced offers a **Unique contribution of one site**
@@ -290,8 +309,8 @@ for saving and cache controls.
 
 Two separate limits are at work, and conflating them causes confusion.
 
-**Per node**, a node's own grid may hold at most about 120,000 cells for its
-range disc. The requested radius has a 10 m minimum and increases as needed to
+**Per node**, the full grid has a budget of about 250,000 cells for its
+range disc. The requested radius has a 1 m minimum and increases as needed to
 stay within the cap. This depends on the node's range and requested radius.
 Interactive previews can use a coarser grid as well.
 
@@ -325,21 +344,11 @@ Runtime scales with **area × hex radius⁻²**. Halving the hex radius quadrupl
 cells; doubling the range quadruples the area. Both at once is a factor of
 sixteen. This is the single most common reason a RidgeCast run appears to hang.
 
-Coverage therefore offers three intent presets:
-
-| Preset | Hex radius | Angular step |
-| --- | --- | --- |
-| **⚡ Draft** | 200 m | 5.0° |
-| **🎯 Planning** | 50 m | 1.0° |
-| **🔬 Detailed** | 15 m | 0.5° |
-
-alongside a live pre-flight estimate of cell count and calculation time, such as
-**Est. ~5s**, **Est. ~30s**, or **Est. ~5m**. It counts eligible selected nodes and selected
-amateur-license locations, uses each node's range override, and applies the
-engine's minimum cell size and per-node grid limit. Unique Coverage with one
-selected node includes the other eligible nodes needed for comparison.
-Overlapping nodes count separately, so the merged map may contain fewer cells.
-An empty selection shows no workload; use Ctrl+A to select the network.
+The **Hex radius** slider shows the finest and coarsest cell radii
+for the default evaluation radius. The time estimate describes a fresh
+calculation for one site at that range. Advanced mode also shows the estimated
+cell count per site. Sites with their own range overrides can take a different
+amount of time.
 
 The ETA scales with effective cell size, path lengths, and algorithm: Vertex
 Grid evaluates a profile per cell, while Radial Sweep repeatedly solves prefixes
@@ -360,20 +369,17 @@ The global coverage range and hex size (resolution) configured in this panel are
 saved alongside the network (`network.json` / `network.yaml`), so opening or
 switching to a network automatically restores the coverage settings last used on it.
 
-Presets keep the current algorithm. **Hex radius** governs the grid for either
-algorithm. **Angular step** sets the ray spacing for **Radial Sweep**. In
+**Hex radius** governs the grid for either algorithm. **Angular step** sets the
+ray spacing for **Radial Sweep**. In
 **Advanced**, set **Angular step (°)** under **Calculation options** when Radial Sweep is active,
 or override it per node when one site needs a particular spacing.
 It is nonetheless part of the cache identity in both modes, so changing
 it will make a Vertex Grid node recalculate to the same answer. Pick the algorithm separately, and prefer Vertex Grid for
 anything you intend to show someone.
 
-The working method is: **start coarse, verify the area and the radio parameters,
-then refine.** A Draft pass over a wide area tells you whether you are even
-looking at the right ground, and costs a fraction of what a Detailed pass over
-the same area does. Because each node's cache is independent, refining does not
-throw away the nodes you have not changed - but changing the resolution does
-invalidate every node, because resolution is part of what was computed.
+Start with larger cells to check the area and radio parameters, then reduce the
+cell radius for more detail. Changing a node's effective resolution requires a
+fresh calculation for that node because resolution is part of its cache key.
 
 A first run may also spend most of its time downloading rather than calculating.
 Before solving, RidgeCast plans data for the full evaluation area around every
@@ -390,8 +396,8 @@ told apart from a slow solve:
 - **Checking local data** - looking up and validating terrain and land-cover
   inputs, including tiles already on disk.
 - **Waiting for downloads** - the check found missing terrain or land-cover data.
-  Bare-earth ground heights are always needed to decide whether a hill blocks
-  the path.
+  Elevation data is needed to estimate whether terrain blocks the path. The
+  selected elevation source can include vegetation or buildings.
 - **Fetching LiDAR** - downloading measured surface data, which refines what is
   *standing on* that ground (trees, buildings) rather than the ground itself.
   Optional, off unless you have enabled measured surfaces, and much larger.
@@ -425,8 +431,8 @@ calculation settings cancels the previous coverage run and starts a new one.
 Coverage can use the available data when a download fails. Inspect source
 failures in **Downloads**.
 
-**Purple cells with a `?` are unevaluated**: required terrain is missing, so no
-fade margin can be calculated there. This can happen online too when enabled
+In TX or RX coverage, **purple cells are unevaluated**: required terrain is missing for potentially
+reachable paths, and no selected site supplies a reachable result there. This can happen online too when enabled
 datasets have blank pixels. Enabled lower resolution terrain fills these gaps
 where available, for both coverage and terrain display. Hover over a
 cell for the explanation. These cells are different from evaluated places with
@@ -439,10 +445,10 @@ in the coverage calculation cache.
 
 ## 10. What a coverage map is not
 
-- **It is not a measurement.** It is a median prediction (see **[Choosing a
-  propagation model](propagation-models.md)**), from terrain and land-cover data
+- **It is not a measurement.** It is a prediction under the selected model's
+  statistical settings (see **[Choosing a propagation model](propagation-models.md)**), from terrain and land-cover data
   that can be stale, generalized, or simply wrong.
-- **It is a map of one hypothetical receiver.** Change the Test Node and the map
+- **It is a map of one hypothetical far-end radio.** Change the Test Node and the map
   changes. There is no coverage without an assumed far end.
 - **It does not know about local obstructions.** The tree next to the handheld,
   the building you are standing inside, and the vehicle you are in are all
@@ -455,7 +461,7 @@ in the coverage calculation cache.
 - **Coverage is not service.** Ground covered by a site that has been cut off from
   the backbone is coverage, not service, and the network analyses are careful
   about the difference. **Population Service**, the **N-1 failure sweep**, and
-  **candidate-site ranking** - the three analyses that read the Best Unit
+  **candidate-site ranking** - the three analyses that read the Two-way
   breakdown (§6) - all apply that distinction. See **[Network
   analysis](network-analysis.md)**.
 
@@ -463,7 +469,7 @@ in the coverage calculation cache.
 
 ## Run internals and cache identity (for maintainers)
 
-Source: `src/coverage_run.rs` (the run), `src/engine/coverage_cache.rs` (the
+Source: `crates/ridgecast-engine/src/coverage_run.rs` (the run), `crates/ridgecast-engine/src/engine/coverage_cache.rs` (the
 on-disk cache).
 
 ### Shape of a run
@@ -487,14 +493,14 @@ entries stay available.
 ### Node grid versus merged grid
 
 - **Node grid** (`node_grid_resolution_m`): the requested resolution, at least
-  10 m, raised only if the node's range disc would need more than 120,000 cells
+  1 m, raised only if the node's range disc would need more than 250,000 cells
   (`MAX_HEXES_PER_NODE`; a hexagon of radius `r` has area 2.598 `r`²). A pure
   function of one node's range and requested resolution. This value is part of
   the cache key.
 - **Merged grid** (`merged_grid_resolution_m`): the requested resolution (at
-  least 10 m), raised to fit the whole selection's bounding box within the run's
+  least 1 m for full runs), raised to fit the whole selection's bounding box within the run's
   cell budget, and never finer than the coarsest node grid. The budget is
-  150,000 cells for a full run and 3,000 for a preview. For Best Unit,
+  250,000 cells for a full run and 3,000 for a preview. For Best Unit,
   Redundancy and Unique Coverage it is also capped at
   4,000,000 / (selected nodes), because those modes retain one margin per
   reaching node per cell (`MAX_RETAINED_COVERAGE_MARGINS`).
@@ -531,7 +537,7 @@ Each node's grid lives in one file, `<cache root>/coverage/<64 hex digits>.rcov`
 The name is the SHA-256 of the canonical JSON (object keys sorted, floats as
 raw bit patterns) of:
 
-- the calculation version (`CALCULATION_VERSION`, currently 7; bump it whenever
+- the calculation version (`CALCULATION_VERSION`, currently 9; bump it whenever
   propagation, grid enumeration, interpolation, or stored-value semantics
   change) and the backend, always `cpu` (the GPU is used only for uncached
   previews, and completed grids are always CPU results);
@@ -580,7 +586,7 @@ for cache eviction. The Coverage cache category has its own capacity (default
   being run tens of thousands of times.
 - **[Finding sites](site-finder.md)** - the inverse question: not "what does this
   site reach" but "which site would reach best".
-- **[Network analysis](network-analysis.md)** - what reads the Best Unit serving
+- **[Network analysis](network-analysis.md)** - what reads the Two-way serving
   breakdown, and why it needs it.
 - **[`docs/data-and-caching.md`](../data-and-caching.md)** - where terrain, land
   cover, and population data come from, and how the caches are managed.

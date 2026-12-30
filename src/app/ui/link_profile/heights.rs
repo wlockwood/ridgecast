@@ -55,10 +55,24 @@ pub(crate) fn show_heights(
         .on_hover_text(
             "Find the first tested heights meeting the 60% first-Fresnel clearance target.",
         );
-    ui.add_enabled_ui(snapshot.budgets[0].is_ok(),|ui| {
-        ui.radio_value(&mut solve.target_mode,1,"Forward margin: A → B").on_hover_text("Search only the forward A to B receiver margin. This does not guarantee the reverse direction.");
-        if solve.target_mode==1 {ui.add(crate::app::ui::drag_value(&mut solve.target_fade_margin_db).range(-30.0..=60.0).suffix(" dB")).on_hover_text("Required forward A to B margin over the retained receiver reference.");}
-    });
+    crate::app::ui::enabled_group(
+        ui,
+        snapshot.budgets[0].is_ok(),
+        "The forward link budget is unavailable. Resolve its missing inputs to use a margin target.",
+        |ui| {
+            ui.radio_value(&mut solve.target_mode,1,"Forward margin: A → B").on_hover_text("Search only the forward A to B receiver margin. This does not guarantee the reverse direction.");
+            if solve.target_mode == 1 {
+                ui.add(
+                    crate::app::ui::drag_value(&mut solve.target_fade_margin_db)
+                        .range(-30.0..=60.0)
+                        .suffix(" dB"),
+                )
+                .on_hover_text(
+                    "Required forward A to B margin over the retained receiver reference.",
+                );
+            }
+        },
+    );
     if snapshot.budgets[0].is_err() {
         ui.small("Forward margin Unknown; clearance search remains available.");
     }

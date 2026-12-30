@@ -7,6 +7,7 @@ fn row(id: u32, lat: f64, lon: f64, resolution_m: f64) -> SiteFinderResult {
     SiteFinderResult {
         explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
             calculation: None,
+            target_points: None,
             diversity: None,
             evaluated_origin: Some(EvaluatedSiteOrigin {
                 lat: lat + 0.0001,

@@ -35,7 +35,7 @@ mod tests {
                 // can't be used: since egui 0.36 it reports every glyph from
                 // the face that also holds `◻` as missing.
                 let replacement = atlas_glyph(ui, &font, '◻');
-                for symbol in "→←↔↕⚡🎯🔬⬇🗑⚠·°≈…–".chars() {
+                for symbol in "→←↔↕⚡🎯🔬⬇🗑⚠·°≈…–●○".chars() {
                     if atlas_glyph(ui, &font, symbol) == replacement {
                         missing.push(format!(
                             "{:?}: {symbol} (U+{:04X})",

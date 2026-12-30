@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "revision": "81dbae592ffad40b4212bc0b37e82b38da08f4bc",
+  "mode": "group_flood",
+  "input": {
+    "initial_seen": [],
+    "channel": 1,
+    "identity": 7,
+    "sender_prefix_and_text_bytes": 8,
+    "path_hash_bytes": 1,
+    "repeater_hash": 42,
+    "unscoped": true,
+    "events": [
+      {"at_us": 0, "node": 1, "role": "companion", "event": "create"},
+      {"at_us": 60000, "node": 2, "role": "simple_repeater", "event": "decode", "path": [], "estimate_ms": 56, "draw": 111},
+      {"at_us": 231000, "node": 3, "role": "companion", "event": "decode", "path": [42]},
+      {"at_us": 231000, "node": 1, "role": "companion", "event": "decode", "path": [42]}
+    ]
+  },
+  "expected": [
+    {"event": 0, "rule": "mc.origin", "action": "queue", "identity": 7, "path": [], "bytes": 21, "priority": 1, "delay_us": 0},
+    {"event": 1, "rule": "mc.forward", "action": "queue", "identity": 7, "path": [42], "bytes": 22, "priority": 1, "delay_bounds_us": [0, 140000], "delay_us": 111000},
+    {"event": 2, "rule": "mc.receive", "action": "deliver", "identity": 7, "path": [42]},
+    {"event": 3, "rule": "mc.seen", "action": "drop", "identity": 7, "path": [42]}
+  ]
+}

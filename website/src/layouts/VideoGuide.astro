@@ -1,0 +1,95 @@
+---
+import MarketingLayout from './MarketingLayout.astro';
+import { withBase } from '../lib/site-meta';
+
+const { title, description, episode, youtubeUrl, download } = Astro.props.frontmatter;
+---
+
+<MarketingLayout title={`${title} - RidgeCast Video Guides`} description={description}>
+  <article class="rc-container">
+    <header class="video-header">
+      <div>
+        <a href={withBase('/videos/')}>All video guides</a>
+        <p class="video-context">Episode {episode} · Companion to the RidgeCast YouTube video</p>
+        <h1>{title}</h1>
+        <p class="video-lead">{description}</p>
+        <div class="video-actions">
+          <a class="rc-btn rc-btn-primary" href={`./files/${download}`} download>Download practice files (ZIP)</a>
+          {youtubeUrl
+            ? <a class="rc-btn rc-btn-secondary" href={youtubeUrl}>Watch on YouTube</a>
+            : <span class="video-placeholder">YouTube link coming soon</span>}
+        </div>
+      </div>
+      <img src="./cover.webp" alt="" width="960" height="540" />
+    </header>
+    <div class="video-content">
+      <slot />
+    </div>
+  </article>
+</MarketingLayout>
+
+<style>
+  .video-header {
+    display: grid;
+    align-items: center;
+    gap: 1.5rem;
+    padding-block-end: 1.5rem;
+    border-block-end: 1px solid var(--rc-border);
+  }
+
+  @media (min-width: 760px) {
+    .video-header {
+      grid-template-columns: 1.1fr 1fr;
+      gap: clamp(1.5rem, 3vw, 3rem);
+    }
+  }
+
+  .video-header h1 {
+    margin: 0;
+    font-size: clamp(2rem, 4vw, 3.15rem);
+    line-height: 1.12;
+  }
+
+  .video-context,
+  .video-placeholder {
+    color: var(--rc-text-muted);
+    font-size: 0.9rem;
+  }
+
+  .video-context {
+    margin-block: 1rem 0.35rem;
+  }
+
+  .video-lead {
+    margin-block: 0.8rem 1.1rem;
+    color: var(--rc-text-muted);
+    font-size: 1.08rem;
+  }
+
+  .video-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 1rem;
+  }
+
+  .video-header img {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--rc-border);
+    border-radius: 0.6rem;
+  }
+
+  .video-content {
+    max-width: 76ch;
+    overflow-wrap: anywhere;
+  }
+
+  .video-content :global(h2) {
+    margin-block: 1.75rem 0.5rem;
+  }
+
+  .video-content :global(li + li) {
+    margin-block-start: 0.3rem;
+  }
+</style>

@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::app::ui::bulk_tags::{Delimiter, ParsedTagValue, count_lines_cancellable};
 use crate::app::ui::{BulkParseResult, ParsedBulkNode};
+use crate::graph::inventory::{InventoryRow, MAX_BYTES, MAX_COLUMNS, MAX_ROWS};
 
 const MAX_SKIPPED_ROW_REASONS: usize = 15;
 
@@ -14,6 +15,15 @@ pub(crate) enum ColumnMapping {
     Skip,
     Tag(&'static str),
     Attribute(String),
+    Source,
+    ExternalId,
+    LegacyId,
+}
+
+impl ColumnMapping {
+    pub(crate) fn inventory(&self) -> bool {
+        matches!(self, Self::Source | Self::ExternalId | Self::LegacyId)
+    }
 }
 
 #[derive(Clone, Default)]
@@ -63,13 +73,39 @@ fn push_skipped_reason(reasons: &mut Vec<String>, reason: impl FnOnce() -> Strin
 }
 
 fn validate_columns(columns: &[ColumnMapping]) -> Result<(usize, usize), String> {
+    let inventory = columns.iter().any(ColumnMapping::inventory);
+    if inventory {
+        let count = |target| columns.iter().filter(|c| **c == target).count();
+        if count(ColumnMapping::Source) != 1
+            || count(ColumnMapping::ExternalId) != 1
+            || count(ColumnMapping::LegacyId) > 1
+        {
+            return Err(
+                "Map one Inventory source, one External ID and at most one Legacy node ID.".into(),
+            );
+        }
+        if columns.len() > MAX_COLUMNS
+            || columns.iter().any(|c| match c {
+                ColumnMapping::Tag(tag) => !matches!(*tag, "name" | "lat" | "lon"),
+                ColumnMapping::Attribute(key) => key.len() > 128,
+                _ => false,
+            })
+        {
+            return Err(format!(
+                "Use up to {MAX_COLUMNS} columns. Inventory refresh supports identity, name, coordinates and custom attributes with names up to 128 bytes. Skip other columns."
+            ));
+        }
+    }
     let mut tags = HashSet::new();
     let mut attributes = HashSet::new();
     let mut lat = None;
     let mut lon = None;
     for (index, column) in columns.iter().enumerate() {
         match column {
-            ColumnMapping::Skip => {}
+            ColumnMapping::Skip
+            | ColumnMapping::Source
+            | ColumnMapping::ExternalId
+            | ColumnMapping::LegacyId => {}
             ColumnMapping::Tag(tag) => {
                 if !tags.insert(*tag) {
                     return Err(format!("Map ${tag} to only one column."));
@@ -102,6 +138,13 @@ pub(super) fn parse_table(
     columns: &[ColumnMapping],
     cancel: &AtomicBool,
 ) -> Option<BulkParseResult> {
+    let inventory = columns.iter().any(ColumnMapping::inventory);
+    if inventory && text.len() > MAX_BYTES {
+        return Some(BulkParseResult {
+            pattern_error: Some("Inventory input exceeds 4 MiB.".into()),
+            ..Default::default()
+        });
+    }
     let mut result = BulkParseResult {
         input_line_count: count_lines_cancellable(text, Some(cancel))?,
         ..Default::default()
@@ -113,7 +156,10 @@ pub(super) fn parse_table(
             return Some(result);
         }
     };
-    let mut rows = delimiter.rows(text);
+    let mut rows =
+        delimiter
+            .rows(text)
+            .limit_fields(if inventory { MAX_COLUMNS } else { usize::MAX });
     if has_header && let Some(Err((_, msg))) = rows.next() {
         result.invalid_rows += 1;
         push_skipped_reason(&mut result.skipped_row_reasons, || msg);
@@ -121,6 +167,13 @@ pub(super) fn parse_table(
     for row in rows {
         if cancel.load(Ordering::Relaxed) {
             return None;
+        }
+        if inventory
+            && result.inventory.len() + result.invalid_rows + result.invalid_ranges.len()
+                >= MAX_ROWS
+        {
+            result.pattern_error = Some(format!("Use at most {MAX_ROWS} inventory rows."));
+            break;
         }
         let row = match row {
             Ok(row) => row,
@@ -182,6 +235,52 @@ pub(super) fn parse_table(
             continue;
         }
 
+        if inventory {
+            let mut entry = InventoryRow {
+                lat,
+                lon,
+                ..Default::default()
+            };
+            for (column, value) in columns
+                .iter()
+                .zip(&row.fields)
+                .filter(|(_, v)| !v.is_empty())
+            {
+                let clear = value == "[clear]";
+                match column {
+                    ColumnMapping::Source => entry.key.source.clone_from(value),
+                    ColumnMapping::ExternalId => entry.key.value.clone_from(value),
+                    ColumnMapping::LegacyId => {
+                        let Ok(id) = value.parse() else {
+                            result.pattern_error = Some(format!(
+                                "Line {} needs a numeric Legacy node ID or blank.",
+                                row.line
+                            ));
+                            return Some(result);
+                        };
+                        entry.legacy_id = Some(id);
+                    }
+                    ColumnMapping::Tag("name") => {
+                        entry.name = Some(if clear { String::new() } else { value.clone() })
+                    }
+                    ColumnMapping::Attribute(key) => {
+                        entry
+                            .attributes
+                            .insert(key.trim().to_owned(), (!clear).then(|| value.clone()));
+                    }
+                    _ => {}
+                }
+            }
+            if entry.key.source.trim().is_empty() || entry.key.value.trim().is_empty() {
+                result.pattern_error = Some(format!(
+                    "Line {} needs an inventory source and external ID.",
+                    row.line
+                ));
+                break;
+            }
+            result.inventory.push(entry);
+            continue;
+        }
         let mut node = ParsedBulkNode {
             lat,
             lon,
@@ -195,7 +294,11 @@ pub(super) fn parse_table(
             .filter(|(_, value)| !value.is_empty())
         {
             match column {
-                ColumnMapping::Skip | ColumnMapping::Tag("lat" | "lon") => {}
+                ColumnMapping::Skip
+                | ColumnMapping::Tag("lat" | "lon")
+                | ColumnMapping::Source
+                | ColumnMapping::ExternalId
+                | ColumnMapping::LegacyId => {}
                 ColumnMapping::Tag("name") => node.name = Some(value.to_owned()),
                 ColumnMapping::Tag(tag) => node.tags.push(ParsedTagValue {
                     tag,
@@ -209,12 +312,51 @@ pub(super) fn parse_table(
         }
         result.valid_nodes.push(node);
     }
+    if inventory && (result.invalid_rows > 0 || !result.invalid_ranges.is_empty()) {
+        result.pattern_error=Some("Correct every invalid inventory row before reviewing. A skipped row could hide a duplicate key.".into());
+    }
     Some(result)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inventory_mapping_blocks_incomplete_or_oversized_input() {
+        use ColumnMapping::*;
+        let columns = [
+            Source,
+            ExternalId,
+            Tag("lat"),
+            Tag("lon"),
+            LegacyId,
+            Attribute("Note".into()),
+        ];
+        let parse = |text: &str, cols: &[ColumnMapping]| {
+            parse_table(text, Delimiter::Comma, false, cols, &AtomicBool::new(false)).unwrap()
+        };
+        for invalid in [
+            "A,001,12,10,not-a-node",
+            "A,,12,10",
+            "A,001,91,10",
+            "A,001,12,10,,ok\nA,001,bad,0",
+        ] {
+            assert!(parse(invalid, &columns).pattern_error.is_some());
+        }
+        assert!(parse("A,001,12,10", &columns[1..]).pattern_error.is_some());
+        assert!(
+            parse(&format!("A,001,12,10{}", ",".repeat(5000)), &columns)
+                .pattern_error
+                .is_some()
+        );
+        let result = parse("A,001,12,10,8,[clear]\nA,1,12,11,,", &columns);
+        assert_eq!(result.inventory[0].legacy_id, Some(8));
+        assert_eq!(result.inventory[0].key.value, "001");
+        assert_eq!(result.inventory[0].attributes["Note"], None);
+        assert!(result.inventory[1].attributes.is_empty());
+        assert!(result.valid_nodes.is_empty());
+    }
 
     #[test]
     fn table_import_keeps_quoted_attributes_and_skips_blank_cells() {

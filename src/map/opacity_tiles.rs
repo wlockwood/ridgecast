@@ -7,11 +7,19 @@ use std::{
         atomic::{AtomicUsize, Ordering},
         mpsc::{Receiver, Sender, channel},
     },
+    time::{Duration, Instant},
 };
 use walkers::{Tile, TileId, TilePiece};
 
 const MAX_WORKERS_PER_LAYER: usize = 16;
 const UPLOADS_PER_FRAME: usize = 4;
+/// How long a freshly built tile takes to fade in over whatever is beneath it.
+const FADE_IN: Duration = Duration::from_millis(180);
+/// Painted textures kept for tiles that are neither visible, prefetched, nor a retained
+/// previous-zoom fallback, so panning back or zooming out shows them without a rebuild.
+/// Each holds a 256 KiB texture plus a 256 KiB multiply-blend copy, so 32 per layer is
+/// about 16 MiB.
+const OFFSCREEN_TEXTURES: usize = 32;
 static NEXT_SERIAL: AtomicUsize = AtomicUsize::new(1);
 const CONTENT_BYTES: usize = 16 * 1024 * 1024;
 
@@ -27,6 +35,9 @@ struct Content {
 struct Active {
     serial: usize,
     cancel: Arc<AtomicUsize>,
+    /// The job samples the tile from source data rather than recolouring retained content.
+    /// Only these take long enough to be worth fading in.
+    fresh: bool,
 }
 
 /// A worker's result, tagged with the generations it started under so `poll` can drop
@@ -50,7 +61,7 @@ struct Reply {
 /// content is recoloured). All methods run on the UI thread; rendering happens on a
 /// dedicated CPU-aware pool and results come back over `rx`. Three overlay pools
 /// divide the available processors, leaving headroom on machines with four or more.
-pub(super) struct OpacityTiles {
+pub(crate) struct OpacityTiles {
     ctx: Context,
     layer: u8,
     wake: Arc<dyn Fn() + Send + Sync>,
@@ -63,6 +74,12 @@ pub(super) struct OpacityTiles {
     active: HashMap<TileId, Active>,
     dirty: HashSet<TileId>,
     visible: HashSet<TileId>,
+    /// Tiles just outside the view, built ahead of need while workers are idle.
+    prefetch: HashSet<TileId>,
+    /// Fresh tiles still fading in, by the moment they were first drawn.
+    fading: HashMap<TileId, Instant>,
+    /// Recency stamp per painted tile, ordering which offscreen textures to evict first.
+    used: HashMap<TileId, u64>,
     retained_previous_tiles: HashSet<TileId>,
     previous_zoom: Option<u8>,
     serial: usize,
@@ -98,6 +115,9 @@ impl OpacityTiles {
             active: HashMap::new(),
             dirty: HashSet::new(),
             visible: HashSet::new(),
+            prefetch: HashSet::new(),
+            fading: HashMap::new(),
+            used: HashMap::new(),
             retained_previous_tiles: HashSet::new(),
             previous_zoom: None,
             serial: 0,
@@ -120,6 +140,8 @@ impl OpacityTiles {
     pub(super) fn invalidate_paint(&mut self) {
         self.cache.clear();
         self.multiply.clear();
+        self.fading.clear();
+        self.used.clear();
         self.retained_previous_tiles.clear();
         self.previous_zoom = None;
         self.generation_version.fetch_add(1, Ordering::Relaxed);
@@ -161,6 +183,14 @@ impl OpacityTiles {
                 .content_bytes
                 .saturating_sub(image_bytes(&content.image));
         }
+        if !self.is_wanted(&id) && !self.retained_previous_tiles.contains(&id) {
+            // Nothing is showing it, so drop the stale texture rather than flash it when
+            // the tile is next panned into view.
+            self.cache.remove(&id);
+            self.multiply.remove(&id);
+            self.fading.remove(&id);
+            self.used.remove(&id);
+        }
         self.dirty.insert(id);
         self.ctx.request_repaint();
     }
@@ -168,11 +198,14 @@ impl OpacityTiles {
     /// Called every frame with the tiles on screen. Resets the per-frame upload budget.
     ///
     /// On a zoom change the previous zoom's tiles are kept (if any were ready) so the map
-    /// shows them until the new level covers the view. Offscreen textures are dropped and
-    /// running jobs cancelled, but recent sampled content stays within the 16 MiB budget.
+    /// shows them until the new level covers the view. Offscreen textures are kept in a
+    /// small LRU (see [`OFFSCREEN_TEXTURES`]); running jobs for tiles nobody wants are
+    /// cancelled, but recent sampled content stays within the 16 MiB budget.
     pub(super) fn set_visible(&mut self, visible: HashSet<TileId>) {
         self.uploads = 0;
         if self.visible == visible {
+            // Lets a finished fade release the previous-zoom fallback.
+            self.prune_retained_if_covered();
             return;
         }
 
@@ -181,6 +214,8 @@ impl OpacityTiles {
 
         if let (Some(old_z), Some(new_z)) = (old_zoom, new_zoom) {
             if old_z != new_z {
+                // Prefetched tiles belong to the old zoom; the caller supplies new ones.
+                self.prefetch.clear();
                 let has_cached = self.visible.iter().any(|id| self.cache.contains_key(id));
                 if has_cached {
                     let old_fully_cached =
@@ -202,37 +237,119 @@ impl OpacityTiles {
         if visible.is_empty() {
             self.content.clear();
             self.content_bytes = 0;
+            self.prefetch.clear();
         }
 
         self.visible = visible;
+        self.prefetch.retain(|id| !self.visible.contains(id));
+        self.prune_retained_if_covered();
+        self.evict_cache();
         // A previous-zoom texture can become visible again before its replacement is
         // ready. Keep its refresh pending while it is retained as a fallback.
+        let (visible, prefetch, retained) =
+            (&self.visible, &self.prefetch, &self.retained_previous_tiles);
         self.dirty
-            .retain(|id| self.visible.contains(id) || self.retained_previous_tiles.contains(id));
-        self.prune_retained_if_covered();
+            .retain(|id| visible.contains(id) || prefetch.contains(id) || retained.contains(id));
+        self.cancel_unwanted();
+    }
 
-        self.cache
-            .retain(|id, _| self.visible.contains(id) || self.retained_previous_tiles.contains(id));
-        self.multiply
-            .retain(|id, _| self.visible.contains(id) || self.retained_previous_tiles.contains(id));
+    /// Declares the ring of tiles just outside the view that [`Self::prefetch`] may build.
+    /// Call after [`Self::set_visible`] each frame; tiles already visible are ignored.
+    pub(super) fn set_prefetch(&mut self, mut prefetch: HashSet<TileId>) {
+        prefetch.retain(|id| !self.visible.contains(id));
+        if self.visible.is_empty() {
+            prefetch.clear();
+        }
+        if self.prefetch == prefetch {
+            return;
+        }
+        self.prefetch = prefetch;
+        self.evict_cache();
+        self.cancel_unwanted();
+    }
+
+    fn is_wanted(&self, id: &TileId) -> bool {
+        self.visible.contains(id) || self.prefetch.contains(id)
+    }
+
+    fn cancel_unwanted(&self) {
         for (id, active) in &self.active {
-            if !self.visible.contains(id) && !self.retained_previous_tiles.contains(id) {
+            if !self.is_wanted(id) && !self.retained_previous_tiles.contains(id) {
                 active.cancel.fetch_add(1, Ordering::Relaxed);
             }
         }
     }
 
+    /// Bounds the painted textures: visible, prefetched, and previous-zoom fallback tiles
+    /// always stay; of the rest, stale (dirty) ones are dropped, because they would be shown
+    /// wrong on return, and the least recently used beyond [`OFFSCREEN_TEXTURES`] go too.
+    fn evict_cache(&mut self) {
+        if self.visible.is_empty() {
+            self.cache.clear();
+        } else {
+            let mut offscreen: Vec<(u64, TileId)> = Vec::new();
+            let mut stale = Vec::new();
+            for id in self.cache.keys() {
+                if self.is_wanted(id) || self.retained_previous_tiles.contains(id) {
+                    continue;
+                }
+                if self.dirty.contains(id) {
+                    stale.push(*id);
+                } else {
+                    offscreen.push((self.used.get(id).copied().unwrap_or(0), *id));
+                }
+            }
+            for id in stale {
+                self.cache.remove(&id);
+            }
+            if offscreen.len() > OFFSCREEN_TEXTURES {
+                offscreen.sort_unstable_by_key(|(used, _)| *used);
+                let excess = offscreen.len() - OFFSCREEN_TEXTURES;
+                for (_, id) in offscreen.into_iter().take(excess) {
+                    self.cache.remove(&id);
+                }
+            }
+        }
+        let cache = &self.cache;
+        self.multiply.retain(|id, _| cache.contains_key(id));
+        self.fading.retain(|id, _| cache.contains_key(id));
+        self.used.retain(|id, _| cache.contains_key(id));
+    }
+
+    /// Releases the previous-zoom fallback once every visible tile is painted and has
+    /// finished fading in, so the fallback can cross-fade out beneath its replacement.
     pub(super) fn prune_retained_if_covered(&mut self) {
+        self.fading.retain(|_, started| started.elapsed() < FADE_IN);
         if self.visible.is_empty() || self.retained_previous_tiles.is_empty() {
             return;
         }
-        let all_covered = self.visible.iter().all(|id| self.cache.contains_key(id));
-        if all_covered {
+        let settled = self
+            .visible
+            .iter()
+            .all(|id| self.cache.contains_key(id) && !self.fading.contains_key(id));
+        if settled {
             self.retained_previous_tiles.clear();
             self.previous_zoom = None;
-            self.cache.retain(|id, _| self.visible.contains(id));
-            self.multiply.retain(|id, _| self.visible.contains(id));
         }
+    }
+
+    /// How opaque `id` should be drawn: 0 when it was just built, rising to 1 over
+    /// [`FADE_IN`], and 1 for any tile that did not need building (recoloured, refreshed or
+    /// prefetched). Requests repaints while a fade is running.
+    pub(super) fn fade(&self, id: &TileId) -> f32 {
+        let Some(started) = self.fading.get(id) else {
+            return 1.0;
+        };
+        let elapsed = started.elapsed();
+        if elapsed >= FADE_IN {
+            return 1.0;
+        }
+        self.ctx.request_repaint();
+        // A trailing frame lets `set_visible` notice the fade has ended.
+        self.ctx
+            .request_repaint_after(FADE_IN - elapsed + Duration::from_millis(16));
+        let t = elapsed.as_secs_f32() / FADE_IN.as_secs_f32();
+        t * t * (3.0 - 2.0 * t)
     }
 
     /// Stores `image` under the 16 MiB budget, evicting least-recently-used tiles. An image
@@ -249,7 +366,7 @@ impl OpacityTiles {
             let Some(oldest) = self
                 .content
                 .iter()
-                .min_by_key(|(id, c)| (self.visible.contains(id), c.touched))
+                .min_by_key(|(id, c)| (self.is_wanted(id), c.touched))
                 .map(|(id, _)| *id)
             else {
                 break;
@@ -282,9 +399,10 @@ impl OpacityTiles {
                 continue;
             }
             let active = self.active.remove(&reply.id).expect("matched active job");
+            let on_screen = self.visible.contains(&reply.id);
             if active.cancel.load(Ordering::Relaxed) != 0
                 || reply.content_generation != self.content_generation
-                || !self.visible.contains(&reply.id)
+                || !(on_screen || self.prefetch.contains(&reply.id))
             {
                 continue;
             }
@@ -293,7 +411,11 @@ impl OpacityTiles {
             {
                 self.retain_content(reply.id, content);
             }
-            if reply.paint_generation == self.generation_version.load(Ordering::Relaxed)
+            // A prefetched tile only takes an upload slot the visible tiles can spare. Its
+            // content is already retained, so showing it later costs just a recolour.
+            let upload_allowed = on_screen || self.uploads + 1 < UPLOADS_PER_FRAME;
+            if upload_allowed
+                && reply.paint_generation == self.generation_version.load(Ordering::Relaxed)
                 && let Some((image, multiply)) = reply.painted
             {
                 self.multiply.insert(reply.id, (reply.serial, multiply));
@@ -305,7 +427,12 @@ impl OpacityTiles {
                     image,
                     Default::default(),
                 );
-                self.cache.insert(reply.id, Tile::Raster(texture));
+                let replaced = self.cache.insert(reply.id, Tile::Raster(texture)).is_some();
+                self.touched = self.touched.wrapping_add(1);
+                self.used.insert(reply.id, self.touched);
+                if active.fresh && on_screen && !replaced {
+                    self.fading.insert(reply.id, Instant::now());
+                }
                 self.uploads += 1;
                 self.prune_retained_if_covered();
             }
@@ -370,6 +497,9 @@ impl OpacityTiles {
         if let Some(content) = self.content.get_mut(&id) {
             content.touched = self.touched;
         }
+        if cached.is_some() {
+            self.used.insert(id, self.touched);
+        }
         if cached.is_some() && !self.dirty.contains(&id) {
             return cached;
         }
@@ -379,6 +509,43 @@ impl OpacityTiles {
         {
             return cached;
         }
+        self.start_job(id, alpha, build);
+        cached
+    }
+
+    /// Whether [`Self::prefetch`] would build `id` right now. Lets callers skip assembling
+    /// the build closure for the many ring tiles that need nothing.
+    pub(super) fn wants_prefetch(&self, id: &TileId) -> bool {
+        self.prefetch.contains(id)
+            && !self.active.contains_key(id)
+            && !(self.cache.contains_key(id) && !self.dirty.contains(id))
+            && self.active.len() < self.prefetch_slots()
+    }
+
+    /// Builds a ring tile ahead of need. Visible tiles keep priority: prefetching leaves one
+    /// worker free (or runs only when idle on a single-worker pool).
+    pub(super) fn prefetch(
+        &mut self,
+        id: TileId,
+        alpha: u8,
+        build: impl FnOnce(Arc<AtomicUsize>, usize) -> Option<ColorImage> + Send + 'static,
+    ) {
+        self.poll();
+        if self.wants_prefetch(&id) {
+            self.start_job(id, alpha, build);
+        }
+    }
+
+    fn prefetch_slots(&self) -> usize {
+        self.worker_count.saturating_sub(1).max(1)
+    }
+
+    fn start_job(
+        &mut self,
+        id: TileId,
+        alpha: u8,
+        build: impl FnOnce(Arc<AtomicUsize>, usize) -> Option<ColorImage> + Send + 'static,
+    ) {
         self.dirty.remove(&id);
         self.serial = NEXT_SERIAL.fetch_add(1, Ordering::Relaxed);
         let serial = self.serial;
@@ -396,6 +563,7 @@ impl OpacityTiles {
             Active {
                 serial,
                 cancel: cancel.clone(),
+                fresh: retained.is_none(),
             },
         );
         let tx = self.tx.clone();
@@ -430,26 +598,29 @@ impl OpacityTiles {
         } else {
             rayon::spawn(render);
         }
-        cached
     }
 
     pub(super) fn multiply_callback(
         &self,
         id: TileId,
         rect: egui::Rect,
+        opacity: f32,
     ) -> Option<egui::PaintCallback> {
         self.multiply_callback_uv(
             id,
             rect,
             egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+            opacity,
         )
     }
 
+    /// `opacity` scales the tile's alpha, the Multiply-blend counterpart of a tint.
     pub(super) fn multiply_callback_uv(
         &self,
         id: TileId,
         rect: egui::Rect,
         uv: egui::Rect,
+        opacity: f32,
     ) -> Option<egui::PaintCallback> {
         let (revision, bytes) = self.multiply.get(&id)?;
         Some(super::blend::callback_with_uv(
@@ -459,6 +630,7 @@ impl OpacityTiles {
             bytes.clone(),
             rect,
             uv,
+            opacity,
         ))
     }
 }
@@ -534,6 +706,7 @@ impl OpacityTiles {
             Active {
                 serial: self.serial,
                 cancel: Arc::new(AtomicUsize::new(0)),
+                fresh: true,
             },
         );
         self.tx

@@ -1,0 +1,437 @@
+WEBVTT
+
+00:00:00.400 --> 00:00:03.535 line:27%
+Our mesh group has two radios
+in the Snoqualmie Valley.
+
+00:00:03.555 --> 00:00:05.605 line:8%
+Watch the line between them.
+
+00:00:07.499 --> 00:00:08.809 line:8%
+Where did our link go?
+
+00:00:08.829 --> 00:00:12.304 line:8%
+Did the hill block the signal,
+or did it just block our view?
+
+00:00:15.297 --> 00:00:19.227 line:8%
+Take a guess. I’ll leave both
+radios exactly where they are.
+
+00:00:20.621 --> 00:00:24.226 line:8%
+Let’s check the path in RidgeCast
+and try a third site.
+
+00:00:24.720 --> 00:00:29.250 line:8%
+In 2D, find Pine Bend west
+of East Bank, near North Bend.
+
+00:00:29.744 --> 00:00:34.789 line:8%
+Both sites are fictional,
+with antennas 20 m above ground.
+
+00:00:34.809 --> 00:00:37.849 line:8%
+We’re predicting a link at 915 MHz.
+
+00:00:38.342 --> 00:00:39.962 line:76%
+Beside Layers, click 3D.
+
+00:00:39.982 --> 00:00:42.522 line:76%
+There’s Mount Si above the valley.
+
+00:00:43.016 --> 00:00:44.926 line:8%
+Drag empty ground to pan.
+
+00:00:44.946 --> 00:00:47.671 line:8%
+See how the whole valley
+moves with your hand?
+
+00:00:48.415 --> 00:00:51.775 line:8%
+Put the pointer on Pine Bend.
+Roll the wheel slowly.
+
+00:00:51.795 --> 00:00:54.520 line:8%
+That’s your anchor as
+the view comes closer.
+
+00:00:55.413 --> 00:00:57.773 line:8%
+Now hold Shift and drag sideways.
+
+00:00:57.793 --> 00:01:00.268 line:8%
+Watch the heading change as you orbit.
+
+00:01:01.462 --> 00:01:03.772 line:8%
+Keep Shift down and drag vertically.
+
+00:01:03.792 --> 00:01:06.367 line:8%
+Tilt increases as you pull down.
+
+00:01:07.411 --> 00:01:09.571 line:8%
+You can also drag with the right button.
+
+00:01:09.591 --> 00:01:12.491 line:8%
+Let’s turn far enough
+to lose track of north.
+
+00:01:13.685 --> 00:01:16.620 line:76%
+Click the compass heading.
+We’re facing north again.
+
+00:01:16.640 --> 00:01:18.865 line:76%
+The tilt stayed where we left it.
+
+00:01:19.858 --> 00:01:22.693 line:76%
+Turn a little more.
+This time, choose Look down.
+
+00:01:22.713 --> 00:01:25.863 line:76%
+Tilt goes to zero. The heading stays put.
+
+00:01:26.957 --> 00:01:29.992 line:8%
+Click empty map space to give
+the map keyboard focus.
+
+00:01:30.012 --> 00:01:31.262 line:76%
+Press R.
+
+00:01:32.356 --> 00:01:34.593 line:76%
+That’s Reset 3D Camera.
+
+00:01:34.613 --> 00:01:38.086 line:76%
+North is up and tilt is back to 45°.
+
+00:01:38.579 --> 00:01:40.959 line:8%
+We kept the same center and zoom.
+
+00:01:41.453 --> 00:01:44.276 line:8%
+Back at our first angle,
+those parallel lines
+
+00:01:44.296 --> 00:01:46.408 line:8%
+point in opposite directions.
+
+00:01:46.902 --> 00:01:49.662 line:76%
+Click one of the lines.
+Directed Link opens.
+
+00:01:49.682 --> 00:01:51.507 line:76%
+Check the names first.
+
+00:01:52.401 --> 00:01:55.436 line:76%
+This one runs from Pine
+Bend to East Bank.
+
+00:01:55.456 --> 00:01:58.806 line:76%
+Its stored margin is 14.8 dB.
+
+00:01:59.699 --> 00:02:03.222 line:76%
+Margin measures how far
+the predicted signal is above
+
+00:02:03.242 --> 00:02:05.329 line:76%
+our receiver’s reference level.
+
+00:02:05.823 --> 00:02:08.158 line:76%
+Close the panel and orbit
+toward the hill.
+
+00:02:08.178 --> 00:02:10.478 line:8%
+Keep an eye on the middle of the link.
+
+00:02:11.522 --> 00:02:13.157 line:8%
+No line to click in the middle?
+
+00:02:13.177 --> 00:02:15.527 line:8%
+In Network, click Pine Bend.
+
+00:02:16.470 --> 00:02:19.555 line:8%
+Under Viable Links, follow
+the arrow toward East Bank.
+
+00:02:19.575 --> 00:02:23.025 line:8%
+Same margin.
+The calculation is still there.
+
+00:02:23.519 --> 00:02:27.229 line:10% position:62% size:70%
+Right-click the visible end.
+Choose Show Link Profile.
+
+00:02:27.249 --> 00:02:30.399 line:76%
+Imagine slicing the ground
+between our antennas.
+
+00:02:31.393 --> 00:02:34.503 line:76%
+That’s the strip of ground
+along the bottom of this plot.
+
+00:02:34.523 --> 00:02:37.748 line:76%
+The big hill in front
+of us isn’t in that slice.
+
+00:02:38.642 --> 00:02:43.072 line:10% position:62% size:70%
+Click the plot to pin a sample,
+then choose Locate Sample in 3D.
+
+00:02:44.615 --> 00:02:47.888 line:8%
+I’ve moved the window aside.
+The gold diamond marks
+
+00:02:47.908 --> 00:02:51.745 line:8%
+our sample on this low rise,
+beyond the foreground ridge.
+
+00:02:52.889 --> 00:02:55.249 line:8%
+Come around to the other
+side and zoom in.
+
+00:02:55.269 --> 00:02:58.669 line:8%
+Open the path menu below DSM tint.
+
+00:02:59.563 --> 00:03:03.218 line:8%
+Chord connects the antennas
+with a straight line in space.
+
+00:03:03.711 --> 00:03:06.996 line:8%
+RF ray shows the modeled path in cyan.
+
+00:03:07.016 --> 00:03:10.591 line:8%
+It accounts for how
+the atmosphere bends radio waves.
+
+00:03:11.085 --> 00:03:15.494 line:8%
+Over just 3.8 km those two
+lines look almost identical.
+
+00:03:15.514 --> 00:03:18.365 line:8%
+Use the labels to tell them apart.
+
+00:03:18.859 --> 00:03:23.989 line:8%
+Choose Ray + F1. The green cage
+shows the full first Fresnel zone.
+
+00:03:25.082 --> 00:03:29.067 line:43%
+That’s a region around the ray where
+obstacles can affect reception.
+
+00:03:29.087 --> 00:03:31.112 line:43%
+It’s widest near the middle.
+
+00:03:31.606 --> 00:03:34.810 line:76%
+The profile checks 60% of that radius.
+
+00:03:34.830 --> 00:03:40.436 line:76%
+The direct ray clears, with 14.9 m
+to spare on that smaller test.
+
+00:03:41.530 --> 00:03:45.290 line:8%
+So the spur blocked our view.
+It sits between us and the line,
+
+00:03:45.310 --> 00:03:47.685 line:8%
+off to the side of the radio path.
+
+00:03:48.779 --> 00:03:52.114 line:8%
+A hidden line alone tells
+you nothing about reception.
+
+00:03:52.134 --> 00:03:55.209 line:76%
+Even a clear prediction
+needs a field check.
+
+00:03:55.702 --> 00:03:58.537 line:8%
+Now let’s try a third
+radio on that shoulder.
+
+00:03:58.557 --> 00:04:01.307 line:8%
+First I want to know
+how much higher it is.
+
+00:04:01.801 --> 00:04:03.886 line:8%
+Right-click measured ground down here.
+
+00:04:03.906 --> 00:04:06.356 line:8%
+Choose Measure in 3D from Here.
+
+00:04:07.250 --> 00:04:09.760 line:8%
+That fixes point A.
+Pan over to the shoulder.
+
+00:04:09.780 --> 00:04:11.955 line:8%
+Click once to set point B.
+
+00:04:13.048 --> 00:04:19.478 line:8% position:29% size:56%
+Point A is at 156.8 m. B is at 859 m.
+
+00:04:20.422 --> 00:04:22.893 line:8% position:29% size:56%
+That’s a gain of 702.2 m.
+
+00:04:22.913 --> 00:04:27.552 line:8% position:29% size:56%
+The straight-line distance is 2.42 km.
+
+00:04:28.496 --> 00:04:31.256 line:8%
+The ruler would happily
+draw through solid rock.
+
+00:04:31.276 --> 00:04:34.901 line:8%
+It knows nothing about
+antennas or radio clearance.
+
+00:04:35.395 --> 00:04:38.305 line:8%
+Click Clear ruler.
+Right-click the same shoulder
+
+00:04:38.325 --> 00:04:40.150 line:8%
+and choose Add Node Here.
+
+00:04:41.143 --> 00:04:43.591 line:8%
+Look in Network. Node 3 is selected.
+
+00:04:43.611 --> 00:04:45.973 line:8%
+Let’s check that we can back out.
+
+00:04:46.467 --> 00:04:49.352 line:8%
+Undo removes it. Redo puts it right back.
+
+00:04:49.372 --> 00:04:51.922 line:8%
+Watch the list and the marker together.
+
+00:04:53.266 --> 00:04:55.901 line:8%
+Even without a line,
+right-click Pine Bend.
+
+00:04:55.921 --> 00:04:57.771 line:8%
+Choose Start Path Here.
+
+00:04:58.764 --> 00:05:02.819 line:8%
+Right-click the new site and choose
+Inspect Path to This Site.
+
+00:05:03.913 --> 00:05:07.749 line:76%
+From Pine Bend to Node 3,
+the new path clears.
+
+00:05:07.769 --> 00:05:11.568 line:76%
+The prediction gives
+us 23.1 dB of margin.
+
+00:05:12.612 --> 00:05:15.597 line:8%
+Let’s go back to the finished
+coverage calculation.
+
+00:05:15.617 --> 00:05:18.142 line:8%
+Rest the pointer on a colored cell.
+
+00:05:18.636 --> 00:05:24.441 line:8%
+This cell predicts 23.7 dB of fade
+margin for our test receiver.
+
+00:05:25.234 --> 00:05:28.469 line:8%
+Come in close.
+The ground gets more detailed,
+
+00:05:28.489 --> 00:05:32.439 line:8%
+but the calculation still
+uses a 50 m cell radius.
+
+00:05:32.933 --> 00:05:36.043 line:8%
+Zooming in doesn’t run
+a finer radio study.
+
+00:05:36.063 --> 00:05:38.888 line:8%
+Look for the cell boundaries
+against the slope.
+
+00:05:39.382 --> 00:05:42.567 line:8%
+Here’s a separate cached
+patch southwest of North Bend.
+
+00:05:42.587 --> 00:05:45.587 line:8%
+I’ve hidden coverage so
+you can see the surface.
+
+00:05:46.080 --> 00:05:50.088 line:72%
+Turn on LiDAR / DSM. The teal
+shapes rise above bare ground.
+
+00:05:50.108 --> 00:05:52.960 line:72%
+They can include buildings and trees.
+
+00:05:53.804 --> 00:05:57.164 line:72%
+Choose DSM tint.
+The ground keeps its shape.
+
+00:05:57.184 --> 00:06:00.284 line:72%
+Color now shows how tall
+those obstructions are.
+
+00:06:01.228 --> 00:06:04.813 line:72%
+Blue starts at zero.
+Red means forty meters or more.
+
+00:06:04.833 --> 00:06:07.958 line:8%
+Neither switch changes
+our radio assumptions.
+
+00:06:08.452 --> 00:06:11.812 line:8%
+Diagonal hatching means
+measured elevation is missing.
+
+00:06:11.832 --> 00:06:14.657 line:8%
+Use Load Terrain… to review what you need.
+
+00:06:15.150 --> 00:06:18.360 line:43%
+You can’t anchor either tool
+to sky or missing ground.
+
+00:06:18.380 --> 00:06:21.080 line:43%
+Episode eight covers data setup.
+
+00:06:21.574 --> 00:06:24.184 line:8%
+Back on the shoulder,
+right-click the new site.
+
+00:06:24.204 --> 00:06:26.379 line:8%
+Choose Move Site in 2D.
+
+00:06:27.373 --> 00:06:30.470 line:8%
+Here in 2D, Shift-drag
+the site to relocate it.
+
+00:06:30.490 --> 00:06:32.528 line:8%
+Release to commit the move.
+
+00:06:33.621 --> 00:06:37.354 line:8%
+Switch back to 3D.
+Give the new results time to finish.
+
+00:06:37.374 --> 00:06:40.401 line:8%
+In this view,
+Shift-drag turns the camera.
+
+00:06:41.345 --> 00:06:43.730 line:8%
+Our new site lost its link to Pine Bend.
+
+00:06:43.750 --> 00:06:47.375 line:75%
+Repeat the path check.
+Now the ridge blocks the ray.
+
+00:06:48.689 --> 00:06:52.669 line:8%
+Repeat that first move. Watch
+the spur cross the line again.
+
+00:06:53.813 --> 00:06:55.773 line:8%
+Check the original pair once more.
+
+00:06:55.793 --> 00:07:00.068 line:8%
+Pine Bend to East Bank still has 14.8 dB.
+
+00:07:01.161 --> 00:07:04.921 line:4% position:65% size:64%
+Your turn. Find a second angle
+where the link disappears.
+
+00:07:04.941 --> 00:07:08.366 line:4% position:65% size:64%
+Then use the profile to decide
+what’s really in the way.
+
+00:07:10.970 --> 00:07:13.550 line:81%
+Where would you put the next radio?

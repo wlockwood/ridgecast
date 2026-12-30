@@ -10,8 +10,9 @@ use std::sync::mpsc::{Receiver, SyncSender};
 use eframe::egui;
 
 use crate::app::coverage_stats::cell_area_km2;
-use crate::app::ui::window_layout;
+use crate::app::ui::{open_path, window_layout};
 use crate::app::{CoverageUpdate, HexCell, RidgeCastApp};
+use crate::coverage_bands::{CoverageColorScale, MISSING_TERRAIN_RGBA, STANDARD_COVERAGE_ALPHA};
 use crate::engine::population::PopulationTile;
 use crate::graph::models::NodeId;
 use crate::map::tiles::BaseMap;
@@ -20,6 +21,7 @@ mod links;
 mod overlay;
 mod results;
 mod trackers;
+mod web_page;
 
 pub(crate) use links::ImpactLinks;
 use trackers::{CoverageSample, Trackers};
@@ -34,12 +36,21 @@ const GIF_BAND_COLORS: [[u8; 4]; 4] = [
     [200, 0, 0, 255],
 ];
 
-/// What the study produces: a gained/lost-cell map for two heights, or an animated GIF.
+/// What the study produces: a gained/lost-cell map for two heights, or an animated GIF or web
+/// page covering a range of heights.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum HeightStudyMode {
     #[default]
     GainMap,
     Gif,
+    WebPage,
+}
+
+impl HeightStudyMode {
+    /// Whether the study steps through a range of heights and saves a file.
+    fn saves_file(self) -> bool {
+        self != Self::GainMap
+    }
 }
 
 /// Antenna height in meters and the cells computed at it. All frames share one hex grid.
@@ -64,6 +75,26 @@ pub(crate) struct HeightStudyState {
     result_assumptions: Option<StudyAssumptions>,
     gif_include_basemap: bool,
     gif_include_legend: bool,
+    /// Name the other radios on the web page's maps.
+    page_label_radios: bool,
+    /// Add the two-way view to the web page.
+    page_two_way: bool,
+    /// Whether the running study computes the return direction. It then runs two-way coverage,
+    /// which yields both directions at once.
+    run_two_way: bool,
+    ran_web_page: bool,
+    current_two_way: Vec<HexCell>,
+    /// The colors the running study's cells are painted with.
+    color_scale: CoverageColorScale,
+    /// The sentence the planner adds under the web page's title, and the running study's copy.
+    page_note: String,
+    run_note: String,
+    /// Cells served both ways, one frame per height, when `run_two_way` is set.
+    two_way_frames: Vec<CoverageFrame>,
+    /// The file the latest study wrote.
+    saved_path: Option<std::path::PathBuf>,
+    /// The radios the running web page study will mark, captured at start.
+    page_sites: Vec<web_page::Site>,
     /// Heights still to run (non-empty means a study is active); `next_height` indexes into it.
     heights: Vec<f64>,
     next_height: usize,
@@ -147,7 +178,7 @@ enum PostResult {
         impact_links: Option<ImpactLinks>,
         notes: Vec<String>,
     },
-    Gif {
+    Saved {
         path: std::path::PathBuf,
         samples: Vec<CoverageSample>,
         basemap_note: Option<String>,
@@ -162,11 +193,16 @@ struct StudyAssumptions {
     receiver_name: String,
     receiver_height_m: f64,
     receiver_sensitivity_dbm: f64,
+    /// Matters only for the return direction.
+    receiver_tx_power_dbm: f64,
     threshold_db: f64,
 }
 
+/// How a saved study looks. Both file formats use it.
 #[derive(Clone, Copy, Default)]
 struct GifOptions {
+    /// Write a web page instead of a GIF.
+    web_page: bool,
     units: crate::app::units::UnitSystem,
     include_basemap: bool,
     include_legend: bool,
@@ -194,6 +230,22 @@ impl Default for HeightStudyState {
             result_assumptions: None,
             gif_include_basemap: false,
             gif_include_legend: true,
+            page_label_radios: true,
+            page_two_way: true,
+            run_two_way: false,
+            ran_web_page: false,
+            current_two_way: Vec::new(),
+            color_scale: CoverageColorScale {
+                good: 0.0,
+                fair: 0.0,
+                marginal: 0.0,
+                smooth: false,
+            },
+            page_note: String::new(),
+            run_note: String::new(),
+            two_way_frames: Vec::new(),
+            saved_path: None,
+            page_sites: Vec::new(),
             heights: Vec::new(),
             next_height: 0,
             frames: Vec::new(),
@@ -272,13 +324,16 @@ impl HeightStudyState {
         self.gif_options = None;
         self.geometry = None;
         self.heights.clear();
-        let frames = std::mem::take(&mut self.frames);
+        let mut frames = std::mem::take(&mut self.frames);
+        frames.append(&mut self.two_way_frames);
+        frames.push((0.0, std::mem::take(&mut self.current_two_way)));
         let current_cells = std::mem::take(&mut self.current_cells);
         retire_large_data(frames, current_cells, coverage_rx, result_rx);
         self.link_job = None;
         self.link_frames.clear();
         self.link_peers.clear();
         self.population_tiles.clear();
+        self.page_sites.clear();
         self.base_node = None;
         self.radio = None;
         self.settings = None;
@@ -306,6 +361,21 @@ fn retire_large_data(
     }
 }
 
+/// `name` as a file name prefix ending in `-`, or nothing if no character of it is usable.
+fn file_stem(name: &str) -> String {
+    let words: Vec<String> = name
+        .split(|ch: char| !ch.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let stem: String = words.join("-").chars().take(60).collect();
+    if stem.is_empty() {
+        stem
+    } else {
+        format!("{stem}-")
+    }
+}
+
 /// The antenna heights (m) to evaluate, or a user-facing error.
 ///
 /// `GainMap` always compares just `lower` and `upper`; `step` only matters for `Gif`, which
@@ -324,7 +394,7 @@ fn height_plan(
         || lower < 0.1
         || upper > 1000.0
         || upper <= lower
-        || (mode == HeightStudyMode::Gif && step <= 0.0)
+        || (mode.saves_file() && step <= 0.0)
     {
         return Err(format!(
             "Enter a lower height of at least {}, a higher height up to {}, and a positive step.",
@@ -335,12 +405,11 @@ fn height_plan(
     if mode == HeightStudyMode::GainMap {
         return Ok(vec![lower, upper]);
     }
+    let too_many = "A GIF or web page can contain at most 20 heights. Increase the step or \
+                    narrow the range.";
     let interval_count = (upper - lower) / step;
     if !interval_count.is_finite() || interval_count > 19.0 + 1e-9 {
-        return Err(
-            "A GIF can contain at most 20 heights. Increase the step or narrow the range."
-                .to_string(),
-        );
+        return Err(too_many.to_string());
     }
     let count = interval_count.ceil() as usize + 1;
     let mut heights = Vec::with_capacity(count);
@@ -352,12 +421,47 @@ fn height_plan(
     }
     heights.dedup();
     if heights.len() > 20 {
-        return Err(
-            "A GIF can contain at most 20 heights. Increase the step or narrow the range."
-                .to_string(),
-        );
+        return Err(too_many.to_string());
     }
     Ok(heights)
+}
+
+/// Splits a one-transmitter two-way cell into the cell a transmit-only run would have produced
+/// and the two-way cell, each only if it meets the threshold. A cell without a value in both
+/// directions is unknown ground, which excludes it from every comparison.
+fn split_two_way(
+    mut cell: HexCell,
+    threshold_db: f64,
+    colors: CoverageColorScale,
+) -> (Option<HexCell>, Option<HexCell>) {
+    let margins = cell.best_unit.take().and_then(|details| {
+        let site = details.directional_margins.first()?;
+        Some((f64::from(site.tx_margin_db?), f64::from(site.rx_margin_db?)))
+    });
+    let Some((outbound_db, return_db)) = margins else {
+        cell.snr_db = 0.0;
+        cell.color_rgba = MISSING_TERRAIN_RGBA;
+        cell.unavailable_offline = true;
+        return (Some(cell), None);
+    };
+    let paint = |mut served: HexCell, margin_db: f64| {
+        served.snr_db = margin_db;
+        served.color_rgba = colors.color_rgba(margin_db, STANDARD_COVERAGE_ALPHA);
+        served.unavailable_offline = false;
+        served
+    };
+    let both_db = outbound_db.min(return_db);
+    if both_db >= threshold_db {
+        (
+            Some(paint(cell.clone(), outbound_db)),
+            Some(paint(cell, both_db)),
+        )
+    } else {
+        (
+            (outbound_db >= threshold_db).then(|| paint(cell, outbound_db)),
+            None,
+        )
+    }
 }
 
 /// Coverage cells share a grid for all heights in a study. The first vertex is
@@ -466,6 +570,25 @@ fn covered_cells(frames: &[CoverageFrame], threshold_db: f64) -> Vec<Vec<&HexCel
         .collect()
 }
 
+/// Each height's two-way cells, limited to its covered cells so that the two-way ground is
+/// always part of the outbound ground and both exclude the same unknown terrain.
+fn two_way_cells<'a>(
+    frames: &[CoverageFrame],
+    two_way_frames: &'a [CoverageFrame],
+    threshold_db: f64,
+) -> Vec<Vec<&'a HexCell>> {
+    covered_cells(frames, threshold_db)
+        .into_iter()
+        .zip(covered_cells(two_way_frames, threshold_db))
+        .map(|(outbound, both)| {
+            let outbound: HashSet<_> = outbound.into_iter().filter_map(cell_key).collect();
+            both.into_iter()
+                .filter(|cell| cell_key(cell).is_some_and(|key| outbound.contains(&key)))
+                .collect()
+        })
+        .collect()
+}
+
 /// Covered area at each frame's height. Population and links are filled in separately.
 fn coverage_samples(frames: &[CoverageFrame], threshold_db: f64) -> Vec<CoverageSample> {
     frames
@@ -515,11 +638,11 @@ impl RidgeCastApp {
     /// Coverage inputs that must stay fixed for the whole study (checked in `poll_height_study`).
     fn height_study_settings(&self) -> crate::app::actions::HeightStudySettings {
         crate::app::actions::HeightStudySettings {
-            angular_resolution_deg: self.coverage_angular_resolution_deg,
-            hex_resolution_m: self.coverage_hex_resolution_m,
-            range_m: self.coverage_range_m,
+            angular_resolution_deg: self.coverage_settings.angular_resolution_deg,
+            hex_resolution_m: self.coverage_settings.hex_resolution_m,
+            range_m: self.coverage_settings.range_m,
             frequency_mhz: self.mesh.frequency_mhz,
-            algorithm: self.coverage_algorithm,
+            algorithm: self.coverage_settings.algorithm,
             land_cover: self.land_cover_config.clone(),
             propagation: crate::engine::propagation::settings(),
             gpu_acceleration: self.use_gpu_acceleration,
@@ -533,12 +656,20 @@ impl RidgeCastApp {
         }
     }
 
+    pub(crate) fn open_height_study_web_page(&mut self) {
+        self.open_height_study();
+        if !self.height_study.running() {
+            self.height_study.mode = HeightStudyMode::WebPage;
+        }
+    }
+
     /// Opens the window, defaulting to the most recently selected eligible transmitter and a
     /// 25 m range above its current height.
     pub(crate) fn open_height_study(&mut self) {
         if self.height_study.node_id.is_none() {
             let eligible = |id| self.mesh.get_node(id).is_some_and(eligible_radio);
             self.height_study.node_id = self
+                .selection
                 .selected_node_recency
                 .iter()
                 .rev()
@@ -580,7 +711,7 @@ impl RidgeCastApp {
             self.height_study.status = "Choose an available transmitter.".to_string();
             return;
         };
-        let receiver = self.test_node.resolve(None);
+        let receiver = self.coverage_settings.test_node.resolve(None);
         let palette = gif_options.map_or(
             [
                 self.mesh.config.snr_color_good,
@@ -592,6 +723,22 @@ impl RidgeCastApp {
         let settings = self.height_study_settings();
         let sources = self.height_study_sources();
         let trackers = self.height_study.trackers;
+        let web_page = gif_options.is_some_and(|options| options.web_page);
+        let page_sites: Vec<_> = if web_page {
+            let label_radios = self.height_study.page_label_radios;
+            self.mesh
+                .nodes()
+                .filter(|node| node.id == base_node.id || (label_radios && eligible_radio(node)))
+                .map(|node| web_page::Site {
+                    id: node.id,
+                    name: node.name.clone(),
+                    lat: node.lat,
+                    lon: node.lon,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let link_peers: Vec<_> = if trackers.needs_links() {
             self.mesh
                 .nodes()
@@ -611,8 +758,11 @@ impl RidgeCastApp {
         state.cancel = Arc::new(AtomicU64::new(1));
         state.heights = heights;
         state.next_height = 0;
+        let mut retired = std::mem::take(&mut state.frames);
+        retired.append(&mut state.two_way_frames);
+        retired.push((0.0, std::mem::take(&mut state.current_two_way)));
         retire_large_data(
-            std::mem::take(&mut state.frames),
+            retired,
             std::mem::take(&mut state.current_cells),
             state.rx.take(),
             state.result_rx.take(),
@@ -633,11 +783,23 @@ impl RidgeCastApp {
         state.link_job = None;
         state.link_frames.clear();
         state.population_tiles = population_tiles;
+        state.page_sites = page_sites;
+        state.run_two_way = web_page && state.page_two_way;
+        state.ran_web_page = web_page;
+        state.color_scale = CoverageColorScale {
+            good: palette[0],
+            fair: palette[1],
+            marginal: palette[2],
+            smooth: self.mesh.config.smooth_coverage_colors,
+        };
+        state.run_note = state.page_note.trim().to_string();
+        state.saved_path = None;
         state.grid_resolution_m = None;
         state.result_notes.clear();
         state.impact_links = None;
         state.samples.clear();
         state.result_assumptions = Some(StudyAssumptions {
+            receiver_tx_power_dbm: receiver.tx_power_dbm,
             receiver_name: receiver.name.clone(),
             receiver_height_m: receiver.antenna_height_agl,
             receiver_sensitivity_dbm: receiver.rx_sensitivity_dbm,
@@ -653,7 +815,7 @@ impl RidgeCastApp {
         ));
         state.show_impact = false;
         state.impact_ready = false;
-        self.coverage_mesh_cache.reset();
+        self.coverage_display.mesh_cache.reset();
         state.status = "Starting coverage calculations…".to_string();
         self.advance_height_study(ctx);
     }
@@ -759,8 +921,10 @@ impl RidgeCastApp {
             let (budget_tx, budget_rx) = std::sync::mpsc::channel();
             state.rx = Some(rx);
             state.budget_rx = Some(budget_rx);
+            let two_way = state.run_two_way;
             state.status = format!(
-                "Calculating {} ({}/{})…",
+                "Calculating {}{} ({}/{})…",
+                if two_way { "both directions at " } else { "" },
                 self.unit_system.height(height),
                 state.next_height + 1,
                 state.heights.len()
@@ -790,6 +954,7 @@ impl RidgeCastApp {
                     budget: budget_tx,
                     budget_confirmed,
                     receiver,
+                    two_way,
                     snr_threshold_db,
                     snr_palette,
                     ambient_noise,
@@ -813,10 +978,23 @@ impl RidgeCastApp {
                 population_tiles: std::mem::take(&mut state.population_tiles),
             };
             let frames = std::mem::take(&mut state.frames);
+            let two_way_frames = std::mem::take(&mut state.two_way_frames);
             let path = state.gif_path.take();
             let geometry = state.geometry.take();
             let gif_options = state.gif_options.take();
             let threshold_db = state.threshold_db;
+            let page_sites = std::mem::take(&mut state.page_sites);
+            let assumptions = state.result_assumptions.clone();
+            let note = std::mem::take(&mut state.run_note);
+            let model = web_page::ModelFacts {
+                today_m: transmitter.antenna_height_agl,
+                above_surface: transmitter.antenna_height_reference
+                    == crate::graph::models::HeightReference::Surface,
+                colors: state.color_scale,
+                frequency_mhz: settings.frequency_mhz,
+                range_m: settings.range_m,
+                hex_resolution_m: report.hex_resolution_m,
+            };
             let cancel = state.cancel.clone();
             let ctx = ctx.clone();
             let (tx, rx) = std::sync::mpsc::channel();
@@ -830,8 +1008,41 @@ impl RidgeCastApp {
                     positions,
                     transmitter,
                     trackers,
-                } = report.build(&frames, threshold_db, &cancel);
+                } = report.build(&frames, &two_way_frames, threshold_db, &cancel);
                 let result = match (path, geometry, gif_options) {
+                    (Some(path), Some(geometry), Some(options)) if options.web_page => {
+                        match &assumptions {
+                            Some(assumptions) => write_web_page(
+                                &path,
+                                web_page::Page {
+                                    geometry,
+                                    options,
+                                    frames: &frames,
+                                    two_way_frames: &two_way_frames,
+                                    samples: &samples,
+                                    link_frames: &link_frames,
+                                    show_links: trackers.show_links,
+                                    transmitter,
+                                    sites: &page_sites,
+                                    positions: &positions,
+                                    assumptions,
+                                    model,
+                                    notes: &notes,
+                                    intro: &note,
+                                    basemap: None,
+                                },
+                                &cancel,
+                                &ctx,
+                            )
+                            .map(|basemap_note| PostResult::Saved {
+                                path,
+                                samples,
+                                basemap_note,
+                                notes,
+                            }),
+                            None => Err("Height study lost its settings.".to_string()),
+                        }
+                    }
                     (Some(path), Some(geometry), Some(options)) => {
                         let frame_notes = overlay::frame_notes(
                             &samples,
@@ -850,7 +1061,7 @@ impl RidgeCastApp {
                             cancel,
                             &ctx,
                         )
-                        .map(|basemap_note| PostResult::Gif {
+                        .map(|basemap_note| PostResult::Saved {
                             path,
                             samples,
                             basemap_note,
@@ -927,7 +1138,7 @@ impl RidgeCastApp {
                 Ok(None) => {
                     self.height_study.path_rx = None;
                     self.height_study.pending_gif = None;
-                    self.height_study.status = "GIF export canceled.".to_string();
+                    self.height_study.status = "Export canceled.".to_string();
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.height_study.path_rx = None;
@@ -955,14 +1166,24 @@ impl RidgeCastApp {
         }
         let mut finished = false;
         let mut disconnected = false;
-        if let Some(rx) = &self.height_study.rx {
+        let state = &mut self.height_study;
+        if let Some(rx) = &state.rx {
             for _ in 0..2 {
                 match rx.try_recv() {
                     Ok(mut update) => {
                         if update.grid_resolution_m.is_some() {
-                            self.height_study.grid_resolution_m = update.grid_resolution_m;
+                            state.grid_resolution_m = update.grid_resolution_m;
                         }
-                        self.height_study.current_cells.append(&mut update.hexes);
+                        if state.run_two_way {
+                            for cell in update.hexes.drain(..) {
+                                let (outbound, both) =
+                                    split_two_way(cell, state.threshold_db, state.color_scale);
+                                state.current_cells.extend(outbound);
+                                state.current_two_way.extend(both);
+                            }
+                        } else {
+                            state.current_cells.append(&mut update.hexes);
+                        }
                         if update.is_finished {
                             finished = true;
                             break;
@@ -982,6 +1203,10 @@ impl RidgeCastApp {
             state
                 .frames
                 .push((height, std::mem::take(&mut state.current_cells)));
+            if state.run_two_way {
+                let both = std::mem::take(&mut state.current_two_way);
+                state.two_way_frames.push((height, both));
+            }
             state.rx = None;
             state.budget_rx = None;
             if state.run_trackers.needs_links() {
@@ -1036,23 +1261,24 @@ impl RidgeCastApp {
                             .is_advanced();
                     if self.height_study.show_impact {
                         self.packet_delivery.hide_probability_overlay();
-                        self.coverage_mesh_cache.reset();
+                        self.coverage_display.mesh_cache.reset();
                     }
                     self.height_study.result_rx = None;
                 }
-                Ok(Ok(PostResult::Gif {
+                Ok(Ok(PostResult::Saved {
                     path,
                     samples,
                     basemap_note,
                     notes,
                 })) => {
                     self.height_study.result_notes = notes;
-                    self.height_study.status = if let Some(note) = basemap_note {
+                    self.height_study.status = if let Some(note) = &basemap_note {
                         format!("Saved {}. {note}", path.display())
                     } else {
                         format!("Saved {}", path.display())
                     };
                     self.height_study.samples = samples;
+                    self.height_study.saved_path = Some(path);
                     self.height_study.result_rx = None;
                 }
                 Ok(Err(error)) => {
@@ -1084,17 +1310,17 @@ impl RidgeCastApp {
             .show(ui.ctx(), |ui| window_layout::scrolling_body(ui, |ui| {
                     crate::app::ui::tool_guides::button(ui, crate::app::ui::tool_guides::ToolGuide::HeightStudy);
                 ui.label("Compare coverage for one transmitter at different antenna heights above its configured reference.");
-                let receiver = self.test_node.resolve(None);
+                let receiver = self.coverage_settings.test_node.resolve(None);
                 ui.label(format!(
-                    "Current Test Node: {} · {} antenna · {:.1} dBm sensitivity",
-                    receiver.name, self.unit_system.height(receiver.antenna_height_agl), receiver.rx_sensitivity_dbm
+                    "Current Test Node: {} · {} antenna · {:.1} dBm sensitivity · {:.1} dBm transmit power",
+                    receiver.name, self.unit_system.height(receiver.antenna_height_agl), receiver.rx_sensitivity_dbm, receiver.tx_power_dbm
                 ))
-                .on_hover_text("Receiver settings used for TX coverage at every height. Change the Test Node in Global Coverage Settings before starting a new study.");
+                .on_hover_text("Receiver settings used for coverage at every height. Its transmit power matters only for a web page's two-way view. In Advanced, change the Test Node under Coverage → Edit test radio before starting a new study.");
                 ui.label(format!("Current SNR threshold: {:.1} dB", self.global_snr_threshold))
                     .on_hover_text("A cell counts as covered when its modeled SNR meets this threshold. The current value is used when a new study starts.");
                 let running = self.height_study.running();
                 let edit_disabled_tip = "Cancel the current height study before changing its inputs.";
-                ui.add_enabled_ui(!running, |ui| {
+                crate::app::ui::enabled_group(ui,!running,"Stop the height study or wait for it to finish before changing the study settings.", |ui| {
                 let selected_name = self.height_study.node_id
                     .and_then(|id| self.mesh.get_node(id))
                     .map_or("Choose a transmitter", |node| node.name.as_str());
@@ -1110,8 +1336,8 @@ impl RidgeCastApp {
                     .response
                     .on_hover_text("Choose an enabled transmitter. The study changes only its modeled antenna height and uses the configured Test Node as the receiver.")
                     .on_disabled_hover_text(edit_disabled_tip);
-                // One slider per row: side by side they force a window too wide to narrow.
-                crate::app::units::height_slider(
+                // Keep the fields on separate rows so their labels fit in a narrow window.
+                crate::app::units::height_input(
                     ui,
                     self.unit_system,
                     &mut self.height_study.lower_m,
@@ -1121,7 +1347,7 @@ impl RidgeCastApp {
                     "Baseline antenna height, measured from the transmitter's configured height reference. The saved node is unchanged.",
                 )
                 .on_disabled_hover_text(edit_disabled_tip);
-                crate::app::units::height_slider(
+                crate::app::units::height_input(
                     ui,
                     self.unit_system,
                     &mut self.height_study.upper_m,
@@ -1131,24 +1357,27 @@ impl RidgeCastApp {
                     "Comparison antenna height measured from the same reference. It must exceed the lower height.",
                 )
                 .on_disabled_hover_text(edit_disabled_tip);
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.height_study.mode, HeightStudyMode::GainMap, "Height impact map")
+                ui.horizontal_wrapped(|ui| {
+                    ui.radio_value(&mut self.height_study.mode, HeightStudyMode::GainMap, "Height impact map")
                         .on_hover_text("Compare two heights at the current SNR threshold. Green cells gain coverage; red cells lose coverage. The normal coverage layer can be restored afterward.")
                         .on_disabled_hover_text(edit_disabled_tip);
-                    ui.selectable_value(&mut self.height_study.mode, HeightStudyMode::Gif, "Animated GIF")
+                    ui.radio_value(&mut self.height_study.mode, HeightStudyMode::Gif, "Animated GIF")
                         .on_hover_text("Save coverage at each height as a labeled GIF of the current viewport. Choose an optional basemap and SNR legend; up to 20 frames and 4 megapixels.")
                         .on_disabled_hover_text(edit_disabled_tip);
+                    ui.radio_value(&mut self.height_study.mode, HeightStudyMode::WebPage, "Web page")
+                        .on_hover_text("Save one self-contained HTML file to open in a browser: step through the heights, see the cells gained and lost, and compare the numbers. Uses the current viewport; up to 20 heights and 4 megapixels.")
+                        .on_disabled_hover_text(edit_disabled_tip);
                 });
-                if self.height_study.mode == HeightStudyMode::Gif {
+                if self.height_study.mode.saves_file() {
                     ui.horizontal(|ui| {
-                        crate::app::units::height_slider(
+                        crate::app::units::height_input(
                             ui,
                             self.unit_system,
                             &mut self.height_study.step_m,
                             0.1..=1_000.0,
                             "Height step",
                             0.5,
-                            "Height added between GIF frames. The higher endpoint is always included, even when the step does not divide the range.",
+                            "Height added between GIF frames or web page views. The higher endpoint is always included, even when the step does not divide the range.",
                         )
                         .on_disabled_hover_text(edit_disabled_tip);
                     });
@@ -1159,22 +1388,40 @@ impl RidgeCastApp {
                         basemap_available,
                         egui::Checkbox::new(&mut self.height_study.gif_include_basemap, "Include current basemap"),
                     )
-                    .on_hover_text("Fetch the current map's basemap once and place it beneath every GIF frame. Missing tiles use a plain fill.")
+                    .on_hover_text("Fetch the current map's basemap once and place it beneath the coverage at every height. Missing tiles use a plain fill.")
                     .on_disabled_hover_text(if running {
                         edit_disabled_tip
                     } else if offline {
-                        "Work Offline is on. Turn it off to fetch basemap tiles for a GIF."
+                        "Work Offline is on. Turn it off to fetch basemap tiles."
                     } else {
-                        "Select a basemap other than None to include it in a GIF."
+                        "Select a basemap other than None to include it."
                     });
-                    ui.checkbox(&mut self.height_study.gif_include_legend, "Include SNR legend")
-                        .on_hover_text("Draw a legend for the current good, fair, marginal, and poor SNR color bands on each frame.")
+                    if self.height_study.mode == HeightStudyMode::Gif {
+                        ui.checkbox(&mut self.height_study.gif_include_legend, "Include SNR legend")
+                            .on_hover_text("Draw a legend for the current good, fair, marginal, and poor SNR color bands on each frame.")
+                            .on_disabled_hover_text(edit_disabled_tip);
+                        ui.label("GIF uses the current map viewport and labels each frame's height.");
+                    } else {
+                        ui.checkbox(&mut self.height_study.page_two_way, "Include two-way view")
+                            .on_hover_text("Also calculate where the receiver can reach back, using the Test Node's transmit power. The page gets a Can hear it / Two-way switch. Adds some calculation time. The height impact map and GIF are always outbound only.")
+                            .on_disabled_hover_text(edit_disabled_tip);
+                        ui.checkbox(&mut self.height_study.page_label_radios, "Name other radios")
+                            .on_hover_text("Mark and name the other enabled, visible radios on the page's maps. Turn off before sharing a page that should show only the studied transmitter.")
+                            .on_disabled_hover_text(edit_disabled_tip);
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.height_study.page_note)
+                                .char_limit(300)
+                                .hint_text("Note for readers (optional)"),
+                        )
+                        .on_hover_text("One or two sentences shown under the page's title, such as why you are sending it or what to look for.")
                         .on_disabled_hover_text(edit_disabled_tip);
-                    ui.label("GIF uses the current map viewport and labels each frame's height.");
+                        ui.label("The page uses the current map viewport and includes radio names and locations.");
+                    }
                 } else {
                     ui.label("Green cells gain coverage; red cells lose it at the higher height. Existing map coverage is preserved.");
                 }
-                let is_gif = self.height_study.mode == HeightStudyMode::Gif;
+                let mode = self.height_study.mode;
+                let is_gif = mode == HeightStudyMode::Gif;
                 let has_population = self.population_manager.has_loaded_data();
                 let trackers = &mut self.height_study.trackers;
                 ui.horizontal_wrapped(|ui| {
@@ -1191,18 +1438,18 @@ impl RidgeCastApp {
                         has_population,
                         egui::Checkbox::new(&mut trackers.population, "Covered population"),
                     )
-                    .on_hover_text("Estimate the people in the covered cells at each height from the loaded WorldPop rasters, in the results and on GIF frames.")
+                    .on_hover_text("Estimate the people in the covered cells at each height from the loaded WorldPop rasters, in the results and in the saved GIF or web page.")
                     .on_disabled_hover_text(if running {
                         edit_disabled_tip
                     } else {
                         "No population raster is loaded. Use Load population data below."
                     });
                     ui.checkbox(&mut trackers.link_count, "Link count")
-                        .on_hover_text("Count the other enabled, visible radios this transmitter links with at each height, in the results and on GIF frames. Solving links at every height adds time.")
+                        .on_hover_text("Count the other enabled, visible radios this transmitter links with at each height, in the results and in the saved GIF or web page. Solving links at every height adds time.")
                         .on_disabled_hover_text(edit_disabled_tip);
                     ui.checkbox(&mut trackers.show_links, "Show links")
-                        .on_hover_text(if is_gif {
-                            "Draw this transmitter's links on every GIF frame, colored by SNR band. Other radios' links are not drawn. Solving links at every height adds time."
+                        .on_hover_text(if mode.saves_file() {
+                            "Draw this transmitter's links at every height, colored by SNR band. Other radios' links are not drawn. Solving links at every height adds time."
                         } else {
                             "Draw this transmitter's links on the height impact map in place of its usual links: green gained, red lost, white unchanged. Solving links at both heights adds time."
                         })
@@ -1237,10 +1484,10 @@ impl RidgeCastApp {
                 });
                 let plan = height_plan(self.height_study.lower_m, self.height_study.upper_m, self.height_study.step_m, self.height_study.mode, self.unit_system);
                 if let Err(error) = &plan { ui.colored_label(egui::Color32::YELLOW, error); }
-                if self.height_study.mode == HeightStudyMode::Gif
+                if self.height_study.mode.saves_file()
                     && let Ok(heights) = &plan
                 {
-                    ui.label(format!("{} frames", heights.len()));
+                    ui.label(format!("{} heights", heights.len()));
                 }
                 if let Some(estimate) = self.height_study.budget_warning {
                     ui.colored_label(egui::Color32::YELLOW, format!(
@@ -1258,7 +1505,7 @@ impl RidgeCastApp {
                 } else if running {
                     ui.horizontal(|ui| { ui.spinner(); if ui.button("Cancel").on_hover_text("Stop the current calculations or GIF export. An earlier completed coverage view remains available.").clicked() { cancel = true; } });
                 } else if ui.add_enabled(plan.is_ok() && self.height_study.node_id.is_some_and(|id| self.mesh.get_node(id).is_some_and(|node| node.enabled && !node.hidden && node.node_type != crate::graph::models::NodeType::Marker)), egui::Button::new("Calculate"))
-                    .on_hover_text("Run coverage in the background. Height impact map compares the two heights; Animated GIF first asks where to save its frames. The transmitter's saved settings are unchanged.")
+                    .on_hover_text("Run coverage in the background. Height impact map compares the two heights; Animated GIF and Web page first ask where to save. The transmitter's saved settings are unchanged.")
                     .on_disabled_hover_text(match &plan {
                         Err(error) => format!("Cannot calculate: {error}"),
                         Ok(_) => "Choose an enabled transmitter to calculate coverage.".to_string(),
@@ -1273,17 +1520,47 @@ impl RidgeCastApp {
                     ui.label("Map links: green gained · red lost · white unchanged.");
                 }
                 if !self.height_study.status.is_empty() { ui.label(&self.height_study.status); }
+                if !running && let Some(path) = self.height_study.saved_path.clone() {
+                    ui.horizontal(|ui| {
+                        if ui.button("Open")
+                            .on_hover_text("Open the saved file in its default application; a web page opens in your browser.")
+                            .clicked()
+                            && let Err(error) = open_path::open_file_async(ui.ctx(), &path)
+                        {
+                            self.height_study.status = error;
+                        }
+                        if ui.button("Show in folder")
+                            .on_hover_text("Show the saved file in the system's file manager.")
+                            .clicked()
+                            && let Err(error) = open_path::reveal_in_folder_async(ui.ctx(), &path)
+                        {
+                            self.height_study.status = error;
+                        }
+                    });
+                }
                 if !self.height_study.samples.is_empty() {
                     let (checked, ran) = (self.height_study.trackers, self.height_study.run_trackers);
                     if !running
                         && ((checked.population && !ran.population)
-                            || (checked.needs_links() && !ran.needs_links()))
+                            || (checked.needs_links() && !ran.needs_links())
+                            || (self.height_study.mode == HeightStudyMode::WebPage
+                                && self.height_study.ran_web_page
+                                && self.height_study.page_two_way
+                                && !self.height_study.run_two_way))
                     {
-                        ui.label("Calculate again to add the newly checked population or link options.");
+                        ui.label("Calculate again to add the newly checked options.");
                     }
                     if let Some(assumptions) = &self.height_study.result_assumptions {
+                        let transmit_power = if self.height_study.run_two_way {
+                            format!(
+                                ", {:.1} dBm transmit power",
+                                assumptions.receiver_tx_power_dbm
+                            )
+                        } else {
+                            String::new()
+                        };
                         ui.label(format!(
-                            "Result used {} ({} antenna, {:.1} dBm sensitivity) and {:.1} dB SNR threshold.",
+                            "Result used {} ({} antenna, {:.1} dBm sensitivity{transmit_power}) and {:.1} dB SNR threshold.",
                             assumptions.receiver_name,
                             self.unit_system.height(assumptions.receiver_height_m),
                             assumptions.receiver_sensitivity_dbm,
@@ -1307,7 +1584,7 @@ impl RidgeCastApp {
             if self.height_study.show_impact {
                 self.packet_delivery.hide_probability_overlay();
             }
-            self.coverage_mesh_cache.reset();
+            self.coverage_display.mesh_cache.reset();
         }
         if cancel {
             self.height_study.cancel();
@@ -1327,7 +1604,8 @@ impl RidgeCastApp {
             ) else {
                 return;
             };
-            if self.height_study.mode == HeightStudyMode::Gif {
+            if self.height_study.mode.saves_file() {
+                let web_page = self.height_study.mode == HeightStudyMode::WebPage;
                 let geometry = self
                     .visible_bounds
                     .ok_or(crate::app::coverage_export::PlanError::NoViewport)
@@ -1341,6 +1619,7 @@ impl RidgeCastApp {
                 match geometry {
                     Ok(geometry) if geometry.total_pixels() <= 4_000_000 => {
                         let options = GifOptions {
+                            web_page,
                             units: self.unit_system,
                             include_basemap: self.height_study.gif_include_basemap,
                             include_legend: self.height_study.gif_include_legend,
@@ -1354,12 +1633,22 @@ impl RidgeCastApp {
                         let (tx, rx) = std::sync::mpsc::channel();
                         self.height_study.path_rx = Some(rx);
                         self.height_study.pending_gif = Some((heights, geometry, options));
-                        self.height_study.status = "Choose a GIF destination…".to_string();
+                        self.height_study.status = "Choose where to save…".to_string();
+                        let name = self
+                            .height_study
+                            .node_id
+                            .and_then(|id| self.mesh.get_node(id))
+                            .map_or_else(String::new, |node| file_stem(&node.name));
                         let ctx = ui.ctx().clone();
                         std::thread::spawn(move || {
+                            let (filter, extension) = if web_page {
+                                ("Web page", "html")
+                            } else {
+                                ("Animated GIF", "gif")
+                            };
                             let path = rfd::FileDialog::new()
-                                .add_filter("Animated GIF", &["gif"])
-                                .set_file_name("height-coverage.gif")
+                                .add_filter(filter, &[extension])
+                                .set_file_name(format!("{name}height-coverage.{extension}"))
                                 .save_file();
                             let _ = tx.send(path);
                             ctx.request_repaint();
@@ -1367,8 +1656,7 @@ impl RidgeCastApp {
                     }
                     Ok(_) => {
                         self.height_study.status =
-                            "GIF viewport exceeds 4 MP. Make the window smaller or zoom in."
-                                .to_string()
+                            "Viewport exceeds 4 MP. Make the window smaller or zoom in.".to_string()
                     }
                     Err(error) => self.height_study.status = error.message(),
                 }
@@ -1406,8 +1694,35 @@ struct Report {
 
 impl ReportInputs {
     /// Worker only: measures coverage, population and links for every frame.
-    fn build(mut self, frames: &[CoverageFrame], threshold_db: f64, cancel: &AtomicU64) -> Report {
+    fn build(
+        mut self,
+        frames: &[CoverageFrame],
+        two_way_frames: &[CoverageFrame],
+        threshold_db: f64,
+        cancel: &AtomicU64,
+    ) -> Report {
         let mut samples = coverage_samples(frames, threshold_db);
+        if !two_way_frames.is_empty() {
+            let both = two_way_cells(frames, two_way_frames, threshold_db);
+            let mut returns = samples.clone();
+            for (sample, cells) in returns.iter_mut().zip(&both) {
+                sample.area_km2 = cells.iter().copied().map(cell_area_km2).sum();
+            }
+            if self.trackers.population && !self.population_tiles.is_empty() {
+                trackers::add_population(
+                    &mut returns,
+                    &both,
+                    cancel,
+                    trackers::raster_lookup(&self.population_tiles, self.hex_resolution_m),
+                );
+            }
+            for (sample, back) in samples.iter_mut().zip(returns) {
+                sample.two_way = Some(trackers::TwoWaySample {
+                    area_km2: back.area_km2,
+                    population: back.population,
+                });
+            }
+        }
         let mut notes = Vec::new();
         if self.trackers.population {
             if !self.population_tiles.is_empty() {
@@ -1465,11 +1780,10 @@ fn write_gif(
 ) -> Result<Option<String>, String> {
     use image::codecs::gif::{GifEncoder, Repeat};
     use image::{Delay, Frame, RgbaImage};
-    static TEMP_NONCE: AtomicU64 = AtomicU64::new(0);
     let width = geometry.width as usize;
     let height = geometry.height as usize;
     let (background, basemap_note) = if options.include_basemap {
-        crate::app::coverage_export::render_gif_basemap(
+        crate::app::coverage_export::render_study_basemap(
             geometry,
             options.base_map,
             options.offline,
@@ -1482,26 +1796,7 @@ fn write_gif(
     if cancel.load(Ordering::Relaxed) != 1 {
         return Err("GIF export canceled.".to_string());
     }
-    let (temp_path, file) = (0..8)
-        .find_map(|_| {
-            let mut name = path.file_name()?.to_os_string();
-            name.push(format!(
-                ".ridgecast-{}-{}.tmp",
-                std::process::id(),
-                TEMP_NONCE.fetch_add(1, Ordering::Relaxed)
-            ));
-            let temp_path = path.with_file_name(name);
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&temp_path)
-            {
-                Ok(file) => Some(Ok((temp_path, file))),
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
-                Err(error) => Some(Err(format!("Could not create GIF: {error}"))),
-            }
-        })
-        .ok_or("Could not reserve a temporary GIF file")??;
+    let (temp_path, file) = create_temp_beside(path)?;
     let mut encoder = GifEncoder::new(file);
     let result = (|| {
         encoder
@@ -1571,7 +1866,7 @@ fn write_gif(
             return Err(error);
         }
     };
-    commit_gif(&temp_path, path, &cancel)?;
+    commit_export(&temp_path, path, &cancel)?;
     let mut notes = Vec::new();
     if let Some(note) = basemap_note {
         notes.push(note);
@@ -1585,19 +1880,87 @@ fn write_gif(
     Ok((!notes.is_empty()).then(|| notes.join(" ")))
 }
 
+/// A new, empty file in `path`'s directory, to be renamed over `path` once complete.
+fn create_temp_beside(
+    path: &std::path::Path,
+) -> Result<(std::path::PathBuf, std::fs::File), String> {
+    static TEMP_NONCE: AtomicU64 = AtomicU64::new(0);
+    (0..8)
+        .find_map(|_| {
+            let mut name = path.file_name()?.to_os_string();
+            name.push(format!(
+                ".ridgecast-{}-{}.tmp",
+                std::process::id(),
+                TEMP_NONCE.fetch_add(1, Ordering::Relaxed)
+            ));
+            let temp_path = path.with_file_name(name);
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temp_path)
+            {
+                Ok(file) => Some(Ok((temp_path, file))),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
+                Err(error) => Some(Err(format!("Could not create the export: {error}"))),
+            }
+        })
+        .ok_or("Could not reserve a temporary export file")?
+}
+
+/// Fetches the basemap if wanted, renders the page and saves it as `write_gif` does. Returns
+/// an optional note about basemap gaps.
+fn write_web_page(
+    path: &std::path::Path,
+    page: web_page::Page<'_>,
+    cancel: &Arc<AtomicU64>,
+    ctx: &egui::Context,
+) -> Result<Option<String>, String> {
+    let options = page.options;
+    let (basemap, note) = if options.include_basemap {
+        let (pixels, note) = crate::app::coverage_export::render_study_basemap(
+            page.geometry,
+            options.base_map,
+            options.offline,
+            cancel.clone(),
+            ctx,
+        )?;
+        (Some(pixels), note)
+    } else {
+        (None, None)
+    };
+    let page = web_page::Page {
+        basemap: basemap.as_deref(),
+        ..page
+    };
+    let html = page.render(cancel)?;
+    let (temp_path, mut file) = create_temp_beside(path)?;
+    let written = std::io::Write::write_all(&mut file, html.as_bytes());
+    drop(file);
+    if let Err(error) = written {
+        let _ = std::fs::remove_file(&temp_path);
+        return Err(format!("Could not write the web page: {error}"));
+    }
+    commit_export(&temp_path, path, cancel)?;
+    let size = format!("File size {:.1} MB.", html.len() as f64 / 1e6);
+    Ok(Some(match note {
+        Some(note) => format!("{size} {note}"),
+        None => size,
+    }))
+}
+
 /// Atomically moves the finished temp file over `path`; removes it on cancel or failure.
-fn commit_gif(
+fn commit_export(
     temp_path: &std::path::Path,
     path: &std::path::Path,
     cancel: &AtomicU64,
 ) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) != 1 {
         let _ = std::fs::remove_file(temp_path);
-        return Err("GIF export canceled.".to_string());
+        return Err("Export canceled.".to_string());
     }
     std::fs::rename(temp_path, path).map_err(|error| {
         let _ = std::fs::remove_file(temp_path);
-        format!("Could not save GIF to {}: {error}", path.display())
+        format!("Could not save to {}: {error}", path.display())
     })
 }
 
@@ -1906,6 +2269,52 @@ mod tests {
     }
 
     #[test]
+    fn a_two_way_cell_splits_into_both_directions() {
+        use crate::jobs::{BestUnitCoverage, CoverageNodeDirectionalMargins};
+        let colors = CoverageColorScale {
+            good: 20.0,
+            fair: 10.0,
+            marginal: 0.0,
+            smooth: false,
+        };
+        let split = |tx_margin_db, rx_margin_db| {
+            let mut input = cell(0.0, -300.0);
+            input.best_unit = Some(BestUnitCoverage {
+                nodes: Vec::new().into(),
+                winner_index: 0,
+                margins: Vec::new(),
+                directional_margins: vec![CoverageNodeDirectionalMargins {
+                    node_index: 0,
+                    tx_margin_db,
+                    rx_margin_db,
+                }],
+            });
+            split_two_way(input, 0.0, colors)
+        };
+        let (outbound, both) = split(Some(25.0), Some(5.0));
+        assert_eq!(outbound.unwrap().snr_db, 25.0);
+        assert_eq!(both.unwrap().snr_db, 5.0);
+        let (outbound, both) = split(Some(25.0), Some(-5.0));
+        assert!(outbound.is_some() && both.is_none());
+        let (outbound, both) = split(Some(25.0), None);
+        assert!(outbound.unwrap().unavailable_offline && both.is_none());
+    }
+
+    #[test]
+    fn two_way_ground_stays_inside_the_outbound_ground() {
+        let frames = vec![(5.0, vec![cell(0.0, 5.0), cell(2.0, -5.0)])];
+        let returns = vec![(5.0, vec![cell(0.0, 3.0), cell(2.0, 3.0), cell(4.0, 3.0)])];
+        let both = two_way_cells(&frames, &returns, 0.0);
+        assert_eq!(both[0].len(), 1);
+    }
+
+    #[test]
+    fn file_names_keep_only_the_words_of_a_radio_name() {
+        assert_eq!(file_stem("Hill / Mast #2"), "hill-mast-2-");
+        assert_eq!(file_stem("../.."), "");
+    }
+
+    #[test]
     fn gif_heights_include_upper_endpoint_and_limit_frames() {
         let units = crate::app::units::UnitSystem::Metric;
         assert_eq!(
@@ -1987,6 +2396,7 @@ mod tests {
             height: 128,
         };
         let options = GifOptions {
+            web_page: false,
             units: crate::app::units::UnitSystem::Metric,
             include_basemap: false,
             include_legend: true,
@@ -2073,7 +2483,7 @@ mod tests {
         let temp_path = directory.join(format!("{name}.tmp"));
         std::fs::write(&path, b"old GIF").unwrap();
         std::fs::write(&temp_path, b"new GIF").unwrap();
-        assert!(commit_gif(&temp_path, &path, &AtomicU64::new(0)).is_err());
+        assert!(commit_export(&temp_path, &path, &AtomicU64::new(0)).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), b"old GIF");
         assert!(!temp_path.exists());
         std::fs::remove_file(path).unwrap();

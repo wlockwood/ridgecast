@@ -18,6 +18,12 @@ cargo test --workspace --locked
 pwsh -NoProfile -File tools/check-doc-links.ps1
 ```
 
+### Test Data Cleanup
+
+- Put generated test profiles, downloaded test data, caches, and any run-specific build outputs in a dedicated temporary directory. Keep them separate from normal RidgeCast data and shared build caches.
+- When the run ends, including on failure or cancellation, stop any processes you started for it and remove its disposable data before closing the task. Use automatic cleanup where practical.
+- Preserve shared data, checked-in fixtures, and evidence needed for follow-up. If you retain any run data, report its path and why it is still needed.
+
 ## Code Conventions
 
 - Prefer small domain types over long positional argument lists.

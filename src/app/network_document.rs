@@ -12,13 +12,14 @@ use std::sync::{Arc, mpsc};
 /// held in `NetworkDocumentState::transition` while unsaved changes are checked.
 #[derive(Clone)]
 pub(crate) enum DocumentTransition {
+    Starter(ridgecast_engine::starter::Scenario),
     New,
     Open { path: PathBuf, remember: bool },
     Online(super::online_networks::OnlineTarget),
     Quit,
     InstallUpdate,
     SourceImport,
-    Recover(Box<crate::network_recovery::RecoveryRecord>),
+    Recover(Box<crate::network_recovery::ScannedRecovery>),
 }
 
 /// Token a background load or import carries so its reply can be recognised as
@@ -53,6 +54,7 @@ pub(crate) struct NetworkDocumentState {
     pub(crate) latest_explicit_write_id: u64,
     /// Authored state as last written to disk; `None` for a never-saved network.
     pub(crate) saved: Option<Arc<MeshState>>,
+    pub(crate) disk_revision: Option<crate::network_file::NetworkRevision>,
     pub(crate) close_error: Option<String>,
     pub(crate) transition: Option<DocumentTransition>,
     pub(crate) allow_close: bool,
@@ -147,6 +149,7 @@ impl NetworkDocumentState {
         self.epoch = self.epoch.wrapping_add(1);
         self.last_write_id = 0;
         self.latest_explicit_write_id = 0;
+        self.disk_revision = None;
         self.solved_selections.clear();
         self.saving_coverage_solves = None;
         self.changed();
@@ -220,7 +223,8 @@ impl NetworkDocumentState {
 pub(crate) enum NetworkCloseReply {
     RecoveryPrepared {
         request: NetworkLoadRequest,
-        record: crate::network_recovery::RecoveryRecord,
+        record: Box<crate::network_recovery::RecoveryRecord>,
+        lease: crate::network_recovery::RecoveryLease,
         mesh: MeshNetworkForImport,
     },
     /// Preparing the recovery record failed (or was canceled by a newer load).
@@ -245,11 +249,6 @@ pub(crate) enum NetworkCloseReply {
         epoch: u64,
         revision: u64,
         changed: bool,
-    },
-    Saved {
-        epoch: u64,
-        write_id: u64,
-        result: Result<Option<(PathBuf, Arc<MeshState>)>, String>,
     },
 }
 
@@ -309,13 +308,17 @@ pub(super) fn same_config(
 /// Canonicalizes `path`, falling back to it unchanged if that fails.
 pub(crate) fn absolute_network_path(path: PathBuf) -> PathBuf {
     // Called on workers, where resolving relative paths and symlinks is safe.
-    path.canonicalize().unwrap_or(path)
+    dunce::canonicalize(&path)
+        .or_else(|_| std::path::absolute(&path))
+        .unwrap_or(path)
 }
 
 /// Build on the load worker: copying node profiles and the system catalog must
 /// finish before the loaded mesh reaches the UI event loop.
 pub(crate) fn loaded_document_baseline(mesh: &MeshNetworkForImport) -> Arc<MeshState> {
     Arc::new(MeshState {
+        schema_version: Default::default(),
+        extensions: mesh.config.file_extensions.clone(),
         nodes: mesh.nodes().cloned().collect(),
         links: Vec::new(),
         systems: mesh.systems.as_ref().clone(),
@@ -331,6 +334,46 @@ pub(crate) fn loaded_document_baseline(mesh: &MeshNetworkForImport) -> Arc<MeshS
 }
 
 impl RidgeCastApp {
+    // Each pushed command resynchronizes every editor baseline. Keep other
+    // gestures detached until their own commands have been recorded.
+    fn bank_alternative_edits(&mut self) {
+        let groups = self.groups.groups_edit_baseline.take();
+        self.flush_system_selection_edits();
+        self.groups.groups_edit_baseline = groups;
+        self.commit_groups_edit();
+        self.flush_coverage_edit();
+    }
+
+    /// Metadata edits participate in save/recovery and undo without touching
+    /// the graph or asking for a new propagation run.
+    pub(crate) fn record_alternatives(&mut self, after: crate::analysis::alternative::Catalog) {
+        self.bank_alternative_edits();
+        let before = std::mem::replace(&mut self.mesh.config.alternatives, after.clone());
+        self.push_command(super::NetworkCommand::AlternativesChanged { before, after });
+        self.save_network();
+    }
+
+    /// Only after worker revalidation against the reviewed project stamp.
+    /// Preserve unrelated workspace and catalog fields and use a single delta
+    /// for undo, without retaining a pair of dense network snapshots.
+    pub(crate) fn record_alternative_application(
+        &mut self,
+        preview: crate::analysis::alternative::ApplyPreview,
+        ctx: &egui::Context,
+    ) {
+        self.bank_alternative_edits();
+        self.mesh.next_node_id = preview.network.next_node_id;
+        self.mesh.adopt_prepared_graph(preview.network);
+        self.mesh.links_inputs = None;
+        self.mesh.network_link_cache = None;
+        self.push_command(super::NetworkCommand::MultipleNodesImported(
+            preview.changes,
+        ));
+        self.save_network();
+        self.trigger_recalculation(ctx, None);
+        self.trigger_coverage_for_selection(ctx, false);
+    }
+
     /// Authored state of the open network for change detection. Links are left
     /// empty; UI-owned settings are folded into the config so they count as part
     /// of the document.
@@ -339,10 +382,12 @@ impl RidgeCastApp {
         // of computed links. Do not clone those links just to ask about edits.
         let mut config = self.mesh.config.clone();
         config.coverage_workspace = Some(self.coverage_workspace());
-        config.vector_overlays = self.vector_overlays.clone();
-        config.coverage_range_m = self.coverage_range_m;
-        config.coverage_hex_resolution_m = self.coverage_hex_resolution_m;
+        config.vector_overlays = self.vectors.overlays.clone();
+        config.coverage_range_m = self.coverage_settings.range_m;
+        config.coverage_hex_resolution_m = self.coverage_settings.hex_resolution_m;
         Arc::new(MeshState {
+            schema_version: Default::default(),
+            extensions: self.mesh.config.file_extensions.clone(),
             nodes: self.mesh.nodes().cloned().collect(),
             links: Vec::new(),
             systems: self.mesh.systems.as_ref().clone(),
@@ -366,14 +411,28 @@ impl RidgeCastApp {
         let state_config = &mut Arc::make_mut(&mut state).config;
         *state_config = self.mesh.config.clone();
         state_config.coverage_workspace = Some(self.coverage_workspace());
-        state_config.vector_overlays = self.vector_overlays.clone();
-        state_config.coverage_range_m = self.coverage_range_m;
-        state_config.coverage_hex_resolution_m = self.coverage_hex_resolution_m;
+        state_config.vector_overlays = self.vectors.overlays.clone();
+        state_config.coverage_range_m = self.coverage_settings.range_m;
+        state_config.coverage_hex_resolution_m = self.coverage_settings.hex_resolution_m;
         self.document_save.new_document();
         self.online_networks.reset_document();
         self.network_document.replace(state);
+        self.map_3d.replace_document(self.network_document.epoch);
+        self.portfolios = Default::default();
+        self.channel_planner = Default::default();
+        self.viewshed = Default::default();
+        self.coverage_display.rf_3d_publication.clear();
+        self.coverage_display.visual_owner_colors = None;
+        self.coverage_display.visual_rx = None;
         self.coverage_reports = Default::default();
         self.packet_delivery.reset_for_document();
+        self.site_scan.site_workbench.reset_for_document();
+        self.site_settings.placement = Default::default();
+        self.field_log.reset();
+        self.clear_field_evidence();
+        self.waev_comparison.reset();
+        let old_noise = std::mem::take(&mut self.link_run.ambient_noise_results);
+        rayon::spawn(move || drop(old_noise));
         self.height_study.reset_for_document();
         self.cancel_bundle_adoption();
         self.network_close_rx = None;
@@ -418,6 +477,7 @@ impl RidgeCastApp {
                                 "json",
                                 "yaml",
                                 "yml",
+                                "ridgecast",
                                 crate::network_file::ONLINE_ADMIN_EXTENSION,
                             ],
                         )
@@ -439,7 +499,7 @@ impl RidgeCastApp {
         ctx: &egui::Context,
         transition: DocumentTransition,
     ) {
-        if self.network_close_rx.is_some() {
+        if self.network_close_rx.is_some() || self.document_save.has_save_conflict() {
             return;
         }
         if self.online_networks.blocks_transition() {
@@ -519,11 +579,12 @@ impl RidgeCastApp {
         match reply {
             NetworkCloseReply::RecoveryPrepared {
                 request,
+                lease,
                 record,
                 mesh,
             } => {
                 if self.network_document.finish_load(request) {
-                    self.finish_recovery_document(record, mesh, ctx);
+                    self.finish_recovery_document(*record, mesh, lease, ctx);
                 }
             }
             NetworkCloseReply::RecoveryFailed { request, message } => {
@@ -589,42 +650,6 @@ impl RidgeCastApp {
                     self.continue_document_transition(ctx);
                 }
             }
-            NetworkCloseReply::Saved {
-                epoch,
-                write_id,
-                result,
-            } => {
-                if epoch != self.network_document.epoch {
-                    return;
-                }
-                match result {
-                    Ok(Some((path, state))) => {
-                        let accepted = if self.current_network_path.as_ref() != Some(&path) {
-                            self.network_document.activate_save(epoch, write_id, state)
-                        } else {
-                            self.network_document.saved(epoch, write_id, state)
-                        };
-                        if !accepted {
-                            self.network_document.close_error = Some(
-                                "A newer save superseded this operation. Save again to continue."
-                                    .into(),
-                            );
-                            self.show_new_network_confirm = true;
-                            return;
-                        }
-                        self.current_network_path = Some(path.clone());
-                        self.add_recent_network(path);
-                        // Recheck in case a background import changed the network
-                        // while its snapshot was being saved.
-                        self.check_document_transition(ctx);
-                    }
-                    Ok(None) => self.cancel_document_transition(),
-                    Err(error) => {
-                        self.network_document.close_error = Some(error);
-                        self.show_new_network_confirm = true;
-                    }
-                }
-            }
         }
     }
 
@@ -642,6 +667,7 @@ impl RidgeCastApp {
         self.show_new_network_confirm = false;
         self.network_document.close_error = None;
         match self.network_document.transition.take() {
+            Some(DocumentTransition::Starter(scenario)) => self.start_starter(ctx, scenario),
             Some(DocumentTransition::New) => self.create_new_network(ctx),
             Some(DocumentTransition::Quit) => {
                 self.begin_document_shutdown(ctx);
@@ -669,7 +695,7 @@ impl RidgeCastApp {
         };
         let systems = self.mesh.systems.clone();
         let groups = self.mesh.groups.clone();
-        let group_target = self.online_import_group_target.clone();
+        let group_target = self.imports.online_import_group_target.clone();
         let request = self.network_document.begin_load();
         let cancel = self.network_document.load_cancel.clone();
         let (tx, rx) = mpsc::channel();
@@ -712,38 +738,40 @@ impl RidgeCastApp {
     /// Replaces the open document with an empty network and clears every piece
     /// of state derived from the old one, including in-flight imports.
     pub(crate) fn create_new_network(&mut self, ctx: &egui::Context) {
-        self.import_cancel
+        self.leave_starter(ctx);
+        self.node_import
+            .cancel
             .store(true, std::sync::atomic::Ordering::Relaxed);
-        self.import_cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        self.importing_nodes = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        self.fetched_nodes = Arc::new(std::sync::Mutex::new(None));
-        self.fetch_error = Arc::new(std::sync::Mutex::new(None));
-        self.import_status_logs = Arc::new(std::sync::Mutex::new(Vec::new()));
-        self.site_finder_import_rx = None;
-        self.site_finder_suppression_work.cancel();
+        self.node_import.cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.node_import.importing_nodes = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.node_import.fetched_nodes = Arc::new(std::sync::Mutex::new(None));
+        self.node_import.fetch_error = Arc::new(std::sync::Mutex::new(None));
+        self.node_import.status_logs = Arc::new(std::sync::Mutex::new(Vec::new()));
+        self.site_scan.import_rx = None;
+        self.site_scan.suppression_work.cancel();
         self.mesh = crate::graph::routing::MeshNetwork::new();
-        self.vector_import.cancel();
-        self.vector_overlays.clear();
+        self.vectors.import.cancel();
+        self.vectors.overlays.clear();
         self.current_network_path = None;
-        self.coverage_workspace_ready = true;
-        self.coverage_hex_resolution_m = self.mesh.config.coverage_hex_resolution_m;
-        self.coverage_range_m = self.mesh.config.coverage_range_m;
+        self.coverage_settings.workspace_ready = true;
+        self.coverage_settings.hex_resolution_m = self.mesh.config.coverage_hex_resolution_m;
+        self.coverage_settings.range_m = self.mesh.config.coverage_range_m;
         self.reset_history();
-        self.editing_node = None;
-        self.bulk_editing_nodes = None;
-        self.evaluate_link = None;
+        self.node_edit.editing_node = None;
+        self.node_edit.bulk_editing_nodes = None;
+        self.link_inspection.evaluate_link = None;
         self.dragging_node = None;
         self.amateur.selected.clear();
-        self.prev_selected_hams.clear();
+        self.selection.prev_selected_hams.clear();
         self.restore_coverage_workspace();
         self.mesh.config.coverage_workspace = Some(self.coverage_workspace());
-        self.selected_link = None;
-        self.selected_link_eval = None;
-        self.preview_link_eval = None;
-        self.selected_link_details = None;
-        self.hovered_link = None;
+        self.link_inspection.selected_link = None;
+        self.link_inspection.selected_link_eval = None;
+        self.link_inspection.preview_link_eval = None;
+        self.link_inspection.selected_link_details = None;
+        self.link_inspection.hovered_link = None;
         self.invalidate_node_health();
-        self.independent_paths.unpin();
+        self.graph_display.independent_paths.unpin();
         self.clear_node_site_scores();
         self.reset_network_document();
         self.trigger_coverage_for_selection(ctx, false);
@@ -1048,13 +1076,16 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("current.json");
         let saved = network();
-        super::super::actions::write_network_snapshot_ordered(&path, &saved, 1).unwrap();
+        super::super::actions::write_network_snapshot_ordered(&path, &saved, 1, None).unwrap();
         let (loaded, _) = crate::network_file::read_network_file(&path).unwrap();
         assert!(same_document(&saved, &loaded.to_state(), &[]));
         let original_bytes = std::fs::read(&path).unwrap();
         let mut invalid = saved.clone();
         invalid.nodes[0].lat = f64::NAN;
-        assert!(super::super::actions::write_network_snapshot_ordered(&path, &invalid, 2).is_err());
+        assert!(
+            super::super::actions::write_network_snapshot_ordered(&path, &invalid, 2, None)
+                .is_err()
+        );
         assert_eq!(original_bytes, std::fs::read(&path).unwrap());
     }
 
@@ -1065,8 +1096,10 @@ mod tests {
         let old = network();
         let mut newer = old.clone();
         newer.nodes[0].name = "Changes preserved by Save and Continue".into();
-        assert!(super::super::actions::write_network_snapshot_ordered(&path, &newer, 2).unwrap());
-        assert!(!super::super::actions::write_network_snapshot_ordered(&path, &old, 1).unwrap());
+        super::super::actions::write_network_snapshot_ordered(&path, &newer, 2, None).unwrap();
+        assert!(
+            super::super::actions::write_network_snapshot_ordered(&path, &old, 1, None).is_err()
+        );
         let (loaded, _) = crate::network_file::read_network_file(&path).unwrap();
         assert!(same_document(&newer, &loaded.to_state(), &[]));
     }

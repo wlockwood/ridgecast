@@ -1,6 +1,6 @@
 [package]
 name = "ridgecast-mcp"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Model Context Protocol server exposing RidgeCast's planning engine to AI agents"
@@ -13,10 +13,14 @@ name = "ridgecast-mcp"
 path = "src/main.rs"
 
 [dependencies]
-ridgecast = { path = "../.." }
+ridgecast-engine = { path = "../ridgecast-engine" }
 anyhow = "1.0"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"
 rmcp = { version = "3.4.1", features = ["server", "transport-io"] }
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "io-std", "signal"] }
 schemars = "1.2.2"
+
+[dev-dependencies]
+tempfile = "3.23.0"
+ridgecast-engine = { path = "../ridgecast-engine", features = ["test-support"] }

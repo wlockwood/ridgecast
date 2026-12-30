@@ -286,9 +286,9 @@ pub(super) fn site_score(
         ui.small("Population unavailable · geographic score shown");
     }
     let grades = [
-        ("Good (≥20 dB)", score.count_good, 1.0),
-        ("Fair (10–20 dB)", score.count_fair, 0.5),
-        ("Marginal (0–10 dB)", score.count_marg, 0.1),
+        ("Good", score.count_good, 1.0),
+        ("Fair", score.count_fair, 0.5),
+        ("Marginal", score.count_marg, 0.1),
     ];
     let geographic_scale = if has_population { 0.001 } else { 1.0 };
     let columns = if has_population { 4.0 } else { 3.0 };
@@ -326,7 +326,7 @@ pub(super) fn site_score(
                 }
                 ui.end_row();
             }
-            ui.label("Unserved (<0 dB)");
+            ui.label("Unserved");
             ui.label(score.count_none.to_string());
             ui.label(format!(
                 "{:+.3}",
@@ -343,7 +343,7 @@ pub(super) fn site_score(
             score.count_unavailable
         ));
     }
-    ui.small("Good, fair and marginal weights are 1, 0.5 and 0.1. Geographic terms include water and shoreline weights.");
+    ui.small("Grades use the fade-margin thresholds for the calculation. Good, fair and marginal weights are 1, 0.5 and 0.1; geographic terms include water and shoreline weights.");
 }
 
 pub(super) fn coverage_owner(

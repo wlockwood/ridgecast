@@ -1,0 +1,529 @@
+WEBVTT
+
+00:00:00.625 --> 00:00:03.472 line:78%
+There’s a line all the way across the map.
+
+00:00:03.472 --> 00:00:06.810 line:78%
+What are the chances one message
+makes it to the other side?
+
+00:00:07.542 --> 00:00:10.139 line:78%
+We’re on Puget Sound, in Washington.
+
+00:00:10.139 --> 00:00:11.702 line:78%
+I’m on Bainbridge Island.
+
+00:00:11.702 --> 00:00:13.952 line:78%
+You’re across the water in Seattle.
+
+00:00:14.750 --> 00:00:16.435 line:78%
+I’ve just missed the ferry.
+
+00:00:16.435 --> 00:00:18.810 line:78%
+“Take the next boat. I’ll meet you there.”
+
+00:00:19.458 --> 00:00:21.693 line:78%
+That blue dot is my handheld.
+
+00:00:21.693 --> 00:00:23.243 line:78%
+The pink dot is yours.
+
+00:00:23.243 --> 00:00:26.918 line:78%
+The terrain is real.
+We’ve made up all the radio sites.
+
+00:00:27.292 --> 00:00:31.077 line:78%
+If Pier goes quiet,
+would you still expect to hear from me?
+
+00:00:32.250 --> 00:00:35.860 line:78%
+Let’s decide which connection
+deserves a field test.
+
+00:00:36.208 --> 00:00:38.518 line:78%
+Open Two Shores in RidgeCast.
+
+00:00:38.518 --> 00:00:41.268 line:78%
+We’ll add our handhelds
+to these four radios.
+
+00:00:42.000 --> 00:00:43.422 line:78%
+Start with Cedar.
+
+00:00:43.422 --> 00:00:46.035 line:78%
+Open its editor and look for Node Role.
+
+00:00:46.035 --> 00:00:49.460 line:78%
+Choose Repeater for a radio
+that can pass a message on.
+
+00:00:50.417 --> 00:00:52.602 line:78%
+Bay and Pier are repeaters too.
+
+00:00:52.602 --> 00:00:54.627 line:78%
+But look at Dock, on the island.
+
+00:00:55.000 --> 00:00:56.785 line:78%
+Its role is User.
+
+00:00:56.785 --> 00:00:58.060 line:78%
+It can receive a message,
+
+00:00:58.060 --> 00:01:00.360 line:78%
+but it won’t pass that message along.
+
+00:01:00.958 --> 00:01:03.468 line:78%
+We can’t take a shortcut through Dock.
+
+00:01:03.833 --> 00:01:05.468 line:78%
+Switch to Advanced.
+
+00:01:05.468 --> 00:01:09.068 line:78%
+Under Analysis, open Recalculate,
+and choose All Links.
+
+00:01:11.250 --> 00:01:13.810 line:78%
+This gives the repeaters
+their connections.
+
+00:01:13.810 --> 00:01:15.222 line:78%
+The arrows matter.
+
+00:01:15.222 --> 00:01:18.510 line:78%
+A radio that can hear you
+might have trouble answering.
+
+00:01:18.875 --> 00:01:22.135 line:78%
+We’re using a 915 MHz network
+
+00:01:22.135 --> 00:01:24.935 line:78%
+and a terrain model called Longley–Rice.
+
+00:01:25.292 --> 00:01:27.177 line:78%
+We’ve loaded ground heights.
+
+00:01:27.177 --> 00:01:29.277 line:78%
+We’re leaving out trees and buildings.
+
+00:01:29.277 --> 00:01:32.027 line:78%
+We don’t have noise
+measurements from either shore.
+
+00:01:32.750 --> 00:01:36.122 line:78%
+Back under Analysis, open Packet Delivery.
+
+00:01:36.122 --> 00:01:39.985 line:78%
+A packet is the little bundle
+of data that carries our message.
+
+00:01:40.375 --> 00:01:42.635 line:78%
+Choose Two-Point, Single Point.
+
+00:01:42.635 --> 00:01:44.610 line:78%
+We want to check one receiver.
+
+00:01:45.583 --> 00:01:48.981 line:78%
+Under Packet Origin,
+keep Map Point selected.
+
+00:01:48.981 --> 00:01:51.943 line:78%
+Enter the Bainbridge coordinates
+from the field sheet.
+
+00:01:53.083 --> 00:01:55.568 line:78%
+Check the minus sign on the longitude.
+
+00:01:55.568 --> 00:01:57.218 line:78%
+It’s easy to miss.
+
+00:01:57.625 --> 00:02:01.560 line:78%
+For my handheld,
+the transmit power is 22 dBm.
+
+00:02:01.560 --> 00:02:04.985 line:78%
+The antenna’s a meter
+and a half above the ground.
+
+00:02:05.625 --> 00:02:09.348 line:78%
+Under Target Point,
+enter the Seattle coordinates.
+
+00:02:09.348 --> 00:02:12.085 line:78%
+Uncheck Use Coverage Test Radio at Target,
+
+00:02:12.085 --> 00:02:14.660 line:78%
+so we can set your receiver ourselves.
+
+00:02:15.833 --> 00:02:19.493 line:78%
+We’ll give it a sensitivity of −100 dBm.
+
+00:02:19.493 --> 00:02:22.618 line:78%
+That’s its assumed limit
+in quiet conditions.
+
+00:02:23.000 --> 00:02:24.823 line:78%
+Same height as mine.
+
+00:02:24.823 --> 00:02:26.885 line:78%
+Both antennas have zero gain,
+
+00:02:26.885 --> 00:02:29.460 line:78%
+with 2 dB of loss at each end.
+
+00:02:29.833 --> 00:02:31.918 line:78%
+Leave the direct path checked.
+
+00:02:31.918 --> 00:02:35.418 line:78%
+If you hear me all the way across
+the water, that counts too.
+
+00:02:35.958 --> 00:02:39.193 line:78%
+Open Grid and Link Reliability Settings.
+
+00:02:39.193 --> 00:02:42.893 line:78%
+One transmission from one
+radio to another is a hop.
+
+00:02:43.250 --> 00:02:45.872 line:78%
+We’ll cap each hop at 99%,
+
+00:02:45.872 --> 00:02:48.060 line:78%
+even when the signal looks strong.
+
+00:02:48.417 --> 00:02:51.677 line:78%
+Fade margin tells us how
+much signal we have to spare.
+
+00:02:51.677 --> 00:02:53.839 line:78%
+Our minimum is 0 dB.
+
+00:02:53.839 --> 00:02:56.227 line:78%
+Below that, the hop drops out.
+
+00:02:57.125 --> 00:02:59.472 line:78%
+Leave the other settings as shown.
+
+00:02:59.472 --> 00:03:03.060 line:78%
+Close that section,
+then click Run Packet Delivery.
+
+00:03:05.583 --> 00:03:08.781 line:78%
+Before we read the answer,
+let’s follow a message.
+
+00:03:08.781 --> 00:03:10.681 line:78%
+Open Nodes and Ingress.
+
+00:03:10.681 --> 00:03:13.418 line:78%
+Ingress just means
+getting into the network.
+
+00:03:14.125 --> 00:03:16.022 line:78%
+Look at the direct chances.
+
+00:03:16.022 --> 00:03:18.198 line:78%
+Only Cedar clears our threshold.
+
+00:03:18.198 --> 00:03:21.835 line:78%
+That first hop has a 63.6% chance.
+
+00:03:22.208 --> 00:03:24.856 line:78%
+Now slide across to total reception.
+
+00:03:24.856 --> 00:03:26.443 line:78%
+Dock can get a copy too.
+
+00:03:26.443 --> 00:03:29.918 line:78%
+See “RX only”?
+That’s where its copy stops.
+
+00:03:30.792 --> 00:03:32.227 line:78%
+Switch to Routes.
+
+00:03:32.227 --> 00:03:34.539 line:78%
+The middle column lists four ways through.
+
+00:03:34.539 --> 00:03:38.727 line:78%
+Each row starts after my handheld
+and ends just before yours.
+
+00:03:39.708 --> 00:03:42.831 line:78%
+Select the top row
+and check Show route on map.
+
+00:03:42.831 --> 00:03:45.743 line:78%
+Collapse the window
+so we can see both shores.
+
+00:03:47.500 --> 00:03:50.310 line:78%
+I’ve added a dot to show
+the order of the hops.
+
+00:03:50.310 --> 00:03:52.260 line:78%
+The timing is just for us.
+
+00:03:52.750 --> 00:03:55.198 line:78%
+First, my handheld sends to Cedar.
+
+00:03:55.198 --> 00:03:56.598 line:78%
+Let’s stop right there.
+
+00:03:56.598 --> 00:03:59.810 line:78%
+Every route on that list
+needs this very same hop.
+
+00:04:00.583 --> 00:04:02.593 line:78%
+If Cedar misses the message,
+
+00:04:02.593 --> 00:04:05.418 line:78%
+there’s nothing for any
+of those routes to carry.
+
+00:04:06.167 --> 00:04:08.789 line:78%
+This time, imagine Cedar hears it.
+
+00:04:08.789 --> 00:04:11.827 line:78%
+Follow the dashed line
+across the Sound to Bay.
+
+00:04:13.458 --> 00:04:15.768 line:78%
+Bay passes it south to Pier.
+
+00:04:15.768 --> 00:04:19.168 line:78%
+And Pier makes the last hop
+back up to you in Seattle.
+
+00:04:20.542 --> 00:04:22.439 line:78%
+Open Covering Repeaters.
+
+00:04:22.439 --> 00:04:24.802 line:78%
+Check that last step in Pier’s row.
+
+00:04:25.417 --> 00:04:27.127 line:78%
+If Pier gets the message,
+
+00:04:27.127 --> 00:04:30.127 line:78%
+its hop to you has a 99% chance.
+
+00:04:30.127 --> 00:04:33.002 line:78%
+But first, the message has to get to Pier.
+
+00:04:33.375 --> 00:04:38.072 line:78%
+That’s why its contribution
+to delivery is only 62.4%.
+
+00:04:38.072 --> 00:04:41.760 line:78%
+Bay can reach you too,
+even if Pier stays silent.
+
+00:04:42.833 --> 00:04:44.868 line:78%
+Compare the first two routes.
+
+00:04:44.868 --> 00:04:48.918 line:78%
+The list rounds them to 61% and 44%.
+
+00:04:49.875 --> 00:04:52.847 line:78%
+Adding those numbers would
+put us over a hundred.
+
+00:04:52.847 --> 00:04:55.035 line:78%
+Think about a message you hear from Bay,
+
+00:04:55.035 --> 00:04:57.035 line:78%
+then hear again from Pier.
+
+00:04:57.417 --> 00:04:58.877 line:78%
+Both routes worked.
+
+00:04:58.877 --> 00:05:00.777 line:78%
+You still got just one message.
+
+00:05:00.777 --> 00:05:04.327 line:78%
+And if that first hop failed,
+both routes failed together.
+
+00:05:05.292 --> 00:05:06.614 line:78%
+Go to Summary.
+
+00:05:06.614 --> 00:05:09.014 line:78%
+RidgeCast counts the shared hop once.
+
+00:05:09.014 --> 00:05:11.402 line:78%
+Let’s read from the bottom of the box.
+
+00:05:12.292 --> 00:05:14.377 line:78%
+Direct is 0%.
+
+00:05:14.377 --> 00:05:17.602 line:78%
+Our handhelds alone fall
+below the margin we set.
+
+00:05:17.958 --> 00:05:21.793 line:78%
+Through repeaters alone, 63.0%.
+
+00:05:21.793 --> 00:05:23.718 line:78%
+With the direct path included,
+
+00:05:23.718 --> 00:05:27.643 line:78%
+the combined chance stays at 63.0%.
+
+00:05:28.917 --> 00:05:30.977 line:78%
+The solver says exact here.
+
+00:05:30.977 --> 00:05:34.364 line:78%
+On a larger network,
+watch for “about” or an asterisk.
+
+00:05:34.364 --> 00:05:36.902 line:78%
+Those flag a simulated estimate.
+
+00:05:37.542 --> 00:05:41.227 line:78%
+Even an exact calculation
+depends on our assumptions.
+
+00:05:41.227 --> 00:05:44.002 line:78%
+We’re treating distinct
+links as independent.
+
+00:05:44.002 --> 00:05:47.077 line:78%
+Real conditions can
+change several at once.
+
+00:05:47.458 --> 00:05:49.718 line:78%
+This is a one-way prediction.
+
+00:05:49.718 --> 00:05:53.218 line:78%
+It doesn’t measure traffic,
+model retries or collisions,
+
+00:05:53.218 --> 00:05:55.718 line:78%
+or tell us how long delivery takes.
+
+00:05:56.625 --> 00:06:00.110 line:78%
+Save this first result
+with Copy report JSON.
+
+00:06:00.110 --> 00:06:01.660 line:78%
+Now freeze that number.
+
+00:06:01.660 --> 00:06:04.285 line:78%
+What do you think happens
+if we turn off Pier?
+
+00:06:05.292 --> 00:06:07.252 line:78%
+Would we lose the whole connection?
+
+00:06:07.252 --> 00:06:09.202 line:78%
+Or could Bay finish the job?
+
+00:06:14.250 --> 00:06:15.772 line:78%
+Close the workbench.
+
+00:06:15.772 --> 00:06:18.248 line:78%
+Open Pier’s editor and clear Enabled.
+
+00:06:18.248 --> 00:06:20.360 line:78%
+That keeps the site in the file.
+
+00:06:21.958 --> 00:06:23.568 line:78%
+Run All Links again.
+
+00:06:23.568 --> 00:06:25.743 line:78%
+The lines to Pier disappear.
+
+00:06:27.125 --> 00:06:29.135 line:78%
+Reopen Packet Delivery.
+
+00:06:29.135 --> 00:06:31.847 line:78%
+The old result is still here,
+with a warning.
+
+00:06:31.847 --> 00:06:34.210 line:78%
+Don’t use it for the changed network.
+
+00:06:35.042 --> 00:06:37.452 line:78%
+Check both locations, both radios,
+
+00:06:37.452 --> 00:06:39.664 line:78%
+the direct path and our hop settings.
+
+00:06:39.664 --> 00:06:42.352 line:78%
+Everything matches. Run it again.
+
+00:06:44.958 --> 00:06:47.781 line:78%
+Now it’s 44.2%.
+
+00:06:47.781 --> 00:06:51.868 line:78%
+That’s a drop of 18.8 percentage
+points on the display.
+
+00:06:53.667 --> 00:06:54.789 line:78%
+Look at Routes.
+
+00:06:54.789 --> 00:06:56.602 line:78%
+Just one path survives.
+
+00:06:56.602 --> 00:06:58.502 line:78%
+Cedar still gets us across to Bay,
+
+00:06:58.502 --> 00:07:00.452 line:78%
+and Bay sends straight to you.
+
+00:07:01.625 --> 00:07:04.248 line:78%
+That’s the second row we saw earlier.
+
+00:07:04.248 --> 00:07:06.660 line:78%
+We’ve lost the stronger
+finish through Pier,
+
+00:07:06.660 --> 00:07:08.910 line:78%
+but the first hop hasn’t changed.
+
+00:07:09.875 --> 00:07:11.472 line:78%
+Let’s check our work.
+
+00:07:11.472 --> 00:07:14.135 line:78%
+Turn Pier back on, recalculate all links,
+
+00:07:14.135 --> 00:07:16.310 line:78%
+and run the same study once more.
+
+00:07:19.958 --> 00:07:23.118 line:78%
+There’s our original 63.0%.
+
+00:07:23.118 --> 00:07:25.368 line:78%
+And the path through Pier is back.
+
+00:07:26.333 --> 00:07:28.931 line:78%
+So where would I spend
+an afternoon testing?
+
+00:07:28.931 --> 00:07:30.356 line:78%
+Back on Bainbridge.
+
+00:07:30.356 --> 00:07:33.868 line:78%
+Even with Pier working,
+every route depends on Cedar.
+
+00:07:34.750 --> 00:07:37.922 line:78%
+I’d try a second receiving
+site near the sender.
+
+00:07:37.922 --> 00:07:41.310 line:78%
+I’d check whether it hears
+messages that Cedar misses.
+
+00:07:42.208 --> 00:07:45.156 line:78%
+On your map,
+find the hop your best routes share.
+
+00:07:45.156 --> 00:07:47.593 line:78%
+Turn off that repeater,
+run the comparison,
+
+00:07:47.593 --> 00:07:49.043 line:78%
+then put it back.
+
+00:07:55.970 --> 00:07:58.450 line:78%
+Where would you put the next radio?
+

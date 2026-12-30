@@ -7,9 +7,9 @@ building from source remains available on Windows, macOS and Linux.
 ## Windows packages
 
 For a release containing `RidgeCast-vVERSION-windows-x64-setup.exe`, run the
-installer as your normal user. It installs desktop, MCP and offline documentation
-under `%LOCALAPPDATA%\Programs\RidgeCast`, creates Start Menu and uninstall entries,
-and opens the desktop with `%LOCALAPPDATA%\RidgeCast\workspace` as its writable
+installer as your normal user. It installs desktop, MCP, CLI and offline documentation
+under `%LOCALAPPDATA%\Programs\RidgeCast` and creates Start Menu and uninstall entries.
+Open RidgeCast from the Start menu after setup. The desktop uses `%LOCALAPPDATA%\RidgeCast\workspace` as its writable
 working directory. Launching directly from the installation directory also uses
 that workspace. An explicit project working directory is preserved.
 
@@ -18,30 +18,12 @@ Uninstall removes application files and shortcuts while retaining networks,
 preferences and caches. Repair by rerunning the installer for the same version.
 No YAML or JSON file associations are claimed.
 
-For portable use, extract the ZIP into a writable directory and run
-`ridgecast.exe`. The adjacent `ridgecast-mcp.exe` supplies automation; see
-[assistant setup](drive-ridgecast-from-an-ai-assistant.md). Both executables accept
+If an installer is not offered, or for portable use, download the
+`RidgeCast-vVERSION-windows-x64.zip` asset, extract it into a writable directory, and run
+`ridgecast.exe`. Use [ridgecast-cli.exe](../reference/command-line.md) for scripts
+or [ridgecast-mcp.exe](drive-ridgecast-from-an-ai-assistant.md) for an assistant.
+All three executables accept
 `--help` and `--version`. A source checkout and Rust are unnecessary for packages.
-
-## Linux and macOS packages
-
-When a version tag is pushed or the CI workflow is run by hand, it also builds a portable archive for Linux
-(`RidgeCast-VERSION-linux-x64.tar.gz`) and for macOS on Apple silicon (`RidgeCast-VERSION-macos-arm64.tar.gz`),
-each with a `.sha256` checksum file. They are downloaded from that workflow run's artifacts; they are not attached
-to GitHub releases, and there is no installer.
-
-Extract the archive into a directory you can write to and run `./ridgecast` from the extracted `RidgeCast`
-directory. The adjacent `ridgecast-mcp` supplies automation, and `docs/` holds the offline documentation that
-the Help menu opens. To check a download, run `sha256sum -c` (Linux) or `shasum -a 256 -c` (macOS) on the
-`.sha256` file beside the archive. To update, extract a newer archive into a new directory.
-
-- **Linux:** needs a desktop session with X11 (or XWayland) and working graphics drivers. The program itself links only
-  the C and C++ runtime libraries; the display, input and graphics libraries are loaded at run time from your
-  desktop installation. If it does not start, run it from a terminal to see which library is missing. The archive
-  is built on Ubuntu 22.04 and needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or later); older distributions
-  such as Debian 11 or Ubuntu 20.04 are too old.
-- **macOS:** the programs are not signed or notarized. If macOS refuses to open them, remove the quarantine
-  attribute from the extracted directory: `xattr -dr com.apple.quarantine RidgeCast`.
 
 ## Requested update checks
 
@@ -54,17 +36,36 @@ and a matching Ed25519-signed version/platform/asset-digest manifest. Builds wit
 that trust root display the reason and keep manual release downloads available.
 After reviewing notes, download a verified payload, then explicitly choose
 **Install after closing RidgeCast**. Resolve the unsaved-work dialog and close
-installed MCP processes; replacement waits for both applications to exit. Canceling
+any running MCP and CLI processes. Replacement waits for all three programs to exit. Canceling
 the unsaved-work dialog keeps the payload staged and starts no replacement helper.
 
 The update journal retains previous application files for rollback and does not
 change projects, preferences, caches or the working directory. To recover an
-interrupted or unwanted update, close desktop/MCP and run the installed desktop
+interrupted or unwanted update, close the desktop, MCP and CLI and run the installed desktop
 with `--rollback-update`. Successful later updates archive older recovery journals
 inside their corresponding `.ridgecast-rollback-*` directories; keep these while
 you need their previous files. Helper success or failure appears in the update
 window on the next launch and is recorded in `.ridgecast-update-status.json`
 beside the application. Manual portable installation remains available.
+
+## Portable Linux and macOS builds
+
+Manual and tag CI runs also produce Linux x64 and Apple silicon macOS artifacts.
+Release v2 publishes Windows assets. If you have the matching CI artifact,
+verify its checksum beside the archive with `sha256sum -c NAME.tar.gz.sha256`
+on Linux or `shasum -a 256 -c NAME.tar.gz.sha256` on macOS. Extract with
+`tar -xzf NAME.tar.gz`. Keep the directory together and start
+`./RidgeCast/ridgecast`. The directory also contains `ridgecast-cli`,
+`ridgecast-mcp`, the example network, licenses and offline docs.
+
+Linux needs a compatible graphics stack and the shared libraries used by the
+build. Use `ldd RidgeCast/ridgecast` to identify missing libraries. The Linux
+archive is built on Ubuntu 22.04 and needs glibc 2.35 or newer, as found in
+Ubuntu 22.04 and Debian 12. Debian 11 and Ubuntu 20.04 are too old.
+
+CI archives are unsigned and the macOS build is not notarized. If macOS refuses
+to open the programs, remove the quarantine attribute from the extracted
+directory with `xattr -dr com.apple.quarantine RidgeCast`.
 
 ## Source prerequisites
 

@@ -43,7 +43,7 @@ function git {
     if ($args[0] -eq 'tag' -or $args[0] -eq 'ls-remote' -or $args[0] -eq 'push') { return }
     throw "Unexpected git arguments: $args"
 }
-function cargo { $global:LASTEXITCODE = 0; return '{"packages":[{"name":"ridgecast","version":"1.2.3"},{"name":"ridgecast-mcp","version":"1.2.3"}]}' }
+function cargo { $global:LASTEXITCODE = 0; return '{"packages":[{"name":"ridgecast","version":"1.2.3"},{"name":"ridgecast-mcp","version":"1.2.3"},{"name":"ridgecast-cli","version":"1.2.3"},{"name":"ridgecast-engine","version":"1.2.3"}]}' }
 function gh {
     $global:fixtureCommands.Add('gh ' + ($args -join ' '))
     if ($global:fixtureDispatchFailure -and $args[0] -eq 'workflow') { $global:LASTEXITCODE = 1 } else { $global:LASTEXITCODE = 0 }
@@ -58,6 +58,85 @@ $pipeline = Join-Path $scriptDir 'Invoke-RidgeCastPipelineV2.ps1'
 Assert (-not ($global:fixtureCommands -match '^git push|^gh ')) 'CheckOnly contacted GitHub.'
 Assert ($global:fixtureCommands.Contains("ancestry $global:fixturePublicSha $global:fixtureSha")) 'CheckOnly skipped cached main ancestry.'
 Assert ($global:fixtureCommands.Contains("validate $global:fixtureSha $global:fixturePublicSha v1.2.3")) 'CheckOnly skipped validation of the cached publication range.'
+# A clean source preflight alone cannot qualify any distribution packages.
+$evaluator = Join-Path $PSScriptRoot 'Get-ReleaseQualification.ps1'
+$digests = @{
+    'windows-x64-setup' = '1' * 64
+    'windows-x64-zip' = '2' * 64
+    'linux-x64' = '3' * 64
+    'macos-arm64' = '4' * 64
+}
+$record = @{ schema = 1; rows = @() }
+$missingPlatformEvidence = $true
+$status = & $evaluator -Artifacts $digests -Record $record
+$qualified = $status.qualified
+if ($missingPlatformEvidence -and $qualified) { throw "Incomplete qualification" }
+Assert ($status.missing.Count -eq 4) 'Omitted platforms were not reported as missing.'
+$systems = @{ windows = 'Windows 11 build 26100'; linux = 'Linux 6.8.0-52 Ubuntu 24.04'; macos = 'macOS 15.2' }
+foreach ($package in $digests.Keys) {
+    $record.rows += @{
+        package = $package; sha256 = $digests[$package]; os = $systems[$package.Split('-')[0]]
+        graphics = 'integrated'; device = 'fixture GPU'; driver = 'fixture driver'; dpi = 144
+        fixture = 'scene-145-526-4292-v1'; offline = $true
+        peakMiB = 500; p95FrameMs = 18.5; cancelMs = 7
+        operator = 'synthetic-A'; evidence = 'fixture-log'; rollbackVersion = '0.4.0'; outcome = 'pass'
+        checks = @{
+            install = 'pass'; update = 'pass'; uninstall = 'pass'; offlineDecision = 'pass'
+            untagged = 'pass'; v040 = 'pass'; v050 = 'pass'; v10 = 'pass'
+            bundleV1 = 'pass'; coverageV1 = 'pass'; rejectInvalid = 'pass'; scene3d = 'pass'
+        }
+    }
+}
+$record.rows[0].repeat = @{
+    operator = 'synthetic-B'; evidence = 'repeat'; offline = $true; outcome = 'pass'
+    sha256 = $record.rows[0].sha256
+}
+$fixtureJson = $record | ConvertTo-Json -Depth 5
+function Get-FixtureResult([scriptblock]$Change) {
+    $copy = $fixtureJson | ConvertFrom-Json -AsHashtable
+    & $Change $copy
+    & $evaluator -Artifacts $digests -Record $copy
+}
+Assert (Get-FixtureResult {}).qualified 'Complete synthetic control did not pass.'
+$badSystem = Get-FixtureResult { param($r) foreach ($row in $r.rows) { $row.os = $row.package.Split('-')[0] + ' unknown' } }
+$badRepeat = Get-FixtureResult { param($r) $r.rows[0].repeat.sha256 = $r.rows[1].sha256 }
+Assert (-not $badSystem.qualified -and -not $badRepeat.qualified) "Accepted unknown OS versions ($($badSystem.qualified)) or mismatched repeat digest ($($badRepeat.qualified))."
+foreach ($omit in @(
+    { param($r) $r.rows = $r.rows[0..2] }
+    { param($r) $r.rows[1].checks.Remove('v050') }
+    { param($r) $r.rows[0].checks.bundleV1 = 'missing' }
+    { param($r) $r.rows[0].sha256 = $r.rows[1].sha256 }
+    { param($r) $r.rows[0].driver = ' ' }
+    { param($r) $r.rows[0].device = 'missing' }
+    { param($r) $r.rows[0].outcome = 'missing' }
+    { param($r) $r.rows[0].rollbackVersion = 'unknown' }
+    { param($r) $r.rows[0].offline = 'true' }
+    { param($r) $r.rows[0].repeat.operator = ' Synthetic-A ' }
+    { param($r) $r.rows[0].repeat.offline = $false }
+    { param($r) $r.rows[0].repeat.Remove('sha256') }
+    { param($r) $r.rows[1].repeat = $r.rows[0].repeat }
+    { param($r) $r.rows[0].os = $r.rows[0].package.Split('-')[0] + ' x64' }
+    { param($r) $r.rows[0].os = $r.rows[0].package.Split('-')[0] + ' 0.0' }
+    { param($r) $r.rows[0].cancelMs = 0 }
+    { param($r) $r.rows[0].p95FrameMs = [double]::NaN }
+    { param($r) $r.rows[0].peakMiB = 'unknown' }
+    { param($r) $r.rows[0].fixture = 'different' }
+    { param($r) foreach ($row in $r.rows) { $row.dpi = 96 } }
+    { param($r) foreach ($row in $r.rows) { $row.graphics = 'discrete' } }
+)) {
+    $result = Get-FixtureResult $omit
+    Assert (-not $result.qualified -and $result.outcome -eq 'missing' -and $result.missing.Count -gt 0) "Accepted incomplete evidence from $omit"
+}
+$failedRun = Get-FixtureResult { param($r) $r.rows[0].checks.update = 'fail' }
+Assert (-not $failedRun.qualified -and $failedRun.outcome -eq 'failed') 'Failed update was ignored.'
+$failedRun = Get-FixtureResult { param($r) $r.rows[0].outcome = 'fail' }
+Assert (-not $failedRun.qualified -and $failedRun.outcome -eq 'failed') 'Failed run was ignored.'
+Expect-Failure { Get-FixtureResult { param($r) $r.schema = 2 } } 'qualification schema'
+$duplicate = $digests.Clone()
+$duplicate[$record.rows[0].package] = $record.rows[0].sha256 = $record.rows[1].sha256
+$reused = & $evaluator -Artifacts $duplicate -Record $record
+Assert (-not $reused.qualified) 'One digest qualified two distinct packages.'
+Write-Host 'Synthetic qualification matrix checks passed. Native evidence remains separate.'
 Expect-Failure { & $pipeline -Tag v1.2.4 -Title 'Terrain and Network Planning' -CheckOnly } 'version must match'
 Expect-Failure { & $pipeline -Tag v1.2.3 -Title '' -CheckOnly } 'empty string'
 foreach ($title in @('X', 'One Two Three Four Five Six Seven', ('x' * 121), ' ', "line`nbreak")) {

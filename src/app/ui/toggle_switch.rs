@@ -18,7 +18,7 @@ const TRACK_HEIGHT: f32 = 18.0;
 /// Draws a labeled two-position slider.
 ///
 /// `off_label` is the position `false` selects and `on_label` the position
-/// `true` selects; clicking either label or the track flips it. Returns the
+/// `true` selects; clicking a label selects that position and the track flips it. Returns the
 /// response for the whole row so the caller can attach one `on_hover_text`.
 pub(crate) fn toggle_switch(
     ui: &mut egui::Ui,
@@ -29,9 +29,9 @@ pub(crate) fn toggle_switch(
     ui.horizontal(|ui| {
         // The whole row is one click target: a slider you have to hit a 36 pt
         // track to operate is needlessly fiddly.
-        let off = ui.selectable_label(!*value, off_label);
+        let off = ui.add(super::selection_button(!*value, off_label));
         let track = draw_track(ui, *value);
-        let on = ui.selectable_label(*value, on_label);
+        let on = ui.add(super::selection_button(*value, on_label));
 
         if off.clicked() {
             *value = false;

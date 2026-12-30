@@ -16,7 +16,8 @@ general CRS detector. A wrong or mixed CRS may import in the wrong place.
 
 1. Choose **File → Import → Vector Overlays (KML, GeoJSON, GPX)…**.
 2. Select one or more KML, KMZ, GeoJSON, or GPX files.
-3. Open the **Vector Layers** section of the **Layers** drawer.
+3. If **Import route lines** opens, [choose the lines](#choose-route-lines)
+   and click **Import**. Open **Vector Layers** in the **Layers** drawer.
 4. Confirm the layer appears at the expected location on the map, then set
    visibility, stroke color, stroke width, and fill color. If placement is
    wrong, reproject the source in your GIS and import it again.
@@ -43,9 +44,115 @@ Polygon holes (GeoJSON interior rings, KML `innerBoundaryIs`) are read and kept
 with the layer, and written back out by GeoJSON export. The map currently draws
 each polygon's outer ring only, so a hole is not cut out of the on-screen fill.
 
+### Choose route lines
+
+Leave **All lines** selected to keep the whole layer. To isolate part of a
+recording, choose its named track and then a segment. **All segments** keeps
+the breaks between them. A GPX planned route appears separately from recorded
+tracks. Points, including waypoints, and polygons stay in the layer whatever
+you choose. **Cancel** discards the entire import.
+
+Lines connect supplied points directly. RidgeCast does not follow roads or
+infer speed or elevation. It splits lines at the date line for display.
+Consecutive repeated positions draw once, while the original samples keep
+their times and elevations when supplied. Embedded projects include these
+records, so check them before sharing. Referenced files reopen using the
+saved feature and segment positions. If you reorder the source, relink and
+choose again. For an older embedded GPX overlay, reimport the original file
+to recover segment breaks.
+
+Use WGS 84 degrees for route lines. GeoJSON and KML use longitude then
+latitude. GPX uses named latitude and longitude attributes. Elevations are
+in metres and GPX times need a UTC offset or `Z`. A file can contain up to
+100,000 input points across all geometries, including GPX waypoints, and up
+to 100,000 GPX track segments. Empty tracks and segments keep their numbers
+and appear disabled. KML placemarks can have up to 64 attributes each.
+Keep feature names and IDs within 256 UTF-8 bytes. GeoJSON also
+allows up to 100,000 numeric arrays, including metadata arrays, and
+1,500,000 opening braces, opening brackets, commas and colons outside
+strings. An invalid line coordinate stops the file import so
+that a missing leg cannot silently become a shortcut.
+
+### Find a service gap along a route
+
+> **Experimental.** Switch to **Experimental** mode to use this. Verify its results before acting on them.
+
+1. Open **Analysis → Analysis Results → Route Coverage** and choose a source.
+
+   - **Imported line** uses a GPX, GeoJSON, or KML line, including hidden
+     layers. A route becomes available once RidgeCast finds two different
+     positions within one segment. If you imported only one segment, the
+     selector keeps the original track and segment numbers.
+   - **Driving route** lets you place a start, an end, and up to 18 optional
+     midpoints on the 2D map. Use **Set start**, **Set end**, or **Add
+     midpoint**, then click the map. Midpoints are visited in the order you
+     add them, before the destination. Get directions using one of the options
+     below and preview the road path on the map. Get directions again after
+     editing a point.
+
+   To get directions offline, choose **Download road data…**, select a
+   [Geofabrik region](https://download.geofabrik.de/), and click **Download and
+   install**. You can also choose **Import road data…** to use an existing
+   OpenStreetMap .osm.pbf file. The extract limit is 512 MiB, and large
+   decoded extracts can also exceed the preparation limit. Choose a smaller
+   region if prompted. RidgeCast keeps one prepared region in its active
+   cache. Installing another replaces it after the new graph is ready.
+   Downloading requests the region from Geofabrik. **Get directions** then
+   calculates the road line locally and can take ten seconds or longer.
+   Each point must snap to an OpenStreetMap road node within 250 m. On
+   sparsely mapped roads, place points close to intersections or bends.
+   Local routing uses the mapped road direction, way access and supported
+   turn restrictions. Use the preview to check the planned path. The local
+   graph does not include live traffic, conditional restrictions or barriers
+   tagged only on individual points.
+
+   **Use online routing** sends the selected coordinates to the
+   [FOSSGIS routing service](https://routing.openstreetmap.de/about.html).
+   The service logs requests and snaps points to nearby drivable roads.
+   Both options use [OpenStreetMap data](https://www.openstreetmap.org/copyright).
+   The planned route stays in the current session.
+2. Use the coverage controls to solve two-way coverage for all enabled radios
+   together at the intended receiver height. Check the minimum margin in
+   Analysis Results. RidgeCast uses the displayed effective margin.
+3. Click **Measure route**. Select the longest gap or any interval to zoom
+   to its start. The map marks the start and outlines its supporting cell
+   while the result is current and open. Outside the grid there is no
+   supporting cell. The panel shows approximate distances from the start of
+   travel. Hover over a row for the distance from that segment's start.
+   Starts beyond the map's latitude range (about 85.05° north or south)
+   retain their coordinates in both exports. Zoom and map markers are
+   unavailable for those starts.
+4. Use **Copy as CSV** for coordinates, distances in metres and supporting
+   hex IDs. Each interval can span several rows as the route turns or
+   crosses cells. The first row identifies the contributing radios.
+   To keep a spreadsheet from evaluating an imported ID as a formula, CSV
+   prefixes formula-like IDs with an apostrophe. To keep pasted IDs in one
+   cell, CSV shows tabs and line breaks as `\t`, `\r` and `\n` and doubles
+   literal backslashes. **Copy report JSON** keeps the original IDs and
+   includes the study settings and coverage receipt.
+
+Served means at least one contributing radio meets the two-way threshold
+locally. The percentage uses the whole traveled route. Missing evidence
+and travel outside the solved grid are unresolved. Either interrupts a
+confirmed gap. For example, 2 km of failure, 1 km of missing data and 3 km
+of failure give a longest confirmed gap of 3 km.
+
+Each recorded segment starts a new interval. Stops add no distance and
+retracing a path counts again. Crossing the date line keeps the same
+segment. On a shared edge RidgeCast counts the distance once, using the
+lowest available axial cell ID in column then row order.
+
+Cell boundaries approximate where service changes. Check a critical stretch
+at a finer radius before planning around a gap. If the route exceeds
+2 million candidate cell checks or 32,768 exported pieces, choose a shorter
+segment or a coarser grid. Route JSON is limited to 64 MiB.
+Changing the selected route or coverage inputs
+makes the old result stale. Changing layer color or visibility keeps it valid.
+
 ## Export network and coverage data
 
-1. Calculate the links or coverage you want to publish.
+1. Calculate the links or coverage you want to publish. For coverage, follow
+   [Generate and export a coverage map](generate-and-export-coverage.md#calculate-coverage).
 2. Choose **File → Export → GIS Data (KML, GeoJSON, GeoTIFF)…**.
 3. Select **KML (.kml)**, **KMZ (.kmz)**, **GeoJSON (.geojson)**, or
    **GeoTIFF (.tif)**. KML, KMZ, and GeoJSON include available sites, links,
@@ -71,8 +178,8 @@ already started.
 Use KML/KMZ for Google Earth-style map exchange, GeoJSON for vector features and
 their RF attributes, and GeoTIFF for a coverage raster. GeoTIFF exports coverage
 only: `Color Categories` preserves the on-map bands and `Fade Margin (dB)`
-stores retained margins. `Receive Power (dBm; unavailable)` writes NoData;
-absolute received powers are not retained in coverage cells.
+stores retained margins. Absolute received-power export requires data that
+coverage cells do not retain.
 Each TIFF embeds WGS84 (EPSG:4326), north-up placement, and area-registered
 pixels, following the [OGC GeoTIFF standard](https://docs.ogc.org/is/19-008r4/19-008r4.html).
 It opens in its geographic position without a sidecar. RidgeCast also writes a

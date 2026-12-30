@@ -1,0 +1,60 @@
+//! Window-independent terrain, propagation, coverage, and network analysis.
+//!
+//! The desktop, MCP server and command-line tools use the same planning types.
+//! [`headless`] owns the automation entry points and reusable worker sessions.
+
+pub mod amateur;
+pub mod analysis;
+mod archive;
+pub mod basemap;
+pub mod calc_phases;
+pub mod coverage_bands;
+pub mod coverage_eta;
+pub mod coverage_map;
+pub mod coverage_preview;
+mod coverage_queue;
+pub mod coverage_run;
+pub mod coverage_terrain;
+pub mod coverage_workspace;
+pub mod display;
+pub mod engine;
+pub mod export_job;
+pub mod geojson_link;
+pub mod gis_export;
+pub mod graph;
+pub mod headless;
+pub mod installation;
+pub mod jobs;
+pub mod link_eval;
+pub mod link_path;
+pub mod link_profile;
+pub mod link_solve;
+pub mod network_file;
+pub mod network_recovery;
+pub mod node_sources;
+pub mod node_work;
+pub mod offline_area;
+pub mod offline_task;
+pub mod offline_verification;
+pub mod path_safety;
+pub mod perf_log;
+pub mod performance;
+pub mod portfolio;
+pub mod project_bundle;
+pub mod repeater_path;
+pub mod save_diagnostics;
+pub mod schema;
+pub mod shared_config;
+pub mod shortname;
+pub mod simulation;
+pub mod site_export;
+pub mod site_finder_population;
+pub mod site_results;
+pub mod slippy;
+pub mod solve_height;
+pub mod starter;
+pub mod timestamp;
+mod two_way_coverage;
+pub mod vector_layers;
+pub mod version;
+pub mod water_vector;

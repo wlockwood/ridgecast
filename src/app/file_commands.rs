@@ -18,6 +18,9 @@ pub(crate) enum FileCommand {
     RadioMobileCoverage,
     LegacyTerrain,
     ExportLinks,
+    ExportChirp,
+    OpenCoverage,
+    SaveCoverage,
     UserGuide,
     GettingStarted,
     Glossary,
@@ -40,6 +43,8 @@ type FileResult = Result<Option<SelectedFile>, String>;
 /// Allows one file command at a time, from dialog through the follow-up import/export job.
 #[derive(Default)]
 pub(crate) struct FileCommandState {
+    pub(super) archive: super::coverage_archive::ArchiveState,
+    pub(crate) chirp: Option<crate::export_job::ExportControl>,
     /// The dialog worker and the document epoch it was requested under.
     pending: Option<(u64, mpsc::Receiver<FileResult>)>,
     /// Set from the dialog result until the follow-up job drops its `FileCommandCompletion`.
@@ -63,7 +68,7 @@ impl FileCommandState {
         self.pending.is_some() || self.processing.load(Ordering::Acquire)
     }
     /// Holds the busy gate for the follow-up job; the returned guard releases it on drop.
-    fn begin_operation(&mut self, ctx: &egui::Context) -> FileCommandCompletion {
+    pub(super) fn begin_operation(&mut self, ctx: &egui::Context) -> FileCommandCompletion {
         self.processing.store(true, Ordering::Release);
         FileCommandCompletion {
             processing: self.processing.clone(),
@@ -109,7 +114,7 @@ impl FileCommandState {
                 let picked = match command {
                     FileCommand::MergeNetwork => pollster::block_on(
                         picker
-                            .add_filter("Network files", &["json", "yaml", "yml"])
+                            .add_filter("Network files", &["json", "yaml", "yml", "ridgecast"])
                             .pick_file(),
                     ),
                     FileCommand::RadioMobileUnits => pollster::block_on(
@@ -125,10 +130,27 @@ impl FileCommandState {
                             .add_filter("Legacy BIL terrain", &["bil", "BIL"])
                             .pick_file(),
                     ),
+                    FileCommand::ExportChirp => pollster::block_on(
+                        picker
+                            .add_filter("CHIRP CSV", &["csv"])
+                            .set_file_name("repeaters-experimental.csv")
+                            .save_file(),
+                    ),
                     FileCommand::ExportLinks => pollster::block_on(
                         picker
                             .add_filter("CSV", &["csv"])
                             .set_file_name("links.csv")
+                            .save_file(),
+                    ),
+                    FileCommand::OpenCoverage => pollster::block_on(
+                        picker
+                            .add_filter("Portable coverage", &["rccov"])
+                            .pick_file(),
+                    ),
+                    FileCommand::SaveCoverage => pollster::block_on(
+                        picker
+                            .add_filter("Portable coverage", &["rccov"])
+                            .set_file_name("coverage.rccov")
                             .save_file(),
                     ),
                     FileCommand::UserGuide
@@ -185,11 +207,22 @@ impl super::RidgeCastApp {
     /// Per-frame: dispatches a finished choice to its async import/export, which keeps the
     /// busy gate closed until it completes.
     pub(crate) fn poll_menu_files(&mut self, ctx: &egui::Context) {
+        self.poll_coverage_archive();
+        if !self.menu_files.processing.load(Ordering::Acquire) {
+            self.menu_files.chirp = None;
+        }
         if let Some(result) = self.menu_files.poll(self.network_document.epoch) {
             match result {
                 Ok(Some(file))
                     if self.is_online_network() && file.command.imports_into_network() => {}
                 Ok(Some(file)) => match file.command {
+                    FileCommand::OpenCoverage | FileCommand::SaveCoverage => {
+                        self.start_coverage_archive(
+                            ctx,
+                            file.path,
+                            matches!(file.command, FileCommand::SaveCoverage),
+                        );
+                    }
                     FileCommand::MergeNetwork => {
                         let completion = self.menu_files.begin_operation(ctx);
                         self.import_network_file_async(file.path, completion);
@@ -208,7 +241,7 @@ impl super::RidgeCastApp {
                             .or_else(|| raw_stem.strip_suffix("_Network"))
                             .unwrap_or(raw_stem);
                         let groups = super::FileImportGroups {
-                            target: self.file_import_group_target.clone(),
+                            target: self.imports.file_import_group_target.clone(),
                             suggested_name: prefix.to_owned(),
                         };
                         self.import_rm_units_async(file.path, groups, completion);
@@ -216,7 +249,7 @@ impl super::RidgeCastApp {
                     FileCommand::RadioMobileCoverage => {
                         let completion = self.menu_files.begin_operation(ctx);
                         let groups = super::FileImportGroups {
-                            target: self.file_import_group_target.clone(),
+                            target: self.imports.file_import_group_target.clone(),
                             suggested_name: file
                                 .path
                                 .file_stem()
@@ -225,6 +258,30 @@ impl super::RidgeCastApp {
                                 .to_owned(),
                         };
                         self.import_radio_mobile(&file.path, groups, completion);
+                    }
+                    FileCommand::ExportChirp => {
+                        let Some(tx) = self.io_tx.clone() else {
+                            return;
+                        };
+                        let completion = self.menu_files.begin_operation(ctx);
+                        let control = crate::export_job::ExportControl::default();
+                        self.menu_files.chirp = Some(control.clone());
+                        let mesh = self.mesh.analysis_source_snapshot();
+                        let spawn = std::thread::Builder::new()
+                            .name("chirp-export".into())
+                            .spawn(move || {
+                                let _completion = completion;
+                                let message = match crate::graph::repeater::chirp::write(
+                                    &file.path, &mesh, &control,
+                                ) {
+                                    Ok(n) => super::IoMessage::ChirpExported(file.path, n),
+                                    Err(e) => super::IoMessage::ImportError(e),
+                                };
+                                let _ = tx.send(message);
+                            });
+                        if let Err(error) = spawn {
+                            self.error_dialog = Some(error.to_string());
+                        }
                     }
                     FileCommand::ExportLinks => {
                         let completion = self.menu_files.begin_operation(ctx);

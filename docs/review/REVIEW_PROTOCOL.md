@@ -43,20 +43,20 @@ src/
 ├── main.rs              # Entry point
 ├── app/                 # GUI, user actions, config, exports
 │   ├── actions.rs       # Core user action handlers
-│   ├── ui/              # UI panels and widgets
-│   └── config.rs        # Application configuration
+│   └── ui/              # UI panels and widgets
+├── config.rs            # Application configuration
 ├── engine/              # Computation core
 │   ├── propagation.rs   # Propagation model dispatch
 │   ├── itm.rs           # ITM C++ FFI bridge
 │   ├── itm_dsm.rs       # ITM with DSM terrain
 │   ├── gpu.rs           # GPU compute pipeline
 │   ├── terrain/         # Terrain data management
-│   ├── landcover.rs     # NLCD land cover integration
+│   ├── landcover.rs     # Land-cover integration
 │   ├── population.rs    # Population coverage analysis
-│   └── site_finder.rs   # Optimal site placement
+│   ├── site_finder.rs   # Candidate site analysis
+│   └── shaders/         # WGSL compute shaders
 ├── graph/               # Network graph data structures
-├── map/                 # Map rendering
-└── shaders/             # WGSL compute shaders
+└── map/                 # Map rendering
 cpp/                     # C++ ITM implementation
 ```
 

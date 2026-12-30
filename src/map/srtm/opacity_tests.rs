@@ -434,3 +434,176 @@ fn pa08_srtm_native_opacity_reuse_and_every_option_invalidation() {
         assert!(tiles.tiles.generation_version.load(Ordering::Relaxed) > generation);
     }
 }
+
+/// Per-tile render cost by zoom: sampling, water masking, shading and recoloring.
+#[test]
+#[ignore = "manual timing benchmark; run with --release -- --ignored --nocapture"]
+fn render_tile_cost_by_zoom() {
+    use std::time::Instant;
+    for zoom in [5u8, 7, 9, 10, 12, 15] {
+        let dir = tempfile::tempdir().unwrap();
+        let tile = id(47.37, -122.03, zoom);
+        let terrain = fixture(dir.path(), tile);
+        let render = || {
+            let zero = Arc::new(AtomicUsize::new(0));
+            let started = Instant::now();
+            let image = SrtmTiles::render_tile(
+                tile,
+                SrtmRenderOptions::default(),
+                TerrainRenderData {
+                    terrain: terrain.clone(),
+                    land_cover: None,
+                    water: None,
+                },
+                zero.clone(),
+                0,
+            )
+            .unwrap();
+            let rendered = started.elapsed().as_secs_f64() * 1000.;
+            let started = Instant::now();
+            crate::map::opacity_tiles::recolor(&image, 128, &zero, &zero, 0).unwrap();
+            (rendered, started.elapsed().as_secs_f64() * 1000.)
+        };
+        render();
+        let mut runs: Vec<_> = (0..7).map(|_| render()).collect();
+        runs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        eprintln!(
+            "z{zoom}: render_tile median {:.2} ms, recolor {:.2} ms",
+            runs[3].0, runs[3].1
+        );
+    }
+}
+
+/// Renders a real regional view twice, from ~100 m overviews and from the full 10 m tiles, and
+/// writes both as PNGs plus their numeric difference. Needs the on-disk terrain cache:
+/// `RIDGECAST_OVERLAY_DIR=<out> RIDGECAST_OVERLAY_AT=lat,lon,zoom cargo test --release --lib
+/// real_terrain_overview_vs_full -- --ignored --nocapture`.
+#[test]
+#[ignore = "manual: needs a populated terrain cache"]
+fn real_terrain_overview_vs_full() {
+    use crate::headless::{Engine, EngineOptions, NetworkAccess};
+    let Some(out) = std::env::var_os("RIDGECAST_OVERLAY_DIR") else {
+        return;
+    };
+    let at: Vec<f64> = std::env::var("RIDGECAST_OVERLAY_AT")
+        .unwrap_or_else(|_| "47.3,-121.9,10".into())
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    let (lat, lon, zoom) = (at[0], at[1], at[2] as u8);
+    let engine = Engine::new(EngineOptions {
+        cache_dir: None,
+        access: NetworkAccess::Offline,
+        use_gpu: false,
+        workspace: Some(std::path::PathBuf::from(".")),
+    })
+    .expect("engine");
+    let terrain = engine.terrain().clone();
+    let centre = id(lat, lon, zoom);
+    let (across, down) = (6u32, 4u32);
+    let ids: Vec<_> = (0..down)
+        .flat_map(|row| {
+            (0..across).map(move |col| TileId {
+                x: centre.x + col - across / 2,
+                y: centre.y + row - down / 2,
+                zoom,
+            })
+        })
+        .collect();
+    let render = |tile: TileId| {
+        let zero = Arc::new(AtomicUsize::new(0));
+        SrtmTiles::render_tile(
+            tile,
+            SrtmRenderOptions::default(),
+            TerrainRenderData {
+                terrain: terrain.clone(),
+                land_cover: None,
+                water: None,
+            },
+            zero,
+            0,
+        )
+        .unwrap()
+    };
+    let compose = |images: &[egui::ColorImage]| {
+        let mut canvas = image::RgbaImage::from_pixel(
+            across * 256,
+            down * 256,
+            image::Rgba([255, 255, 255, 255]),
+        );
+        for (index, tile) in images.iter().enumerate() {
+            let (col, row) = (index as u32 % across, index as u32 / across);
+            for (i, pixel) in tile.pixels.iter().enumerate() {
+                let alpha = pixel.a() as u32;
+                let blend = |c: u8| ((c as u32 * alpha + 255 * (255 - alpha)) / 255) as u8;
+                canvas.put_pixel(
+                    col * 256 + i as u32 % 256,
+                    row * 256 + i as u32 / 256,
+                    image::Rgba([blend(pixel.r()), blend(pixel.g()), blend(pixel.b()), 255]),
+                );
+            }
+        }
+        canvas
+    };
+    let out = std::path::PathBuf::from(out);
+    std::fs::create_dir_all(&out).unwrap();
+
+    // Overview pass: re-render until the data version stops moving.
+    let started = std::time::Instant::now();
+    let mut version = u64::MAX;
+    let mut quiet_since = std::time::Instant::now();
+    let overview: Vec<_> = loop {
+        let images: Vec<_> = ids.iter().map(|tile| render(*tile)).collect();
+        let now = terrain.terrain_data_version();
+        if now != version {
+            version = now;
+            quiet_since = std::time::Instant::now();
+        } else if quiet_since.elapsed() > std::time::Duration::from_secs(2) {
+            break images;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    eprintln!("overview view ready in {:.1?}", started.elapsed());
+    compose(&overview)
+        .save(out.join(format!("z{zoom}_overview.png")))
+        .unwrap();
+
+    // Full-resolution pass for comparison (slow; decodes the 10 m tiles).
+    FORCE_FULL_DETAIL.store(true, Ordering::Relaxed);
+    let started = std::time::Instant::now();
+    version = u64::MAX;
+    let full: Vec<_> = loop {
+        let images: Vec<_> = ids.iter().map(|tile| render(*tile)).collect();
+        let now = terrain.terrain_data_version();
+        if now != version {
+            version = now;
+            quiet_since = std::time::Instant::now();
+        } else if quiet_since.elapsed() > std::time::Duration::from_secs(3) {
+            break images;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    };
+    FORCE_FULL_DETAIL.store(false, Ordering::Relaxed);
+    eprintln!("full-detail view ready in {:.1?}", started.elapsed());
+    compose(&full)
+        .save(out.join(format!("z{zoom}_full.png")))
+        .unwrap();
+
+    let (mut squared, mut count, mut sum_a, mut sum_b) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    for (a, b) in overview.iter().zip(&full) {
+        for (p, q) in a.pixels.iter().zip(&b.pixels) {
+            if p.a() > 0 && q.a() > 0 {
+                squared += (p.r() as f64 - q.r() as f64).powi(2);
+                sum_a += p.r() as f64;
+                sum_b += q.r() as f64;
+                count += 1.0;
+            }
+        }
+    }
+    eprintln!(
+        "grey RMSE overview vs full: {:.2}/255 over {count} px; mean {:.1} vs {:.1}",
+        (squared / count.max(1.0)).sqrt(),
+        sum_a / count.max(1.0),
+        sum_b / count.max(1.0)
+    );
+}

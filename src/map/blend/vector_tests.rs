@@ -393,8 +393,7 @@ fn read_pixels(
         .map_async(wgpu::MapMode::Read, move |result| {
             tx.send(result).unwrap();
         });
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    rx.recv().unwrap().unwrap();
+    crate::map::wait_for_gpu_readback(device, rx);
     let bytes = readback.slice(..).get_mapped_range().unwrap().to_vec();
     readback.unmap();
     bytes
@@ -402,6 +401,7 @@ fn read_pixels(
 
 #[test]
 fn gpu_normal_and_multiply_cover_the_full_opacity_range() {
+    let _hardware = crate::engine::gpu::hardware_test_guard();
     let Some((device, queue)) = device() else {
         return;
     };
@@ -477,6 +477,7 @@ fn gpu_normal_and_multiply_cover_the_full_opacity_range() {
 
 #[test]
 fn gpu_buffers_reuse_indices_and_cached_pixels_match_original_packing() {
+    let _hardware = crate::engine::gpu::hardware_test_guard();
     let Some((device, queue)) = device() else {
         return;
     };
@@ -569,6 +570,7 @@ fn gpu_buffers_reuse_indices_and_cached_pixels_match_original_packing() {
 
 #[test]
 fn gpu_retirement_releases_layers_after_their_cpu_topology_is_dropped() {
+    let _hardware = crate::engine::gpu::hardware_test_guard();
     let Some((device, _queue)) = device() else {
         return;
     };

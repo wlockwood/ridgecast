@@ -128,7 +128,7 @@ fn manual_mode_keeps_active_source_visible_with_other_sources_collapsed() {
 
     click(&ctx, &snapshot, &mut settings, "Browse other sources");
     let output = settled_output(&ctx, &snapshot, &mut settings);
-    let regional = visible_text(&output, "State / province sources").unwrap();
+    let regional = visible_text(&output, "Regional sources").unwrap();
     let national = visible_text(&output, "National sources").unwrap();
     assert!(regional.y < national.y);
     assert!(national.y < visible_text(&output, usgs_name).unwrap().y);
@@ -140,12 +140,7 @@ fn inspecting_provider_does_not_select_it_and_explicit_override_does() {
     let (snapshot, mut settings) = fixture();
     let ctx = egui::Context::default();
     let wa_name = &snapshot.catalog.source("wa-dnr-pointcloud").unwrap().name;
-    click(
-        &ctx,
-        &snapshot,
-        &mut settings,
-        "Automatic — state/province first",
-    );
+    click(&ctx, &snapshot, &mut settings, "Automatic — regional first");
     let actions = click(&ctx, &snapshot, &mut settings, "Use one source only");
     assert!(actions.changed);
     click(&ctx, &snapshot, &mut settings, "Browse other sources");
@@ -162,12 +157,7 @@ fn inspecting_provider_does_not_select_it_and_explicit_override_does() {
     assert!(visible_text(&output, &format!("Only source: {wa_name}")).is_some());
 
     click(&ctx, &snapshot, &mut settings, "Use one source only");
-    let actions = click(
-        &ctx,
-        &snapshot,
-        &mut settings,
-        "Automatic — state/province first",
-    );
+    let actions = click(&ctx, &snapshot, &mut settings, "Automatic — regional first");
     assert!(actions.changed);
     let output = settled_output(&ctx, &snapshot, &mut settings);
     assert!(visible_text(&output, wa_name).is_none());

@@ -3,7 +3,7 @@
 On an [online network](share-an-online-network.md), a view link permits
 inspection. With an edit link, RidgeCast saves a site after you release
 it on the map, choose **Finish Edit**, or close its **Edit** window. It syncs completed edits when
-connected. Look for **Unsynced changes** beside **Site Parameters** and
+connected. Look for **Unsynced changes** in the editor footer and
 **Your edits uploaded** below the map. The administrator and host publisher can also
 edit shared systems and groups.
 
@@ -19,24 +19,20 @@ Use site-specific overrides for equipment or coverage values that differ at
 one site.
 
 You can edit nodes in two modes:
-- **Single Node Editor** (**Site Parameters**): Opens when double-clicking a node (or clicking an already-selected single node) on the map, right-clicking a node and choosing **Edit Node <name>**, or selecting a single node and choosing **Edit selected…** in the Network panel. Edits write through live to the active mesh and coalesce into a single undoable step when the window closes.
-- **Bulk Node Editor**: Opens when two or more nodes are selected and you choose **Edit selected…** or pick **Edit <N> nodes** from the node context menu. Each property is gated by an **Apply** checkbox so only desired properties are changed across the selection; inherited fields (like power, gain, sensitivity, height, and range) also have an **Override** checkbox that either sets a site override or clears it back to inheriting the system/global value.
+- **Single Node Editor** (**Site Parameters**): Opens when double-clicking a node (or clicking an already-selected single node) on the map, right-clicking a node and choosing **Edit…**, or selecting a single node and choosing **Edit selected…** in the Network panel. Edits write through live to the active mesh and coalesce into a single undoable step when the window closes.
+- **Bulk Node Editor**: Opens when two or more nodes are selected and you choose **Edit selected…** or pick **Edit `<N>` Nodes…** from the node context menu. Each property is gated by an **Apply** checkbox so only desired properties are changed across the selection; inherited fields (like power, gain, sensitivity, height, and range) also have an **Override** checkbox that either sets a site override or clears it back to inheriting the system/global value.
 
 Both editor windows include an integrated **Guide** button that opens floating step-by-step help alongside the editor.
 
-> In **Basic**, both editors offer role, node groups, system profile, **TX
-> Power**, **Antenna Gain**, and **Antenna Height**. Edit a site's name and
-> coordinates in **Site Parameters**. Switch to **Advanced** for receiver
-> sensitivity, height reference, antenna pattern and tilt, coverage overrides,
-> and range circles. In Site Parameters, Advanced also offers shortname,
-> Custom Attributes, and **Risk Groups**. **Backbone Hub** is available in
-> both modes so you can designate a hub before running network analysis.
+In the single-node editor, **Basic** starts with the site's identity and the
+settings for coverage and links. **Advanced** adds receiver and antenna options,
+channel planning, repeater directory, shortname, custom attributes, network
+analysis, and map display. Change the interface mode in **Application
+Preferences**. The Bulk Node Editor uses **Apply** and **Override** checkboxes.
 
-In both modes, **Site Parameters** shows the inherited transmit power, antenna
-gain, and height. Checking **Override** starts with the profile value. Single
-site edits update the open project as you work. For a local JSON or YAML
-project, use **File → Save**. For an online network, closing the editor
-saves completed changes to the working file automatically.
+Single-site edits update the open project as you work. For a local JSON or YAML
+project, use **File → Save**. For an online network, choose **Finish Edit** in
+the footer or close the editor to save the working file and sync when connected.
 
 ---
 
@@ -45,13 +41,18 @@ saves completed changes to the working file automatically.
 | Method | Action | Target |
 | --- | --- | --- |
 | **Double-Click** | Double-click any node on the map | Opens Single Node Editor |
-| **Context Menu** | Right-click a node on the map → **Edit Node <name>** (or **Edit <N> nodes**) | Opens Single Node Editor (or Bulk Editor if multiple selected) |
+| **Context Menu** | Right-click a node on the map → **Edit…** (or **Edit `<N>` Nodes…**) | Opens Single Node Editor (or Bulk Editor if multiple selected) |
 | **Network Panel** | Select site(s) in the left Network panel → Click **Edit selected…** | Opens Single or Bulk Node Editor |
 | **Menu Bar** | Choose **Edit → Node Editor Guide** or **Help → Node Editor Guide** | Attaches help to the open editor, opens one node if no editor is open, or opens documentation if the network is empty |
 
 ---
 
 ## Single Node Editor
+
+**Site Parameters** starts with the site's name, role, visibility, and
+coordinates. For radios, **Radio & Antenna** shows the values currently in
+use. Check **Override** to set a value for this node. Clear it to follow the
+system profile or network setting. **Node Groups** follows the coverage settings.
 
 ### 1. Identity, naming, and roles
 
@@ -65,6 +66,16 @@ saves completed changes to the working file automatically.
   - **User**: Subscriber or client station. User nodes link only to Repeaters, never directly to other User nodes.
   - **Marker**: Non-RF map annotation. Markers do not calculate links or evaluate coverage. Choose from several visual icons including **Pin**, **Tower**, **Vehicle**, **House**, **Flag**, or **Star**.
 
+To convert directly, right-click a radio and choose **Convert to Marker**, or
+right-click a marker and choose **Convert to Repeater** or **Convert to User**.
+This also works on a selection: only radios are changed when converting to
+markers, and only markers are changed when converting to a radio role. The
+site keeps its name, location, groups, visibility, enabled state, and radio
+settings; radio settings are inactive while it is a marker. A disabled or
+hidden marker remains disabled or hidden when converted to a radio. Undo
+restores the previous roles in one step. You can also change **Node Role** in
+the single or bulk editor.
+
 ### 2. Coordinates and clipboard exchange
 
 - **Latitude & Longitude**: Decimal degree coordinates with interactive drag controls (0.0001° steps).
@@ -73,17 +84,20 @@ saves completed changes to the working file automatically.
 
 ### 3. System profile inheritance vs. site overrides
 
-Nodes inherit radio parameters from their assigned **System Profile**:
+Nodes inherit radio parameters from their assigned **System Profile**.
 - **System Profile**: Choose an existing system. In a local project or with administrator or publisher access, you can also choose a built-in profile, such as *Basic - Single-Story* or *Pocket Node*, to create an editable system. If you opened an edit invitation, assign an existing system or set site-specific overrides.
-- **Transmit Power (TX Power)**: Check **Override** to set site-specific transmitter output power in dBm (0 to 50 dBm). The editor calculates and displays the equivalent wattage or milliwatts live.
-- **Receiver Sensitivity (RX Sensitivity)**: Check **Override** to set minimum received power in dBm (-120 to 0 dBm) required for successful reception.
-- **Antenna Gain**: Check **Override** to configure peak antenna gain in isotropic decibels (0 to 30 dBi).
+- **Transmit power**: Type the transmitter output in dBm (−10 to 50 dBm). The equivalent in watts or milliwatts appears beside an inherited value and on hover for a custom value.
+- **Antenna gain**: Type the peak antenna gain in isotropic decibels (−10 to 30 dBi).
+- **Simulation frequency**: The home frequency used for coverage and ordinary links. For a local project, check **Override** to set a custom frequency or clear it to follow the network. The online editor shows the frequency read-only. A radio set to **Follow peer** can use another frequency for a link while coverage uses its home frequency.
+- **Receiver sensitivity** in **Advanced radio settings**: Enter the receiver's rated sensitivity in dBm (−150 to 0 dBm). RidgeCast also considers the radio's required decoding margin for link evaluation.
+- **Repeater directory** in Experimental mode: Stores input, output, and access details for coordination and export. Change **Simulation frequency** to change the radio's home frequency for modeling.
 
 ### 4. Antenna height, reference datum, and tilt
 
-- **Antenna Height**: Check **Override** to specify mast height (1 to 100 m, or feet depending on display units).
-- **Measured from** in Advanced:
-  - **Above ground (DEM)**: Height above bare-earth terrain.
+- **Antenna height**: Set the mast height from 1 to 1,000 m. In US customary units, enter the height in feet.
+- **Measured from** shows the reference in Basic and Advanced. To change it, check **Override** on this row in Advanced.
+  - **Above ground (DEM)**: Height above the selected terrain elevation. Some
+    sources include trees or buildings, so check the source before adding a rooftop height.
   - **Above surface (LiDAR/clutter)**: Height above the modeled or surveyed surface, such as a rooftop.
   - The reference has its own override. Basic keeps the current inherited or overridden reference when you edit the height.
 - **Antenna Tilt**: Mechanical or electrical elevation angle from -90° (downward tilt) to +90° (upward tilt), ideal for summit repeaters serving valleys.
@@ -91,12 +105,14 @@ Nodes inherit radio parameters from their assigned **System Profile**:
 
 ### 5. Directional antennas and target aiming
 
-- **Antenna Pattern**: Check **Override** to toggle between omnidirectional and directional antenna patterns:
+- **Antenna pattern**: Check **Override** in **Advanced radio settings** to set an omnidirectional or directional pattern. For a directional antenna, the main radio section shows the effective bearing and any target.
   - **Azimuth**: Compass bearing in degrees (0–359°) indicating beam direction.
   - **Select target…**: Dropdown listing all other network nodes. Choosing a target locks the antenna azimuth (`🔒 <target>`) and continuously recomputes the great-circle bearing as either site moves; click **❌** beside the button to clear the lock and enter an azimuth manually.
   - **Front-to-Back Ratio**: Ratio in dB (0 to 40 dB) between main lobe gain and reverse radiation.
 
 ### 6. Analysis and network health
+
+Open **Network analysis** in Advanced for radio sites.
 
 - **Backbone Hub**: Marks this station as a primary root or hub for connectivity analysis, routing trees, and reachability metrics.
 - **Risk Groups**: Comma-separated list of common failure domains (e.g., `Grid-A, Mount-Hood-Tower`). Shared-risk independent-route analysis uses these labels to avoid routes with common failure domains.
@@ -108,8 +124,8 @@ Every node (including Radio and Marker nodes) can belong to multiple **Node Grou
 An edit invitation lets you assign existing groups. Creating or managing
 shared groups requires administrator or publisher access.
 
-- In either node editor, type in **Filter groups…** to find groups by name. Checked groups stay selected while hidden by the filter. Click **Clear** to remove the name filter.
-- **Single Node Editor**: The **Node Groups** section starts in **Member groups** for nodes with memberships and starts collapsed for ungrouped nodes. Click the header to cycle through the views. Ungrouped nodes switch between collapsed and **All groups**. Removing the last membership in **Member groups** switches to **All groups**. In either open view, toggle a group checkbox, type a new group name and click **+ Add Group**, or click **Manage Groups…**.
+- Use **Filter groups…** or **Filter member groups…** to find groups by name. Checked groups stay selected while hidden by the filter. If a member search comes up empty, click **Show all groups** to search for a group to join. Click **Clear** to remove the name filter.
+- **Single Node Editor**: The three dots next to **Node Groups** show the current view. The left dot means **Collapsed**, the middle dot means **Member groups**, and the right dot means **All groups**. Click the header to cycle through the views. Grouped nodes start in **Member groups**. Ungrouped nodes start collapsed and switch between **Collapsed** and **All groups**. Removing the last membership in **Member groups** switches to **All groups**. In either open view, toggle a group checkbox, type a new group name and click **+ Add Group**, or click **Manage Groups…**.
 - **Bulk Node Editor**: Tick **Apply** beside **Node Groups** and choose **Add to selected groups**, **Remove from selected groups**, or **Replace groups with selected**. Pick existing groups or enter semicolon-separated names for new groups when adding or replacing memberships. **Apply to <N> nodes** creates the new groups and applies the membership changes together.
 - **Context Menu**: Right-click one or more nodes on the map or in the **Network** list and use the **Groups** submenu to toggle membership, choose **Remove from All Groups**, or open the manager.
 - **Node Groups Manager** (**Edit → Node Groups Manager…** or **Groups…** in **Network**): Create new groups (with optional badge colors), rename or recolor existing groups, select members (**Select**, Shift adds to selection), add or remove currently selected nodes (**+ Selected** / **- Selected**), toggle RF participation (**Enable** / **Disable**) or map visibility (**Show** / **Hide**) for the whole group, filter the site list (**Filter**), or delete a group without removing its nodes.
@@ -118,14 +134,26 @@ shared groups requires administrator or publisher access.
 
 ### 7. Coverage limits and concentric range circles
 
-- **Coverage Range**: Check **Override** to set a custom maximum evaluation distance (100 m to 500 km) for this node, overriding the global network setting.
-- **Range Circles**: Draw concentric distance rings on the map centered on this station:
+- **Coverage calculation**: Under **Calculate out to**, check **Override** to set a maximum evaluation distance (100 m to 500 km). Clear it to follow the network setting.
+- **Adaptive Coverage Range (experimental)**: In Experimental mode, enable this option in **Settings** to
+  [expand the evaluation range automatically](generate-and-export-coverage.md#expand-the-evaluation-range-automatically)
+  during a full coverage calculation.
+- **Map display → Show range circles** in Advanced: Draw distance guides centered on this site. These guides only affect the map display.
   - **Spacing**: Distance between successive concentric rings.
-  - **Max Distance**: Radius of the outermost range circle.
+  - **Outer radius limit** sets the maximum distance. Only complete spacing
+    intervals fit. The editor shows the requested count and outermost radius.
   - **Distance Labels**: Display readouts in **Metric**, **US Customary**, **Both**, or **None** for unlabelled rings.
   - **Text Size**: Font size for viewport distance readouts.
   - **Line Weight & Outline Weight**: Pixel widths for ring strokes and contrasting outlines.
   - **Circle Color & Outline Color**: RGBA color pickers with opacity/transparency controls.
+
+RidgeCast prepares circle geometry in the background. Rings can briefly disappear
+when you move a site or change its range. The map draws up to 512 concentric
+circles in network order and up to 512 selected coverage limits separately.
+When one site exceeds the remaining circle budget, the map spaces the displayed
+rings farther apart and keeps the outermost complete interval. Use wider spacing
+or hide other sites to see all rings. These display limits do not change the
+distance used in coverage calculations.
 
 ### 8. Removing a node
 
@@ -148,6 +176,47 @@ When multiple nodes are selected, the Bulk Node Editor lets you batch-modify par
 
 If a draft includes checked Advanced fields and you switch the bulk editor to
 Basic, **Apply** pauses until you return to Advanced and review those fields.
+
+## Refresh a local inventory
+
+Use this when a recurring spreadsheet can rename or move a site. Save a copy
+of the original project first if you want to keep both versions.
+
+1. In a local project, open **Edit → Bulk Add Nodes by Coordinates…** and
+   choose **Table Columns**. Paste this first table.
+
+   ```csv
+   Source,Asset,Name,Latitude,Longitude,Region
+   County,001,Hill,10,20,North
+   County,1,East,10,21,South
+   ```
+
+2. Check **First row contains headers**. Map Source to **Inventory source**,
+   Asset to **External ID**, and Region to **Custom attribute** named
+   `Region`. Check the name and coordinate mappings. Keep
+   Asset as text in the spreadsheet so `001` stays distinct from `1`.
+3. If Hill already exists before this first import, add a **Legacy node ID**
+   column to that first table and enter Hill's numeric RidgeCast node ID in
+   its row. Leave other cells in that column blank. Omit this column on
+   subsequent imports. Name or location alone cannot link a site.
+   Choose **Review Inventory**. For a legacy site, check **Link legacy node**
+   and the node number. Select both rows, apply and save the project.
+4. Reopen the saved project and repeat the mapping with this second table.
+
+   ```csv
+   Source,Asset,Name,Latitude,Longitude,Region
+   County,001,Summit,11,20,
+   ```
+
+5. Select the **Update** for Summit. Its RidgeCast ID and North region stay
+   the same, so other antennas still point at the same node. East appears
+   as **Missing** and stays in the project. **Undo** and **Redo** each
+   affect the whole selection. Reviewing this second table again shows
+   Summit as **Unchanged**.
+
+Use `[clear]` to remove a name or custom attribute. Blank cells keep existing
+values. For conflicts, check both files for duplicate keys and correct the
+source or project before retrying. See [inventory limits and sharing](../reference/import-formats.md#inventory-refresh).
 
 ## Assign groups during Bulk Add Nodes by Coordinates
 

@@ -478,10 +478,12 @@ fn stage_archive_with_progress(
             name.as_str(),
             "ridgecast.exe"
                 | "ridgecast-mcp.exe"
+                | "ridgecast-cli.exe"
                 | "LICENSE"
                 | "README.md"
                 | "THIRD_PARTY_NOTICES.md"
                 | "installed-layout.json"
+                | "example-seattlenet.yaml"
         ) || name == "docs"
             || name.starts_with("docs/");
         if !allowed {
@@ -508,6 +510,7 @@ fn stage_archive_with_progress(
     for required in [
         "ridgecast.exe",
         "ridgecast-mcp.exe",
+        "ridgecast-cli.exe",
         "LICENSE",
         "README.md",
         "docs/README.md",
@@ -582,7 +585,8 @@ struct ReplacementJournal {
     entries: Vec<ReplacementEntry>,
 }
 const JOURNAL: &str = ".ridgecast-update-journal.json";
-const APPLY_LOCK: &str = ".ridgecast-update-applying";
+use ridgecast_engine::installation::APPLY_LOCK;
+pub use ridgecast_engine::installation::startup_guard;
 #[derive(serde::Serialize, serde::Deserialize)]
 struct LockOwner {
     process_id: u32,
@@ -702,6 +706,7 @@ fn safe_payload_name(name: &str) -> bool {
             name,
             "ridgecast.exe"
                 | "ridgecast-mcp.exe"
+                | "ridgecast-cli.exe"
                 | "LICENSE"
                 | "README.md"
                 | "THIRD_PARTY_NOTICES.md"
@@ -813,7 +818,7 @@ pub fn rollback(installation: &Path) -> Result<(), String> {
 }
 
 /// Recursively lists staged payload files as forward-slash paths relative to `root`, skipping
-/// `installed-layout.json` and rejecting anything outside the replaceable allowlist.
+/// the layout marker and editable tutorial, and rejecting anything outside the replaceable allowlist.
 fn collect_payload(root: &Path, directory: &Path, files: &mut Vec<String>) -> Result<(), String> {
     for entry in std::fs::read_dir(directory).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
@@ -830,7 +835,10 @@ fn collect_payload(root: &Path, directory: &Path, files: &mut Vec<String>) -> Re
                 .map_err(|error| error.to_string())?
                 .to_string_lossy()
                 .replace('\\', "/");
-            if relative == "installed-layout.json" {
+            if matches!(
+                relative.as_str(),
+                "installed-layout.json" | "example-seattlenet.yaml"
+            ) {
                 continue;
             }
             if !safe_payload_name(&relative) {
@@ -936,18 +944,6 @@ fn replace_payload(
     Ok(())
 }
 
-/// Both executable entry points use this before opening a project or cache.
-pub fn startup_guard() -> Result<(), String> {
-    let executable = std::env::current_exe().map_err(|error| error.to_string())?;
-    if executable
-        .parent()
-        .is_some_and(|directory| directory.join(APPLY_LOCK).exists())
-    {
-        return Err("An update is applying. Wait for it to finish before launching desktop or MCP. If interrupted, repair or use the documented rollback command.".into());
-    }
-    Ok(())
-}
-
 /// Copies the running executable to `helper`, refusing a copy whose size differs from the
 /// original: the helper rewrites the installation, so a truncated copy must never be launched.
 fn copy_helper(executable: &Path, helper: &Path) -> Result<(), String> {
@@ -1013,8 +1009,11 @@ pub fn launch_rollback() -> Result<(), String> {
 }
 
 /// Entry point of the rollback helper process: takes the lock (recovering a stale one), waits for
-/// the desktop and MCP processes to exit, then runs `rollback`. Windows only.
+/// the desktop, MCP and CLI processes to exit, then runs `rollback`. Windows only.
 pub fn rollback_helper(installation: &Path) -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err("Automatic rollback is supported only on Windows.".into());
+    }
     let _lock = lock_installation(installation, true)?;
     #[cfg(windows)]
     {
@@ -1047,11 +1046,6 @@ pub fn rollback_helper(installation: &Path) -> Result<(), String> {
             return Err("Shutdown wait failed; rollback was not applied.".into());
         }
     }
-    #[cfg(not(windows))]
-    {
-        return Err("Automatic rollback is supported only on Windows.".into());
-    }
-    #[allow(unreachable_code)]
     rollback(installation)?;
     Ok(())
 }
@@ -1094,15 +1088,18 @@ pub fn record_helper_outcome(installation: &Path, outcome: &Result<(), String>) 
 /// version to be older, re-stages the archive, then (holding the apply lock) waits for the app to
 /// exit and replaces files. A failed wait leaves the existing files untouched.
 pub fn apply_helper(installation: &Path, staging: &Path) -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err("Automatic replacement is supported only on Windows x64.".into());
+    }
     let installation = installation
         .canonicalize()
         .map_err(|error| error.to_string())?;
+    // Older installations predate the CLI. The signed incoming payload
+    // must contain all three executables, even on the first upgrade.
     if !installation.join("ridgecast.exe").is_file()
         || !installation.join("ridgecast-mcp.exe").is_file()
     {
-        return Err(
-            "The installation directory does not contain both RidgeCast applications.".into(),
-        );
+        return Err("The installation directory lacks the desktop or MCP application.".into());
     }
     let bytes = read_small(&staging.join("manifest.json"), MAX_MANIFEST_BYTES)?;
     let manifest = verify_manifest(&bytes, &bundled_key()?, platform())?;
@@ -1158,16 +1155,11 @@ pub fn apply_helper(installation: &Path, staging: &Path) -> Result<(), String> {
                 .map_err(|error| error.to_string())?;
             if !status.success() {
                 return Err(
-                    "Desktop/MCP shutdown wait failed. Existing application files were preserved."
+                    "Desktop, MCP and CLI shutdown wait failed. Existing application files were preserved."
                         .into(),
                 );
             }
         }
-        #[cfg(not(windows))]
-        {
-            return Err("Automatic replacement is supported only on Windows x64.".into());
-        }
-        #[allow(unreachable_code)]
         replace_payload(&staged, &installation, &Default::default())
     })()
 }
@@ -1316,6 +1308,8 @@ mod tests {
         let bytes = archive(&[
             ("RidgeCast/ridgecast.exe", b"new desktop"),
             ("RidgeCast/ridgecast-mcp.exe", b"new MCP"),
+            ("RidgeCast/ridgecast-cli.exe", b"new CLI"),
+            ("RidgeCast/example-seattlenet.yaml", b"tutorial"),
             ("RidgeCast/LICENSE", b"license"),
             ("RidgeCast/README.md", b"guide"),
             ("RidgeCast/docs/README.md", b"docs"),
@@ -1345,11 +1339,28 @@ mod tests {
         }
     }
     #[test]
+    fn rollback_of_first_cli_install_keeps_legacy_inventory() {
+        let installed = tempfile::tempdir().unwrap();
+        for name in ["ridgecast.exe", "ridgecast-mcp.exe"] {
+            std::fs::write(installed.path().join(name), b"legacy").unwrap();
+        }
+        replace_payload(&fixture(), installed.path(), &Default::default()).unwrap();
+        assert!(installed.path().join("ridgecast-cli.exe").is_file());
+        rollback(installed.path()).unwrap();
+        assert!(!installed.path().join("ridgecast-cli.exe").exists());
+        assert_eq!(
+            std::fs::read(installed.path().join("ridgecast-mcp.exe")).unwrap(),
+            b"legacy"
+        );
+    }
+    #[test]
     fn update_and_rollback_preserve_user_data_and_both_executables() {
         let installed = tempfile::tempdir().unwrap();
         for (name, bytes) in [
             ("ridgecast.exe", &b"old desktop"[..]),
             ("ridgecast-mcp.exe", &b"old MCP"[..]),
+            ("ridgecast-cli.exe", &b"old CLI"[..]),
+            ("example-seattlenet.yaml", &b"personal edits"[..]),
             ("network.yaml", &b"user network"[..]),
             ("preferences.json", &b"user preferences"[..]),
         ] {
@@ -1365,7 +1376,19 @@ mod tests {
             std::fs::read(installed.path().join("ridgecast-mcp.exe")).unwrap(),
             b"new MCP"
         );
+        assert_eq!(
+            std::fs::read(installed.path().join("ridgecast-cli.exe")).unwrap(),
+            b"new CLI"
+        );
+        assert_eq!(
+            std::fs::read(installed.path().join("example-seattlenet.yaml")).unwrap(),
+            b"personal edits"
+        );
         rollback(installed.path()).unwrap();
+        assert_eq!(
+            std::fs::read(installed.path().join("ridgecast-cli.exe")).unwrap(),
+            b"old CLI"
+        );
         assert_eq!(
             std::fs::read(installed.path().join("ridgecast.exe")).unwrap(),
             b"old desktop"

@@ -19052,6 +19052,1167 @@
         ]
       },
       "tier": "regional"
+    },
+    {
+      "id": "canada-canelevation-hrdem-lidar",
+      "tier": "national",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "CanElevation HRDEM LiDAR DSM and DTM",
+      "provider": "Natural Resources Canada",
+      "product": "dsm",
+      "description": "LiDAR-derived surface and bare-ground cloud-optimized GeoTIFFs paired by acquisition project.",
+      "formats": [
+        "COG",
+        "GeoTIFF"
+      ],
+      "coverage": {
+        "countries": [
+          "CA"
+        ],
+        "regions": [],
+        "bbox": [
+          -142,
+          41,
+          -51,
+          77
+        ],
+        "notes": "Conservative catalog envelope; actual airborne surveys are incomplete and vary by project."
+      },
+      "discovery": {
+        "type": "stac_api",
+        "url": "https://datacube.services.geo.ca/stac/api",
+        "collections": [
+          "hrdem-lidar"
+        ],
+        "asset_keys": [
+          "dsm"
+        ],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "canada-canelevation-dem",
+        "independence": "unknown",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "The STAC item supplies same-project DSM and DTM cloud-optimized GeoTIFFs."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "Open Government Licence - Canada",
+        "documentation_url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": null,
+        "horizontal_crs": "EPSG:3979",
+        "vertical_units": "metres",
+        "vertical_datum": "CGVD2013",
+        "acquisition_years": null,
+        "surface_semantics": "Airborne LiDAR-derived reflective surface and matching project terrain, reprojected to Canada Atlas Lambert."
+      },
+      "ground": {
+        "requirement": "paired_dtm",
+        "matching_source_id": null,
+        "notes": "DSM and DTM must come from the same STAC item; the reader verifies their grids and vertical references."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "stac",
+        "reason": "STAC discovers same-item DSM/DTM COG pairs for the bounded numeric raster reader."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "range_read",
+        "notes": "Live RidgeCast RequestPlan, dependency prefetch and bounded COG build produced valid obstruction heights for a small Quebec DSM/DTM crop. One survey and crop do not establish complete coverage.",
+        "evidence_urls": [
+          "https://datacube.services.geo.ca/stac/api/collections/hrdem-lidar",
+          "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995"
+        ]
+      },
+      "cautions": [
+        "Survey coverage and dates vary; collection bounds do not guarantee a measured surface.",
+        "This surface does not replace the configured propagation terrain DEM.",
+        "Retain the attribution required by the Open Government Licence - Canada."
+      ]
+    },
+    {
+      "id": "canada-canelevation-point-cloud",
+      "tier": "national",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "CanElevation LiDAR Point Clouds",
+      "provider": "Natural Resources Canada",
+      "product": "point_cloud",
+      "description": "National inventory of classified point clouds from multiple projects. Coverage is incomplete; some projects extend beyond Canada.",
+      "formats": [
+        "COPC",
+        "LAZ"
+      ],
+      "coverage": {
+        "countries": [
+          "CA"
+        ],
+        "regions": [],
+        "bbox": [
+          -142,
+          41,
+          -52,
+          84
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "arcgis_map_server",
+        "url": "https://maps-cartes.services.geo.ca/server_serveur/rest/services/NRCan/lidar_point_cloud_canelevation_en/MapServer/1",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {
+          "asset_url_field": "url",
+          "acquisition_fields": [
+            "provider",
+            "project"
+          ],
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "canada-canelevation-point-cloud",
+        "independence": "unknown",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "The spatial tile index publishes direct cloud-optimized point-cloud URLs."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "Open Government Licence - Canada",
+        "documentation_url": "https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": null,
+        "horizontal_crs": "NAD83(CSRS), project-specific UTM zone; read point-file CRS metadata",
+        "vertical_units": "metres",
+        "vertical_datum": "CGVD2013",
+        "acquisition_years": null,
+        "surface_semantics": "National inventory of classified point clouds from multiple projects. Coverage is incomplete; some projects extend beyond Canada. Resolution: Varies by survey."
+      },
+      "ground": {
+        "requirement": "point_classification",
+        "matching_source_id": null,
+        "notes": "Inspect survey provenance, coordinate references, units and classification; do not substitute an unmatched ground surface."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "arcgis_index",
+        "reason": "The spatial ArcGIS tile index exposes direct COPC URLs and project identity."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "range_read",
+        "notes": "Live RidgeCast RequestPlan, ArcGIS project grouping, dependency prefetch and bounded COPC decoding passed for a small Niagara crop. One project and crop do not establish complete coverage.",
+        "evidence_urls": [
+          "https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947"
+        ]
+      },
+      "cautions": [
+        "COPC tile availability varies by project; inspect actual acquisition data.",
+        "A coverage envelope does not establish measured data availability.",
+        "Retain attribution and validate licence, survey identity, CRS, datum and units for each acquisition."
+      ]
+    },
+    {
+      "id": "uk-england-ea-lidar",
+      "tier": "regional",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "England Environment Agency 2022 LiDAR composite surface",
+      "provider": "Environment Agency",
+      "product": "dsm",
+      "description": "England composite surface and bare-earth products; composites combine acquisitions from different years.",
+      "formats": [
+        "GeoTIFF"
+      ],
+      "coverage": {
+        "countries": [
+          "GB"
+        ],
+        "regions": [],
+        "bbox": [
+          -6.5,
+          49.8,
+          2.0,
+          56.1
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "direct_raster",
+        "url": "https://environment.data.gov.uk/geoservices/datasets/9ba4d5ac-d596-445a-9056-dae3ddec0178/wcs",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "uk-england-ea-lidar",
+        "independence": "independent_host",
+        "spatial_reads": "service_crop",
+        "mirrors": [],
+        "notes": "WCS 2.0.1 numeric metre-aligned windows; DSM and DTM are 2022 composites with variable survey dates."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "Open Government Licence v3; © Environment Agency 2022",
+        "documentation_url": "https://environment.data.gov.uk/dataset/9ba4d5ac-d596-445a-9056-dae3ddec0178",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": 1.0,
+        "horizontal_crs": "EPSG:27700",
+        "vertical_units": "metres",
+        "vertical_datum": "EPSG:5701 Ordnance Datum Newlyn",
+        "acquisition_years": null,
+        "surface_semantics": "2022 DSM and DTM mosaics from LiDAR surveys of varying dates."
+      },
+      "ground": {
+        "requirement": "paired_dtm",
+        "matching_source_id": "uk-england-ea-lidar-ground",
+        "notes": "Paired 2022 national DSM/DTM composites; survey dates vary spatially."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "england_wcs",
+        "reason": "Bounded WCS DSM and DTM composite windows are frozen and validated before use."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "metadata",
+        "notes": "Official DSM and DTM numeric WCS windows have identical 1 m EPSG:27700 grids. A London request passed real RidgeCast planning, prefetch and numeric DSM/DTM crop.",
+        "evidence_urls": [
+          "https://environment.data.gov.uk/dataset/9ba4d5ac-d596-445a-9056-dae3ddec0178",
+          "https://environment.data.gov.uk/dataset/13787b9a-26a4-4775-8523-806d13af58fc"
+        ]
+      },
+      "cautions": [
+        "The coverage envelope is not a survey footprint; pixels may be NoData.",
+        "The composites combine acquisitions from different survey dates.",
+        "© Environment Agency 2022; Open Government Licence v3 attribution applies."
+      ]
+    },
+    {
+      "id": "uk-england-ea-lidar-ground",
+      "tier": "regional",
+      "enabled": false,
+      "routing_order": 0,
+      "name": "England Environment Agency 2022 LiDAR composite terrain",
+      "provider": "Environment Agency",
+      "product": "dtm",
+      "description": "England composite surface and bare-earth products; composites combine acquisitions from different years.",
+      "formats": [
+        "GeoTIFF"
+      ],
+      "coverage": {
+        "countries": [
+          "GB"
+        ],
+        "regions": [],
+        "bbox": [
+          -6.5,
+          49.8,
+          2.0,
+          56.1
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "direct_raster",
+        "url": "https://environment.data.gov.uk/geoservices/datasets/13787b9a-26a4-4775-8523-806d13af58fc/wcs",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "uk-england-ea-lidar",
+        "independence": "independent_host",
+        "spatial_reads": "service_crop",
+        "mirrors": [],
+        "notes": "WCS 2.0.1 numeric metre-aligned windows; DSM and DTM are 2022 composites with variable survey dates."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "Open Government Licence v3; © Environment Agency 2022",
+        "documentation_url": "https://environment.data.gov.uk/dataset/9ba4d5ac-d596-445a-9056-dae3ddec0178",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": 1.0,
+        "horizontal_crs": "EPSG:27700",
+        "vertical_units": "metres",
+        "vertical_datum": "EPSG:5701 Ordnance Datum Newlyn",
+        "acquisition_years": null,
+        "surface_semantics": "2022 DSM and DTM mosaics from LiDAR surveys of varying dates."
+      },
+      "ground": {
+        "requirement": "paired_dtm",
+        "matching_source_id": null,
+        "notes": "Paired 2022 national DSM/DTM composites; survey dates vary spatially."
+      },
+      "integration": {
+        "status": "manual_import",
+        "adapter": null,
+        "reason": "Bounded WCS implementation awaits full live planner validation."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "documentation",
+        "notes": "Official DSM and DTM WCS windows returned matching numeric 1 m EPSG:27700 grids; full RidgeCast planner validation pending.",
+        "evidence_urls": [
+          "https://environment.data.gov.uk/dataset/9ba4d5ac-d596-445a-9056-dae3ddec0178",
+          "https://environment.data.gov.uk/dataset/13787b9a-26a4-4775-8523-806d13af58fc"
+        ]
+      },
+      "cautions": [
+        "Disabled pending live end-to-end validation.",
+        "The coverage envelope is not a survey footprint; pixels may be NoData.",
+        "The composites combine acquisitions from different survey dates."
+      ]
+    },
+    {
+      "id": "uk-wales-lidar",
+      "tier": "regional",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "Wales LiDAR surface and terrain",
+      "provider": "Welsh Government",
+      "product": "dsm",
+      "description": "Welsh LiDAR surface and terrain mosaics; coverage and individual acquisition dates vary.",
+      "formats": [
+        "COG",
+        "GeoTIFF"
+      ],
+      "coverage": {
+        "countries": [
+          "GB"
+        ],
+        "regions": [],
+        "bbox": [
+          -5.7,
+          51.2,
+          -2.5,
+          53.6
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "direct_raster",
+        "url": "https://dmwproductionblob.blob.core.windows.net/cogs/lidar/wales_dsm_32bit_cog.tif",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "uk-wales-lidar",
+        "independence": "unknown",
+        "spatial_reads": "range_verified",
+        "mirrors": [],
+        "notes": "Welsh Government COG; only selected byte ranges are requested."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "Open Government Licence",
+        "documentation_url": "https://datamap.gov.wales/maps/lidar-data-download/",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": 1.0,
+        "horizontal_crs": "EPSG:27700",
+        "vertical_units": "metres",
+        "vertical_datum": "Welsh Government 2020-2023 LiDAR mosaic common vertical reference",
+        "acquisition_years": [
+          2020,
+          2023
+        ],
+        "surface_semantics": "Welsh LiDAR surface and terrain mosaics; coverage and individual acquisition dates vary. Resolution: 1 m."
+      },
+      "ground": {
+        "requirement": "paired_dtm",
+        "matching_source_id": "uk-wales-lidar-ground",
+        "notes": "Government-published DSM and DTM mosaic grids from the same 2020-2023 surveys; absolute datum name is not provided in the COG metadata."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "direct_asset",
+        "reason": "Paired numerical COGs use the direct raster reader."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "range_read",
+        "notes": "Public COG headers and matching grids checked; a bounded Cardiff DSM/DTM crop was built through RidgeCast.",
+        "evidence_urls": [
+          "https://datamap.gov.wales/maps/lidar-data-download/"
+        ]
+      },
+      "cautions": [
+        "A coverage envelope does not establish measured data availability.",
+        "The vertical datum name is not declared by the COG; relative heights are computed from the paired survey mosaics."
+      ]
+    },
+    {
+      "id": "uk-wales-lidar-ground",
+      "tier": "regional",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "Wales LiDAR terrain companion",
+      "provider": "Welsh Government",
+      "product": "dtm",
+      "description": "Bare-earth companion to the Welsh Government 2020-2023 DSM mosaic.",
+      "formats": [
+        "COG",
+        "GeoTIFF"
+      ],
+      "coverage": {
+        "countries": [
+          "GB"
+        ],
+        "regions": [],
+        "bbox": [
+          -5.7,
+          51.2,
+          -2.5,
+          53.6
+        ],
+        "notes": "Geographic envelope; NoData indicates missing coverage."
+      },
+      "discovery": {
+        "type": "direct_raster",
+        "url": "https://dmwproductionblob.blob.core.windows.net/cogs/lidar/wales_dtm_32bit_cog.tif",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {}
+      },
+      "delivery": {
+        "host_group": "uk-wales-lidar",
+        "independence": "unknown",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "Government-hosted COG."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "Open Government Licence",
+        "documentation_url": "https://datamap.gov.wales/maps/lidar-data-download/",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": 1.0,
+        "horizontal_crs": "EPSG:27700",
+        "vertical_units": "metres",
+        "vertical_datum": "Welsh Government 2020-2023 LiDAR mosaic common vertical reference",
+        "acquisition_years": [
+          2020,
+          2023
+        ],
+        "surface_semantics": "Bare-earth model; companion for DSM height calculation only."
+      },
+      "ground": {
+        "requirement": "not_applicable",
+        "matching_source_id": null,
+        "notes": "Ground companion; not a surface-clutter input."
+      },
+      "integration": {
+        "status": "discovery_only",
+        "adapter": null,
+        "reason": "Ground companion to the paired direct raster reader."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "documentation",
+        "notes": "COG header inspected against the matching surface mosaic.",
+        "evidence_urls": [
+          "https://datamap.gov.wales/maps/lidar-data-download/"
+        ]
+      },
+      "cautions": [
+        "The absolute vertical datum name is not declared in the COG metadata."
+      ]
+    },
+    {
+      "id": "uk-scotland-lidar",
+      "tier": "regional",
+      "enabled": false,
+      "routing_order": 0,
+      "name": "Scottish LiDAR",
+      "provider": "Scottish Government",
+      "product": "dsm",
+      "description": "Scottish LiDAR project tiles; newer national capture is ongoing and coverage must be checked.",
+      "formats": [
+        "GeoTIFF",
+        "LAZ"
+      ],
+      "coverage": {
+        "countries": [
+          "GB"
+        ],
+        "regions": [],
+        "bbox": [
+          -9.2,
+          54.4,
+          -0.5,
+          61.1
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "portal",
+        "url": "https://remotesensingdata.gov.scot/about",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {}
+      },
+      "delivery": {
+        "host_group": "uk-scotland-lidar",
+        "independence": "unknown",
+        "spatial_reads": "unknown",
+        "mirrors": [],
+        "notes": "Research entry only; numerical delivery has not been verified in RidgeCast."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "unknown",
+        "licensing": "Open Government Licence unless otherwise stated; verify project terms",
+        "documentation_url": "https://remotesensingdata.gov.scot/about",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": null,
+        "horizontal_crs": "Inspect each acquisition; reprojection may be required",
+        "vertical_units": "Inspect acquisition metadata; local import requires metres",
+        "vertical_datum": "Inspect acquisition metadata",
+        "acquisition_years": null,
+        "surface_semantics": "Scottish LiDAR project tiles; newer national capture is ongoing and coverage must be checked. Resolution: Varies by project."
+      },
+      "ground": {
+        "requirement": "paired_dtm",
+        "matching_source_id": null,
+        "notes": "Inspect survey provenance, coordinate references, units and classification; do not substitute an unmatched ground surface."
+      },
+      "integration": {
+        "status": "manual_import",
+        "adapter": null,
+        "reason": "Prepare a compatible DSM/DTM crop externally; no remote inventory binding has been verified."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "documentation",
+        "notes": "Official product documentation reviewed; RidgeCast discovery and download were not tested.",
+        "evidence_urls": [
+          "https://remotesensingdata.gov.scot/about"
+        ]
+      },
+      "cautions": [
+        "Disabled research entry: the portal is not a bound numerical acquisition route.",
+        "A coverage envelope does not establish measured data availability.",
+        "Retain attribution and validate licence, survey identity, CRS, datum and units for each acquisition."
+      ]
+    },
+    {
+      "id": "netherlands-ahn-lidar",
+      "tier": "national",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "Netherlands AHN elevation",
+      "provider": "Actueel Hoogtebestand Nederland",
+      "product": "dsm",
+      "description": "AHN surface, ground and point-cloud data for the European Netherlands.",
+      "formats": [
+        "COG",
+        "GeoTIFF",
+        "LAZ"
+      ],
+      "coverage": {
+        "countries": [
+          "NL"
+        ],
+        "regions": [],
+        "bbox": [
+          3.1,
+          50.7,
+          7.4,
+          53.8
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "rest_api",
+        "url": "https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/atom/downloads/dsm_05m/kaartbladindex.json",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "netherlands-ahn-lidar",
+        "independence": "unknown",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "PDOK AHN4 COG sheet indexes; paired surface and ground tiles."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "CC0 1.0",
+        "documentation_url": "https://www.ahn.nl/dataroom",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": 0.5,
+        "horizontal_crs": "EPSG:28992",
+        "vertical_units": "metres",
+        "vertical_datum": "EPSG:5709",
+        "acquisition_years": [
+          2020,
+          2022
+        ],
+        "surface_semantics": "AHN surface, ground and point-cloud data for the European Netherlands. Resolution: 0.5 m rasters."
+      },
+      "ground": {
+        "requirement": "paired_dtm",
+        "matching_source_id": null,
+        "notes": "Inspect survey provenance, coordinate references, units and classification; do not substitute an unmatched ground surface."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "pdok_ahn",
+        "reason": "PDOK DSM and DTM sheets are spatially paired."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "range_read",
+        "notes": "DSM and DTM indexes, paired COG metadata and a small Amsterdam crop verified through RidgeCast.",
+        "evidence_urls": [
+          "https://www.ahn.nl/dataroom"
+        ]
+      },
+      "cautions": [
+        "Caribbean Netherlands is not included.",
+        "A coverage envelope does not establish measured data availability.",
+        "Retain attribution and validate licence, survey identity, CRS, datum and units for each acquisition."
+      ]
+    },
+    {
+      "id": "france-ign-lidar-hd",
+      "tier": "national",
+      "enabled": false,
+      "routing_order": 0,
+      "name": "France IGN LiDAR HD",
+      "provider": "Institut national de l’information géographique et forestière",
+      "product": "point_cloud",
+      "description": "National LiDAR HD includes classified points and derived surface and ground products; check coverage per project.",
+      "formats": [
+        "COPC",
+        "LAZ"
+      ],
+      "coverage": {
+        "countries": [
+          "FR"
+        ],
+        "regions": [],
+        "bbox": [
+          -5.5,
+          41,
+          9.7,
+          51.5
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "stac_api",
+        "url": "https://api.stac.teledetection.fr",
+        "collections": [
+          "lidarhd"
+        ],
+        "asset_keys": [
+          "data"
+        ],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "france-ign-lidar-hd",
+        "independence": "unknown",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "INRAE STAC indexes IGN-hosted COPC files."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "Licence Ouverte Etalab 2.0; credit IGN LiDAR HD",
+        "documentation_url": "https://geoservices.ign.fr/lidarhd",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": null,
+        "horizontal_crs": "EPSG:2154",
+        "vertical_units": "metres",
+        "vertical_datum": "IGN69",
+        "acquisition_years": null,
+        "surface_semantics": "National LiDAR HD includes classified points and derived surface and ground products; check coverage per project. Resolution: Varies by product."
+      },
+      "ground": {
+        "requirement": "point_classification",
+        "matching_source_id": null,
+        "notes": "Inspect survey provenance, coordinate references, units and classification; do not substitute an unmatched ground surface."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "stac",
+        "reason": "IGN COPC service currently lacks a strong ETag or Last-Modified validator required for safe frozen range reads."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "documentation",
+        "notes": "INRAE STAC returns classified IGN COPC records, but the official asset host omitted both strong ETag and Last-Modified during the Paris live planner test; acquisition remains disabled.",
+        "evidence_urls": [
+          "https://geoservices.ign.fr/lidarhd"
+        ]
+      },
+      "cautions": [
+        "Disabled pending end-to-end verification; this entry covers metropolitan France only.",
+        "A coverage envelope does not establish measured data availability.",
+        "Retain attribution and validate licence, survey identity, CRS, datum and units for each acquisition.",
+        "Disabled: the tested IGN COPC host lacks an immutable range-read validator."
+      ]
+    },
+    {
+      "id": "switzerland-swisssurface3d",
+      "tier": "national",
+      "enabled": false,
+      "routing_order": 0,
+      "name": "Switzerland swissSURFACE3D Raster",
+      "provider": "swisstopo",
+      "product": "dsm",
+      "description": "High-resolution surface model; swissALTI3D is a candidate ground companion after survey and grid compatibility checks.",
+      "formats": [
+        "COG",
+        "GeoTIFF"
+      ],
+      "coverage": {
+        "countries": [
+          "CH"
+        ],
+        "regions": [],
+        "bbox": [
+          5.8,
+          45.7,
+          10.6,
+          47.9
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "portal",
+        "url": "https://www.swisstopo.admin.ch/en/height-model-swisssurface3d-raster",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {}
+      },
+      "delivery": {
+        "host_group": "switzerland-swisssurface3d",
+        "independence": "unknown",
+        "spatial_reads": "unknown",
+        "mirrors": [],
+        "notes": "Research entry only; numerical delivery has not been verified in RidgeCast."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "unknown",
+        "licensing": "Open government data; verify selected product terms",
+        "documentation_url": "https://www.swisstopo.admin.ch/en/height-model-swisssurface3d-raster",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": 0.5,
+        "horizontal_crs": "Inspect each acquisition; reprojection may be required",
+        "vertical_units": "Inspect acquisition metadata; local import requires metres",
+        "vertical_datum": "Inspect acquisition metadata",
+        "acquisition_years": null,
+        "surface_semantics": "High-resolution surface model; swissALTI3D is a candidate ground companion after survey and grid compatibility checks. Resolution: 0.5 m."
+      },
+      "ground": {
+        "requirement": "paired_dtm",
+        "matching_source_id": null,
+        "notes": "Inspect survey provenance, coordinate references, units and classification; do not substitute an unmatched ground surface."
+      },
+      "integration": {
+        "status": "manual_import",
+        "adapter": null,
+        "reason": "Prepare and validate a compatible surface/ground pair externally; matching dates and grid cannot be assumed."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "documentation",
+        "notes": "Official product documentation reviewed; RidgeCast discovery and download were not tested.",
+        "evidence_urls": [
+          "https://www.swisstopo.admin.ch/en/height-model-swisssurface3d-raster"
+        ]
+      },
+      "cautions": [
+        "Disabled research entry: the portal is not a bound numerical acquisition route.",
+        "A coverage envelope does not establish measured data availability.",
+        "Retain attribution and validate licence, survey identity, CRS, datum and units for each acquisition."
+      ]
+    },
+    {
+      "id": "japan-tokyo-aist-copc",
+      "tier": "regional",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "Tokyo 2024 aerial LiDAR through AIST 3DDB",
+      "provider": "Tokyo Metropolitan Government / AIST",
+      "product": "point_cloud",
+      "description": "Classified Tokyo 23-ward aerial point clouds served as COPC by AIST; coverage is limited to published surveys.",
+      "formats": [
+        "COPC",
+        "LAZ"
+      ],
+      "coverage": {
+        "countries": [
+          "JP"
+        ],
+        "regions": [],
+        "bbox": [
+          139.45,
+          35.5,
+          139.95,
+          35.9
+        ],
+        "notes": "Conservative Tokyo metropolitan envelope; actual survey polygons are discovered spatially."
+      },
+      "discovery": {
+        "type": "rest_api",
+        "url": "https://gsvrg.ipri.aist.go.jp/3ddb_demo/api/v1/services/POINTCLOUD/features",
+        "collections": [],
+        "asset_keys": [
+          "copc"
+        ],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "aist-3ddb",
+        "independence": "unknown",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "AIST COPC delivery is a derived copy of the Tokyo government source data."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "CC BY 4.0; credit Tokyo Metropolitan Government",
+        "documentation_url": "https://catalog.data.metro.tokyo.lg.jp/dataset/t000029d0000000024",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": null,
+        "horizontal_crs": "EPSG:6677",
+        "vertical_units": "metres",
+        "vertical_datum": "Tokyo 2024 survey common vertical reference",
+        "acquisition_years": [
+          2024,
+          2024
+        ],
+        "surface_semantics": "Classified aerial returns; class 2 identifies ground."
+      },
+      "ground": {
+        "requirement": "point_classification",
+        "matching_source_id": null,
+        "notes": "Use ground-classified points from the same COPC acquisition."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "aist_3ddb",
+        "reason": "Spatial AIST 3DDB search, restricted to the verified CC BY 4.0 Tokyo 2024 dataset."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "range_read",
+        "notes": "AIST spatial query, COPC bounds and a small Tokyo surface build including classified ground were verified with real source data.",
+        "evidence_urls": [
+          "https://www.digiarc.aist.go.jp/team/gsvrt/information/tdv-copc-data/",
+          "https://catalog.data.metro.tokyo.lg.jp/dataset/t000029d0000000024"
+        ]
+      },
+      "cautions": [
+        "Actual measured coverage is limited to Tokyo 23-ward survey footprints.",
+        "AIST discovery can contain other datasets; this adapter accepts only the verified Tokyo dataset and license."
+      ]
+    },
+    {
+      "id": "japan-hyogo-aist-copc",
+      "tier": "regional",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "Hyogo aerial LiDAR through AIST 3DDB",
+      "provider": "Hyogo Prefecture / AIST",
+      "product": "point_cloud",
+      "description": "Original aerial point clouds from Hyogo Prefecture, indexed and served as COPC by AIST.",
+      "formats": [
+        "COPC",
+        "LAZ"
+      ],
+      "coverage": {
+        "countries": [
+          "JP"
+        ],
+        "regions": [],
+        "bbox": [
+          134.0,
+          34.0,
+          135.7,
+          36.0
+        ],
+        "notes": "Hyogo geographic envelope; data availability varies by survey."
+      },
+      "discovery": {
+        "type": "rest_api",
+        "url": "https://gsvrg.ipri.aist.go.jp/3ddb_demo/api/v1/services/POINTCLOUD/features",
+        "collections": [],
+        "asset_keys": [
+          "copc"
+        ],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "aist-3ddb",
+        "independence": "unknown",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "AIST COPC copy of the Hyogo open data."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "CC BY 4.0; credit Hyogo Prefecture",
+        "documentation_url": "https://web.pref.hyogo.lg.jp/kk26/3dgeo.html",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": null,
+        "horizontal_crs": "Read horizontal CRS from each COPC header",
+        "vertical_units": "metres",
+        "vertical_datum": "Hyogo survey common vertical reference",
+        "acquisition_years": null,
+        "surface_semantics": "Original airborne point clouds; classification and survey date vary."
+      },
+      "ground": {
+        "requirement": "point_classification",
+        "matching_source_id": null,
+        "notes": "Ground classification varies; inspect actual returns."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "aist_3ddb",
+        "reason": "AIST spatial discovery selects original Hyogo point clouds and excludes DEM-only point grids."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "range_read",
+        "notes": "Public AIST index and a bounded Hyogo COPC surface build with classified ground verified.",
+        "evidence_urls": [
+          "https://www.digiarc.aist.go.jp/team/gsvrt/information/copc-20240319/",
+          "https://web.pref.hyogo.lg.jp/kk26/3dgeo.html"
+        ]
+      },
+      "cautions": [
+        "Actual coverage and classification vary by survey; DEM-only records are excluded."
+      ]
+    },
+    {
+      "id": "japan-nagasaki-lidar",
+      "tier": "regional",
+      "enabled": false,
+      "routing_order": 0,
+      "name": "Nagasaki open 3D point-cloud data",
+      "provider": "Nagasaki Prefecture",
+      "product": "point_cloud",
+      "description": "Regional Japanese 3D point-cloud data. Survey footprints, formats, classifications and download terms must be checked.",
+      "formats": [
+        "COPC",
+        "LAZ"
+      ],
+      "coverage": {
+        "countries": [
+          "JP"
+        ],
+        "regions": [],
+        "bbox": [
+          128.5,
+          31.8,
+          130.5,
+          34.8
+        ],
+        "notes": "Conservative geographic envelope, not a survey footprint; actual availability varies by location and acquisition."
+      },
+      "discovery": {
+        "type": "rest_api",
+        "url": "https://gsvrg.ipri.aist.go.jp/3ddb_demo/api/v1/services/POINTCLOUD/features",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "japan-nagasaki-lidar",
+        "independence": "unknown",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "AIST-hosted COPC copy of the original Nagasaki point clouds."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "CC BY 4.0; credit Nagasaki Prefecture",
+        "documentation_url": "https://opennagasaki.nerc.or.jp/",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": null,
+        "horizontal_crs": "Read horizontal CRS from each COPC header",
+        "vertical_units": "metres",
+        "vertical_datum": "Nagasaki survey common vertical reference",
+        "acquisition_years": null,
+        "surface_semantics": "Regional Japanese 3D point-cloud data. Survey footprints, formats, classifications and download terms must be checked. Resolution: Varies by survey."
+      },
+      "ground": {
+        "requirement": "point_classification",
+        "matching_source_id": null,
+        "notes": "Inspect survey provenance, coordinate references, units and classification; do not substitute an unmatched ground surface."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "aist_3ddb",
+        "reason": "AIST spatial discovery accepts only CC BY 4.0 Open Nagasaki COPC records; disabled pending live integration test."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "documentation",
+        "notes": "AIST search and one COPC header checked; RidgeCast end-to-end acquisition remains untested.",
+        "evidence_urls": [
+          "https://opennagasaki.nerc.or.jp/"
+        ]
+      },
+      "cautions": [
+        "Disabled pending end-to-end verification; point classifications vary by survey.",
+        "A coverage envelope does not establish measured data availability.",
+        "Retain attribution and validate licence, survey identity, CRS, datum and units for each acquisition."
+      ]
+    },
+    {
+      "id": "mexico-usumacinta-ncalm",
+      "tier": "regional",
+      "enabled": true,
+      "routing_order": 0,
+      "name": "Mexico Middle Usumacinta NCALM LiDAR",
+      "provider": "NCALM / OpenTopography",
+      "product": "dsm",
+      "description": "2019 airborne LiDAR paired highest-hit surface and bare-earth rasters for part of eastern Tabasco.",
+      "formats": [
+        "COG",
+        "GeoTIFF"
+      ],
+      "coverage": {
+        "countries": [
+          "MX"
+        ],
+        "regions": [
+          "Tabasco"
+        ],
+        "bbox": [
+          -91.49,
+          17.38,
+          -90.92,
+          18.08
+        ],
+        "notes": "Approximate survey envelope; mosaic contains unsurveyed gaps."
+      },
+      "discovery": {
+        "type": "rest_api",
+        "url": "https://opentopography.s3.sdsc.edu/raster/MX19_Inomata/MX19_Inomata_hh.vrt",
+        "collections": [],
+        "asset_keys": [],
+        "parameters": {
+          "bbox_is_envelope": true
+        }
+      },
+      "delivery": {
+        "host_group": "mexico-usumacinta",
+        "independence": "independent_host",
+        "spatial_reads": "format_capable",
+        "mirrors": [],
+        "notes": "Bounded byte ranges of original survey rasters; product coverage is partial."
+      },
+      "access": {
+        "cost": "free",
+        "authentication": "none",
+        "licensing": "CC BY 4.0",
+        "documentation_url": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042022.32615.1",
+        "token_url": null
+      },
+      "quality": {
+        "resolution_m": 0.5,
+        "horizontal_crs": "EPSG:32615",
+        "vertical_units": "metres",
+        "vertical_datum": "IGS08 ellipsoidal epoch 2019.4458",
+        "acquisition_years": [
+          2019,
+          2019
+        ],
+        "surface_semantics": "Highest-hit and bare-earth products from the same 2019 LiDAR survey."
+      },
+      "ground": {
+        "requirement": "paired_dtm",
+        "matching_source_id": null,
+        "notes": "Provider-published bare-earth mosaic from same 2019 survey."
+      },
+      "integration": {
+        "status": "native",
+        "adapter": "mexico_usumacinta",
+        "reason": "Public same-survey surface and ground mosaics support bounded validated range reads."
+      },
+      "verification": {
+        "checked_on": "2026-11-30",
+        "level": "metadata",
+        "notes": "Anonymous bounded numeric TIFF windows and a real RidgeCast planner, prefetch and paired crop succeeded in Tabasco.",
+        "evidence_urls": [
+          "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042022.32615.1"
+        ]
+      },
+      "cautions": [
+        "Survey covers only part of eastern Tabasco; its envelope contains gaps.",
+        "Ellipsoidal heights differ from orthometric elevation models.",
+        "Attribution: Inomata (2022), NCALM and OpenTopography; CC BY 4.0."
+      ]
     }
   ],
   "states": [

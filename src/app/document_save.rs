@@ -4,22 +4,22 @@ use super::{
     RidgeCastApp,
     network_document::{NetworkCloseReply, same_document},
 };
+use crate::network_file::{DiskRevision, NetworkRevision};
 use crate::{
     graph::routing::{MeshNetwork, MeshState},
-    network_recovery::RecoveryRecord,
+    network_recovery::{
+        RecoveryFailure, RecoveryGeneration, RecoveryLease, RecoveryRecord, ScannedRecovery,
+    },
 };
 use eframe::egui;
+use std::path::PathBuf;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, AtomicU64, Ordering},
     mpsc,
 };
 
-/// Serializes every write or delete of a recovery record. Workers re-check `RecoveryLifetime`
-/// while holding it, so a stale capture can never recreate a record that was just retired.
-static RECOVERY_WRITER: Mutex<()> = Mutex::new(());
-
-/// Worker-side: resolves referenced vector layers (relative to the original project path) in
+/// Worker-side: resolves referenced layers and rasters (relative to the original project path) in
 /// both the live and saved states, then builds the mesh. Missing files stay relinkable errors.
 fn prepare_recovery(
     mut record: RecoveryRecord,
@@ -30,9 +30,15 @@ fn prepare_recovery(
         .clone()
         .unwrap_or_else(|| "network.yaml".into());
     for state in std::iter::once(&mut record.state).chain(record.saved_state.iter_mut()) {
-        for layer in &mut Arc::make_mut(state).config.vector_overlays {
+        let config = &mut Arc::make_mut(state).config;
+        for layer in &mut config.vector_overlays {
             layer.resolve_reference(&project, cancel)?;
         }
+        crate::network_file::resolve_workspace_worldcover(
+            config,
+            &project,
+            &crate::path_safety::refuse_remote_reference,
+        )?;
     }
     let mesh = MeshNetwork::from_state((*record.state).clone());
     Ok((record, mesh))
@@ -42,9 +48,15 @@ fn prepare_recovery(
 /// on a worker, avoiding dense computed-link clones in the event loop.
 pub(crate) struct DocumentCapture(MeshNetwork);
 impl DocumentCapture {
+    /// Alternative preparation and save must see identical authored settings.
+    pub(crate) fn into_alternative_source(self) -> MeshNetwork {
+        self.0
+    }
     pub(crate) fn authored_state(self) -> Arc<MeshState> {
         let mesh = self.0;
         Arc::new(MeshState {
+            schema_version: Default::default(),
+            extensions: mesh.config.file_extensions.clone(),
             nodes: mesh.nodes().cloned().collect(),
             links: Vec::new(),
             systems: mesh.systems.as_ref().clone(),
@@ -65,37 +77,93 @@ impl DocumentCapture {
 struct RecoveryLifetime {
     active: AtomicBool,
     revision: AtomicU64,
+    leases: Mutex<Vec<RecoveryLease>>,
 }
 impl Default for RecoveryLifetime {
     fn default() -> Self {
         Self {
             active: AtomicBool::new(true),
             revision: AtomicU64::new(0),
+            leases: Mutex::default(),
         }
     }
 }
 
-/// Writes (`dirty`) or removes (clean) the recovery record, but only if the document is still
-/// live and `revision` is current. `None` means the work was obsolete and nothing was touched.
-/// Blocking file I/O: call from a worker only.
-fn persist_current_recovery(
-    root: &std::path::Path,
-    record: &RecoveryRecord,
-    lifetime: &RecoveryLifetime,
-    revision: u64,
-    dirty: bool,
-) -> Option<Result<(), String>> {
-    let _lock = RECOVERY_WRITER.lock().unwrap_or_else(|e| e.into_inner());
-    if !lifetime.active.load(Ordering::SeqCst)
-        || lifetime.revision.load(Ordering::SeqCst) != revision
-    {
-        return None;
+impl RecoveryLifetime {
+    /// Keep the previous checkpoint across Save As until its replacement has
+    /// succeeded or assessment confirms that no edits need saving.
+    fn persist(
+        &self,
+        root: &std::path::Path,
+        record: &RecoveryRecord,
+        revision: u64,
+        dirty: bool,
+    ) -> Option<Result<(), RecoveryFailure>> {
+        let mut leases = self.leases.lock().unwrap_or_else(|e| e.into_inner());
+        let current = || {
+            self.active.load(Ordering::SeqCst) && self.revision.load(Ordering::SeqCst) == revision
+        };
+        if !current() {
+            return None;
+        }
+        let result = (|| {
+            if dirty {
+                if let Some(index) = leases
+                    .iter()
+                    .position(|lease| lease.generation().document_id() == record.document_id)
+                {
+                    let result = leases[index].write_record_if(record, current);
+                    if matches!(result, Err(RecoveryFailure::OwnershipLost(_))) {
+                        leases.swap_remove(index);
+                    }
+                    result?;
+                } else {
+                    let mut lease = RecoveryLease::acquire(root, &record.document_id)?;
+                    lease.write_record_if(record, current)?;
+                    leases.push(lease);
+                }
+            }
+            for index in (0..leases.len()).rev() {
+                if !dirty || leases[index].generation().document_id() != record.document_id {
+                    Self::remove(&mut leases[index], current)?;
+                    leases.swap_remove(index);
+                }
+            }
+            Ok(())
+        })();
+        match result {
+            Err(RecoveryFailure::Superseded) => None,
+            result => Some(result),
+        }
     }
-    Some(if dirty {
-        crate::network_recovery::write_record(root, record)
-    } else {
-        crate::network_recovery::remove_record(root, &record.document_id)
-    })
+
+    /// An external replacement does not belong to this document. Leave it
+    /// intact and release the obsolete lease, including during shutdown.
+    fn remove(
+        lease: &mut RecoveryLease,
+        current: impl FnOnce() -> bool,
+    ) -> Result<(), RecoveryFailure> {
+        match lease.remove_record_if(current) {
+            Err(RecoveryFailure::OwnershipLost(message)) => {
+                eprintln!("Recovery warning: {message}");
+                Ok(())
+            }
+            result => result,
+        }
+    }
+
+    /// A canceled shutdown keeps its leases. Retiring a document hands any
+    /// failed deletions back to the user with the exact retry generation.
+    fn cleanup(&self, mut failed: impl FnMut(RecoveryGeneration, String)) {
+        let mut leases = self.leases.lock().unwrap_or_else(|e| e.into_inner());
+        leases.retain_mut(|lease| match Self::remove(lease, || true) {
+            Ok(()) => false,
+            Err(error) => {
+                failed(lease.generation().clone(), error.into());
+                true
+            }
+        });
+    }
 }
 
 /// Worker results delivered to `poll_document_save` over `recovery_rx`.
@@ -104,11 +172,11 @@ enum RecoveryReply {
         epoch: u64,
         revision: u64,
         at: Option<u64>,
-        result: Result<(), String>,
+        result: Result<(), RecoveryFailure>,
     },
-    Scanned(crate::network_recovery::RecoveryScan),
+    Scanned(std::sync::Weak<()>, crate::network_recovery::RecoveryScan),
     Discarded {
-        id: String,
+        generation: RecoveryGeneration,
         result: Result<(), String>,
     },
 }
@@ -122,15 +190,84 @@ struct Assessment {
     dirty: bool,
 }
 
+#[derive(Debug)]
+pub(super) enum SaveError {
+    Changed {
+        path: PathBuf,
+        observed: DiskRevision,
+    },
+    Failed(String),
+}
+impl From<String> for SaveError {
+    fn from(message: String) -> Self {
+        Self::Failed(message)
+    }
+}
+
+struct SavedProject {
+    path: PathBuf,
+    authored: Arc<MeshState>,
+    revision: NetworkRevision,
+}
+struct SaveReply {
+    epoch: u64,
+    write_id: u64,
+    result: Result<Option<SavedProject>, SaveError>,
+}
+enum SaveTarget {
+    Current,
+    Choose,
+    Copy(PathBuf),
+    Overwrite(PathBuf, DiskRevision),
+}
+
+impl SaveTarget {
+    /// Worker-only. A selected alias of the open file needs the same protection
+    /// as Ctrl+S. A previous recovery format has no digest and must ask first.
+    fn expected_revision(
+        &self,
+        path: &std::path::Path,
+        current: Option<&std::path::Path>,
+        revision: Option<NetworkRevision>,
+    ) -> Result<DiskRevision, SaveError> {
+        use super::network_document::absolute_network_path;
+        if let Self::Overwrite(_, observed) = self {
+            return Ok(*observed);
+        }
+        let same_path = |other: &std::path::Path| {
+            other == path
+                || absolute_network_path(other.into()) == absolute_network_path(path.into())
+        };
+        if let Self::Copy(original) = self
+            && same_path(original)
+        {
+            return Err(SaveError::Failed(
+                "Choose a different file for Save Copy.".into(),
+            ));
+        }
+        if current.is_some_and(|current| matches!(self, Self::Current) || same_path(current)) {
+            return match revision {
+                Some(revision) => Ok(DiskRevision::Present(revision)),
+                None => Err(SaveError::Changed {
+                    observed: crate::network_file::disk_revision(path)?,
+                    path: path.to_path_buf(),
+                }),
+            };
+        }
+        Ok(crate::network_file::disk_revision(path)?)
+    }
+}
+
 /// Save, dirty-tracking and crash-recovery state for the open document.
 pub(crate) struct DocumentSaveState {
     pub(crate) dirty: bool,
     pub(crate) error: Option<String>,
     pub(crate) recovery_error: Option<String>,
     pub(crate) recovery_saved_at: Option<u64>,
-    pub(crate) recovery_records: Vec<RecoveryRecord>,
+    pub(crate) recovery_records: Vec<ScannedRecovery>,
     pub(crate) show_recovery: bool,
-    pub(crate) saving: Option<mpsc::Receiver<NetworkCloseReply>>,
+    saving: Option<mpsc::Receiver<SaveReply>>,
+    conflict: Option<(PathBuf, DiskRevision)>,
     pub(crate) shutdown: Option<mpsc::Receiver<Result<(), String>>>,
     pub(crate) staged_nodes: Option<Vec<crate::graph::models::NodeProfile>>,
     pub(crate) source_import_epoch: Option<u64>,
@@ -146,9 +283,9 @@ pub(crate) struct DocumentSaveState {
     lifetime: Arc<RecoveryLifetime>,
     recovery_tx: mpsc::Sender<RecoveryReply>,
     recovery_rx: mpsc::Receiver<RecoveryReply>,
-    scanned: bool,
+    scan_token: Option<Arc<()>>,
     discarding: Option<String>,
-    discard_errors: std::collections::BTreeMap<String, String>,
+    discard_errors: std::collections::BTreeMap<String, (RecoveryGeneration, String)>,
 }
 impl Default for DocumentSaveState {
     fn default() -> Self {
@@ -161,6 +298,7 @@ impl Default for DocumentSaveState {
             recovery_records: Vec::new(),
             show_recovery: false,
             saving: None,
+            conflict: None,
             shutdown: None,
             staged_nodes: None,
             source_import_epoch: None,
@@ -175,7 +313,7 @@ impl Default for DocumentSaveState {
             lifetime: Arc::new(RecoveryLifetime::default()),
             recovery_tx,
             recovery_rx,
-            scanned: false,
+            scan_token: None,
             discarding: None,
             discard_errors: Default::default(),
         }
@@ -196,23 +334,31 @@ impl DocumentSaveState {
     pub(crate) fn is_saving(&self) -> bool {
         self.saving.is_some()
     }
+    pub(crate) fn has_save_conflict(&self) -> bool {
+        self.conflict.is_some()
+    }
 
     pub(crate) fn has_recovery_entries(&self) -> bool {
         !self.recovery_records.is_empty() || !self.discard_errors.is_empty()
     }
 
-    fn finish_recovery_discard(&mut self, id: String, result: Result<(), String>) {
+    fn finish_recovery_discard(
+        &mut self,
+        generation: RecoveryGeneration,
+        result: Result<(), String>,
+    ) {
+        let id = generation.document_id().to_owned();
         if self.discarding.as_ref() == Some(&id) {
             self.discarding = None;
         }
         match result {
             Ok(()) => {
                 self.recovery_records
-                    .retain(|record| record.document_id != id);
+                    .retain(|snapshot| snapshot.record.document_id != id);
                 self.discard_errors.remove(&id);
             }
             Err(error) => {
-                self.discard_errors.insert(id, error);
+                self.discard_errors.insert(id, (generation, error));
             }
         }
     }
@@ -249,17 +395,23 @@ impl DocumentSaveState {
     /// An older pending capture can never recreate a discarded document.
     pub(crate) fn retire_recovery(&mut self) {
         self.lifetime.active.store(false, Ordering::SeqCst);
-        let id = self.recovery_id.clone();
+        let lifetime = self.lifetime.clone();
         let tx = self.recovery_tx.clone();
         std::thread::spawn(move || {
-            let _lock = RECOVERY_WRITER.lock().unwrap_or_else(|e| e.into_inner());
-            let result = crate::network_recovery::remove_record(
-                &crate::network_recovery::recovery_directory(),
-                &id,
-            );
-            let _ = tx.send(RecoveryReply::Discarded { id, result });
+            lifetime.cleanup(|generation, error| {
+                let _ = tx.send(RecoveryReply::Discarded {
+                    generation,
+                    result: Err(error),
+                });
+            });
         });
     }
+
+    fn activate_saved_copy(&mut self, revision: u64) {
+        self.lifetime.revision.store(revision, Ordering::SeqCst);
+        self.recovery_id = crate::network_recovery::new_document_id();
+    }
+
     /// Retires the old document's recovery record and starts a fresh identity and lifetime.
     pub(crate) fn new_document(&mut self) {
         self.retire_recovery();
@@ -273,6 +425,7 @@ impl DocumentSaveState {
         self.last_cache_checkpoint = None;
         self.assessment = None;
         self.dirty = false;
+        self.conflict = None;
         self.error = None;
         self.recovery_error = None;
         self.recovery_saved_at = None;
@@ -308,9 +461,9 @@ impl RidgeCastApp {
         let mut mesh = self.mesh.analysis_source_snapshot();
         mesh.config = self.mesh.config.clone();
         mesh.config.coverage_workspace = Some(self.coverage_workspace());
-        mesh.config.vector_overlays = self.vector_overlays.clone();
-        mesh.config.coverage_range_m = self.coverage_range_m;
-        mesh.config.coverage_hex_resolution_m = self.coverage_hex_resolution_m;
+        mesh.config.vector_overlays = self.vectors.overlays.clone();
+        mesh.config.coverage_range_m = self.coverage_settings.range_m;
+        mesh.config.coverage_hex_resolution_m = self.coverage_settings.hex_resolution_m;
         DocumentCapture(mesh)
     }
 
@@ -328,14 +481,31 @@ impl RidgeCastApp {
             }
             return;
         }
+        if self.document_save.conflict.is_some() {
+            return;
+        }
+        self.save_local_project(
+            ctx,
+            if save_as {
+                SaveTarget::Choose
+            } else {
+                SaveTarget::Current
+            },
+        );
+    }
+
+    fn save_local_project(&mut self, ctx: &egui::Context, target: SaveTarget) {
         self.flush_open_node_edit();
         self.commit_systems_edit();
+        self.commit_groups_edit();
         self.flush_coverage_edit();
         let capture = self.capture_document();
-        let path = if save_as {
-            None
-        } else {
-            self.current_network_path.clone()
+        let current_path = self.current_network_path.clone();
+        let current_revision = self.network_document.disk_revision;
+        let path = match &target {
+            SaveTarget::Current => current_path.clone(),
+            SaveTarget::Overwrite(path, _) => Some(path.clone()),
+            SaveTarget::Choose | SaveTarget::Copy(_) => None,
         };
         let name = self
             .current_network_path
@@ -359,37 +529,76 @@ impl RidgeCastApp {
                         .set_file_name(&name)
                         .add_filter("Network YAML", &["yaml", "yml"])
                         .add_filter("Network JSON", &["json"])
+                        .add_filter("RidgeCast network", &["ridgecast"])
                         .save_file(),
                 )
                 .map(|f| f.path().to_path_buf())
             });
             let result = path
                 .map(|path| {
-                    super::actions::write_network_snapshot_ordered(&path, &state, write_id)
-                        .and_then(|written| {
-                            if written {
-                                // Computed links belong in explicit files, but do not need
-                                // to be retained in the authored baseline/recovery records.
-                                state.links.clear();
-                                state.network_link_cache = None;
-                                Ok((
-                                    super::network_document::absolute_network_path(path),
-                                    Arc::new(state),
-                                ))
-                            } else {
-                                Err("A newer save superseded this operation. Please save again."
-                                    .into())
-                            }
-                        })
+                    let expected = target.expected_revision(
+                        &path,
+                        current_path.as_deref(),
+                        current_revision,
+                    )?;
+                    let revision = super::actions::write_network_snapshot_ordered(
+                        &path,
+                        &state,
+                        write_id,
+                        Some(expected),
+                    )?;
+                    state.links.clear();
+                    state.network_link_cache = None;
+                    Ok(SavedProject {
+                        path: super::network_document::absolute_network_path(path),
+                        authored: Arc::new(state),
+                        revision,
+                    })
                 })
                 .transpose();
-            let _ = tx.send(NetworkCloseReply::Saved {
+            let _ = tx.send(SaveReply {
                 epoch,
                 write_id,
                 result,
             });
             ctx.request_repaint();
         });
+    }
+
+    pub(crate) fn show_save_conflict(&mut self, ctx: &egui::Context) {
+        let Some((path, observed)) = self.document_save.conflict.clone() else {
+            return;
+        };
+        let dialog = egui::Modal::new(egui::Id::new("local_project_changed")).show(ctx, |ui| {
+            ui.heading("Project File Changed");
+            ui.label(match observed {
+                DiskRevision::Missing => format!("{} is missing from disk.", path.display()),
+                DiskRevision::Present(_) => format!("RidgeCast could not confirm that {} still contains the version you opened or saved.", path.display()),
+            });
+            ui.label("Your edits are still open. Choose which version to keep.");
+            ui.horizontal_wrapped(|ui| {
+                if ui.add_enabled(observed != DiskRevision::Missing, egui::Button::new("Reload"))
+                    .on_hover_text("Open the file from disk. You can save or discard unsaved edits before it opens.")
+                    .on_disabled_hover_text("The project file has been removed.").clicked() {
+                    self.document_save.conflict = None;
+                    self.cancel_document_transition();
+                    self.request_open_network(ctx, Some(path.clone()));
+                }
+                if ui.button("Save Copy").on_hover_text("Save the open network to a different file and use that copy as the current project.").clicked() {
+                    self.document_save.conflict = None;
+                    self.save_local_project(ctx, SaveTarget::Copy(path.clone()));
+                }
+                if ui.button("Overwrite").on_hover_text("Replace the disk version just checked, or recreate the missing file, with your open network.").clicked() {
+                    self.document_save.conflict = None;
+                    self.save_local_project(ctx, SaveTarget::Overwrite(path.clone(), observed));
+                }
+                ui.button("Cancel").on_hover_text("Keep working without writing either version.").clicked()
+            }).inner
+        });
+        if dialog.inner || dialog.should_close() {
+            self.document_save.conflict = None;
+            self.cancel_document_transition();
+        }
     }
 
     /// Per-frame pump for save, recovery and shutdown worker replies; also kicks off the one-time
@@ -399,22 +608,33 @@ impl RidgeCastApp {
             match rx.try_recv() {
                 Ok(reply) => {
                     self.document_save.saving = None;
-                    if let NetworkCloseReply::Saved {
+                    let SaveReply {
                         epoch,
                         write_id,
                         result,
-                    } = reply
-                        && epoch == self.network_document.epoch
+                    } = reply;
+                    if epoch == self.network_document.epoch
+                        && write_id == self.network_document.latest_explicit_write_id
                     {
                         match result {
-                            Ok(Some((path, state))) => {
-                                let accepted = if self.current_network_path.as_ref() != Some(&path)
-                                {
+                            Ok(Some(SavedProject {
+                                path,
+                                authored: state,
+                                revision,
+                            })) => {
+                                let changed_path =
+                                    self.current_network_path.as_ref() != Some(&path);
+                                let accepted = if changed_path {
                                     self.network_document.activate_save(epoch, write_id, state)
                                 } else {
                                     self.network_document.saved(epoch, write_id, state)
                                 };
                                 if accepted {
+                                    if changed_path {
+                                        self.document_save
+                                            .activate_saved_copy(self.network_document.revision);
+                                    }
+                                    self.network_document.disk_revision = Some(revision);
                                     self.current_network_path = Some(path.clone());
                                     self.add_recent_network(path);
                                     self.document_save.observed = None;
@@ -426,7 +646,11 @@ impl RidgeCastApp {
                                 }
                             }
                             Ok(None) => self.cancel_document_transition(),
-                            Err(error) => {
+                            Err(SaveError::Changed { path, observed }) => {
+                                self.show_new_network_confirm = false;
+                                self.document_save.conflict = Some((path, observed));
+                            }
+                            Err(SaveError::Failed(error)) => {
                                 self.document_save.error = Some(error.clone());
                                 if self.network_document.transition.is_some() {
                                     self.network_document.close_error = Some(error);
@@ -461,36 +685,50 @@ impl RidgeCastApp {
                     if (epoch, revision)
                         == (self.network_document.epoch, self.network_document.revision)
                     {
-                        self.document_save.recovery_error = result.err();
+                        if let Err(RecoveryFailure::OwnershipLost(message)) = &result {
+                            self.error_dialog = Some(message.clone());
+                            self.document_save.activate_saved_copy(revision);
+                            self.document_save.observed = None;
+                        }
+                        self.document_save.recovery_error = result.err().map(Into::into);
                         self.document_save.recovery_saved_at = at;
                     }
                 }
-                RecoveryReply::Scanned(scan) => {
+                RecoveryReply::Scanned(token, scan) => {
+                    if token.upgrade().is_none() {
+                        continue;
+                    }
                     self.document_save.recovery_records = scan
                         .records
                         .into_iter()
-                        .filter(|r| r.document_id != self.document_save.recovery_id)
+                        .filter(|r| r.record.document_id != self.document_save.recovery_id)
                         .collect();
                     self.document_save.show_recovery = self.document_save.has_recovery_entries();
                     if !scan.warnings.is_empty() {
                         self.error_dialog = Some(scan.warnings.join("\n"));
                     }
                 }
-                RecoveryReply::Discarded { id, result } => {
-                    self.document_save.finish_recovery_discard(id, result);
+                RecoveryReply::Discarded { generation, result } => {
+                    self.document_save
+                        .finish_recovery_discard(generation, result);
                 }
             }
         }
-        if !self.network_document.loading && !self.document_save.scanned {
-            self.document_save.scanned = true;
+        if !self.network_document.loading
+            && !self.document_ui_sealed()
+            && self.document_save.scan_token.is_none()
+        {
+            let token = Arc::downgrade(self.document_save.scan_token.insert(Arc::new(())));
             let tx = self.document_save.recovery_tx.clone();
             let ctx = ctx.clone();
             std::thread::spawn(move || {
-                let _ = tx.send(RecoveryReply::Scanned(
-                    crate::network_recovery::read_records(
-                        &crate::network_recovery::recovery_directory(),
-                    ),
-                ));
+                let Some(scan) = crate::network_recovery::read_records_if(
+                    &crate::network_recovery::recovery_directory(),
+                    || token.upgrade().is_some(),
+                ) else {
+                    return;
+                };
+                let _ = tx.send(RecoveryReply::Scanned(token, scan));
                 ctx.request_repaint();
             });
         }
@@ -602,6 +840,7 @@ impl RidgeCastApp {
                 self.current_network_path.clone()
             },
             captured_unix_ms: crate::timestamp::now_unix_seconds().saturating_mul(1000),
+            disk_revision: self.network_document.disk_revision,
             state: assessment.state,
             saved_state: if self.is_online_network() {
                 None
@@ -617,13 +856,9 @@ impl RidgeCastApp {
         let ctx = ctx.clone();
         super::actions::schedule_network_recovery(move || {
             let root = crate::network_recovery::recovery_directory();
-            let Some(result) = persist_current_recovery(
-                &root,
-                &record,
-                &lifetime,
-                assessment.revision,
-                retain_recovery,
-            ) else {
+            let Some(result) =
+                lifetime.persist(&root, &record, assessment.revision, retain_recovery)
+            else {
                 return;
             };
             let at = if result.is_ok() && retain_recovery {
@@ -649,14 +884,16 @@ impl RidgeCastApp {
             return;
         }
         self.network_document.seal_for_shutdown();
-        self.import_cancel.store(true, Ordering::Relaxed);
+        self.document_save.scan_token = None;
+        self.node_import.cancel.store(true, Ordering::Relaxed);
         self.document_save
             .lifetime
             .active
             .store(false, Ordering::SeqCst);
-        let id = self.document_save.recovery_id.clone();
+        let lifetime = self.document_save.lifetime.clone();
         if self.performance.poll() {
-            self.performance.calibrate_coverage(&mut self.coverage_eta);
+            self.performance
+                .calibrate_coverage(&mut self.coverage_run.eta);
         }
         self.performance.cancel();
         let benchmark_save = self.performance.flush_pending_save();
@@ -668,11 +905,8 @@ impl RidgeCastApp {
             if let Some(saved) = benchmark_save {
                 let _ = saved.recv();
             }
-            let _lock = RECOVERY_WRITER.lock().unwrap_or_else(|e| e.into_inner());
-            let result = crate::network_recovery::remove_record(
-                &crate::network_recovery::recovery_directory(),
-                &id,
-            );
+            let mut result = Ok(());
+            lifetime.cleanup(|_, error| result = Err(error));
             let _ = tx.send(result);
             ctx.request_repaint();
         });
@@ -743,30 +977,31 @@ impl RidgeCastApp {
             crate::app::ui::window_layout::scrolling_body_with_footer(ui, |ui| {
             ui.heading("Recover Unsaved Work");
             ui.label("Recovery snapshots were found. Recover a document, discard its snapshot, or decide later.");
-                for record in &self.document_save.recovery_records {
+                for snapshot in &self.document_save.recovery_records {
+                    let record = &snapshot.record;
                     let discard_error = self.document_save.discard_errors.get(&record.document_id);
                     ui.separator();
                     ui.label(record.original_path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "Untitled network".into()));
                     ui.small(crate::timestamp::format_utc(record.captured_unix_ms / 1000));
                     ui.horizontal(|ui| {
-                        if ui.add_enabled(!busy, egui::Button::new("Recover")).on_hover_text("Open this snapshot as unsaved work, retaining its original project file and saved version.").clicked() { recover = Some(record.clone()); }
+                        if ui.add_enabled(!busy, egui::Button::new("Recover")).on_hover_text("Open this snapshot as unsaved work, retaining its original project file and saved version.").on_disabled_hover_text("Wait for the active discard to finish before recovering a snapshot.").clicked() { recover = Some(snapshot.clone()); }
                         let label = if discard_error.is_some() { "Retry discard" } else { "Discard Recovery" };
-                        if ui.add_enabled(!busy, egui::Button::new(label)).on_hover_text("Permanently remove this recovery snapshot.").on_disabled_hover_text("Wait for the active discard to finish.").clicked() { discard = Some(record.document_id.clone()); }
+                        if ui.add_enabled(!busy, egui::Button::new(label)).on_hover_text("Permanently remove this recovery snapshot.").on_disabled_hover_text("Wait for the active discard to finish.").clicked() { discard = Some(snapshot.generation.clone()); }
                     });
-                    if let Some(error) = discard_error { ui.colored_label(ui.visuals().error_fg_color, error); }
+                    if let Some((_, error)) = discard_error { ui.colored_label(ui.visuals().error_fg_color, error); }
                 }
-                for (id, error) in &self.document_save.discard_errors {
-                    if self.document_save.recovery_records.iter().any(|record| record.document_id == *id) { continue; }
+                for (id, (generation,error)) in &self.document_save.discard_errors {
+                    if self.document_save.recovery_records.iter().any(|snapshot| snapshot.record.document_id == *id) { continue; }
                     ui.separator();
                     ui.colored_label(ui.visuals().error_fg_color, error);
                     if ui.add_enabled(!busy, egui::Button::new("Retry discard"))
                         .on_hover_text("Try removing the earlier recovery snapshot again.")
                         .on_disabled_hover_text("Wait for the active discard to finish.")
                         .clicked()
-                    { discard = Some(id.clone()); }
+                    { discard = Some(generation.clone()); }
                 }
             }, |ui| {
-            if ui.add_enabled(!busy, egui::Button::new("Later")).on_hover_text("Keep the recovery snapshots and continue. Reopen this list from the File menu.").clicked() { self.document_save.show_recovery = false; }
+            if ui.add_enabled(!busy, egui::Button::new("Later")).on_disabled_hover_text("Wait for the current recovery operation to finish.").on_hover_text("Keep the recovery snapshots and continue. Reopen this list from the File menu.").clicked() { self.document_save.show_recovery = false; }
             });
         });
         if response.should_close() && !busy {
@@ -779,17 +1014,16 @@ impl RidgeCastApp {
                 super::network_document::DocumentTransition::Recover(Box::new(record)),
             );
         }
-        if let Some(id) = discard {
-            self.document_save.discarding = Some(id.clone());
+        if let Some(generation) = discard {
+            self.document_save.discarding = Some(generation.document_id().to_owned());
             let tx = self.document_save.recovery_tx.clone();
             let ctx = ctx.clone();
             std::thread::spawn(move || {
-                let _lock = RECOVERY_WRITER.lock().unwrap_or_else(|e| e.into_inner());
                 let result = crate::network_recovery::remove_record(
                     &crate::network_recovery::recovery_directory(),
-                    &id,
+                    &generation,
                 );
-                let _ = tx.send(RecoveryReply::Discarded { id, result });
+                let _ = tx.send(RecoveryReply::Discarded { generation, result });
                 ctx.request_repaint();
             });
         }
@@ -798,7 +1032,7 @@ impl RidgeCastApp {
     /// Prepares a recovery record off the UI thread; `finish_recovery_document` installs it.
     pub(crate) fn restore_recovery_document(
         &mut self,
-        record: RecoveryRecord,
+        snapshot: ScannedRecovery,
         ctx: &egui::Context,
     ) {
         let request = self.network_document.begin_load();
@@ -807,10 +1041,21 @@ impl RidgeCastApp {
         self.network_close_rx = Some(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let reply = match prepare_recovery(record, &cancel) {
-                Ok((record, mesh)) => NetworkCloseReply::RecoveryPrepared {
+            let result = (|| {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err("Recovery canceled.".into());
+                }
+                let lease = snapshot
+                    .generation
+                    .claim(&crate::network_recovery::recovery_directory())?;
+                let (record, mesh) = prepare_recovery(snapshot.record, &cancel)?;
+                Ok((record, mesh, lease))
+            })();
+            let reply = match result {
+                Ok((record, mesh, lease)) => NetworkCloseReply::RecoveryPrepared {
+                    lease,
                     request,
-                    record,
+                    record: Box::new(record),
                     mesh,
                 },
                 Err(message) => NetworkCloseReply::RecoveryFailed { request, message },
@@ -826,6 +1071,7 @@ impl RidgeCastApp {
         &mut self,
         record: RecoveryRecord,
         mesh: MeshNetwork,
+        lease: RecoveryLease,
         ctx: &egui::Context,
     ) {
         self.create_new_network(ctx);
@@ -834,20 +1080,24 @@ impl RidgeCastApp {
             self.document_save.note_link_cache_change();
         }
         self.current_network_path = record.original_path.clone();
-        self.vector_overlays = self.mesh.config.vector_overlays.clone();
-        self.coverage_hex_resolution_m = self.mesh.config.coverage_hex_resolution_m;
-        self.coverage_range_m = self.mesh.config.coverage_range_m;
+        self.vectors.overlays = self.mesh.config.vector_overlays.clone();
+        self.coverage_settings.hex_resolution_m = self.mesh.config.coverage_hex_resolution_m;
+        self.coverage_settings.range_m = self.mesh.config.coverage_range_m;
         self.restore_coverage_workspace();
         self.network_document.saved = record.saved_state;
+        self.network_document.disk_revision = record.disk_revision;
         self.network_document.changed();
         self.document_save.recovery_id = record.document_id.clone();
         self.document_save
             .recovery_records
-            .retain(|r| r.document_id != record.document_id);
+            .retain(|r| r.record.document_id != record.document_id);
         self.document_save
             .discard_errors
             .remove(&record.document_id);
-        self.document_save.lifetime = Arc::new(RecoveryLifetime::default());
+        self.document_save.lifetime = Arc::new(RecoveryLifetime {
+            leases: Mutex::new(vec![lease]),
+            ..Default::default()
+        });
         self.document_save.dirty = true;
         self.document_save.observed = None;
         self.document_save.recovery_saved_at = Some(record.captured_unix_ms);
@@ -867,6 +1117,45 @@ mod tests {
     use std::sync::Arc;
 
     #[test]
+    fn save_as_to_open_project_uses_its_loaded_revision_and_old_recovery_requires_a_choice() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("loaded.yaml");
+        std::fs::write(&path, "first").unwrap();
+        let DiskRevision::Present(loaded) = crate::network_file::disk_revision(&path).unwrap()
+        else {
+            unreachable!()
+        };
+        std::fs::write(&path, "other editor").unwrap();
+        let alias = super::super::network_document::absolute_network_path(path.clone());
+        for target in [SaveTarget::Current, SaveTarget::Choose] {
+            assert_eq!(
+                target
+                    .expected_revision(&path, Some(&alias), Some(loaded))
+                    .unwrap(),
+                DiskRevision::Present(loaded)
+            );
+            assert!(matches!(
+                target.expected_revision(&path, Some(&alias), None),
+                Err(SaveError::Changed { .. })
+            ));
+        }
+        assert!(matches!(
+            SaveTarget::Copy(alias.clone()).expected_revision(&path, Some(&path), Some(loaded)),
+            Err(SaveError::Failed(_))
+        ));
+        assert_eq!(
+            SaveTarget::Copy(alias)
+                .expected_revision(
+                    &directory.path().join("copy.yaml"),
+                    Some(&path),
+                    Some(loaded)
+                )
+                .unwrap(),
+            DiskRevision::Missing
+        );
+    }
+
+    #[test]
     fn checkpoint_help_matches_the_authored_save_status() {
         let mut state = DocumentSaveState::default();
         assert!(
@@ -883,19 +1172,256 @@ mod tests {
     }
 
     #[test]
+    fn recovery_process_desktop_restore_save_as_and_shutdown() {
+        use crate::network_recovery::{read_records, recovery_directory, write_record};
+        use std::time::{Duration, Instant};
+        const CHILD: &str = "RIDGECAST_DESKTOP_RECOVERY_TEST";
+        let Some(root) = std::env::var_os(CHILD).map(PathBuf::from) else {
+            let dir = tempfile::tempdir().unwrap();
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .current_dir(dir.path())
+                .env(CHILD, dir.path())
+                .args(["--exact", "app::document_save::tests::recovery_process_desktop_restore_save_as_and_shutdown", "--nocapture"])
+                .output().unwrap();
+            let log = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                output.status.success()
+                    && log.contains("Recovery warning")
+                    && log.contains("desktop recovery complete"),
+                "{log}"
+            );
+            return;
+        };
+        assert!(root.starts_with(std::env::temp_dir()));
+        assert_eq!(
+            root.canonicalize().unwrap(),
+            std::env::current_dir().unwrap().canonicalize().unwrap()
+        );
+        crate::shared_config::TEST_STORAGE
+            .set(root.join("cache"))
+            .unwrap();
+        let settings = crate::engine::terrain::TerrainManagerConfig {
+            downloads_offline: true,
+            ..Default::default()
+        };
+        std::fs::write(
+            "terrain_config.json",
+            serde_json::to_vec(&settings).unwrap(),
+        )
+        .unwrap();
+        let ctx = egui::Context::default();
+        let mut app = RidgeCastApp::prepare_test_desktop(&ctx);
+        app.document_save.scan_token = Some(Arc::new(()));
+        let dir = recovery_directory();
+        assert!(dir.starts_with(&root));
+        let record = RecoveryRecord {
+            version: 1,
+            document_id: "abandoned".into(),
+            disk_revision: None,
+            original_path: None,
+            captured_unix_ms: 1,
+            state: Arc::new(MeshNetwork::new().to_state()),
+            saved_state: None,
+        };
+        drop(write_record(&dir, &record).unwrap());
+        let path = dir.join("abandoned.json");
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let wait = || {
+            assert!(Instant::now() < deadline, "desktop worker timed out");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        for stale in [true, false] {
+            let snapshot = read_records(&dir).records.pop().unwrap();
+            app.restore_recovery_document(snapshot, &ctx);
+            if stale {
+                app.network_document.changed();
+            }
+            while app.network_close_rx.is_some() {
+                app.poll_new_network(&ctx);
+                wait();
+            }
+            assert_eq!(read_records(&dir).records.len(), usize::from(stale));
+            assert_eq!(app.document_save.recovery_id == "abandoned", !stale);
+        }
+        assert!(path.exists());
+        std::fs::write(&path, "{").unwrap();
+        let copy = root.join("copy.yaml");
+        app.save_local_project(
+            &ctx,
+            SaveTarget::Overwrite(copy.clone(), DiskRevision::Missing),
+        );
+        while app.document_save.is_saving() {
+            app.poll_document_save(&ctx);
+            wait();
+        }
+        assert!(copy.is_file());
+        assert_ne!(app.document_save.recovery_id, "abandoned");
+        app.begin_document_shutdown(&ctx);
+        while app.document_save.shutdown.is_some() {
+            app.poll_document_save(&ctx);
+            wait();
+        }
+        assert!(app.network_document.allow_close, "{:?}", app.error_dialog);
+        assert_eq!(std::fs::read(&path).unwrap(), b"{");
+        assert!(
+            RecoveryLease::try_acquire(&dir, "abandoned")
+                .unwrap()
+                .is_some()
+        );
+        eprintln!("desktop recovery complete");
+    }
+
+    #[test]
+    fn recovery_process_external_replacement_detaches_during_checkpoint() {
+        let dir = tempfile::tempdir().unwrap();
+        let lifetime = RecoveryLifetime::default();
+        let record = RecoveryRecord {
+            version: 1,
+            document_id: "changed".into(),
+            disk_revision: None,
+            original_path: None,
+            captured_unix_ms: 1,
+            state: Arc::new(MeshNetwork::new().to_state()),
+            saved_state: None,
+        };
+        lifetime
+            .persist(dir.path(), &record, 0, true)
+            .unwrap()
+            .unwrap();
+        let path = dir.path().join("changed.json");
+        let mut replacement = record.clone();
+        replacement.captured_unix_ms = 2;
+        let bytes = serde_json::to_vec(&replacement).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        assert!(matches!(
+            lifetime.persist(dir.path(), &record, 0, true),
+            Some(Err(RecoveryFailure::OwnershipLost(_)))
+        ));
+        let found = crate::network_recovery::read_records(dir.path())
+            .records
+            .pop()
+            .unwrap();
+        assert_eq!(found.record.captured_unix_ms, 2);
+        lifetime.cleanup(|_, error| panic!("{error}"));
+        assert_eq!(std::fs::read(path).unwrap(), bytes);
+    }
+
+    #[test]
+    fn recovery_process_save_as_protects_edits_until_the_new_checkpoint_succeeds() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = DocumentSaveState::default();
+        let mut record = RecoveryRecord {
+            version: 1,
+            document_id: state.recovery_id.clone(),
+            disk_revision: None,
+            original_path: Some("first.yaml".into()),
+            captured_unix_ms: 1,
+            state: Arc::new(MeshNetwork::new().to_state()),
+            saved_state: None,
+        };
+        state
+            .lifetime
+            .persist(dir.path(), &record, 0, true)
+            .unwrap()
+            .unwrap();
+        let before = dir.path().join(format!("{}.json", record.document_id));
+        state.activate_saved_copy(1);
+        assert_ne!(state.recovery_id, record.document_id);
+        assert!(
+            state
+                .lifetime
+                .persist(dir.path(), &record, 0, false)
+                .is_none()
+        );
+        record.document_id = state.recovery_id.clone();
+        record.original_path = Some("copy.yaml".into());
+        let frequency = record.state.frequency_mhz;
+        Arc::make_mut(&mut record.state).frequency_mhz = f64::NAN;
+        assert!(
+            state
+                .lifetime
+                .persist(dir.path(), &record, 1, true)
+                .unwrap()
+                .is_err()
+        );
+        assert!(before.exists());
+        Arc::make_mut(&mut record.state).frequency_mhz = frequency + 1.0;
+        state
+            .lifetime
+            .persist(dir.path(), &record, 1, true)
+            .unwrap()
+            .unwrap();
+        assert!(!before.exists());
+        assert!(
+            crate::network_recovery::read_records(dir.path())
+                .records
+                .is_empty()
+        );
+        drop(state);
+        let copy = crate::network_recovery::read_records(dir.path())
+            .records
+            .pop()
+            .unwrap();
+        assert_eq!(copy.record.original_path, record.original_path);
+        assert_eq!(copy.record.document_id, record.document_id);
+    }
+
+    #[test]
     fn failed_discard_leaves_a_retry_for_the_record_and_does_not_affect_save_status() {
         let mut state = DocumentSaveState {
             discarding: Some("prior".into()),
             ..Default::default()
         };
-        state.finish_recovery_discard("prior".into(), Err("Could not remove prior".into()));
+        let dir = tempfile::tempdir().unwrap();
+        let lease = RecoveryLease::try_acquire(dir.path(), "prior")
+            .unwrap()
+            .unwrap();
+        state.finish_recovery_discard(
+            lease.generation().clone(),
+            Err("Could not remove prior".into()),
+        );
         assert!(state.has_recovery_entries());
         assert!(state.discarding.is_none());
         assert!(state.recovery_error.is_none());
         assert_eq!(state.status_text(), "Saved");
 
-        state.finish_recovery_discard("prior".into(), Ok(()));
+        state.finish_recovery_discard(lease.generation().clone(), Ok(()));
         assert!(!state.has_recovery_entries());
+    }
+
+    #[test]
+    fn alternative_recovery_keeps_saved_base_and_pending_decision_distinct() {
+        use crate::analysis::alternative::{AlternativeV1, membership, preview_apply};
+        let mut mesh = MeshNetwork::new();
+        mesh.add_node(NodeProfile {
+            id: 7,
+            ..Default::default()
+        });
+        let saved = DocumentCapture(mesh.clone()).authored_state();
+        let edits = membership(&mesh, &[7], &[]).unwrap();
+        let option = AlternativeV1::new(&mesh, "Fallback".into(), edits, &|| false).unwrap();
+        mesh.config.alternatives = vec![option.clone()].into();
+        let state = DocumentCapture(mesh).authored_state();
+        assert!(!same_document(&state, &saved, &[]));
+        let record = RecoveryRecord {
+            version: 1,
+            document_id: "alternative".into(),
+            disk_revision: None,
+            original_path: None,
+            captured_unix_ms: 1,
+            state,
+            saved_state: Some(saved),
+        };
+        let root = tempfile::tempdir().unwrap();
+        drop(crate::network_recovery::write_record(root.path(), &record).unwrap());
+        let loaded = crate::network_recovery::read_records(root.path())
+            .records
+            .pop()
+            .unwrap();
+        let (record, restored) = prepare_recovery(loaded.record, &AtomicBool::new(false)).unwrap();
+        assert!(record.saved_state.unwrap().config.alternatives.is_empty());
+        assert_eq!(restored.config.alternatives[0], option);
+        assert!(preview_apply(&restored, &option).is_ok());
     }
 
     #[test]
@@ -923,6 +1449,7 @@ mod tests {
         let record = RecoveryRecord {
             version: 1,
             document_id: "derived-only".into(),
+            disk_revision: None,
             original_path: None,
             captured_unix_ms: 1,
             state,
@@ -933,14 +1460,16 @@ mod tests {
         let mut status = DocumentSaveState::default();
         status.note_link_cache_change();
         let retain = status.dirty || status.cache_revision != status.saved_cache_revision;
-        persist_current_recovery(root.path(), &record, &lifetime, 0, retain)
+        lifetime
+            .persist(root.path(), &record, 0, retain)
             .unwrap()
             .unwrap();
+        drop(lifetime);
         let loaded = crate::network_recovery::read_records(root.path())
             .records
             .pop()
             .unwrap();
-        let (_, restored) = prepare_recovery(loaded, &AtomicBool::new(false)).unwrap();
+        let (_, restored) = prepare_recovery(loaded.record, &AtomicBool::new(false)).unwrap();
         assert!(matches!(
             restored.network_link_cache.as_ref().unwrap().get(1, 2),
             Some(PairOutcome::Pruned { .. })
@@ -982,6 +1511,7 @@ mod tests {
         let record = RecoveryRecord {
             version: 1,
             document_id: "worker-test".into(),
+            disk_revision: None,
             original_path: None,
             captured_unix_ms: 1,
             state: Arc::new(MeshNetwork::new().to_state()),
@@ -989,19 +1519,15 @@ mod tests {
         };
         let lifetime = RecoveryLifetime::default();
         lifetime.revision.store(2, Ordering::SeqCst);
-        persist_current_recovery(dir.path(), &record, &lifetime, 2, true)
+        lifetime
+            .persist(dir.path(), &record, 2, true)
             .unwrap()
             .unwrap();
-        assert!(persist_current_recovery(dir.path(), &record, &lifetime, 1, false).is_none());
-        assert_eq!(
-            crate::network_recovery::read_records(dir.path())
-                .records
-                .len(),
-            1
-        );
+        assert!(lifetime.persist(dir.path(), &record, 1, false).is_none());
+        assert!(dir.path().join("worker-test.json").exists());
         lifetime.active.store(false, Ordering::SeqCst);
-        crate::network_recovery::remove_record(dir.path(), &record.document_id).unwrap();
-        assert!(persist_current_recovery(dir.path(), &record, &lifetime, 2, true).is_none());
+        lifetime.cleanup(|_, error| panic!("{error}"));
+        assert!(lifetime.persist(dir.path(), &record, 2, true).is_none());
         assert!(
             crate::network_recovery::read_records(dir.path())
                 .records
@@ -1024,6 +1550,7 @@ mod tests {
         let record = RecoveryRecord {
             version: 1,
             document_id: "layer-test".into(),
+            disk_revision: None,
             original_path: Some(dir.path().join("plan.yaml")),
             captured_unix_ms: 1,
             state: state.clone(),
@@ -1052,6 +1579,7 @@ mod tests {
         let record = RecoveryRecord {
             version: 1,
             document_id: "missing-test".into(),
+            disk_revision: None,
             original_path: Some(dir.path().join("plan.yaml")),
             captured_unix_ms: 1,
             state: Arc::new(state),
@@ -1065,6 +1593,50 @@ mod tests {
             layer.source_path.as_ref().unwrap(),
             &dir.path().join("missing.geojson")
         );
+    }
+
+    #[test]
+    fn recovery_rejects_non_local_categorical_raster_references() {
+        use crate::engine::local_raster::{LocalRasterSource, RasterRole};
+        let mut state = MeshNetwork::new().to_state();
+        state
+            .config
+            .coverage_workspace
+            .get_or_insert_with(Default::default)
+            .land_cover
+            .worldcover_sources
+            .push(LocalRasterSource {
+                sha256: "0".repeat(64),
+                name: "Unsafe recovery source".into(),
+                original_path: "crop.tif".into(),
+                cached_path: "//example.invalid/share/crop.tif".into(),
+                role: RasterRole::EsaWorldCover2021,
+                bounds: crate::engine::terrain::RasterBounds {
+                    west: 20.,
+                    south: 1.,
+                    east: 21.,
+                    north: 2.,
+                },
+                width: 1,
+                height: 1,
+                vertical_units: "categorical".into(),
+                vertical_datum: "none".into(),
+                vertical_offset_m: 0.,
+                enabled: true,
+            });
+        let record = RecoveryRecord {
+            version: 1,
+            document_id: "remote-source-test".into(),
+            disk_revision: None,
+            original_path: None,
+            captured_unix_ms: 1,
+            state: Arc::new(state),
+            saved_state: None,
+        };
+        let Err(error) = prepare_recovery(record, &AtomicBool::new(false)) else {
+            panic!("recovery accepted a non-local categorical raster reference");
+        };
+        assert!(error.contains("network share"), "{error}");
     }
 
     #[test]

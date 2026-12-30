@@ -909,6 +909,7 @@ fn valid_request_id(value: &str) -> bool {
 
 /// Only these fields cross the network boundary, even as the native node evolves.
 const SHARED_NODE_FIELDS: &[&str] = &[
+    "repeater",
     "antenna_vertical_response",
     "antenna_pattern",
     "id",
@@ -1247,7 +1248,7 @@ fn validate_antenna(
     Ok(())
 }
 
-fn check_node_bytes(value: &impl Serialize) -> Result<(), OnlineError> {
+pub(super) fn check_node_bytes(value: &impl Serialize) -> Result<(), OnlineError> {
     let mut output = BoundedOutput::new(MAX_NODE_BYTES);
     serde_json::to_writer(&mut output, value).map_err(|_| {
         if output.exceeded {
@@ -1306,6 +1307,9 @@ impl SharedData {
         let defaults = NodeProfile::default();
         let mut nodes = state.nodes.clone();
         for node in &mut nodes {
+            node.external_key = None;
+            node.extensions = Default::default();
+            node.radio = defaults.radio;
             node.coverage_range_m = defaults.coverage_range_m;
             node.coverage_resolution_m = defaults.coverage_resolution_m;
             node.coverage_angular_resolution_deg = defaults.coverage_angular_resolution_deg;
@@ -1324,6 +1328,8 @@ impl SharedData {
 
     pub(crate) fn into_mesh_state(self, next_node_id: NodeId) -> MeshState {
         MeshState {
+            schema_version: Default::default(),
+            extensions: Default::default(),
             nodes: self.nodes,
             links: Vec::new(),
             systems: self.systems,
@@ -1425,6 +1431,33 @@ impl SharedData {
         }
     }
 
+    /// Unlike regular edits, a reviewed rebase can combine a deletion
+    /// with an unchanged aim or remap an ID in the pending local draft.
+    pub(crate) fn validate_review(&self) -> Result<(), OnlineError> {
+        self.validate()?;
+        let ids: HashSet<_> = self.nodes.iter().map(|node| node.id).collect();
+        let check = |id| {
+            if ids.contains(&id) {
+                Ok(())
+            } else {
+                Err(OnlineError::InvalidProfile(format!(
+                    "An antenna still aims at missing site #{id}. Keep the target or change the aim before applying."
+                )))
+            }
+        };
+        for node in &self.nodes {
+            if let Some(id) = node.antenna_azimuth_target_id {
+                check(id)?;
+            }
+        }
+        for system in self.systems.values() {
+            if let Some(id) = system.antenna_azimuth_target_id {
+                check(id)?;
+            }
+        }
+        Ok(())
+    }
+
     fn validate_metadata_shape(&self) -> Result<(), OnlineError> {
         for system in self.systems.values() {
             let label = system_label(system);
@@ -1483,7 +1516,7 @@ pub(crate) struct RowRevision {
     pub(crate) revision: u64,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Snapshot {
     pub(crate) id: String,
@@ -2249,6 +2282,38 @@ mod tests {
         );
         snapshot.data.nodes[0].name = "😀".repeat(128);
         snapshot.validate(Some(ID)).unwrap();
+    }
+
+    #[test]
+    fn shared_radio_settings_round_trip_and_reject_invalid_access_codes() {
+        use crate::graph::repeater::{Access, Repeater};
+        let repeater = Repeater {
+            output_hz: 145_500_000,
+            input_hz: 144_900_000,
+            access: Access::Dcs(23),
+        };
+        let mut state = crate::graph::routing::MeshNetwork::new().to_state();
+        state.nodes.push(NodeProfile {
+            id: 1,
+            repeater: Some(repeater),
+            system_id: Some("custom".into()),
+            ..Default::default()
+        });
+        state.systems.insert(
+            "custom".into(),
+            SystemProfile {
+                id: "custom".into(),
+                lora: Some(crate::graph::lora::LoRaPhy::MESHCORE),
+                calibration: Some(crate::graph::models::CalibrationDb::try_from(-7.).unwrap()),
+                ..Default::default()
+            },
+        );
+        let mut value = serde_json::to_value(SharedData::capture(&state).unwrap()).unwrap();
+        let copy: SharedData = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(copy.nodes[0].repeater, Some(repeater));
+        assert_eq!(copy.systems["custom"], state.systems["custom"]);
+        value["nodes"][0]["repeater"]["access"]["Dcs"] = serde_json::json!(98);
+        assert!(serde_json::from_value::<SharedData>(value).is_err());
     }
 
     #[test]

@@ -30,6 +30,40 @@ fn terrain_sample_grid_size(zoom: u8) -> usize {
     }
 }
 
+/// Slope-to-light gain at the default contrast setting. `tanh(gain * slope)` reaches about 0.54
+/// at a 0.2 (11 degree) sun-facing slope and about 0.9 at 0.5 (27 degrees), so ordinary terrain
+/// spans most of the grey range without ever clamping.
+const SHADE_BASE_GAIN: f64 = 3.0;
+/// Contrast percentage that yields [`SHADE_BASE_GAIN`] (the `SrtmRenderOptions` default).
+const SHADE_REFERENCE_CONTRAST_PCT: f64 = 20.0;
+/// Hillshade never renders brighter than this, so the overlay can't blow out to pure white.
+const SHADE_CEILING: f64 = 0.96;
+
+/// Lets a manual test render the same view from full-resolution tiles for comparison.
+#[cfg(test)]
+static FORCE_FULL_DETAIL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Ground metres spanned by one pixel of a 256-pixel Web Mercator tile at `zoom` and `lat_deg`.
+fn tile_pixel_metres(zoom: u8, lat_deg: f64) -> f64 {
+    const EQUATOR_M: f64 = 40_075_016.685_578_49;
+    EQUATOR_M * lat_deg.to_radians().cos().abs().max(1e-6)
+        / (TERRAIN_TILE_PIXELS as f64 * (1u64 << zoom.min(40)) as f64)
+}
+
+/// Hillshade brightness in `0.0..=1.0` for a slope facing the sun.
+///
+/// `facing_slope` is rise over run (metres per metre) along the light direction, positive when
+/// the ground rises toward the sun side. Using true slope instead of metres per pixel makes the
+/// look independent of zoom, and the smooth `tanh` response replaces the old hard clamp that
+/// drove steep or zoomed-out terrain to pure black and white. Contrast scales the gain;
+/// brightness sets the floor, and the response saturates at [`SHADE_CEILING`].
+fn terrain_shade(facing_slope: f64, contrast_pct: f64, brightness_pct: f64) -> f64 {
+    let gain = SHADE_BASE_GAIN * contrast_pct / SHADE_REFERENCE_CONTRAST_PCT;
+    let lit = 0.5 * ((gain * facing_slope).tanh() + 1.0);
+    let floor = (brightness_pct / 100.0).clamp(0.0, SHADE_CEILING);
+    floor + (SHADE_CEILING - floor) * lit
+}
+
 /// Contour lines are fully dark within this many pixels of their level...
 const CONTOUR_SOLID_HALF_WIDTH_PX: f64 = 0.4;
 /// ...and fade to nothing by this distance, giving a ~1.5 px anti-aliased line.
@@ -193,6 +227,8 @@ pub struct SrtmTiles {
     land_cover_revision: usize,
     water: Option<Arc<super::water_vector::WaterVectorService>>,
     water_versions: HashMap<TileId, Option<super::water_vector::WaterRenderIdentity>>,
+    /// Water service revision last checked against retained offscreen tiles.
+    water_revision: u64,
     terrain_revision: u64,
     config_revision: u64,
     options: SrtmRenderOptions,
@@ -211,6 +247,7 @@ impl SrtmTiles {
             land_cover_revision: 0,
             water: None,
             water_versions: HashMap::new(),
+            water_revision: 0,
             options: SrtmRenderOptions::default(),
             tiles: super::opacity_tiles::OpacityTiles::new(egui_ctx, 0),
         }
@@ -253,18 +290,56 @@ impl SrtmTiles {
     /// Refresh source data progressively, retaining painted tiles until their replacements
     /// are ready. Configuration changes still discard incompatible content immediately.
     pub fn set_visible_tiles(&mut self, visible_tiles: HashSet<TileId>) {
+        self.set_viewport_tiles(visible_tiles, HashSet::new());
+    }
+
+    /// As [`Self::set_visible_tiles`], plus a ring of `prefetch_tiles` just outside the view
+    /// that [`Self::prefetch_tile`] may build ahead of need. Water for the ring is loaded
+    /// with the visible tiles', so prefetched tiles need no rebuild when it arrives late.
+    pub fn set_viewport_tiles(
+        &mut self,
+        visible_tiles: HashSet<TileId>,
+        prefetch_tiles: HashSet<TileId>,
+    ) {
         if let Some(service) = &self.water {
-            service.set_visible_tiles(&visible_tiles);
-            for tile in &visible_tiles {
-                if let Some(identity) = service.render_identity(*tile)
+            let wanted: HashSet<_> = visible_tiles
+                .iter()
+                .chain(&prefetch_tiles)
+                .copied()
+                .map(super::tiles::tile_key)
+                .collect();
+            service.set_visible_tiles(&wanted);
+            // Visible and prefetched tiles are checked every frame. Tiles only retained
+            // offscreen are checked when water data changes, so a returning tile never
+            // shows shorelines from before the change.
+            let revision = service.revision();
+            let offscreen: Vec<TileId> = if revision == self.water_revision {
+                Vec::new()
+            } else {
+                self.water_versions
+                    .keys()
+                    .filter(|tile| !wanted.contains(&super::tiles::tile_key(**tile)))
+                    .copied()
+                    .collect()
+            };
+            self.water_revision = revision;
+            for tile in visible_tiles
+                .iter()
+                .chain(&prefetch_tiles)
+                .chain(&offscreen)
+            {
+                if let Some(identity) = service.render_identity(super::tiles::tile_key(*tile))
                     && self.water_versions.get(tile) != Some(&identity)
                 {
                     self.water_versions.insert(*tile, identity);
                     self.tiles.invalidate_tile_content(*tile);
                 }
             }
-            self.water_versions
-                .retain(|tile, _| visible_tiles.contains(tile) || self.tiles.has_content(tile));
+            self.water_versions.retain(|tile, _| {
+                wanted.contains(&super::tiles::tile_key(*tile))
+                    || self.tiles.has_content(tile)
+                    || self.tiles.get_tile(tile).is_some()
+            });
         }
         let revision = self
             .land_cover_manager
@@ -282,10 +357,23 @@ impl SrtmTiles {
         self.terrain_revision = terrain_revision;
         self.config_revision = config_revision;
         self.tiles.set_visible(visible_tiles);
+        self.tiles.set_prefetch(prefetch_tiles);
     }
 
     pub fn get_tile(&self, id: &TileId) -> Option<&walkers::Tile> {
         self.tiles.get_tile(id)
+    }
+
+    /// Fade-in progress of `id` (1 once settled); see `OpacityTiles::fade`.
+    pub fn fade(&self, id: &TileId) -> f32 {
+        self.tiles.fade(id)
+    }
+
+    /// Builds a ring tile declared in [`Self::set_viewport_tiles`] if workers are spare.
+    pub fn prefetch_tile(&mut self, tile_id: TileId) {
+        if self.tiles.wants_prefetch(&tile_id) {
+            self.request_tile(tile_id, true);
+        }
     }
 
     pub fn previous_zoom(&self) -> Option<u8> {
@@ -379,7 +467,13 @@ impl SrtmTiles {
             north: lat_max,
         };
         let vector_water = data.water.as_ref().and_then(|service| {
-            service.rasterize(tile_id, width, height, &version, expected_version)
+            service.rasterize(
+                super::tiles::tile_key(tile_id),
+                width,
+                height,
+                &version,
+                expected_version,
+            )
         });
         let water_mask = if let Some(vector_water) = vector_water {
             // A successfully decoded empty tile is authoritative land too.
@@ -422,7 +516,16 @@ impl SrtmTiles {
 
         let sample_size = terrain_sample_grid_size(tile_id.zoom);
         let mut samples = vec![0.0f64; sample_size * sample_size];
-        let sampler = data.terrain.cached_sampler();
+        // Pixels this coarse can't show 10 m detail, so the sampler may read ~100 m overviews
+        // instead of decoding full-resolution tiles (tens of GiB across a regional view).
+        let pixel_metres = tile_pixel_metres(tile_id.zoom, (lat_min + lat_max) / 2.0);
+        #[cfg(test)]
+        let pixel_metres = if FORCE_FULL_DETAIL.load(Ordering::Relaxed) {
+            0.0
+        } else {
+            pixel_metres
+        };
+        let sampler = data.terrain.cached_sampler_for_pixels(pixel_metres);
 
         // Step 2: Sample a zoom-appropriate grid. At state and continental
         // scales, one screen pixel covers far more ground than the source
@@ -476,6 +579,15 @@ impl SrtmTiles {
         let range = options.top_elevation_m - options.bottom_elevation_m;
         let contour_intervals = contour_intervals(&options);
 
+        // Web Mercator pixels are square on the ground but shrink toward the poles, so the
+        // metres-per-pixel scale that turns elevation steps into true slope varies by row.
+        let row_pixel_m: Vec<f64> = (0..height)
+            .map(|py| {
+                let lat = super::mercator_latitude(bounds, py as f64 / (height - 1) as f64);
+                tile_pixel_metres(tile_id.zoom, lat)
+            })
+            .collect();
+
         // Step 4: Calculate slopes, shadows, and pixel colors.
         for py in 0..height {
             if py % 32 == 0 && version.load(Ordering::Relaxed) != expected_version {
@@ -512,17 +624,11 @@ impl SrtmTiles {
                 let dy = (elevations[py_next * width + px] - elevations[py_prev * width + px])
                     / ((py_next - py_prev) as f64);
 
-                // The dot product of the slope vector and the light vector gives the light intensity.
-                let slope_intensity = -(dx * light_dx + dy * light_dy);
-                let slope_intensity = slope_intensity.clamp(-1.0, 1.0);
-
-                // Normalize intensity to [0.0, 1.0]
-                let slope_intensity = (slope_intensity + 1.0) * 0.5;
-
-                // Apply contrast and brightness adjustments.
-                let shade = (slope_intensity * (options.contrast_pct / 100.0) * 5.0
-                    + (options.brightness_pct / 100.0))
-                    .clamp(0.0, 1.0);
+                // The dot product of the slope vector and the light vector gives the light
+                // intensity; dividing by the pixel's ground size makes it a true slope.
+                let facing_slope = -(dx * light_dx + dy * light_dy) / row_pixel_m[py];
+                let shade =
+                    terrain_shade(facing_slope, options.contrast_pct, options.brightness_pct);
 
                 // Normalize the elevation within the user-defined limits.
                 let norm_e = ((e - options.bottom_elevation_m) / range.max(1.0)).clamp(0.0, 1.0);
@@ -599,8 +705,9 @@ impl SrtmTiles {
         &self,
         tile_id: TileId,
         rect: egui::Rect,
+        opacity: f32,
     ) -> Option<egui::PaintCallback> {
-        self.tiles.multiply_callback(tile_id, rect)
+        self.tiles.multiply_callback(tile_id, rect, opacity)
     }
 
     pub fn multiply_callback_uv(
@@ -608,8 +715,21 @@ impl SrtmTiles {
         tile_id: TileId,
         rect: egui::Rect,
         uv: egui::Rect,
+        opacity: f32,
     ) -> Option<egui::PaintCallback> {
-        self.tiles.multiply_callback_uv(tile_id, rect, uv)
+        self.tiles.multiply_callback_uv(tile_id, rect, uv, opacity)
+    }
+}
+
+impl super::raster_overlay::RasterLayer for SrtmTiles {
+    fn cache(&self) -> &super::opacity_tiles::OpacityTiles {
+        &self.tiles
+    }
+    fn set_tiles(&mut self, visible: HashSet<TileId>, ring: HashSet<TileId>) {
+        self.set_viewport_tiles(visible, ring);
+    }
+    fn prefetch(&mut self, id: TileId) {
+        self.prefetch_tile(id);
     }
 }
 
@@ -622,32 +742,7 @@ impl Tiles for SrtmTiles {
     /// 3. If it's not cached and not currently being generated, we spawn a Rayon task to generate it asynchronously.
     ///    This non-blocking approach ensures the UI remains responsive while heavy terrain sampling occurs.
     fn at(&mut self, tile_id: TileId) -> Option<TilePiece> {
-        // `x != x` only for NaN fields: skip rendering with NaN options, as the previous
-        // completed-options comparison did.
-        if !self.options.eq(&self.options) {
-            return None;
-        }
-        // The odd revision denotes an in-progress source configuration update.
-        if !self
-            .terrain_manager
-            .configuration_revision()
-            .is_multiple_of(2)
-        {
-            return None;
-        }
-        let data = TerrainRenderData {
-            terrain: self.terrain_manager.clone(),
-            land_cover: self.land_cover_manager.clone(),
-            water: self.water.clone(),
-        };
-        let mut options = self.options.clone();
-        // Opacity is applied by the cache, so tiles render at full opacity and opacity changes
-        // recolor retained pixels instead of re-rendering (see `set_options`).
-        let alpha = (options.opacity * 255.0) as u8;
-        options.opacity = 1.0;
-        self.tiles.at(tile_id, alpha, move |version, expected| {
-            Self::render_tile(tile_id, options, data, version, expected)
-        })
+        self.request_tile(tile_id, false)
     }
 
     fn attribution(&self) -> Attribution {
@@ -672,14 +767,102 @@ impl Tiles for SrtmTiles {
     }
 }
 
+impl SrtmTiles {
+    /// Shared by [`Tiles::at`] (`prefetch == false`, returns the tile) and
+    /// [`Self::prefetch_tile`] (builds it ahead of need and returns `None`).
+    fn request_tile(&mut self, tile_id: TileId, prefetch: bool) -> Option<TilePiece> {
+        // `x != x` only for NaN fields: skip rendering with NaN options, as the previous
+        // completed-options comparison did.
+        if !self.options.eq(&self.options) {
+            return None;
+        }
+        // The odd revision denotes an in-progress source configuration update.
+        if !self
+            .terrain_manager
+            .configuration_revision()
+            .is_multiple_of(2)
+        {
+            return None;
+        }
+        let data = TerrainRenderData {
+            terrain: self.terrain_manager.clone(),
+            land_cover: self.land_cover_manager.clone(),
+            water: self.water.clone(),
+        };
+        let mut options = self.options.clone();
+        // Opacity is applied by the cache, so tiles render at full opacity and opacity changes
+        // recolor retained pixels instead of re-rendering (see `set_options`).
+        let alpha = (options.opacity * 255.0) as u8;
+        options.opacity = 1.0;
+        let build = move |version: Arc<AtomicUsize>, expected: usize| {
+            Self::render_tile(tile_id, options, data, version, expected)
+        };
+        if prefetch {
+            self.tiles.prefetch(tile_id, alpha, build);
+            None
+        } else {
+            self.tiles.at(tile_id, alpha, build)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     mod vector_water_tests {
         include!("srtm/vector_water_tests.rs");
     }
 
-    use super::{SrtmTiles, terrain_sample_grid_size};
+    use super::{SrtmTiles, terrain_sample_grid_size, terrain_shade, tile_pixel_metres};
     use std::collections::HashSet;
+
+    #[test]
+    fn terrain_shade_never_reaches_pure_black_or_white() {
+        for slope in [-1000.0, -5.0, -0.5, 0.0, 0.5, 5.0, 1000.0] {
+            for (contrast, brightness) in [(20.0, 20.0), (100.0, 20.0), (200.0, 20.0)] {
+                let byte = (terrain_shade(slope, contrast, brightness) * 255.0) as u8;
+                assert!(
+                    (1..255).contains(&byte),
+                    "slope {slope} contrast {contrast} gave {byte}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn terrain_shade_is_monotonic_and_flat_ground_is_mid_grey() {
+        let mut previous = -1.0;
+        for step in -40..=40 {
+            let shade = terrain_shade(step as f64 * 0.05, 20.0, 20.0);
+            assert!(shade > previous);
+            previous = shade;
+        }
+        let flat = terrain_shade(0.0, 20.0, 20.0);
+        assert!((0.5..0.7).contains(&flat), "flat shade {flat}");
+    }
+
+    #[test]
+    fn terrain_shade_contrast_and_brightness_do_what_they_say() {
+        let slope = 0.3;
+        let low = terrain_shade(slope, 20.0, 20.0);
+        let high = terrain_shade(slope, 60.0, 20.0);
+        assert!(high > low, "contrast should exaggerate a lit slope");
+        assert!(terrain_shade(-slope, 60.0, 20.0) < terrain_shade(-slope, 20.0, 20.0));
+        assert!(terrain_shade(slope, 20.0, 40.0) > low);
+        // Zero contrast flattens everything to one grey.
+        assert_eq!(
+            terrain_shade(0.7, 0.0, 20.0),
+            terrain_shade(-0.7, 0.0, 20.0)
+        );
+    }
+
+    #[test]
+    fn tile_pixel_metres_halves_per_zoom_and_shrinks_with_latitude() {
+        let z10 = tile_pixel_metres(10, 0.0);
+        assert!((z10 - 152.874).abs() < 0.01, "{z10}");
+        assert!((tile_pixel_metres(11, 0.0) * 2.0 - z10).abs() < 1e-9);
+        let at_47 = tile_pixel_metres(10, 47.0);
+        assert!((at_47 / z10 - 47f64.to_radians().cos()).abs() < 1e-9);
+    }
     use std::sync::Arc;
     use std::sync::atomic::Ordering;
     use walkers::TileId;
@@ -1205,7 +1388,6 @@ mod tests {
 }
 
 #[cfg(test)]
-#[allow(dead_code)]
 #[path = "srtm/opacity_oracle.rs"]
 mod opacity_oracle;
 

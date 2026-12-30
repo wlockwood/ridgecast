@@ -85,6 +85,7 @@ fn review_fields(
         if matches!(
             key.as_str(),
             "id" | "attributes"
+                | "external_key"
                 | "coverage_range_m"
                 | "coverage_resolution_m"
                 | "coverage_angular_resolution_deg"
@@ -503,7 +504,7 @@ fn read_source(path: &Path) -> Result<(MeshNetwork, bool), String> {
         .unwrap_or_default()
         .to_ascii_lowercase();
     let table = matches!(extension.as_str(), "csv" | "tsv");
-    if !table && !matches!(extension.as_str(), "json" | "yaml" | "yml") {
+    if !table && !matches!(extension.as_str(), "json" | "yaml" | "yml" | "ridgecast") {
         return Err(
             "Choose a local RidgeCast JSON or YAML project or a CSV or TSV site table.".into(),
         );
@@ -706,8 +707,8 @@ impl RidgeCastApp {
         if active.file.sync_blocked {
             return Some("Review the sync conflict before importing site changes.");
         }
-        if self.editing_node.is_some()
-            || self.bulk_editing_nodes.is_some()
+        if self.node_edit.editing_node.is_some()
+            || self.node_edit.bulk_editing_nodes.is_some()
             || self.dragging_node.is_some()
         {
             return Some("Finish the open site edit or drag before importing changes.");
@@ -790,7 +791,7 @@ impl RidgeCastApp {
                         .set_title("Choose a Local Network or Site Table")
                         .add_filter(
                             "RidgeCast network or site table",
-                            &["json", "yaml", "yml", "csv", "tsv"],
+                            &["json", "yaml", "yml", "ridgecast", "csv", "tsv"],
                         )
                         .pick_file(),
                 ) else {
@@ -975,6 +976,29 @@ mod tests {
             lat,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn local_update_inventory_bindings_stay_private() {
+        let mut source = MeshNetwork::new();
+        let mut north = site(27, "North", 17.5);
+        north.external_key = Some(crate::graph::inventory::ExternalKey {
+            source: "PRIVATE-SOURCE".into(),
+            value: "PRIVATE-ID".into(),
+        });
+        source.add_node(north);
+        let data = SharedData::capture_for_publication(&source.to_state()).unwrap();
+        assert!(data.nodes[0].external_key.is_none());
+        assert!(!serde_json::to_string(&data).unwrap().contains("PRIVATE-"));
+        let review = make_review(&MeshNetwork::new(), source, false, Mode::Import).unwrap();
+        assert!(
+            review.rows[0]
+                .fields
+                .iter()
+                .all(|f| !f.after.contains("PRIVATE-"))
+        );
+        let (mesh, _) = review.apply(MeshNetwork::new()).unwrap();
+        assert!(mesh.nodes().next().unwrap().external_key.is_none());
     }
 
     #[test]

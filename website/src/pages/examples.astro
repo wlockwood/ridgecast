@@ -45,9 +45,10 @@ const imgGuide = withBase('/generated-doc-assets/screenshots/guides/coverage.png
         <div>
           <p>
             In Basic, place sites on the map or add several by coordinates. To start with existing
-            sites, use the SeattleNet sample files linked from the tutorial. They describe a fictional
-            network in northwest Seattle. Windows packages and the documentation ZIP also include them
-            in <code>example-rm-imports/</code> under the documentation folder.
+            sites, open the SeattleNet sample, <code>example-seattlenet.yaml</code>, with
+            <strong>File → Open Network…</strong>. It describes a fictional network in northwest
+            Seattle. Windows packages include it in the RidgeCast folder next to
+            <code>ridgecast.exe</code>, and the tutorial links to it.
           </p>
           <ul>
             <li>
@@ -142,8 +143,9 @@ const imgGuide = withBase('/generated-doc-assets/screenshots/guides/coverage.png
       <h2 id="wf-coverage">Map coverage and choose what to display</h2>
       <p class="rc-section-intro">
         In Basic, select a site, choose <strong>TX</strong> and <strong>Draft</strong> in Coverage,
-        then look for colored cells showing where a test radio can hear that site. The{' '}
-        <a href={withBase('/docs/tutorials/plan-your-first-network/#3-draw-coverage')}>Basic coverage exercise</a>{' '}
+        then look for colored cells showing where a test radio can hear that site. Selection and
+        settings changes start the calculation automatically; check <strong>Results</strong> for progress. The{' '}
+        <a href={withBase('/docs/tutorials/plan-your-first-network/#4-draw-coverage')}>Basic coverage exercise</a>{' '}
         walks through the steps. For detailed settings or map exports, see{' '}
         <a href={withBase('/docs/how-to/generate-and-export-coverage/')}>Generate and export a coverage map</a>.
       </p>
@@ -225,11 +227,12 @@ const imgGuide = withBase('/generated-doc-assets/screenshots/guides/coverage.png
         </div>
 
         <div class="rc-card">
-          <h3>Packet delivery &amp; resilience in Advanced</h3>
+          <h3>Packet delivery &amp; outages</h3>
           <p>
-            Estimate the chance a one-way packet reaches a point or target area through your
+            In Advanced, estimate the chance a one-way packet reaches a point or target area through your
             repeaters, or map delivery chance across the network. Trace a route from a point or
-            circle analysis, or test which sites lose access to a Backbone Hub when a relay fails.
+            circle analysis. In Experimental, test which sites lose access to a Backbone Hub when
+            a relay fails or several radios lose a shared power feed.
           </p>
           <p>
             <a href={withBase('/docs/how-to/analyze-packet-delivery/')}>Analyze packet delivery →</a> ·{' '}

@@ -1,66 +1,25 @@
-//! RidgeCast as a library.
-//!
-//! The desktop application is one consumer of this crate; [`headless`] is the
-//! other. Splitting the two apart is what lets an automation client — the
-//! `ridgecast-mcp` server in `crates/ridgecast-mcp` — run terrain, propagation
-//! and analysis work with no window, no event loop, and no GPU surface.
-//!
-//! Everything below [`app`] and [`map`] is presentation and needs a live
-//! `eframe` context. Everything below [`engine`], [`analysis`], [`graph`] and
-//! [`amateur`] does not, and is what [`headless`] is built from.
+//! RidgeCast desktop application and re-exports of the shared planning engine.
 
-pub mod amateur;
-pub mod analysis;
 pub mod app;
-pub mod engine;
-pub mod graph;
-pub mod installed_layout;
-pub mod map;
-pub mod update;
-pub mod version;
-
-// Headless planning modules. These know nothing about the desktop UI and are
-// the surface a non-interactive caller drives; `app` re-exports what it needs.
 pub mod basemap;
-pub mod calc_phases;
 pub mod config;
-pub mod coverage_bands;
-pub mod coverage_eta;
-pub mod coverage_preview;
-mod coverage_queue;
-pub mod coverage_run;
-pub mod coverage_terrain;
-pub mod coverage_workspace;
 #[cfg(windows)]
 mod desktop_activation;
-pub mod display;
-pub mod export_job;
-pub mod gis_export;
-pub mod jobs;
-pub mod link_eval;
-pub(crate) mod link_profile;
-pub mod link_solve;
-pub mod network_file;
-pub mod network_recovery;
-pub mod node_work;
-pub mod offline_area;
-pub mod path_safety;
-pub mod perf_log;
-pub mod performance;
-pub mod project_bundle;
-pub mod repeater_path;
-mod save_diagnostics;
-pub mod shortname;
+pub mod installed_layout;
+pub mod map;
 pub mod site_export;
-pub mod site_finder_population;
-pub mod site_results;
-pub mod solve_height;
-pub mod timestamp;
-mod two_way_coverage;
-pub mod vector_layers;
+mod site_image;
+pub mod update;
 
-/// The automation surface the `ridgecast-mcp` server is written against.
-pub mod headless;
+pub use ridgecast_engine::{
+    amateur, analysis, calc_phases, coverage_bands, coverage_eta, coverage_preview, coverage_run,
+    coverage_terrain, coverage_workspace, display, engine, export_job, gis_export, graph, headless,
+    jobs, link_eval, link_path, link_solve, network_file, network_recovery, node_work,
+    offline_area, offline_task, path_safety, perf_log, performance, portfolio, project_bundle,
+    repeater_path, shared_config, shortname, site_finder_population, site_results, slippy,
+    solve_height, timestamp, vector_layers, version,
+};
+pub(crate) use ridgecast_engine::{link_profile, save_diagnostics};
 
 use eframe::egui;
 
@@ -95,25 +54,8 @@ pub fn run_desktop_for_launch(
 
     println!("RidgeCast {}", version::short());
     crate::engine::terrain::register_main_thread();
-    let mut inner_size = [1024.0, 768.0];
-    let mut maximized = false;
-    let start_time_win = std::time::Instant::now();
-    // Read from the working directory, which `installed_layout::prepare_workspace` has
-    // already pointed at the per-user workspace for an installed copy.
-    if let Ok(content) = std::fs::read_to_string("window_config.json")
-        && let Ok(cfg) = serde_json::from_str::<app::WindowConfig>(&content)
-    {
-        inner_size = [cfg.width, cfg.height];
-        maximized = cfg.maximized;
-        println!(
-            "[Timing] Loaded window_config.json on startup (took {} ms)",
-            start_time_win.elapsed().as_millis()
-        );
-    }
-
     let mut viewport = egui::ViewportBuilder::default()
-        .with_inner_size(inner_size)
-        .with_maximized(maximized)
+        .with_inner_size([1024., 768.])
         .with_title(app::window_title(None));
     if let Some(icon) = window_icon() {
         viewport = viewport.with_icon(icon);
@@ -134,17 +76,11 @@ pub fn run_desktop_for_launch(
             if let Some(signal) = signal {
                 watcher = Some(desktop_activation::watch(signal, cc.egui_ctx.clone())?);
             }
-            let mut app = app::RidgeCastApp::new(cc);
-            if from_invitation {
-                app.open_shared_network_form();
-            }
-            Ok(Box::new(app))
+            app::RidgeCastApp::start(cc, from_invitation)
         }),
     )
     .map_err(|error| error.to_string())
 }
-
-pub mod offline_task;
 
 /// Decodes the embedded application logo into the window icon used by the
 /// title bar, the taskbar and the alt-tab switcher.

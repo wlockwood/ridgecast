@@ -47,50 +47,50 @@ impl MapLayers {
     pub(super) fn capture(app: &RidgeCastApp, geometry: ViewportGeometry, map_zoom: f64) -> Self {
         let mut layers = Self {
             coverage: CoverageStyle {
-                opacity: app.coverage_opacity,
-                blend: app.coverage_blend_mode,
-                patterns: app.coverage_use_patterns && app.dragging_node.is_none(),
+                opacity: app.coverage_settings.opacity,
+                blend: app.coverage_settings.blend_mode,
+                patterns: app.coverage_settings.use_patterns && app.dragging_node.is_none(),
             },
             vectors: app
                 .effective_show_vector_overlays()
-                .then(|| app.vector_render.ready_frame())
+                .then(|| app.vectors.render.ready_frame())
                 .flatten(),
             ..Self::default()
         };
         let zoom = map_zoom.round() as u8;
-        if app.show_srtm_options
-            && app.terrain_opacity > 0.0
+        if app.layers.show_srtm_options
+            && app.layers.terrain_opacity > 0.0
             && let Some(tiles) = &app.map_manager.srtm_tiles
         {
             layers.capture_raster(
                 geometry,
                 zoom,
                 tiles.previous_zoom(),
-                app.terrain_blend_mode,
+                app.layers.terrain_blend_mode,
                 |id| tiles.painted_rgba(id),
             );
         }
         if app.effective_show_land_cover_overlay()
-            && app.land_cover_opacity > 0.0
+            && app.layers.land_cover_opacity > 0.0
             && let Some(tiles) = &app.map_manager.land_cover_tiles
         {
             layers.capture_raster(
                 geometry,
                 zoom,
                 tiles.previous_zoom(),
-                app.land_cover_blend_mode,
+                app.layers.land_cover_blend_mode,
                 |id| tiles.painted_rgba(id),
             );
         }
         if app.effective_show_dsm_overlay()
-            && app.dsm_overlay_opacity > 0.0
+            && app.layers.dsm_overlay_opacity > 0.0
             && let Some(tiles) = &app.map_manager.dsm_tiles
         {
             layers.capture_raster(
                 geometry,
                 zoom,
                 tiles.previous_zoom(),
-                app.dsm_blend_mode,
+                app.layers.dsm_blend_mode,
                 |id| tiles.painted_rgba(id),
             );
         }

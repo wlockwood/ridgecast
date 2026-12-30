@@ -10,13 +10,15 @@ link previews, amateur-link analysis, and diagnostics:
 
 - **ITM / Longley-Rice** is the default terrain model.
 - **Terrain diffraction (P.1812-inspired)** provides a terrain-only comparison.
+- **P.1812-7 outdoor** is a separate complete CPU model with explicit scientific
+  inputs; see [Optional scientific CPU models](reference/scientific-models.md).
 
 The selected model is process-wide. Coverage-cache entries include the effective
 model and P.1812 time percentage, so cached results from one model cannot be
 returned for the other.
 
-The approximation uses physical antenna height above local ground and a
-bare-earth profile. Endpoint clutter does not move the terminals or add a
+The terrain-diffraction approximation uses physical antenna height above the selected local elevation
+and the selected elevation profile. Endpoint clutter does not move the terminals or add a
 separate loss. ITM retains its established clutter-effective endpoint-height
 convention. Saved time-percentage values are normalized to 50% because the
 approximation implements no variability mechanisms.
@@ -29,20 +31,22 @@ request reliability or time-availability scenarios from this approximation.
 
 ## Measured LiDAR surface tiles for ITM
 
-ITM can optionally replace categorical land-cover clutter with measured LiDAR
-surface data in either of two scopes:
+ITM can optionally replace categorical clutter height with measured LiDAR
+obstruction height in either of two scopes:
 
-- a bounded four-connected NLCD component around a node (same-class raster
+- a bounded four-connected land-cover component around a node (same-class raster
   pixels joined through shared edges, not diagonal corners); and
-- a narrow node-to-node corridor, prepared only after the pair clears the
-  free-space admission gate.
+- a narrow node-to-node corridor. A free-space screening check first skips pairs
+  that cannot meet the link cutoff even without additional obstruction loss;
+  see [LiDAR corridor gates](concepts/clutter-and-lidar.md#two-gates-before-anything-is-fetched).
 
-The selected DEM remains the authoritative bare-earth elevation. LiDAR provides
+The selected elevation source supplies the terrain profile; it can be a surface
+model rather than bare earth. Separately acquired LiDAR provides
 an above-ground obstruction height, `max(DSM - DTM, 0)`, and a diagnostic return
 density. Raw DSM elevations are never spliced into the DEM because the source
 vertical datums and acquisition dates can differ.
 
-NLCD determines clutter type and attenuation density; LiDAR determines measured
+Land-cover categories determine clutter type and attenuation density; LiDAR determines measured
 height. Its return-density ratio does not alter attenuation because return counts
 are not pulse-penetration measurements. Missing LiDAR samples retain categorical
 clutter rather than being interpreted as open space.

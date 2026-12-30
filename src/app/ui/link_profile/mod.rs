@@ -5,10 +5,12 @@ mod capture;
 pub(crate) mod guide;
 pub(crate) mod heights;
 pub(crate) mod inputs;
+mod interference;
 pub(crate) mod legend;
 pub(crate) mod plot;
 #[cfg(test)]
 pub(crate) mod tests;
+pub(crate) mod weather;
 mod window;
 use super::companion_guide::CompanionGuide;
 use egui::Color32;
@@ -154,6 +156,8 @@ pub(crate) struct ProfileUiState {
     pub inspector_width: f32,
     pub selected_sample: Option<usize>,
     pub budget_direction: usize,
+    pub weather: weather::Study,
+    interference: interference::Study,
     pub guide: CompanionGuide,
     pub flatten: bool,
     pub true_scale: bool,
@@ -172,6 +176,8 @@ impl Default for ProfileUiState {
             inspector_width: 320.,
             selected_sample: None,
             budget_direction: 0,
+            weather: Default::default(),
+            interference: Default::default(),
             guide: CompanionGuide::new("link-profile-workbench", "link-profile-guide"),
             flatten: false,
             true_scale: false,

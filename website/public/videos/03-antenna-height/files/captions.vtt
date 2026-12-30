@@ -1,0 +1,336 @@
+WEBVTT
+
+00:00:00.320 --> 00:00:02.884
+If I raise this antenna by ten meters,
+
+00:00:02.896 --> 00:00:05.663
+will the signal make it over that ridge?
+
+00:00:06.142 --> 00:00:10.558
+We're in the Cascade foothills
+near North Bend, Washington.
+
+00:00:10.570 --> 00:00:14.010
+This is real terrain,
+and the radios are imaginary.
+
+00:00:14.267 --> 00:00:17.159
+On the left,
+I've put a mast on the hillside.
+
+00:00:17.171 --> 00:00:20.435
+On the right,
+there's a friend waiting in Riverbend.
+
+00:00:20.808 --> 00:00:25.576
+In RidgeCast, select the mast,
+then Control-click the other radio.
+
+00:00:26.017 --> 00:00:29.610
+Right-click the path and
+choose Show Link Profile.
+
+00:00:29.933 --> 00:00:34.623
+We're using the Longley-Rice
+model at 915 MHz,
+
+00:00:34.635 --> 00:00:38.301
+with bare ground from
+the US Geological Survey.
+
+00:00:38.683 --> 00:00:43.826
+Five meters above ground means measuring
+from the dirt right under the mast.
+
+00:00:44.058 --> 00:00:47.701
+B stays two meters above
+its own patch of ground.
+
+00:00:48.058 --> 00:00:52.351
+Follow the pale line. See the ground
+poking through near the mast?
+
+00:00:52.725 --> 00:00:54.510
+Now trace the dashed line.
+
+00:00:54.522 --> 00:00:58.243
+Radio waves need some room
+around that straight path.
+
+00:00:58.517 --> 00:01:03.810
+That's the first Fresnel zone. The dashes
+mark sixty percent of its radius.
+
+00:01:04.267 --> 00:01:08.060
+Even the bump halfway across
+reaches into that space.
+
+00:01:08.558 --> 00:01:11.376
+How high should we go? Open Heights.
+
+00:01:11.517 --> 00:01:15.735
+Choose Source only. That way,
+only our antenna can move.
+
+00:01:15.933 --> 00:01:21.476
+Select 60% Fresnel clearance.
+We want the dashed boundary above ground.
+
+00:01:21.642 --> 00:01:24.735
+I'll cap the search at 25 m.
+
+00:01:25.017 --> 00:01:28.535
+Will fifteen be enough?
+Let's try Solve heights.
+
+00:01:30.000 --> 00:01:35.943
+The first height that works is 14.5 m.
+That's a rise of nine and a half.
+
+00:01:36.475 --> 00:01:38.543
+Look at the step size.
+
+00:01:38.555 --> 00:01:42.493
+We tested every half meter,
+so we haven't found an exact minimum.
+
+00:01:42.767 --> 00:01:47.735
+Turn on Preview proposed geometry.
+Watch the new line leave the mast.
+
+00:01:47.892 --> 00:01:52.060
+The original fades.
+Both lines still meet in Riverbend.
+
+00:01:52.808 --> 00:01:57.976
+The middle bump is now the tight spot.
+So far, we've tested geometry.
+
+00:01:58.225 --> 00:02:00.922
+For signal strength, look down here.
+
+00:02:00.934 --> 00:02:04.343
+A to B has 19.2 dB of margin.
+
+00:02:04.517 --> 00:02:08.934
+That's how far the prediction sits
+above the receiver's reference level.
+
+00:02:08.946 --> 00:02:12.785
+Coming back, B to A has 11.2 dB.
+
+00:02:13.058 --> 00:02:15.595
+Our friend transmits at lower power.
+
+00:02:15.607 --> 00:02:20.226
+I'll leave Apply alone, so we still
+have our five-meter starting point.
+
+00:02:20.600 --> 00:02:24.218
+Would the same ten meters help
+people across the valley?
+
+00:02:24.600 --> 00:02:29.369
+In Coverage, check the test radio.
+It matches our friend’s portable.
+
+00:02:29.381 --> 00:02:31.943
+Imagine carrying it from cell to cell.
+
+00:02:32.225 --> 00:02:37.178
+Keep the 2.5 km range and
+50 m cell radius fixed.
+
+00:02:37.190 --> 00:02:39.568
+Use the same terrain throughout.
+
+00:02:39.892 --> 00:02:44.211
+I'm counting a cell if
+the predicted margin reaches 10 dB.
+
+00:02:44.223 --> 00:02:46.810
+That's our visible link threshold.
+
+00:02:47.142 --> 00:02:50.377
+Switch to Advanced, and open Analysis.
+
+00:02:50.517 --> 00:02:52.335
+Under Planning,
+
+00:02:52.475 --> 00:02:54.968
+choose Transmitter Height Impact.
+
+00:02:55.183 --> 00:02:59.551
+Pick the foothill mast.
+Check the portable and threshold again.
+
+00:02:59.808 --> 00:03:03.883
+Enter five for the lower height,
+fifteen for the higher one.
+
+00:03:03.895 --> 00:03:05.676
+Select Height impact map.
+
+00:03:05.975 --> 00:03:09.393
+Which side will change most?
+Click Calculate.
+
+00:03:10.417 --> 00:03:12.805
+Look east, toward Riverbend.
+
+00:03:12.817 --> 00:03:17.485
+That wide green patch shows cells that
+cross our threshold at fifteen meters.
+
+00:03:18.058 --> 00:03:22.976
+West of the mast, one red cell
+used to qualify. Now it doesn't.
+
+00:03:23.558 --> 00:03:27.397
+That's 753 cells gained, one lost.
+
+00:03:27.409 --> 00:03:31.326
+The net increase is 4.67 km².
+
+00:03:31.683 --> 00:03:36.451
+Blank can mean both heights worked,
+or neither did. We're seeing changes.
+
+00:03:36.725 --> 00:03:40.690
+If terrain is missing,
+RidgeCast leaves those cells out.
+
+00:03:40.702 --> 00:03:43.318
+No missing cells were reported here.
+
+00:03:43.642 --> 00:03:48.885
+Would another ten meters buy us just
+as much? Let's switch to Animated GIF.
+
+00:03:49.183 --> 00:03:54.301
+Start at five, stop at twenty-five,
+and set the height step to five meters.
+
+00:03:54.517 --> 00:03:56.322
+Check Covered area.
+
+00:03:56.334 --> 00:04:00.860
+This view is under four megapixels,
+and the whole study fits inside it.
+
+00:04:01.225 --> 00:04:05.593
+Click Calculate and save.
+I'll slow the five frames down.
+
+00:04:06.583 --> 00:04:10.225
+Here's five meters.
+The colors now show signal bands.
+
+00:04:10.237 --> 00:04:13.326
+Both yellow and green
+count toward the area.
+
+00:04:13.808 --> 00:04:16.182
+At ten meters, the line jumps.
+
+00:04:16.194 --> 00:04:20.751
+We've added 3.82 km².
+That's the biggest step.
+
+00:04:21.558 --> 00:04:26.055
+At fifteen,
+the next gain is just 0.85 km²,
+
+00:04:26.067 --> 00:04:28.226
+including that one lost cell.
+
+00:04:28.725 --> 00:04:35.193
+Twenty meters adds another 0.70 km².
+Watch the slope of the line.
+
+00:04:35.600 --> 00:04:39.236
+And twenty-five adds about
+half a square kilometer.
+
+00:04:39.248 --> 00:04:41.668
+Same extra height, smallest gain.
+
+00:04:42.600 --> 00:04:46.743
+Do those last few cells cover
+a place you actually need?
+
+00:04:47.183 --> 00:04:48.699
+There's a catch.
+
+00:04:48.711 --> 00:04:52.551
+Every frame tested only what
+the portable could hear from our mast.
+
+00:04:52.850 --> 00:04:55.772
+I've opened the fifteen-meter
+copy included
+
+00:04:55.784 --> 00:04:58.843
+with this lesson.
+Only the mast is selected.
+
+00:04:59.142 --> 00:05:01.512
+In Coverage, choose Two-way.
+
+00:05:01.524 --> 00:05:04.885
+Now the weaker direction decides
+whether each cell counts.
+
+00:05:05.708 --> 00:05:09.453
+Here's the outgoing
+prediction at fifteen meters.
+
+00:05:09.465 --> 00:05:12.551
+It covers 12.74 km².
+
+00:05:13.208 --> 00:05:17.246
+Require an answer and
+it drops to 10.39 km².
+
+00:05:17.258 --> 00:05:20.651
+See the gaps opening up to the east?
+
+00:05:21.308 --> 00:05:23.358
+Let's reopen our friend's path.
+
+00:05:23.370 --> 00:05:26.551
+A cell can miss a little
+rise under an antenna.
+
+00:05:27.083 --> 00:05:29.787
+At 15 m the path clears.
+
+00:05:29.799 --> 00:05:35.251
+We have 19.3 dB going out
+and 11.3 dB coming back.
+
+00:05:35.683 --> 00:05:38.423
+There's barely a third
+of a meter to spare.
+
+00:05:38.435 --> 00:05:40.726
+We've left trees and buildings out.
+
+00:05:41.225 --> 00:05:46.075
+For Riverbend, yes, I'd try fifteen
+meters and check it on site.
+
+00:05:46.087 --> 00:05:49.343
+For the valley,
+the biggest improvement came earlier.
+
+00:05:49.808 --> 00:05:54.165
+Before you buy a taller mast, test two
+realistic heights on your own map.
+
+00:05:54.177 --> 00:05:56.201
+Then check who can answer.
+
+00:05:57.512 --> 00:06:00.055
+Where would you put the next radio?
+

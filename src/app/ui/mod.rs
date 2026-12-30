@@ -1,8 +1,10 @@
 pub mod analysis_panel;
 pub mod bulk_tags;
 pub mod calculation_dialog;
+pub(crate) mod channels;
 pub(crate) mod companion_guide;
 pub mod coordinates;
+pub(crate) mod county_outline;
 pub(crate) mod coverage_panel;
 pub(crate) mod coverage_reports;
 pub(crate) mod coverage_terrain;
@@ -10,11 +12,13 @@ mod detail_rows;
 pub(crate) mod file_dialog;
 pub(crate) mod fonts;
 pub(super) mod geojson_link;
+mod hex_knockout;
 pub(crate) mod interface_level;
 pub(crate) mod lidar_settings;
 pub(crate) mod link_profile;
 pub(crate) mod link_view_settings;
 pub mod map;
+pub(crate) mod map_3d;
 pub(crate) mod map_attribution;
 pub(crate) mod map_layers;
 pub mod menu_bar;
@@ -23,23 +27,77 @@ pub(crate) mod network_panel;
 mod node_tooltip;
 pub mod open_path;
 pub mod palette;
+pub(crate) mod peak_search;
 pub(crate) mod performance_window;
+pub(crate) mod portfolio;
 pub mod progress_steps;
+mod radio;
+mod repeaters;
 pub(crate) mod rf_settings;
 pub mod side_panel;
 pub mod site_facts;
 pub(crate) mod site_finder_window;
+pub(crate) mod site_results_capsule;
 pub(crate) mod site_score;
 pub mod tile_manager;
 pub mod toggle_switch;
 pub(crate) mod tool_guides;
+pub(crate) mod viewshed;
 pub(crate) mod web_map_export;
 pub mod window_layout;
 pub mod windows;
 
 use eframe::egui;
 
-fn google_maps_menu_item(ui: &mut egui::Ui, point: walkers::Position) {
+/// Keep a visible button in both states for tools and presets outside menus.
+pub(crate) fn selection_button<'a>(
+    selected: bool,
+    label: impl egui::IntoAtoms<'a>,
+) -> egui::Button<'a> {
+    egui::Button::selectable(selected, label).frame_when_inactive(true)
+}
+
+pub(crate) fn focus_and_select_text(response: &egui::Response, char_count: usize) {
+    response.request_focus();
+    let mut state = egui::TextEdit::load_state(&response.ctx, response.id).unwrap_or_default();
+    state
+        .cursor
+        .set_char_range(Some(egui::text::CCursorRange::two(
+            egui::text::CCursor::new(0),
+            egui::text::CCursor::new(char_count),
+        )));
+    state.store(&response.ctx, response.id);
+}
+
+/// Provide a reason across the disabled group's entire hit area, including
+/// compound controls whose inner responses belong to a different widget.
+pub(crate) fn enabled_group<R>(
+    ui: &mut egui::Ui,
+    enabled: bool,
+    reason: &'static str,
+    paint: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let mut group = ui.add_enabled_ui(enabled, paint);
+    if !enabled {
+        // Depending on its parent, the scope response itself can remain enabled.
+        group.response = group
+            .response
+            .on_hover_text(reason)
+            .on_disabled_hover_text(reason);
+    }
+    group
+}
+
+pub(crate) fn normalize_lon(lon: f64) -> f64 {
+    // The map projector can return longitudes beyond the antimeridian.
+    if (-180.0..=180.0).contains(&lon) {
+        lon
+    } else {
+        (lon + 180.0).rem_euclid(360.0) - 180.0
+    }
+}
+
+pub(crate) fn google_maps_menu_item(ui: &mut egui::Ui, point: walkers::Position) {
     if ui
         .button("Open in Google Maps")
         .on_hover_text("Open a pin at this location in Google Maps in your browser.")
@@ -50,15 +108,88 @@ fn google_maps_menu_item(ui: &mut egui::Ui, point: walkers::Position) {
     }
 }
 
-fn google_maps_url(point: walkers::Position) -> String {
-    let lat = point.y();
-    let lon = point.x();
-    // The map projector can return longitudes beyond the antimeridian.
-    let lon = if (-180.0..=180.0).contains(&lon) {
-        lon
+pub(crate) fn copy_coordinates_menu_item(ui: &mut egui::Ui, point: walkers::Position) {
+    if ui
+        .button("Copy Lat/Long")
+        .on_hover_text("Copy the latitude and longitude of this location to the clipboard.")
+        .clicked()
+    {
+        ui.ctx()
+            .copy_text(format!("{:.5}, {:.5}", point.y(), normalize_lon(point.x())));
+        ui.close();
+    }
+}
+
+pub(crate) fn truncate_menu_label(text: &str, max_chars: usize) -> (String, bool) {
+    if max_chars == 0 {
+        return (String::new(), !text.is_empty());
+    }
+    let char_count = text.chars().count();
+    if char_count > max_chars {
+        let prefix: String = text.chars().take(max_chars.saturating_sub(1)).collect();
+        (format!("{prefix}…"), true)
     } else {
-        (lon + 180.0).rem_euclid(360.0) - 180.0
-    };
+        (text.to_owned(), false)
+    }
+}
+
+pub(crate) fn menu_header(ui: &mut egui::Ui, title: &str, max_chars: usize) {
+    let (display, truncated) = truncate_menu_label(title, max_chars);
+    let pad_x = ui.spacing().button_padding.x.round() as i8;
+    let color = ui.visuals().weak_text_color();
+    let response = egui::Frame::NONE
+        .inner_margin(egui::Margin {
+            left: pad_x,
+            right: pad_x,
+            top: 2,
+            bottom: 2,
+        })
+        .show(ui, |ui| {
+            ui.add(
+                egui::Label::new(egui::RichText::new(display).small().strong().color(color))
+                    .selectable(false),
+            )
+        })
+        .inner;
+    if truncated {
+        response.on_hover_text(title);
+    }
+}
+
+pub(crate) fn menu_note(ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
+    let pad_x = ui.spacing().button_padding.x.round() as i8;
+    egui::Frame::NONE
+        .inner_margin(egui::Margin {
+            left: pad_x,
+            right: pad_x,
+            top: 2,
+            bottom: 2,
+        })
+        .show(ui, |ui| {
+            ui.add(
+                egui::Label::new(egui::RichText::new(text).small().color(color)).selectable(false),
+            )
+        })
+        .inner
+}
+
+#[derive(Default)]
+pub(crate) struct MenuSections {
+    started: bool,
+}
+
+impl MenuSections {
+    pub(crate) fn begin(&mut self, ui: &mut egui::Ui) {
+        if self.started {
+            ui.separator();
+        }
+        self.started = true;
+    }
+}
+
+pub(super) fn google_maps_url(point: walkers::Position) -> String {
+    let lat = point.y();
+    let lon = normalize_lon(point.x());
     format!("https://www.google.com/maps/search/?api=1&query={lat}%2C{lon}")
 }
 
@@ -82,6 +213,91 @@ pub(crate) fn slider<'a, Num: egui::emath::Numeric>(
 /// [`slider`]. Always build drag values with this.
 pub(crate) fn drag_value<'a, Num: egui::emath::Numeric>(value: &'a mut Num) -> egui::DragValue<'a> {
     egui::DragValue::new(value).clamp_existing_to_range(false)
+}
+
+/// Place an editable number alongside its label. Clicking the value opens text entry.
+pub(crate) fn numeric_field(
+    ui: &mut egui::Ui,
+    caption: &str,
+    widget: egui::DragValue<'_>,
+    tooltip: impl Into<egui::WidgetText>,
+) -> egui::Response {
+    let response = if caption.is_empty() {
+        ui.add(widget)
+    } else {
+        ui.horizontal_wrapped(|ui| {
+            let label = ui.label(caption);
+            ui.add(widget).labelled_by(label.id)
+        })
+        .inner
+    };
+    response.on_hover_text(tooltip)
+}
+
+pub(crate) fn number_input<'a>(
+    value: &'a mut f64,
+    range: std::ops::RangeInclusive<f64>,
+    speed: f64,
+    unit: &str,
+) -> egui::DragValue<'a> {
+    drag_value(value)
+        .range(range)
+        .speed(speed)
+        .max_decimals(3)
+        .suffix(format!(" {unit}"))
+        .update_while_editing(false)
+}
+
+pub(crate) fn integer_stepper<Num: egui::emath::Numeric>(
+    ui: &mut egui::Ui,
+    caption: &str,
+    value: &mut Num,
+    bounds: std::ops::RangeInclusive<u32>,
+    tooltip: &str,
+) {
+    let minimum = f64::from(*bounds.start());
+    let maximum = f64::from(*bounds.end());
+    ui.horizontal_wrapped(|ui| {
+        let label = ui.label(caption);
+        if ui
+            .add_enabled(value.to_f64() > minimum, egui::Button::new("−").small())
+            .on_hover_text(format!("Decrease {caption} by one."))
+            .on_disabled_hover_text(format!("Minimum is {minimum}."))
+            .clicked()
+        {
+            *value = Num::from_f64((value.to_f64() - 1.0).clamp(minimum, maximum));
+        }
+        ui.add(drag_value(value).range(bounds).update_while_editing(false))
+            .labelled_by(label.id)
+            .on_hover_text(tooltip);
+        if ui
+            .add_enabled(value.to_f64() < maximum, egui::Button::new("+").small())
+            .on_hover_text(format!("Increase {caption} by one."))
+            .on_disabled_hover_text(format!("Maximum is {maximum}."))
+            .clicked()
+        {
+            *value = Num::from_f64((value.to_f64() + 1.0).clamp(minimum, maximum));
+        }
+    });
+}
+
+/// Use kHz increments in MHz fields while retaining finer imported channel precision.
+pub(super) fn mhz_input(value: &mut f64) -> egui::DragValue<'_> {
+    drag_value(value)
+        .speed(0.001)
+        .min_decimals(3)
+        .max_decimals(6)
+        .update_while_editing(false)
+}
+
+pub(super) fn parse_percent(text: &str) -> Option<f64> {
+    let text = text.trim();
+    text.strip_suffix('%')
+        .unwrap_or(text)
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|value| value.is_finite())
 }
 
 /// Parses exactly two numeric or DMS coordinates (latitude, longitude) from arbitrary text.
@@ -151,6 +367,7 @@ pub(crate) struct ParsedBulkNode {
 /// Outcome of running a bulk-add pattern over pasted text.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct BulkParseResult {
+    pub inventory: Vec<crate::graph::inventory::InventoryRow>,
     pub valid_nodes: Vec<ParsedBulkNode>,
     /// Finite (lat, lon) pairs that matched but fall outside +-90 / +-180 degrees.
     pub invalid_ranges: Vec<(f64, f64)>,
@@ -459,6 +676,7 @@ pub(crate) fn extract_bulk_nodes_with_regex(
     }
 
     Some(BulkParseResult {
+        inventory: Vec::new(),
         valid_nodes,
         invalid_ranges,
         invalid_rows: 0,
@@ -473,8 +691,8 @@ pub(crate) fn extract_bulk_nodes_with_regex(
 
 /// Uncancellable one-shot of [`parse_pattern_to_regex`] plus [`extract_bulk_nodes_with_regex`];
 /// a bad pattern is reported in `pattern_error`. Only tests call it now.
-#[allow(dead_code)]
-pub(crate) fn extract_bulk_nodes(pattern: &str, text: &str) -> BulkParseResult {
+#[cfg(test)]
+fn extract_bulk_nodes(pattern: &str, text: &str) -> BulkParseResult {
     let compiled = match parse_pattern_to_regex(pattern) {
         Ok(parsed) => parsed,
         Err(err) => {
@@ -606,8 +824,38 @@ pub(crate) fn clip_line_to_rect(
 
 #[cfg(test)]
 mod tests {
-    use super::parse_clipboard_coordinates;
+    use super::{egui, parse_clipboard_coordinates, selection_button};
     use crate::app::test_frame::RunTestFrame;
+
+    #[test]
+    fn selected_and_unselected_action_buttons_paint_at_rest() {
+        for visuals in [egui::Visuals::dark(), egui::Visuals::light()] {
+            let ctx = egui::Context::default();
+            ctx.all_styles_mut(|style| {
+                style.visuals = visuals.clone();
+                style.visuals.button_frame = false;
+            });
+            let mut bounds = Vec::new();
+            let output = ctx.run_test_frame(egui::RawInput::default(), |ui| {
+                bounds.clear();
+                bounds.push(ui.add(selection_button(false, "Inactive")).rect);
+                bounds.push(ui.add(selection_button(true, "Active")).rect);
+            });
+            let fills = bounds
+                .iter()
+                .map(|bounds| {
+                    output.shapes.iter().find_map(|shape| match &shape.shape {
+                        egui::Shape::Rect(rect) if rect.rect == *bounds && rect.fill.a() > 0 => {
+                            Some(rect.fill)
+                        }
+                        _ => None,
+                    })
+                })
+                .collect::<Option<Vec<_>>>()
+                .expect("both buttons should have a visible frame at rest");
+            assert_ne!(fills[0], fills[1]);
+        }
+    }
 
     #[test]
     fn google_maps_url_encodes_latitude_first_and_wraps_longitude() {
@@ -640,6 +888,47 @@ mod tests {
         assert_eq!(gain_dbi, 5.8);
         assert_eq!(sensitivity_dbm, -136.0);
         assert_eq!(dragged_dbm, -136.0);
+    }
+
+    #[test]
+    fn mhz_field_keeps_three_decimal_places_when_committed() {
+        let ctx = egui::Context::default();
+        let mut mhz = 433.123456;
+        let mut rect = egui::Rect::NOTHING;
+        ctx.run_test_frame(egui::RawInput::default(), |ui| {
+            rect = ui.add(super::mhz_input(&mut mhz).range(1.0..=6_000.0)).rect;
+        });
+        assert_eq!(mhz, 433.123456);
+        let pos = rect.center();
+        let mut frame = |events| {
+            ctx.run_test_frame(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    ui.add(super::mhz_input(&mut mhz).range(1.0..=6_000.0));
+                },
+            )
+        };
+        frame(vec![egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            frame(vec![egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+        }
+        frame(vec![egui::Event::Text("910.525".into())]);
+        frame(vec![egui::Event::Key {
+            key: egui::Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        assert_eq!(mhz, 910.525);
     }
 
     #[test]
@@ -1211,5 +1500,40 @@ mod tests {
                 .unwrap();
         let res = super::extract_bulk_nodes_with_regex(&compiled, "site missing", None).unwrap();
         assert!(res.valid_nodes.is_empty());
+    }
+
+    #[test]
+    fn truncate_menu_label_handles_short_boundary_long_and_utf8() {
+        assert_eq!(
+            super::truncate_menu_label("Capitol Peak", 28),
+            ("Capitol Peak".to_string(), false)
+        );
+        let exact = "1234567890123456789012345678";
+        assert_eq!(exact.chars().count(), 28);
+        assert_eq!(
+            super::truncate_menu_label(exact, 28),
+            (exact.to_string(), false)
+        );
+
+        let long = "ABCDEFGHIJKLMNOPQRSTUVWXYZ123";
+        assert_eq!(
+            super::truncate_menu_label(long, 10),
+            ("ABCDEFGHI…".to_string(), true)
+        );
+
+        let utf8 = "αβγδεζηθικλμ";
+        assert_eq!(
+            super::truncate_menu_label(utf8, 5),
+            ("αβγδ…".to_string(), true)
+        );
+    }
+
+    #[test]
+    fn normalize_lon_wraps_outside_antimeridian() {
+        assert_eq!(super::normalize_lon(-122.5), -122.5);
+        assert_eq!(super::normalize_lon(180.0), 180.0);
+        assert_eq!(super::normalize_lon(-180.0), -180.0);
+        assert_eq!(super::normalize_lon(181.5), -178.5);
+        assert_eq!(super::normalize_lon(-181.5), 178.5);
     }
 }

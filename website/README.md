@@ -52,6 +52,12 @@ npm run test:smoke
 3. **Overview, Install, and Examples.** When a workflow, mode, or prerequisite changes, check the summaries in `website/src/pages/`. Keep detailed procedures in the canonical Markdown and link to them from those pages.
 4. **New application release.** Prepare the documentation snapshot and versioned release notes before tagging the checked-in source. Follow [Release pipeline v2](#release-pipeline-v2) for the standard stable Windows release or the [signed or manual release procedure](../packaging/README.md#signed-or-manual-release) when publishing locally.
 
+## Video guides and YouTube descriptions
+
+The video series lives at `/videos/`. Each guide has an `index.md` in its own episode folder under `src/pages/videos/`. Set `youtubeUrl` near the top of that Markdown file to the video’s YouTube URL when it’s ready. The page will replace “YouTube link coming soon” with a watch link.
+
+The matching folder under `public/videos/` contains the cover and the episode’s downloadable practice files, captions, and any browser-ready examples. Keep the episode folder name stable because the corresponding plain-text file in `youtube-descriptions/` links to that address. Paste the entire text file into the YouTube description box after the site deploys.
+
 ## Publishing & custom-domain cutover
 
 - **Workflow & triggers:** `.github/workflows/website.yml` verifies changes to the site, its inputs, and its link checker on pull requests and pushes to `main`. It builds and runs browser tests for both the root-domain layout and the configured deployment layout. Pushes and manual runs on `main` deploy `website/dist` to GitHub Pages after the checks pass. For a docs update that should be live, confirm the Pages deployment succeeded and match the revision in the site's footer against the workflow commit.

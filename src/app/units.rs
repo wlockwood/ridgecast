@@ -1,5 +1,7 @@
 //! Presentation units. Network and engine values remain metric on disk.
 
+pub(crate) const MAX_ANTENNA_HEIGHT_M: f64 = 1_000.0;
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum UnitSystem {
@@ -215,59 +217,43 @@ impl UnitSystem {
         }
     }
 
-    /// Population-density slider. The stored value stays in people/km²; the slider shows
-    /// people/mi² for US customary and writes back only when the user edits it.
-    pub(crate) fn density_slider(
+    /// Edit density in the displayed unit and keep the stored value in people/km².
+    pub(crate) fn density_input(
         self,
         ui: &mut egui::Ui,
         people_per_square_km: &mut f64,
         range: std::ops::RangeInclusive<f64>,
         tooltip: impl Into<egui::WidgetText>,
     ) -> egui::Response {
-        let factor = (Self::METERS_PER_MILE / 1_000.0).powi(2);
-        let mut shown = match self {
-            Self::Metric => *people_per_square_km,
-            Self::UsCustomary => *people_per_square_km * factor,
+        let (factor, unit) = match self {
+            Self::Metric => (1.0, "people/km²"),
+            Self::UsCustomary => ((Self::METERS_PER_MILE / 1_000.0).powi(2), "people/mi²"),
         };
-        let bounds = match self {
-            Self::Metric => range,
-            Self::UsCustomary => (*range.start() * factor)..=(*range.end() * factor),
-        };
-        // Drawing must never rewrite a stored value; see `drawing_a_slider_never_edits_its_value`.
-        let bounds = aligned_slider_range(bounds, 100.0);
-        let response = ui
-            .add(
-                crate::app::ui::slider(&mut shown, bounds)
-                    .step_by(100.0)
-                    .text(format!(
-                        "Reference density · {}",
-                        self.density(*people_per_square_km)
-                    )),
-            )
-            .on_hover_text(tooltip);
-        if response.changed() {
-            *people_per_square_km = match self {
-                Self::Metric => shown,
-                Self::UsCustomary => shown / factor,
-            };
+        let previous = *people_per_square_km * factor;
+        let mut shown = previous;
+        let response = crate::app::ui::numeric_field(
+            ui,
+            "Reference density",
+            crate::app::ui::number_input(
+                &mut shown,
+                *range.start() * factor..=*range.end() * factor,
+                10.0,
+                unit,
+            ),
+            tooltip,
+        );
+        if shown != previous {
+            *people_per_square_km = shown / factor;
         }
         response
     }
 }
 
-/// egui snaps relative to the range start, so the start must be on the step grid.
-fn aligned_slider_range(
-    range: std::ops::RangeInclusive<f64>,
-    step: f64,
-) -> std::ops::RangeInclusive<f64> {
-    let first = (*range.start() / step).ceil() * step;
-    let last = (*range.end() / step).floor() * step;
-    if first <= last { first..=last } else { range }
-}
+/// Bounds shared by Coverage, Node Editor, Bulk Edit, and Site Finder.
+pub(crate) const COVERAGE_RANGE_M: std::ops::RangeInclusive<f64> = 100.0..=500_000.0;
 
-/// Slider over a distance stored in meters, displayed in km or mi. `range_m` is in meters.
-/// `meters` changes only when the user edits the slider.
-pub(crate) fn distance_slider(
+/// Edit a distance stored in meters using km or mi. Convert the bounds without rounding them.
+pub(crate) fn distance_input(
     ui: &mut egui::Ui,
     units: UnitSystem,
     meters: &mut f64,
@@ -275,109 +261,136 @@ pub(crate) fn distance_slider(
     caption: &str,
     tooltip: impl Into<egui::WidgetText>,
 ) -> egui::Response {
-    let mut shown = units.distance_unit(*meters);
-    let step = if meters.abs() < 500.0 { 0.01 } else { 0.1 };
-    let range = aligned_slider_range(
-        units.distance_unit(*range_m.start())..=units.distance_unit(*range_m.end()),
-        step,
+    let previous = units.distance_unit(*meters);
+    let mut shown = previous;
+    let range = units.distance_unit(*range_m.start())..=units.distance_unit(*range_m.end());
+    let response = crate::app::ui::numeric_field(
+        ui,
+        caption,
+        crate::app::ui::number_input(&mut shown, range, 0.01, units.long_unit()),
+        tooltip,
     );
-    let response = ui
-        .add(
-            crate::app::ui::slider(&mut shown, range)
-                .step_by(step)
-                .text(format!(
-                    "{} ({}) · {}",
-                    caption,
-                    units.long_unit(),
-                    units.long_distance(*meters)
-                )),
-        )
-        .on_hover_text(tooltip);
-    if response.changed() {
-        *meters = units.meters_from_long_unit(shown);
+    if shown != previous {
+        *meters = units
+            .meters_from_long_unit(shown)
+            .clamp(*range_m.start(), *range_m.end());
     }
     response
 }
 
-/// Slider over a height stored in meters, displayed in m or ft. `metric_step` applies only to
-/// metric; US customary always steps by whole feet. `range_m` is in meters.
-pub(crate) fn height_slider(
+/// Edit a height or a short distance in m or ft. The drag speed is independent of the bounds.
+pub(crate) fn height_input(
     ui: &mut egui::Ui,
     units: UnitSystem,
     meters: &mut f64,
     range_m: std::ops::RangeInclusive<f64>,
     caption: &str,
-    metric_step: f64,
+    metric_speed: f64,
     tooltip: impl Into<egui::WidgetText>,
 ) -> egui::Response {
-    let mut shown = units.height_unit(*meters);
-    let step = if units == UnitSystem::Metric {
-        metric_step
-    } else {
-        1.0
-    };
-    let range = aligned_slider_range(
-        units.height_unit(*range_m.start())..=units.height_unit(*range_m.end()),
-        step,
+    let previous = units.height_unit(*meters);
+    let mut shown = previous;
+    let range = units.height_unit(*range_m.start())..=units.height_unit(*range_m.end());
+    let response = crate::app::ui::numeric_field(
+        ui,
+        caption,
+        crate::app::ui::number_input(
+            &mut shown,
+            range,
+            units.height_unit(metric_speed),
+            units.short_unit(),
+        ),
+        tooltip,
     );
-    let response = ui
-        .add(
-            crate::app::ui::slider(&mut shown, range)
-                .step_by(step)
-                .text(format!(
-                    "{} ({}) · {}",
-                    caption,
-                    units.short_unit(),
-                    units.height(*meters)
-                )),
-        )
-        .on_hover_text(tooltip);
-    if response.changed() {
-        *meters = units.meters_from_short_unit(shown);
+    if shown != previous {
+        *meters = units
+            .meters_from_short_unit(shown)
+            .clamp(*range_m.start(), *range_m.end());
     }
     response
 }
 
 #[cfg(test)]
 mod tests {
-    use super::UnitSystem;
+    use super::{MAX_ANTENNA_HEIGHT_M, UnitSystem};
     use crate::app::test_frame::RunTestFrame;
 
     #[test]
-    fn slider_steps_are_anchored_to_round_display_values() {
-        let feet = super::aligned_slider_range(
-            UnitSystem::UsCustomary.height_unit(1.0)..=UnitSystem::UsCustomary.height_unit(1_000.0),
-            1.0,
-        );
-        let miles = super::aligned_slider_range(
-            UnitSystem::UsCustomary.distance_unit(100.0)
-                ..=UnitSystem::UsCustomary.distance_unit(500_000.0),
-            0.1,
-        );
-        let density = super::aligned_slider_range(
-            500.0 * (UnitSystem::METERS_PER_MILE / 1_000.0).powi(2)
-                ..=10_000.0 * (UnitSystem::METERS_PER_MILE / 1_000.0).powi(2),
-            100.0,
-        );
-
-        assert_eq!(*feet.start(), 4.0);
-        assert!((*miles.start() - 0.1).abs() < 1e-12);
-        assert_eq!(*density.start(), 1_300.0);
-
-        // egui's step_by rounds relative to the slider's lower bound.
-        let egui_round =
-            |typed: f64, start: f64, step: f64| start + ((typed - start) / step).round() * step;
-        assert!((egui_round(50.0, *feet.start(), 1.0) - 50.0).abs() < 1e-12);
-        assert!((egui_round(3.0, *miles.start(), 0.1) - 3.0).abs() < 1e-12);
+    fn antenna_height_entry_accepts_tall_masts_and_caps_at_one_kilometer() {
+        for (units, lower_m, typed, expected_m) in [
+            (UnitSystem::UsCustomary, 1.0, "400", 121.92),
+            (UnitSystem::Metric, 1.0, "1000", 1000.0),
+            (UnitSystem::Metric, 1.0, "1100", 1000.0),
+            (UnitSystem::UsCustomary, 1.0, "3.3", 1.00584),
+            (UnitSystem::Metric, 0.1, "0.1", 0.1),
+        ] {
+            let ctx = egui::Context::default();
+            let mut meters = 6.0;
+            let mut frame = |events| {
+                ctx.run_test_frame(
+                    egui::RawInput {
+                        events,
+                        ..Default::default()
+                    },
+                    |ui| {
+                        super::height_input(
+                            ui,
+                            units,
+                            &mut meters,
+                            lower_m..=MAX_ANTENNA_HEIGHT_M,
+                            "",
+                            1.0,
+                            "Antenna height",
+                        );
+                    },
+                )
+            };
+            let output = frame(Vec::new());
+            let suffix = format!(" {}", units.short_unit());
+            let pos = output
+                .shapes
+                .iter()
+                .find_map(|shape| match &shape.shape {
+                    egui::Shape::Text(text) if text.galley.text().ends_with(&suffix) => {
+                        Some(text.pos + text.galley.size() * 0.5)
+                    }
+                    _ => None,
+                })
+                .expect("numeric antenna height is visible");
+            for pressed in [true, false] {
+                frame(vec![
+                    egui::Event::PointerMoved(pos),
+                    egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ]);
+            }
+            frame(vec![egui::Event::Text(typed.into())]);
+            frame(vec![egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+            assert!(
+                (meters - expected_m).abs() < 1e-9,
+                "{typed} {} was stored as {meters} m",
+                units.short_unit()
+            );
+        }
     }
 
     #[test]
-    fn sliders_keep_exact_customary_values_when_rendered() {
+    fn numeric_fields_keep_exact_customary_values_when_rendered() {
         let mut resolution_m = UnitSystem::UsCustomary.meters_from_short_unit(50.0);
         let mut radius_m = UnitSystem::UsCustomary.meters_from_long_unit(3.0);
         let ctx = egui::Context::default();
         let _ = ctx.run_test_frame(egui::RawInput::default(), |ui| {
-            super::height_slider(
+            super::height_input(
                 ui,
                 UnitSystem::UsCustomary,
                 &mut resolution_m,
@@ -386,7 +399,7 @@ mod tests {
                 1.0,
                 "Size of the coverage map hexagons.",
             );
-            super::distance_slider(
+            super::distance_input(
                 ui,
                 UnitSystem::UsCustomary,
                 &mut radius_m,
@@ -400,7 +413,7 @@ mod tests {
     }
 
     #[test]
-    fn drawing_a_slider_never_edits_its_value() {
+    fn drawing_a_numeric_field_never_edits_its_value() {
         // The coverage panel treats `changed()` as an authored edit, and an edit
         // during startup rejects the network being reopened. Cover the metric
         // defaults, values from the old offset grid, and a display value whose
@@ -421,23 +434,25 @@ mod tests {
         for (stored_resolution_m, stored_radius_m) in cases {
             let mut resolution_m = stored_resolution_m;
             let mut radius_m = stored_radius_m;
-            for _ in 0..2 {
+            for (height_caption, distance_caption) in
+                [("Global Hex Resolution", "Node Coverage Radius"), ("", "")]
+            {
                 let _ = ctx.run_test_frame(egui::RawInput::default(), |ui| {
-                    let height = super::height_slider(
+                    let height = super::height_input(
                         ui,
                         UnitSystem::UsCustomary,
                         &mut resolution_m,
                         1.0..=1_000.0,
-                        "Global Hex Resolution",
+                        height_caption,
                         1.0,
                         "Size of the coverage map hexagons.",
                     );
-                    let distance = super::distance_slider(
+                    let distance = super::distance_input(
                         ui,
                         UnitSystem::UsCustomary,
                         &mut radius_m,
                         100.0..=500_000.0,
-                        "Node Coverage Radius",
+                        distance_caption,
                         "Maximum distance to evaluate coverage around each node.",
                     );
                     assert!(
@@ -478,7 +493,7 @@ mod tests {
         let mut density = 3_000.0;
         for _ in 0..2 {
             let _ = ctx.run_test_frame(egui::RawInput::default(), |ui| {
-                let resp = UnitSystem::UsCustomary.density_slider(
+                let resp = UnitSystem::UsCustomary.density_input(
                     ui,
                     &mut density,
                     0.0..=100_000.0,

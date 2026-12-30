@@ -148,8 +148,9 @@ impl super::RidgeCastApp {
             // Approval applies to the document that was just checked. Reject
             // pending authored imports before launching the installer worker.
             self.network_document.seal_for_shutdown();
-            self.vector_import.cancel();
-            self.import_cancel
+            self.vectors.import.cancel();
+            self.node_import
+                .cancel
                 .store(true, std::sync::atomic::Ordering::Relaxed);
             self.updates.installing = true;
             self.updates
@@ -224,13 +225,13 @@ impl super::RidgeCastApp {
             let trust=crate::update::bundled_key();
             if let Err(error)=&trust {ui.label(error);}
             if offline {ui.label("Work Offline is enabled.");}
-            ui.add_enabled(self.updates.job.is_none(),egui::Checkbox::new(&mut self.updates.include_prereleases,"Include prereleases")).on_hover_text("Include explicitly labeled prereleases when checking versions; stable releases remain the default.");
+            ui.add_enabled(self.updates.job.is_none(),egui::Checkbox::new(&mut self.updates.include_prereleases,"Include prereleases")).on_hover_text("Include explicitly labeled prereleases when checking versions. Stable releases remain the default.").on_disabled_hover_text("Wait for the update operation to finish before changing the release channel.");
             let disabled_reason = match download_state {
                 DownloadControlState::Offline => "Turn off Work Offline to check for or download updates.",
                 DownloadControlState::Paused => "Resume downloads to check for or download updates.",
                 DownloadControlState::Running => "Wait for the current update work to finish.",
             };
-            if ui.add_enabled(trust.is_ok()&&online&&self.updates.job.is_none(),egui::Button::new("Check now")).on_hover_text("Check for a newer, signed version of RidgeCast for this computer.").on_disabled_hover_text(disabled_reason).clicked() {
+            if ui.add_enabled(trust.is_ok()&&online&&self.updates.job.is_none(),egui::Button::new("Check now")).on_hover_text("Check for a newer, signed version of RidgeCast for this computer.").on_disabled_hover_text(if trust.is_err() { "The update verification key is unavailable; see the message above or use Manual releases." } else { disabled_reason }).clicked() {
                 let old_staged=self.updates.staged.take();
                 self.updates.message.clear();
                 self.updates.spawn(ctx,offline,JobKind::Discover,move |request, _| {
@@ -272,7 +273,7 @@ impl super::RidgeCastApp {
                         }
                         None => { ui.label(phase); }
                     }
-                    if job.kind.cancelable() && ui.add_enabled(!canceled, egui::Button::new("Cancel update work"))
+                    if job.kind.cancelable() && ui.add_enabled(!canceled, egui::Button::new("Cancel update work")).on_disabled_hover_text("The update task is already stopping.")
                         .on_hover_text("Cancel discovery, downloading, or staging. Current app files are preserved.").clicked()
                     {
                         job.control.cancel();

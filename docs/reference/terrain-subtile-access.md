@@ -18,6 +18,7 @@ inside the raster layer:
 
 | Rust API | Meaning |
 |---|---|
+| `TerrainManager::prepare_bounds(bounds, active)` | Prepare the blocks intersecting an axis-aligned geographic bounding box and its interpolation support. |
 | `TerrainManager::prepare_circle(center, radius_m, active)` | Prepare the blocks intersecting a coverage circle and its interpolation support. |
 | `TerrainManager::prepare_corridor(path, half_width_m, active)` | Prepare terrain within the stated distance on each side of a polyline, including its endpoints. |
 | `TerrainManager::sample_profile(path, sampling, active)` | Return the entire ordered elevation profile, including position, distance, elevation, source and availability. |
@@ -54,7 +55,7 @@ Dropping the view releases its pins; the block cache can then evict those blocks
 under memory pressure. Other views can share the same blocks without decoding
 or accounting for their allocations twice.
 
-Convenience circle and corridor requests use a 64 MiB allowance for pinned
+Convenience bounds, circle and corridor requests use a 64 MiB allowance for pinned
 payloads. An indivisible dense raster or native block that exceeds the allowance
 returns `LimitExceeded`. Use an explicit suitable allowance where appropriate.
 For large requests, call `next_batch` and drop each returned view before requesting

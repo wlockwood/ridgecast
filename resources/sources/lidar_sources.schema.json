@@ -456,7 +456,11 @@
                 "wisconsin",
                 "vermont",
                 "south_dakota",
-                "indiana"
+                "indiana",
+                "aist_3ddb",
+                "pdok_ahn",
+                "england_wcs",
+                "mexico_usumacinta"
               ]
             },
             {
@@ -665,7 +669,11 @@
                       "wisconsin",
                       "vermont",
                       "south_dakota",
-                      "indiana"
+                      "indiana",
+                      "aist_3ddb",
+                      "pdok_ahn",
+                      "england_wcs",
+                      "mexico_usumacinta"
                     ]
                   }
                 }

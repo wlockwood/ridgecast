@@ -33,7 +33,7 @@ impl RidgeCastApp {
     /// The request stays pending across frames until the user answers. Closing the window counts
     /// as "continue without"; enabling saves the config and reruns the same coverage.
     pub(crate) fn show_missing_coverage_terrain(&mut self, ui: &mut egui::Ui) {
-        let Some(mut pending) = self.pending_coverage_terrain.take() else {
+        let Some(mut pending) = self.coverage_run.pending_coverage_terrain.take() else {
             return;
         };
         let config = self.terrain_manager.config();
@@ -41,8 +41,8 @@ impl RidgeCastApp {
             return;
         }
         // Wait until the UI has consumed the completed run's final batch.
-        if self.is_calculating_coverage {
-            self.pending_coverage_terrain = Some(pending);
+        if self.coverage_run.is_calculating_coverage {
+            self.coverage_run.pending_coverage_terrain = Some(pending);
             return;
         }
         let ctx = ui.ctx().clone();
@@ -127,7 +127,7 @@ impl RidgeCastApp {
                 self.retry_coverage_with_terrain(&ctx, pending);
             }
         } else {
-            self.pending_coverage_terrain = Some(pending);
+            self.coverage_run.pending_coverage_terrain = Some(pending);
         }
     }
 }

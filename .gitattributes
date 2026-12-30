@@ -19,3 +19,6 @@ tests/fixtures/p1812_complete/itu-mechanisms-b2iseac-1.txt text eol=lf
 *.jpeg binary
 *.tif binary
 *.zip binary
+
+# Recorded in THIRD_PARTY_NOTICES.md by SHA-256.
+resources/peaks/*.csv text eol=lf

@@ -7,6 +7,25 @@ const MAP_MIN_WIDTH: f32 = 300.0;
 const NETWORK_MIN_WIDTH: f32 = 200.0;
 const COVERAGE_MIN_WIDTH: f32 = 280.0;
 
+/// Traffic uses the space normally occupied by Coverage. Measure the map only
+/// after reserving this space so its tools and hit testing stay inside it.
+fn traffic_dock(available: egui::Vec2) -> egui::Panel {
+    if available.x >= 900.0 {
+        egui::Panel::right("traffic_workbench")
+            .default_size(410.0)
+            .min_size(330.0)
+            .max_size((available.x - MAP_MIN_WIDTH).min(620.0))
+            .resizable(true)
+    } else {
+        let height = available.y.max(0.0);
+        egui::Panel::bottom("traffic_sheet")
+            .default_size(height * 0.55)
+            .min_size((height * 0.48).min(280.0))
+            .max_size((height * 0.75).min((height - 150.0).max(height * 0.55)))
+            .resizable(true)
+    }
+}
+
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum CompactPane {
     #[default]
@@ -28,6 +47,7 @@ impl RidgeCastApp {
     /// Panels must be added before `available_rect_before_wrap` so `map_rect` is the map's area.
     pub fn show_side_panel(&mut self, ui: &mut egui::Ui) {
         let wide = ui.available_width() >= MAP_MIN_WIDTH + 380.0 + 460.0;
+        let traffic = self.packet_delivery.traffic_active();
         if wide {
             egui::Panel::left("network_panel")
                 .resizable(true)
@@ -35,6 +55,10 @@ impl RidgeCastApp {
                 .min_size(NETWORK_MIN_WIDTH)
                 .max_size(380.0)
                 .show(ui, |ui| self.show_network_navigator(ui));
+        }
+        if traffic {
+            traffic_dock(ui.available_size()).show(ui, |ui| self.show_traffic_panel(ui));
+        } else if wide {
             egui::Panel::right("coverage_workbench")
                 .resizable(true)
                 .default_size(340.0)
@@ -65,7 +89,7 @@ impl RidgeCastApp {
                         ),
                     ] {
                         if ui
-                            .selectable_label(pane == value, label)
+                            .add(super::selection_button(pane == value, label))
                             .on_hover_text(help)
                             .clicked()
                         {
@@ -116,8 +140,8 @@ impl RidgeCastApp {
             ui.data_mut(|data| data.insert_temp(pane_id, pane));
         }
         let drawer_is_pinned =
-            pin_drawer_in_available_space(self.layers_drawer_pinned, ui.available_width());
-        if self.show_layers_drawer && drawer_is_pinned {
+            pin_drawer_in_available_space(self.layers.layers_drawer_pinned, ui.available_width());
+        if self.layers.show_layers_drawer && drawer_is_pinned {
             let drawer_width = (ui.available_width() - 300.0).min(400.0);
             egui::Panel::right("pinned_map_layers")
                 .resizable(true)
@@ -140,23 +164,29 @@ impl RidgeCastApp {
         map_tools_area(ui.is_enabled(), map_rect).show(ui.ctx(), |ui| {
             map_tools_frame(ui.style()).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    if ui.selectable_label(self.show_layers_drawer, "Layers").on_hover_text("Open or close map Layers. Pin the drawer to reserve space beside the map.").clicked() {
-                        self.show_layers_drawer = !self.show_layers_drawer; self.save_map_settings();
+                    self.show_map_dimension_control(ui, false);
+                    if ui.add(super::selection_button(self.layers.show_layers_drawer, "Layers")).on_hover_text("Open or close map Layers. Pin the drawer to reserve space beside the map.").clicked() {
+                        self.layers.show_layers_drawer = !self.layers.show_layers_drawer; self.save_map_settings();
                     }
                     ui.menu_button("Fit", |ui| self.show_fit_view_items(ui))
                         .response.on_hover_text("Fit the map to sites, evaluation range, or the active overlay.");
+                    if traffic && ui.add(super::selection_button(self.packet_delivery.traffic_focus, "Traffic focus"))
+                        .on_hover_text("Hide ordinary links and labels except for endpoints, selected sites and the current radio event. Hover a site to see its name. Your map settings stay unchanged.")
+                        .clicked() {
+                        self.packet_delivery.traffic_focus = !self.packet_delivery.traffic_focus;
+                    }
                     let guide_button = ui
                         .button("Guide")
                         .on_hover_text(
                             "Open the Main Viewport Companion Guide. It explains map navigation, node manipulation, and shortcuts.",
                         );
                     if guide_button.clicked() {
-                        self.map_guide.reopen(Some(guide_button.id));
+                        self.guides.map_guide.reopen(Some(guide_button.id));
                     }
                 });
             });
         });
-        if self.show_layers_drawer && !drawer_is_pinned {
+        if self.layers.show_layers_drawer && !drawer_is_pinned {
             let mut open = true;
             floating_layers_window(ui.ctx(), ui.is_enabled(), map_rect)
                 .open(&mut open)
@@ -165,7 +195,7 @@ impl RidgeCastApp {
                     super::interface_level::with_level(layers_level, || {
                         layers_scroll_area("floating_layers_scroll").show(ui, |ui| {
                             self.show_layers_header(ui, false);
-                            if self.layers_drawer_pinned {
+                            if self.layers.layers_drawer_pinned {
                                 ui.weak("Pinned when the window has enough map space.");
                             }
                             ui.push_id("layers_content", |ui| {
@@ -175,20 +205,22 @@ impl RidgeCastApp {
                     });
                 });
             if !open {
-                self.show_layers_drawer = false;
+                self.layers.show_layers_drawer = false;
                 self.save_map_settings();
             }
         }
-        self.map_guide.sync(true, self.map_guide_auto_show);
+        self.guides
+            .map_guide
+            .sync(true, self.guides.map_guide_auto_show);
         let guide = companion_guide::main_viewport_guide(
             self.surface_level(crate::app::UiSurface::MapViewport),
             self.surface_level(crate::app::UiSurface::LayersDrawer),
         );
-        let guide_response = self.map_guide.show(
+        let guide_response = self.guides.map_guide.show(
             ui.ctx(),
             Some(map_rect),
             guide,
-            &mut self.map_guide_auto_show,
+            &mut self.guides.map_guide_auto_show,
         );
         if guide_response.auto_show_changed {
             self.save_map_settings();
@@ -247,7 +279,7 @@ impl RidgeCastApp {
                 ui.heading("Layers");
             }
             super::tool_guides::panel_button(ui, super::tool_guides::ToolGuide::Layers);
-            let pin_label = if self.layers_drawer_pinned {
+            let pin_label = if self.layers.layers_drawer_pinned {
                 "Unpin"
             } else {
                 "Pin"
@@ -259,7 +291,7 @@ impl RidgeCastApp {
                 )
                 .clicked()
             {
-                self.layers_drawer_pinned = !self.layers_drawer_pinned;
+                self.layers.layers_drawer_pinned = !self.layers.layers_drawer_pinned;
                 self.save_map_settings();
             }
             if ui
@@ -267,7 +299,7 @@ impl RidgeCastApp {
                 .on_hover_text("Close Layers; reopen it using Layers on the map.")
                 .clicked()
             {
-                self.show_layers_drawer = false;
+                self.layers.show_layers_drawer = false;
                 self.save_map_settings();
             }
         });
@@ -327,6 +359,37 @@ mod tests {
     };
     use crate::app::test_frame::RunTestFrame;
     use eframe::egui;
+
+    #[test]
+    fn traffic_dock_keeps_the_map_visible_across_window_sizes() {
+        let ctx = egui::Context::default();
+        for (width, height, bottom) in
+            [(749., 912., true), (1220., 920., false), (620., 480., true)]
+        {
+            let size = egui::vec2(width, height);
+            for _ in 0..3 {
+                let _ = ctx.run_test_frame(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                        ..Default::default()
+                    },
+                    |ui| {
+                        let dock = super::traffic_dock(ui.available_size())
+                            .show(ui, |ui| ui.label("Traffic Simulation"))
+                            .response
+                            .rect;
+                        let map = ui.available_rect_before_wrap();
+                        assert!(map.width() >= super::MAP_MIN_WIDTH && map.height() >= 150.);
+                        if bottom {
+                            assert!(dock.top() >= map.bottom() && dock.width() >= width - 2.);
+                        } else {
+                            assert!(dock.left() >= map.right() && dock.width() >= 330.);
+                        }
+                    },
+                );
+            }
+        }
+    }
 
     fn render_layers_height(
         ctx: &egui::Context,

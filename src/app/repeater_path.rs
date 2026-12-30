@@ -33,15 +33,27 @@ fn parse_placement_inputs(
 }
 
 impl RidgeCastApp {
+    fn selected_relay_template(&self) -> Option<crate::graph::models::ResolvedNodeProfile> {
+        match self.repeater_path.relay_system_id.as_deref() {
+            Some(id) => self
+                .mesh
+                .system_for_selection(id)
+                .map(|system| relay_template(Some(system))),
+            None => Some(relay_template(None)),
+        }
+    }
+
     /// Whether every input the plan was computed from still matches the live
     /// network: same two selected endpoints (profile and resolved radio), their
     /// systems, any marker-sourced candidates, frequency, and calculation
     /// settings. A stale plan must not be previewed or applied.
     fn repeater_plan_is_current(&self, plan: &RepeaterPathPlan) -> bool {
         self.repeater_path.document_epoch == Some(self.network_document.epoch)
-            && self.selected_nodes.len() == 2
-            && self.selected_nodes.contains(&plan.source.id)
-            && self.selected_nodes.contains(&plan.target.id)
+            && self.site_placement_current(plan.placement.as_ref())
+            && self.selected_relay_template().as_ref() == Some(&plan.template)
+            && self.selection.selected_nodes.len() == 2
+            && self.selection.selected_nodes.contains(&plan.source.id)
+            && self.selection.selected_nodes.contains(&plan.target.id)
             && self.mesh.get_node(plan.source.id) == Some(&plan.source)
             && self.mesh.get_node(plan.target.id) == Some(&plan.target)
             && self.mesh.resolve_node(plan.source.id).as_ref() == Some(&plan.source_rf)
@@ -64,9 +76,13 @@ impl RidgeCastApp {
                     }),
                 _ => true,
             }
-            && self.mesh.frequency_mhz == plan.frequency_mhz
+            && plan
+                .source_rf
+                .radio
+                .pair_mhz(plan.target_rf.radio, self.mesh.frequency_mhz)
+                == Some(plan.frequency_mhz)
             && self.land_cover_config == plan.land_cover_config
-            && self.propagation_settings == plan.propagation_settings
+            && self.radio_settings.propagation_settings == plan.propagation_settings
             && self.mesh.config.ambient_noise == plan.ambient_noise_config
             && self.mesh.config.snr_color_marginal == plan.snr_marginal_db
             && self
@@ -138,9 +154,10 @@ impl RidgeCastApp {
                 Ok(plan) => {
                     if self.repeater_plan_is_current(&plan) {
                         self.repeater_path.status = format!(
-                            "Proposed {} repeater sites over {} modeled hops. Review the preview before applying.",
+                            "Proposed {} repeater sites over {} modeled hops at {} MHz. Review the preview before applying.",
                             plan.points.len().saturating_sub(2),
-                            plan.hop_margins_db.len()
+                            plan.hop_margins_db.len(),
+                            plan.frequency_mhz
                         );
                         self.repeater_path.plan = Some(plan);
                     } else {
@@ -166,7 +183,7 @@ impl RidgeCastApp {
         }
         self.repeater_path.receiver = None;
         self.repeater_path.plan = None;
-        if self.selected_nodes.len() != 2 {
+        if self.selection.selected_nodes.len() != 2 {
             self.repeater_path.status = "Select exactly two network nodes first.".into();
             return;
         }
@@ -184,7 +201,7 @@ impl RidgeCastApp {
                 "Enter finite hop and margin limits and a valid network frequency.".into();
             return;
         }
-        let mut ids: Vec<NodeId> = self.selected_nodes.iter().copied().collect();
+        let mut ids: Vec<NodeId> = self.selection.selected_nodes.iter().copied().collect();
         ids.sort_unstable();
         let Some((source, target, source_rf, target_rf)) = self
             .mesh
@@ -207,12 +224,11 @@ impl RidgeCastApp {
             self.repeater_path.status = "Markers cannot serve as radio endpoints.".into();
             return;
         }
-        // New repeaters inherit the source radio's configuration, but not its
-        // directional aim, which is specific to the source node.
-        let mut template = source_rf.clone();
-        template.antenna_directional = false;
-        template.antenna_azimuth_target_id = None;
-        template.node_type = NodeType::Repeater;
+        let Some(template) = self.selected_relay_template() else {
+            self.repeater_path.status =
+                "The selected repeater system is unavailable. Choose another profile.".into();
+            return;
+        };
         let (candidate_mode, exclusions) = match parse_placement_inputs(
             self.repeater_path.supplied_mode,
             &self.repeater_path.candidates_json,
@@ -224,7 +240,18 @@ impl RidgeCastApp {
                 return;
             }
         };
+        let placement = match crate::engine::site_finder::constraints::PlacementInput::capture(
+            &self.site_settings.placement,
+            &self.vectors.overlays,
+        ) {
+            Ok(input) => input,
+            Err(error) => {
+                self.repeater_path.status = error;
+                return;
+            }
+        };
         let request = SearchRequest {
+            placement,
             candidate_mode,
             exclusions,
             source,
@@ -238,7 +265,7 @@ impl RidgeCastApp {
             minimum_margin_db: self.repeater_path.minimum_margin_db.clamp(-20.0, 40.0),
             allowed_classes: self.repeater_path.allowed_classes.clone(),
             land_cover_config: self.land_cover_config.clone(),
-            propagation_settings: self.propagation_settings.clone(),
+            propagation_settings: self.radio_settings.propagation_settings.clone(),
             ambient_noise_config: self.mesh.config.ambient_noise.clone(),
             snr_marginal_db: self.mesh.config.snr_color_marginal,
             source_system: self
@@ -301,6 +328,8 @@ impl RidgeCastApp {
         }
         let positions = plan.points[1..plan.points.len() - 1].to_vec();
         let template = plan.template.clone();
+        let carrier = (plan.frequency_mhz != self.mesh.frequency_mhz)
+            .then(|| (plan.frequency_mhz * 1e6).round() as u64);
         let planning_origins: Vec<_> = (1..plan.points.len() - 1)
             .map(|index| {
                 let candidate_id = plan.candidate_ids.get(index).cloned().flatten();
@@ -336,24 +365,11 @@ impl RidgeCastApp {
                 lat,
                 lon,
                 node_type: NodeType::Repeater,
-                tx_power_dbm: Some(template.tx_power_dbm),
-                rx_sensitivity_dbm: Some(template.rx_sensitivity_dbm),
-                receiver_noise_figure_db: Some(template.receiver_noise_figure_db),
-                noise_equivalent_bandwidth_hz: Some(template.noise_equivalent_bandwidth_hz),
-                equipment_configuration_id: Some(template.equipment_configuration_id.clone()),
-                noise_floor_mode: template.noise_floor_mode,
-                measured_noise_floors: template.measured_noise_floors.clone(),
-                antenna_gain_dbi: Some(template.antenna_gain_dbi),
-                antenna_height_agl: Some(template.antenna_height_agl),
-                antenna_height_reference: Some(template.antenna_height_reference),
-                system_loss_db: Some(template.system_loss_db),
-                antenna_directional: Some(template.antenna_directional),
-                antenna_elevation_deg: template.antenna_elevation_deg,
-                antenna_vertical_response: template.antenna_vertical_response.clone(),
-                antenna_pattern: template.antenna_pattern.clone(),
-                antenna_azimuth_deg: Some(template.antenna_azimuth_deg),
-                antenna_front_to_back_db: Some(template.antenna_front_to_back_db),
-                ..NodeProfile::default()
+                radio: crate::graph::radio::Radio {
+                    frequency_hz: carrier,
+                    ..Default::default()
+                },
+                ..relay_node(&template)
             };
             self.mesh.add_node(node.clone());
             added.push(node);
@@ -390,11 +406,27 @@ impl RidgeCastApp {
             .show(ui.ctx(), |ui| window_layout::scrolling_body(ui, |ui| {
                     crate::app::ui::tool_guides::button(ui, crate::app::ui::tool_guides::ToolGuide::RepeaterChain);
                 ui.label("Bounded proposal between the two selected network nodes.");
-                ui.label("Only sites with known, allowed NLCD classes are considered. Each hop must meet the distance limit and reach the higher of Minimum fade margin and Fade Margin Settings → Marginal (dB) in both directions. The search uses the current ambient noise model.");
+                ui.label("Only sites with known, allowed land-cover classes are considered. Each hop must meet the distance limit and reach the higher of Minimum fade margin and Fade Margin Settings → Marginal (dB) in both directions. The search uses the current ambient noise model.");
+                let selected = &mut self.repeater_path.relay_system_id;
+                if self.site_settings.placement.active() {
+                    ui.small("Site Finder placement constraints apply. A willing host layer supplies up to 32 sites in corridor mode. Supplied points must match those hosts.");
+                }
+                let label = selected.as_deref().map_or("Default omnidirectional repeater", |id| {
+                    self.mesh.system_for_selection(id).map_or("Unavailable profile", |system| system.name.as_str())
+                });
+                egui::ComboBox::from_label("Repeater installation").selected_text(label)
+                    .show_ui(ui, |ui| {
+                        inputs_changed |= ui.selectable_value(selected, None, "Default omnidirectional repeater")
+                            .on_hover_text("Use the standard 6 m mast and omnidirectional antenna at every proposed site.").changed();
+                        for system in self.mesh.available_systems() {
+                            inputs_changed |= ui.selectable_value(selected, Some(system.id.clone()), &system.name)
+                                .on_hover_text("Use this system's radio, mast and antenna pattern at every proposed site. A directional antenna uses its saved compass bearing.").changed();
+                        }
+                    }).response.on_hover_text("Choose the radio and installation used when searching and adding proposed repeater nodes.");
                 ui.horizontal(|ui| {
                     ui.label("Maximum hop:");
                     let mut meters = self.repeater_path.max_hop_km * 1000.0;
-                    let changed = crate::app::units::distance_slider(
+                    let changed = crate::app::units::distance_input(
                         ui,
                         self.unit_system,
                         &mut meters,
@@ -429,7 +461,7 @@ impl RidgeCastApp {
                         for (index, class) in LandCoverClass::all().iter().copied().enumerate() {
                             let mut allowed = self.repeater_path.allowed_classes.contains(&(class as u8));
                             if ui.checkbox(&mut allowed, class.label())
-                                .on_hover_text("Allow a proposed repeater site on this NLCD class. Missing tiles and NoData pixels are always excluded.")
+                                .on_hover_text("Allow a proposed repeater site on this land-cover class. Sites with missing tiles or NoData pixels are excluded.")
                                 .changed()
                             {
                                 inputs_changed = true;
@@ -442,16 +474,16 @@ impl RidgeCastApp {
                             if index % 2 == 1 { ui.end_row(); }
                         }
                     });
-                }).header_response.on_hover_text("Choose which known NLCD classes may host proposed repeater sites. Missing tiles and NoData pixels are excluded.");
+                }).header_response.on_hover_text("Choose which known land-cover classes may host proposed repeater sites. Missing tiles and NoData pixels are excluded.");
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!running, egui::Button::new("Search"))
+                    if ui.add_enabled(!running, egui::Button::new("Search")).on_disabled_hover_text("Finish or cancel the current search before starting another.")
                         .on_hover_text(if self.repeater_path.supplied_mode {
                             "Find a chain through your supplied sites. Each hop must work in both directions."
                         } else {
                             "Find a chain through candidate sites along the corridor. Each hop must work in both directions."
                         })
                         .clicked() { search = true; }
-                    if ui.add_enabled(running, egui::Button::new("Cancel search"))
+                    if ui.add_enabled(running, egui::Button::new("Cancel search")).on_disabled_hover_text("There is no repeater search in progress.")
                         .on_hover_text("Stop the current repeater search.")
                         .clicked() { cancel = true; }
                     if ui.add_enabled(self.can_edit_shared_nodes() && !running && self.repeater_path.plan.is_some(), egui::Button::new("Apply repeater nodes"))
@@ -464,6 +496,9 @@ impl RidgeCastApp {
                         .clicked() { apply = true; }
                 });
                 ui.label(&self.repeater_path.status);
+                if let Some(report) = self.repeater_path.plan.as_ref().and_then(|plan| plan.placement.as_ref()) {
+                    ui.small(report.summary());
+                }
                 if let Some(plan) = &self.repeater_path.plan {
                     ui.separator();
                     ui.strong(format!("{} repeater sites, {} modeled hops", plan.points.len().saturating_sub(2), plan.hop_margins_db.len()));

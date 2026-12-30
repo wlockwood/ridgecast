@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ridgecast:coverage:1.0",
+  "title": "RidgeCast coverage 1.0",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "version": {
+      "const": 1
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "cells": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "resolution_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "range_m": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "snr_good": {
+      "type": "number"
+    },
+    "snr_fair": {
+      "type": "number"
+    },
+    "snr_marginal": {
+      "type": "number"
+    },
+    "merge_mode": {
+      "enum": [
+        "MaxFadeMargin",
+        "BestUnit",
+        "Redundancy",
+        "UniqueCoverage"
+      ]
+    },
+    "node_ids": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 4294967295
+      }
+    },
+    "created_unix": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "bounds": {
+      "anyOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "network_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "model_data_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "transmitters": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "propagation": {
+          "type": "object"
+        },
+        "receiver": {
+          "type": "object"
+        },
+        "application_version": {
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "TxCoverage",
+            "RxCoverage",
+            "TwoWayCoverage"
+          ]
+        }
+      },
+      "required": [
+        "network_sha256",
+        "model_data_sha256",
+        "transmitters",
+        "propagation",
+        "direction",
+        "receiver",
+        "application_version"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "version",
+    "session_id",
+    "cells",
+    "resolution_m",
+    "range_m",
+    "snr_good",
+    "snr_fair",
+    "snr_marginal",
+    "merge_mode",
+    "node_ids",
+    "created_unix",
+    "provenance"
+  ]
+}

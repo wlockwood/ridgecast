@@ -62,20 +62,22 @@ pub(super) fn show(ui: &mut egui::Ui, on_node: bool, hover: &mut Option<Hover>) 
             },
             Action::Target,
         );
-        if !on_node {
-            item(
-                "Center Target Circle Here",
-                "Open Packet Delivery and center the area to test here, keeping the current radius.",
-                Action::CircleCenter,
-            );
-        }
+        item(
+            "Center Target Circle Here",
+            if on_node {
+                "Open Packet Delivery and center the area to test on this node, keeping the current radius."
+            } else {
+                "Open Packet Delivery and center the area to test here, keeping the current radius."
+            },
+            Action::CircleCenter,
+        );
         action
     });
     if parent.hovered() {
         let text = if on_node {
-            "Use this node as the sender or receiver in a packet delivery estimate."
+            "Use this node as the sender, single receiver, or target-area center in Packet Delivery."
         } else {
-            "Choose where a packet starts, where to try receiving it, or the center of a target area."
+            "Use this map point as the sender, single receiver, or target-area center in Packet Delivery."
         };
         hovered = Some((parent, text));
     }
@@ -162,9 +164,6 @@ mod tests {
                 "Set as Target Point",
                 "Center Target Circle Here",
             ] {
-                if on_node && item == "Center Target Circle Here" {
-                    break;
-                }
                 frame(Some(label_center(&output, item)));
                 frame(None);
                 output = frame(None);

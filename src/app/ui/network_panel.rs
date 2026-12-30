@@ -108,6 +108,25 @@ fn navigator_label(ui: &mut egui::Ui, selected: bool, name: String) -> egui::Res
     ui.add(egui::Button::selectable(selected, text).truncate())
 }
 
+pub(super) fn handle_node_row_click(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    node: &crate::graph::models::NodeProfile,
+    selected_nodes: &mut HashSet<NodeId>,
+) -> Option<Position> {
+    if response.clicked() {
+        if !ui.input(|i| i.modifiers.ctrl) {
+            selected_nodes.clear();
+            selected_nodes.insert(node.id);
+        } else if !selected_nodes.insert(node.id) {
+            selected_nodes.remove(&node.id);
+        }
+    }
+    response
+        .double_clicked()
+        .then(|| Position::new(node.lon, node.lat))
+}
+
 struct NavigatorNodeMenu<'a> {
     request: &'a mut Option<super::windows::NodeMenuRequest>,
     access: super::windows::NodeMenuAccess,
@@ -178,20 +197,8 @@ fn draw_navigator_node_row(
         })
         .inner;
 
-    if response.clicked() {
-        if ui.input(|i| i.modifiers.ctrl) {
-            if is_selected {
-                selected_nodes.remove(&node.id);
-            } else {
-                selected_nodes.insert(node.id);
-            }
-        } else {
-            selected_nodes.clear();
-            selected_nodes.insert(node.id);
-        }
-    }
-    if response.double_clicked() {
-        *center_request = Some(Position::new(node.lon, node.lat));
+    if let Some(position) = handle_node_row_click(ui, &response, node, selected_nodes) {
+        *center_request = Some(position);
     }
     if response.secondary_clicked() && !selected_nodes.contains(&node.id) {
         selected_nodes.clear();
@@ -199,10 +206,8 @@ fn draw_navigator_node_row(
     }
 
     let row_id = node.id;
+    let point = Position::new(node.lon, node.lat);
     response.context_menu(|ui| {
-        super::google_maps_menu_item(ui, Position::new(node.lon, node.lat));
-        ui.separator();
-
         let ids: Vec<crate::graph::models::NodeId> =
             if selected_nodes.contains(&row_id) && selected_nodes.len() > 1 {
                 let mut ids: Vec<crate::graph::models::NodeId> =
@@ -212,7 +217,8 @@ fn draw_navigator_node_row(
             } else {
                 vec![row_id]
             };
-        if let Some(request) = super::windows::node_context_menu_items(ui, mesh, &ids, menu.access)
+        if let Some(request) =
+            super::windows::node_context_menu_items(ui, mesh, &ids, menu.access, Some(point))
         {
             *menu.request = Some(request);
         }
@@ -248,18 +254,18 @@ impl RidgeCastApp {
                     super::tool_guides::panel_button(ui, super::tool_guides::ToolGuide::Network);
                 });
                 ui.small("Ctrl-click for multiple sites · Double-click to center");
-                if let NodeGroupFilter::Group(ref gid) = self.node_group_filter
+                if let NodeGroupFilter::Group(ref gid) = self.groups.node_group_filter
                     && self.mesh.get_group(gid).is_none()
                 {
-                    self.node_group_filter = NodeGroupFilter::All;
+                    self.groups.node_group_filter = NodeGroupFilter::All;
                 }
                 let has_nodes = self.mesh.nodes().next().is_some();
                 self.update_node_sort_scores(ui.ctx());
                 let (score_snapshot, score_revision) = {
-                    let (snapshot, revision) = self.node_sort_scores.snapshot();
+                    let (snapshot, revision) = self.graph_display.node_sort_scores.snapshot();
                     (snapshot.clone(), revision)
                 };
-                let mut sorted_nodes = self.node_rows.order.frame_scored(
+                let mut sorted_nodes = self.graph_display.node_rows.order.frame_scored(
                     has_nodes.then(|| {
                         crate::app::node_list::NodeOrderKey::new(
                             &self.mesh,
@@ -269,7 +275,7 @@ impl RidgeCastApp {
                             &self.terrain_manager,
                         )
                         .with_scores_revision(score_revision)
-                        .with_group_filter(self.node_group_filter.clone())
+                        .with_group_filter(self.groups.node_group_filter.clone())
                     }),
                     &self.mesh,
                     &self.terrain_manager,
@@ -277,7 +283,10 @@ impl RidgeCastApp {
                     ui.ctx(),
                 );
                 if !has_nodes {
-                    self.node_rows.links.frame(None, &self.mesh, ui.ctx());
+                    self.graph_display
+                        .node_rows
+                        .links
+                        .frame(None, &self.mesh, ui.ctx());
                     ui.horizontal(|ui| {
                 if ui
                     .add_enabled(access.edit_catalog, egui::Button::new("Groups…"))
@@ -285,7 +294,7 @@ impl RidgeCastApp {
                     .on_hover_text("Open the Node Groups Manager to create, rename, color, or delete node groups.")
                     .clicked()
                 {
-                    self.show_node_groups_window = true;
+                    self.groups.show_node_groups_window = true;
                 }
             });
                     if ui
@@ -297,7 +306,7 @@ impl RidgeCastApp {
                         .on_hover_text("Create the first site from latitude and longitude.")
                         .clicked()
                     {
-                        self.show_add_node_dialog = true;
+                        self.add_node.show_add_node_dialog = true;
                     }
                     if access.edit_nodes {
                         ui.label("Right-click the map and choose Add Node Here.");
@@ -316,6 +325,7 @@ impl RidgeCastApp {
                         None;
                     let mut group_action: Option<GroupPanelAction> = None;
                     let mut detail_group_action = None;
+                    let mut detail_link_profile = None;
                     let mut center_request: Option<Position> = None;
                     let mut navigator_menu = NavigatorNodeMenu {
                         request: &mut node_menu_request,
@@ -331,9 +341,9 @@ impl RidgeCastApp {
                                         .show_ui(ui, |ui| {
                                             for (mode, label, tip, req_adv) in [
                                                 (NodeSortMode::Alphabetical, "Name A–Z", "Order the site list alphabetically by name.", false),
-                                                (NodeSortMode::GoodLinks, "Good links", "Order the site list by number of links above the SNR threshold; calculations run in the background.", false),
+                                                (NodeSortMode::GoodLinks, "Good links", "Order the site list by number of links at or above the SNR threshold; calculations run in the background.", false),
                                                 (NodeSortMode::HarmonicConnectivity, "Harmonic connectivity", "Put sites with more two-way connections first. Sites reached in fewer hops count more.", true),
-                                                (NodeSortMode::Elevation, "Elevation", "Order the site list by ground elevation, highest first; calculations run in the background.", false),
+                                                (NodeSortMode::Elevation, "Elevation", "Order the site list by elevation from the selected terrain data, highest first; calculations run in the background. Some sources include trees or buildings.", false),
                                                 (NodeSortMode::SiteScoreArea, "Site score (area)", "Order the site list by Site Finder score weighted by covered land area, best first. Scores are computed in the background.", true),
                                                 (NodeSortMode::SiteScorePopulation, "Site score (population)", "Order the site list by Site Finder score weighted by covered population, best first. Scores are computed in the background.", true),
                                             ] {
@@ -346,10 +356,10 @@ impl RidgeCastApp {
                                         self.node_sort_mode = sort_choice;
                                         self.update_node_sort_scores(ui.ctx());
                                         let (snapshot, revision) = {
-                                            let (snapshot, revision) = self.node_sort_scores.snapshot();
+                                            let (snapshot, revision) = self.graph_display.node_sort_scores.snapshot();
                                             (snapshot.clone(), revision)
                                         };
-                                        sorted_nodes = self.node_rows.order.frame_scored(
+                                        sorted_nodes = self.graph_display.node_rows.order.frame_scored(
                                             Some(
                                                 crate::app::node_list::NodeOrderKey::new(
                                                     &self.mesh,
@@ -359,7 +369,7 @@ impl RidgeCastApp {
                                                     &self.terrain_manager,
                                                 )
                                                 .with_scores_revision(revision)
-                                                .with_group_filter(self.node_group_filter.clone()),
+                                                .with_group_filter(self.groups.node_group_filter.clone()),
                                             ),
                                             &self.mesh,
                                             &self.terrain_manager,
@@ -370,8 +380,8 @@ impl RidgeCastApp {
                             });
 
                             let available_groups = self.mesh.available_groups();
-                            let prev_filter = self.node_group_filter.clone();
-                            let filter_label = match &self.node_group_filter {
+                            let prev_filter = self.groups.node_group_filter.clone();
+                            let filter_label = match &self.groups.node_group_filter {
                                 NodeGroupFilter::All => "All Groups".to_string(),
                                 NodeGroupFilter::Ungrouped => "Ungrouped".to_string(),
                                 NodeGroupFilter::Group(id) => self
@@ -386,20 +396,20 @@ impl RidgeCastApp {
                                     .selected_text(filter_label)
                                     .show_ui(ui, |ui| {
                                         ui.selectable_value(
-                                            &mut self.node_group_filter,
+                                            &mut self.groups.node_group_filter,
                                             NodeGroupFilter::All,
                                             "All Groups",
                                         )
                                         .on_hover_text("Show all nodes regardless of group membership.");
                                         ui.selectable_value(
-                                            &mut self.node_group_filter,
+                                            &mut self.groups.node_group_filter,
                                             NodeGroupFilter::Ungrouped,
                                             "Ungrouped",
                                         )
                                         .on_hover_text("Show only nodes that belong to no group.");
                                         for group in &available_groups {
                                             ui.selectable_value(
-                                                &mut self.node_group_filter,
+                                                &mut self.groups.node_group_filter,
                                                 NodeGroupFilter::Group(group.id.clone()),
                                                 &group.name,
                                             )
@@ -409,7 +419,7 @@ impl RidgeCastApp {
                                     .response
                                     .on_hover_text("Filter the site list by node group.");
 
-                                ui.checkbox(&mut self.node_list_group_by_group, "By Group")
+                                ui.checkbox(&mut self.groups.node_list_group_by_group, "By Group")
                                     .on_hover_text("Show a collapsible section for each group. A site in several groups appears in each section and counts once in the selection.");
 
                                 if ui
@@ -418,16 +428,16 @@ impl RidgeCastApp {
                                     .on_hover_text("Open the Node Groups Manager to create, rename, color, or delete node groups.")
                                     .clicked()
                                 {
-                                    self.show_node_groups_window = true;
+                                    self.groups.show_node_groups_window = true;
                                 }
                             });
 
-                            if prev_filter != self.node_group_filter {
+                            if prev_filter != self.groups.node_group_filter {
                                 let (snapshot, revision) = {
-                                    let (snapshot, revision) = self.node_sort_scores.snapshot();
+                                    let (snapshot, revision) = self.graph_display.node_sort_scores.snapshot();
                                     (snapshot.clone(), revision)
                                 };
-                                sorted_nodes = self.node_rows.order.frame_scored(
+                                sorted_nodes = self.graph_display.node_rows.order.frame_scored(
                                     Some(
                                         crate::app::node_list::NodeOrderKey::new(
                                             &self.mesh,
@@ -437,7 +447,7 @@ impl RidgeCastApp {
                                             &self.terrain_manager,
                                         )
                                         .with_scores_revision(revision)
-                                        .with_group_filter(self.node_group_filter.clone()),
+                                        .with_group_filter(self.groups.node_group_filter.clone()),
                                     ),
                                     &self.mesh,
                                     &self.terrain_manager,
@@ -447,7 +457,7 @@ impl RidgeCastApp {
                             }
 
                             let ordered_slice = sorted_nodes.as_deref().map_or(&[][..], Vec::as_slice);
-                            if self.node_group_filter != NodeGroupFilter::All {
+                            if self.groups.node_group_filter != NodeGroupFilter::All {
                                 let filter_ids = ordered_slice;
                                 let any_enabled = filter_ids
                                     .iter()
@@ -463,7 +473,7 @@ impl RidgeCastApp {
                                         "Select All",
                                         "Select all nodes matching this group filter (hold Shift to append).",
                                         filter_ids,
-                                        &mut self.selected_nodes,
+                                        &mut self.selection.selected_nodes,
                                     );
                                     if ui
                                         .add_enabled(
@@ -495,8 +505,8 @@ impl RidgeCastApp {
                                     {
                                         group_action = Some(GroupPanelAction::SetHidden(filter_ids.to_vec(), any_visible));
                                     }
-                                    if let NodeGroupFilter::Group(ref gid) = self.node_group_filter
-                                        && !self.selected_nodes.is_empty()
+                                    if let NodeGroupFilter::Group(ref gid) = self.groups.node_group_filter
+                                        && !self.selection.selected_nodes.is_empty()
                                         && ui
                                             .add_enabled(access.edit_nodes, egui::Button::new("+ Selected"))
                                             .on_disabled_hover_text(super::windows::VIEW_ONLY_NETWORK)
@@ -511,16 +521,16 @@ impl RidgeCastApp {
                             ui.separator();
                             if sorted_nodes.is_none() {
                                 ui.weak("Updating node list…");
-                            } else if self.node_sort_scores.is_pending() && active_sort.site_score_population().is_some() {
+                            } else if self.graph_display.node_sort_scores.is_pending() && active_sort.site_score_population().is_some() {
                                 ui.weak("Scoring sites in the background…");
                             }
 
                             let mesh = &self.mesh;
                             let shortname = &self.shortname;
-                            let selected_nodes = &mut self.selected_nodes;
-                            let active_filter = &self.node_group_filter;
+                            let selected_nodes = &mut self.selection.selected_nodes;
+                            let active_filter = &self.groups.node_group_filter;
 
-                            if self.node_list_group_by_group {
+                            if self.groups.node_list_group_by_group {
                                 egui::ScrollArea::vertical()
                                     .id_salt("network_nodes_grouped")
                                     .max_height((ui.available_height() * 0.42).max(90.0))
@@ -748,14 +758,17 @@ impl RidgeCastApp {
                             }
                     });
                     if let Some(pos) = center_request {
-                        self.map_manager.memory.center_at(pos);
+                        self.apply_map_view(super::map_3d::MapViewCommand::Center {
+                            position: pos,
+                            zoom: None,
+                        });
                     }
                     ui.separator();
                     ui.horizontal(|ui| {
-                        ui.strong(format!("{} selected", self.selected_nodes.len()));
+                        ui.strong(format!("{} selected", self.selection.selected_nodes.len()));
                         if ui
                             .add_enabled(
-                                access.edit_nodes && !self.selected_nodes.is_empty(),
+                                access.edit_nodes && !self.selection.selected_nodes.is_empty(),
                                 egui::Button::new("Edit selected…"),
                             )
                             .on_hover_text(
@@ -768,15 +781,16 @@ impl RidgeCastApp {
                             })
                             .clicked()
                         {
-                            let ids: Vec<_> = self.selected_nodes.iter().copied().collect();
+                            let ids: Vec<_> =
+                                self.selection.selected_nodes.iter().copied().collect();
                             self.open_node_editor(&ids);
                         }
                     });
                     ui.vertical(|ui| {
                             // Indexing all owners lets selection changes use current IDs
                             // immediately, without copying/hashing the selection each frame.
-                            let mut incident_rows = self.node_rows.links.frame(
-                                (!self.selected_nodes.is_empty()).then(|| crate::app::node_list::IncidentKey::new(
+                            let mut incident_rows = self.graph_display.node_rows.links.frame(
+                                (!self.selection.selected_nodes.is_empty()).then(|| crate::app::node_list::IncidentKey::new(
                                     &self.mesh, &self.network_document, self.link_sort_mode, self.global_snr_threshold,
                                 )), &self.mesh, ui.ctx(),
                             );
@@ -787,7 +801,7 @@ impl RidgeCastApp {
                                 let mut detail_nodes: Vec<crate::graph::models::NodeId> = Vec::new();
                                 let mut seen_detail = std::collections::HashSet::new();
                                 for &id in sorted_nodes.as_deref().map_or(&[][..], Vec::as_slice) {
-                                    if self.selected_nodes.contains(&id)
+                                    if self.selection.selected_nodes.contains(&id)
                                         && self.mesh.get_node(id).is_some()
                                         && seen_detail.insert(id)
                                     {
@@ -795,7 +809,7 @@ impl RidgeCastApp {
                                     }
                                 }
                                 let mut extra_selected: Vec<(String, crate::graph::models::NodeId)> = self
-                                    .selected_nodes
+                                    .selection.selected_nodes
                                     .iter()
                                     .copied()
                                     .filter(|id| !seen_detail.contains(id))
@@ -812,7 +826,7 @@ impl RidgeCastApp {
                                     let Some(node) = self.mesh.get_node(id) else { continue; };
                                     if !first { ui.separator(); }
                                     first = false;
-                                    let in_active_filter = match &self.node_group_filter {
+                                    let in_active_filter = match &self.groups.node_group_filter {
                                         NodeGroupFilter::All => true,
                                         NodeGroupFilter::Ungrouped => node.groups.is_empty(),
                                         NodeGroupFilter::Group(gid) => node.in_group(gid),
@@ -867,7 +881,7 @@ impl RidgeCastApp {
                                                 .on_hover_text("Custom site information saved with this node.");
                                         }
 
-                                        if let Some(explanation) = self.ambient_noise_results.get(&node.id) {
+                                        if let Some(explanation) = self.link_run.ambient_noise_results.get(&node.id) {
                                             ui.add_space(2.0);
                                             let source_str = match explanation.noise_floor_source {
                                                 crate::engine::ambient_noise::NoiseFloorSource::Modeled => "modeled",
@@ -879,7 +893,7 @@ impl RidgeCastApp {
                                                 ui.strong(format!("{:.1} dBm ({})", explanation.effective_noise_floor_dbm, source_str));
                                             }).response.on_hover_text(
                                                 "Effective receiver noise floor used for SNR and link calculations. \
-                                                 Combines the receiver's thermal floor with environmental RF noise.",
+                                                 A compatible measurement can replace the modeled receiver and environmental noise.",
                                             );
 
                                             if explanation.environmental_noise_penalty_db > 0.05 {
@@ -891,13 +905,13 @@ impl RidgeCastApp {
                                                     egui::Color32::from_rgb(180, 200, 80)
                                                 };
                                                 ui.horizontal(|ui| {
-                                                    ui.label("Env Penalty:");
+                                                    ui.label("Modeled Env Penalty:");
                                                     ui.colored_label(
                                                         penalty_color,
                                                         format!("+{:.1} dB", explanation.environmental_noise_penalty_db),
                                                     );
                                                 }).response.on_hover_text(
-                                                    "Decibels added to the receiver noise floor by the local RF environment: unintentional man-made noise, plus in-band traffic and adjacent-band desense on shared bands. All are estimated from land cover and population, not measured.",
+                                                    "Modeled increase above the receiver baseline from environmental noise, shared-band traffic, and receiver desense. These are estimates; a compatible noise measurement can replace the modeled floor used by calculations.",
                                                 );
                                             }
 
@@ -920,7 +934,7 @@ impl RidgeCastApp {
                                                     ui.small(format!("Source density index: {:.4}", site_idx));
                                                 }
                                                 ui.small(format!(
-                                                    "Local NLCD: {:.4} (coverage {:.0}%)",
+                                                    "Local land-cover index: {:.4} (sample coverage {:.0}%)",
                                                     explanation.local_density.density_index,
                                                     explanation.landcover_noise_coverage_fraction * 100.0,
                                                 ));
@@ -932,7 +946,7 @@ impl RidgeCastApp {
                                                         explanation.population_blend * 100.0,
                                                     ));
                                                 } else {
-                                                    ui.small("Population: None (NLCD only)");
+                                                    ui.small("Population: unavailable");
                                                 }
                                                 if let Some(ref band) = explanation.shared_band {
                                                     if let Some(occupancy) = explanation.estimated_in_band_occupancy_dbm {
@@ -974,7 +988,7 @@ impl RidgeCastApp {
                                                     LinkSortMode::Distance => LinkSortMode::Alphabetical,
                                                     LinkSortMode::Alphabetical => LinkSortMode::Snr,
                                                 };
-                                                incident_rows = self.node_rows.links.frame(
+                                                incident_rows = self.graph_display.node_rows.links.frame(
                                                     Some(crate::app::node_list::IncidentKey::new(
                                                         &self.mesh, &self.network_document, self.link_sort_mode, self.global_snr_threshold,
                                                     )), &self.mesh, ui.ctx(),
@@ -983,8 +997,14 @@ impl RidgeCastApp {
                                         });
 
                                         if let Some(rows) = &incident_rows {
-                                            let display_links = rows.get(&node.id).map_or(&[][..], Vec::as_slice);
-                                            if display_links.is_empty() {
+                                            let mut directions = HashSet::new();
+                                            let mut display_links = rows.get(&node.id).map_or(&[][..], Vec::as_slice).iter().filter(|row| {
+                                                let (source, target) = row.endpoints(node.id);
+                                                !self.map_3d.active() || (self.mesh.directed_link(source, target)
+                                                    .is_some_and(|link| link.snr_db.to_bits() == row.snr_db.to_bits())
+                                                    && directions.insert((source, target)))
+                                            }).peekable();
+                                            if display_links.peek().is_none() {
                                                 ui.label("None");
                                             } else {
                                                 for dl in display_links {
@@ -999,7 +1019,12 @@ impl RidgeCastApp {
                                                     };
 
                                                     let dir = if dl.incoming { "<-" } else { "->" };
-                                                    ui.colored_label(color, format!("{:.1}dB: {} {}", dl.snr_db, dir, dl.peer_name));
+                                                    let label = egui::RichText::new(format!("{:.1}dB: {} {}", dl.snr_db, dir, dl.peer_name)).color(color);
+                                                    let row = ui.add(egui::Button::new(label).small().frame(true))
+                                                        .on_hover_text("Open the terrain and RF profile for this direction.");
+                                                    if row.clicked() {
+                                                        detail_link_profile = Some(dl.endpoints(node.id));
+                                                    }
                                                 }
                                             }
                                         } else {
@@ -1009,7 +1034,7 @@ impl RidgeCastApp {
                                         });
                                 }
                                 if first {
-                                    if sorted_nodes.is_none() && !self.selected_nodes.is_empty() {
+                                    if sorted_nodes.is_none() && !self.selection.selected_nodes.is_empty() {
                                         ui.weak("Updating node list…");
                                     } else {
                                         ui.label("Select a site above to see its details and links.");
@@ -1027,7 +1052,8 @@ impl RidgeCastApp {
                                 self.set_nodes_hidden(&ids, hidden);
                             }
                             GroupPanelAction::AddSelectedToGroup(gid) => {
-                                let ids: Vec<_> = self.selected_nodes.iter().copied().collect();
+                                let ids: Vec<_> =
+                                    self.selection.selected_nodes.iter().copied().collect();
                                 self.add_nodes_to_groups(&ids, &[gid]);
                             }
                         }
@@ -1035,17 +1061,20 @@ impl RidgeCastApp {
                     if let Some(request) = node_menu_request {
                         self.handle_node_menu_request(ui.ctx(), request);
                     }
+                    if let Some((source, target)) = detail_link_profile {
+                        self.request_link_profile(source, target);
+                    }
                     if let Some(action) = detail_group_action {
                         match action {
                             detail_groups::Action::Select { group, append } => {
                                 let ids = self.mesh.group_member_ids(&group);
                                 if !append {
-                                    self.selected_nodes.clear();
+                                    self.selection.selected_nodes.clear();
                                 }
-                                self.selected_nodes.extend(ids);
+                                self.selection.selected_nodes.extend(ids);
                             }
                             detail_groups::Action::Filter(group) => {
-                                self.node_group_filter = NodeGroupFilter::Group(group);
+                                self.groups.node_group_filter = NodeGroupFilter::Group(group);
                             }
                             detail_groups::Action::Remove { node, group } => {
                                 self.flush_open_node_edit();

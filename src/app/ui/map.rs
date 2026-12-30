@@ -4,6 +4,7 @@
 //! consumes those snapshots and keeps per-frame work viewport-bounded.
 
 use eframe::egui;
+use std::sync::Arc;
 use walkers::{Map, Position};
 
 use crate::analysis::packet_delivery::routes::PacketRoute;
@@ -20,9 +21,20 @@ use crate::app::{
 };
 use crate::graph::models::{NodeId, NodeProfile};
 
+mod site_finder;
+pub(crate) use site_finder::*;
+mod links;
+pub(crate) use links::*;
+mod details;
+use details::*;
+mod packet_overlay;
+use packet_overlay::*;
 mod map_terrain;
+mod node_menu;
 mod packet_menu;
+pub(super) use node_menu::retarget as retarget_node_menu;
 mod point_details;
+mod rings;
 mod ruler;
 pub(crate) use map_terrain::MapTerrainQueries;
 pub(crate) use ruler::AnchorPress as RulerAnchorPress;
@@ -44,60 +56,124 @@ fn nearest_map_node<'a>(
         .map(|(node, _)| node)
 }
 
-/// Perpendicular distance (screen px) the selected-link evaluation overlay is shifted from the
-/// link's centerline, toward the side of the arrow whose direction was selected.
-const LINK_OVERLAY_OFFSET_PX: f32 = 8.0;
-/// Stroke width of the selected-link evaluation overlay.
-const LINK_OVERLAY_STROKE_WIDTH: f32 = 6.0;
-/// Extra clearance kept between the overlay's outer edge and the relocated whisker.
-const LINK_OVERLAY_WHISKER_MARGIN: f32 = 2.0;
-/// Base stroke width (screen px) of a network link's arrow, before selection emphasis.
-const LINK_BASE_STROKE_WIDTH: f32 = 2.0;
-/// How much wider a link is drawn when it touches a selected node.
-const LINK_SELECTED_WIDTH_SCALE: f32 = 1.75;
-/// How much of their opacity links keep when a selection exists but excludes them.
-const LINK_UNRELATED_ALPHA_SCALE: f32 = 0.6;
-const MAX_VISIBLE_VECTOR_HEXES: usize = 30_000;
-const MAX_VISIBLE_SUBPIXEL_HEXES: usize = 2_000;
-const MIN_VECTOR_FILL_RADIUS_PX: f32 = 0.35;
-const MIN_VECTOR_OUTLINE_RADIUS_PX: f32 = 2.5;
-const MIN_CHILD_CENTERS_FOR_REFINED_PARENT: usize = 4;
-// Neighbor across each edge between pointy-hex corners at 30° + n·60°.
-const SITE_FINDER_EDGE_NEIGHBORS: [(i32, i32); 6] =
-    [(0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1), (1, 0)];
-
-/// Coarse cells (at `coarse_resolution`) that a finer tier of `children` subdivides.
-///
-/// Children sit on the global lattice at half resolution, so a subdivided parent has a child
-/// exactly on its own center; its six other children lie on its edges, where binning them is a
-/// floating-point coin toss. Scans saved before children were lattice-aligned have no exact
-/// center child, so a parent holding `MIN_CHILD_CENTERS_FOR_REFINED_PARENT` child centers also
-/// counts.
-fn refined_parents(
-    children: impl Iterator<Item = (f64, f64)>,
-    coarse_resolution: f64,
-) -> std::collections::HashSet<(i32, i32)> {
-    use crate::engine::site_finder::{hex_to_latlon_global, latlon_to_hex_global};
-    let mut refined = std::collections::HashSet::new();
-    let mut child_counts = std::collections::HashMap::new();
-    for (lat, lon) in children {
-        let coord = latlon_to_hex_global(lat, lon, coarse_resolution);
-        let (center_lat, center_lon) = hex_to_latlon_global(coord.0, coord.1, coarse_resolution);
-        if (lat - center_lat).abs() < 1e-9 && (lon - center_lon).abs() < 1e-9 {
-            refined.insert(coord);
+fn paint_residuals(
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    projector: &walkers::Projector,
+    report: &crate::analysis::field::Comparison,
+    pointer: Option<egui::Pos2>,
+) {
+    let mut nearest = None;
+    let mut best = 64.;
+    for sample in report.preview() {
+        let xy = projector
+            .project(Position::new(sample.lon, sample.lat))
+            .to_pos2();
+        if !rect.contains(xy) {
+            continue;
         }
-        *child_counts.entry(coord).or_insert(0usize) += 1;
+        let color = match sample.residual_db() {
+            delta if delta < -3. => egui::Color32::from_rgb(242, 78, 73),
+            delta if delta > 3. => egui::Color32::from_rgb(88, 175, 255),
+            _ => egui::Color32::from_rgb(81, 221, 113),
+        };
+        ui.painter().circle_filled(xy, 4., color);
+        ui.painter()
+            .circle_stroke(xy, 4., egui::Stroke::new(1., egui::Color32::BLACK));
+        if let Some(p) = pointer
+            && p.distance_sq(xy) < best
+        {
+            nearest = Some(sample);
+            best = p.distance_sq(xy);
+        }
     }
-    refined.extend(child_counts.into_iter().filter_map(|(coord, count)| {
-        (count >= MIN_CHILD_CENTERS_FOR_REFINED_PARENT).then_some(coord)
-    }));
-    refined
+    if let Some(s) = nearest {
+        show_tooltip_at_pointer(
+            ui.ctx(),
+            ui.layer_id(),
+            egui::Id::new("field_residual"),
+            |ui| {
+                ui.strong(format!(
+                    "From #{} · {}",
+                    s.source,
+                    report.request.metric.unit()
+                ));
+                ui.label(format!(
+                    "Observed {:.2} · predicted {:.2} · error {:+.2} dB",
+                    s.observed,
+                    s.predicted,
+                    s.residual_db()
+                ));
+                if let Some(time) = &s.timestamp {
+                    ui.label(time);
+                }
+            },
+        );
+    }
+}
+
+/// Paint latitude-sorted Waev preview stations without making map nodes or
+/// intercepting map clicks. Offscreen stations are skipped before drawing.
+fn paint_waev_stations(
+    ui: &mut egui::Ui,
+    rect: egui::Rect,
+    projector: &walkers::Projector,
+    stations: &[crate::analysis::waev::MapStation],
+    hover_pos: Option<egui::Pos2>,
+    pointer_over_node: bool,
+) {
+    let top = projector.unproject(rect.min.to_vec2()).y();
+    let bottom = projector.unproject(rect.max.to_vec2()).y();
+    let south = top.min(bottom);
+    let north = top.max(bottom);
+    let first = stations.partition_point(|station| station.lat < south);
+    let last = stations.partition_point(|station| station.lat <= north);
+    let mut closest: Option<(&crate::analysis::waev::MapStation, f32)> = None;
+    for station in &stations[first..last] {
+        let point = projector
+            .project(Position::new(station.lon, station.lat))
+            .to_pos2();
+        if !rect.expand(5.0).contains(point) {
+            continue;
+        }
+        ui.painter()
+            .circle_filled(point, 4.0, egui::Color32::from_rgb(255, 174, 32));
+        ui.painter()
+            .circle_stroke(point, 4.0, egui::Stroke::new(1.0, egui::Color32::BLACK));
+        if !pointer_over_node && let Some(pointer) = hover_pos {
+            let distance = pointer.distance_sq(point);
+            if distance < 64.0 && closest.is_none_or(|(_, best)| distance < best) {
+                closest = Some((station, distance));
+            }
+        }
+    }
+    if let Some((station, _)) = closest {
+        show_tooltip_at_pointer(
+            ui.ctx(),
+            ui.layer_id(),
+            egui::Id::new("waev_station_preview"),
+            |ui| {
+                ui.strong(format!("Waev station {}", station.id));
+                ui.label(format!(
+                    "{} · {:.5}, {:.5}",
+                    if station.role.is_empty() {
+                        "unknown role"
+                    } else {
+                        &station.role
+                    },
+                    station.lat,
+                    station.lon
+                ));
+                ui.label("Observation preview; not a network node.");
+            },
+        );
+    }
 }
 
 /// Where `score` falls between the lowest and highest Site Finder scores shown:
 /// 1.0 (green) is the best site, matching the ham-marker legend. A range too
 /// narrow to rank gives every node the middle shade.
-fn site_score_shade(score: f32, min: f32, max: f32) -> f64 {
+pub(super) fn site_score_shade(score: f32, min: f32, max: f32) -> f64 {
     if max - min > 0.001 {
         f64::from((score - min) / (max - min)).clamp(0.0, 1.0)
     } else {
@@ -129,9 +205,15 @@ fn pattern_glyph_shapes(
         .collect()
 }
 
+pub(super) fn map_popup_open(ctx: &egui::Context) -> bool {
+    // The map draws hover cards before its menu. The pass only knows about
+    // popups already drawn, while memory includes a menu from the last frame.
+    egui::Popup::is_any_open(ctx) || ctx.any_popup_open()
+}
+
 /// Hover card that follows the pointer over map features. Same placement as
 /// the `egui::show_tooltip_at_pointer` helper that egui 0.36 removed.
-fn show_tooltip_at_pointer<R>(
+pub(super) fn show_tooltip_at_pointer<R>(
     ctx: &egui::Context,
     parent_layer: egui::LayerId,
     widget_id: egui::Id,
@@ -146,6 +228,67 @@ fn show_tooltip_at_pointer<R>(
     .gap(12.0)
     .show(add_contents)
     .map(|response| response.inner)
+}
+
+pub(super) fn show_rf_coverage_cell(
+    ui: &mut egui::Ui,
+    cell: &crate::jobs::HexCell,
+    missing_terrain_help: &str,
+) {
+    if cell.unavailable_offline {
+        ui.strong("Coverage unavailable: missing terrain");
+        ui.label(missing_terrain_help);
+    } else if let Some(details) = &cell.best_unit {
+        ui.strong(format!(
+            "Best Unit: {}",
+            rf_coverage_node_label(details, details.winner_index)
+        ));
+        show_rf_coverage_margin_rows(ui, details, true);
+    } else {
+        ui.label(format!("Fade Margin: {:.1} dB", cell.snr_db));
+    }
+}
+
+pub(super) fn rf_coverage_node_label(
+    details: &crate::jobs::BestUnitCoverage,
+    index: u32,
+) -> String {
+    details.nodes.get(index as usize).map_or_else(
+        || "Unknown node".to_owned(),
+        |node| {
+            if node.name.trim().is_empty() {
+                node.id.to_string()
+            } else {
+                node.name.clone()
+            }
+        },
+    )
+}
+
+pub(super) fn show_rf_coverage_margin_rows(
+    ui: &mut egui::Ui,
+    details: &crate::jobs::BestUnitCoverage,
+    highlight_winner: bool,
+) {
+    ui.separator();
+    ui.label("Reachable selected nodes");
+    egui::Grid::new("coverage_hover_margins")
+        .num_columns(2)
+        .striped(true)
+        .show(ui, |ui| {
+            for margin in &details.margins {
+                let name = rf_coverage_node_label(details, margin.node_index);
+                let value = format!("{:.1} dB", margin.fade_margin_db);
+                if highlight_winner && margin.node_index == details.winner_index {
+                    ui.strong(name);
+                    ui.strong(value);
+                } else {
+                    ui.label(name);
+                    ui.label(value);
+                }
+                ui.end_row();
+            }
+        });
 }
 
 /// Walkers zoom speed for this frame, compensating for frame time on wheel scrolls.
@@ -174,188 +317,6 @@ fn map_zoom_speed(input: &egui::InputState) -> f64 {
     } else {
         DEFAULT_SPEED
     }
-}
-
-/// Everything a cached Site Finder vector mesh depends on, with floats stored as bits so the key
-/// is `Hash`/`Eq` and a one-ulp pan counts as a change.
-#[derive(Clone, Copy, Hash, PartialEq)]
-struct SiteFinderVectorViewKey {
-    revision: u64,
-    scan_version: u64,
-    result_count: usize,
-    center_lon_bits: u64,
-    center_lat_bits: u64,
-    zoom_bits: u64,
-    clip_rect_bits: [u32; 4],
-    opacity_bits: u32,
-    multiply: bool,
-}
-
-pub(crate) struct SiteFinderVectorTier {
-    fill: std::sync::Arc<egui::Mesh>,
-    outline: std::sync::Arc<egui::Mesh>,
-}
-
-pub(crate) struct SiteFinderVectorCache {
-    key: SiteFinderVectorViewKey,
-    tiers: Vec<SiteFinderVectorTier>,
-    multiply_callback: Option<egui::PaintCallback>,
-    raster_lod: bool,
-}
-
-impl SiteFinderVectorViewKey {
-    /// Same camera, style and scan, ignoring the results `revision` and `result_count`, so a
-    /// cache from a slightly older partial scan can stay on screen while a rebuild runs.
-    fn same_view(self, other: Self) -> bool {
-        self.scan_version == other.scan_version
-            && self.center_lon_bits == other.center_lon_bits
-            && self.center_lat_bits == other.center_lat_bits
-            && self.zoom_bits == other.zoom_bits
-            && self.clip_rect_bits == other.clip_rect_bits
-            && self.opacity_bits == other.opacity_bits
-            && self.multiply == other.multiply
-    }
-}
-
-#[derive(Default)]
-pub(crate) struct SiteFinderVectorWork {
-    pending: Option<PendingSiteFinderVector>,
-    snapshot: Option<SiteFinderResultsSnapshot>,
-    ready_snapshot: Option<SiteFinderResultsSnapshot>,
-}
-
-#[derive(Clone)]
-struct SiteFinderResultsSnapshot {
-    revision: u64,
-    results: std::sync::Arc<crate::site_results::SiteResults>,
-    overlays: std::sync::Arc<crate::site_results::SiteResults>,
-}
-
-impl SiteFinderResultsSnapshot {
-    /// True when the live results only appended rows to this snapshot, i.e. the snapshot is a
-    /// still-valid partial view of a streaming scan.
-    fn is_prefix_of(
-        &self,
-        results: &crate::site_results::SiteResults,
-        overlays: &crate::site_results::SiteResults,
-    ) -> bool {
-        self.results.is_prefix_of(results) && self.overlays.is_prefix_of(overlays)
-    }
-
-    /// Reuses the cached snapshot while the revision and both `Arc`s are unchanged (pointer
-    /// identity, not content), otherwise captures the current ones.
-    fn get_or_create<'a>(
-        slot: &'a mut Option<Self>,
-        revision: u64,
-        results: &std::sync::Arc<crate::site_results::SiteResults>,
-        overlays: &std::sync::Arc<crate::site_results::SiteResults>,
-    ) -> &'a Self {
-        if slot.as_ref().is_none_or(|snapshot| {
-            snapshot.revision != revision
-                || !std::sync::Arc::ptr_eq(&snapshot.results, results)
-                || !std::sync::Arc::ptr_eq(&snapshot.overlays, overlays)
-        }) {
-            *slot = Some(Self {
-                revision,
-                results: results.clone(),
-                overlays: overlays.clone(),
-            });
-        }
-        slot.as_ref().unwrap()
-    }
-}
-
-impl SiteFinderVectorWork {
-    /// Signals the in-flight vector build (if any) to stop and drops cached snapshots. The
-    /// worker checks the flag cooperatively, so it may run briefly after this returns.
-    pub(crate) fn cancel(&mut self) {
-        if let Some(pending) = self.pending.as_ref() {
-            pending
-                .cancelled
-                .store(true, std::sync::atomic::Ordering::Relaxed);
-        }
-        self.snapshot = None;
-        self.ready_snapshot = None;
-    }
-}
-
-struct PendingSiteFinderVector {
-    key: SiteFinderVectorViewKey,
-    snapshot: SiteFinderResultsSnapshot,
-    receiver: std::sync::mpsc::Receiver<Option<SiteFinderVectorCache>>,
-    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
-}
-
-/// Result count above which a raster preview is prepared in the background while the vector view
-/// is still showing, so zooming out past the vector limits has an image ready.
-const SITE_FINDER_RASTER_PREVIEW_MIN_HEXES: usize = 10_000;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct SiteFinderRasterKey {
-    revision: u64,
-    scan_version: u64,
-    zoom_bits: u32,
-    opacity_bits: u32,
-    multiply: bool,
-}
-
-impl SiteFinderRasterKey {
-    fn same_view(self, other: Self) -> bool {
-        self.scan_version == other.scan_version
-            && self.zoom_bits == other.zoom_bits
-            && self.opacity_bits == other.opacity_bits
-            && self.multiply == other.multiply
-    }
-}
-
-#[derive(Default)]
-pub(crate) struct SiteFinderRasterWork {
-    pending: Option<PendingSiteFinderRaster>,
-    ready_key: Option<SiteFinderRasterKey>,
-    ready_has_image: bool,
-    snapshot: Option<SiteFinderResultsSnapshot>,
-    ready_snapshot: Option<SiteFinderResultsSnapshot>,
-}
-
-impl SiteFinderRasterWork {
-    /// Signals the in-flight raster build (if any) to stop and forgets the ready image and
-    /// snapshots.
-    pub(crate) fn cancel(&mut self) {
-        if let Some(pending) = self.pending.as_ref() {
-            pending
-                .cancelled
-                .store(true, std::sync::atomic::Ordering::Relaxed);
-        }
-        self.ready_key = None;
-        self.ready_has_image = false;
-        self.snapshot = None;
-        self.ready_snapshot = None;
-    }
-}
-
-struct PendingSiteFinderRaster {
-    key: SiteFinderRasterKey,
-    snapshot: SiteFinderResultsSnapshot,
-    receiver: std::sync::mpsc::Receiver<Option<SiteFinderRaster>>,
-    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
-}
-
-struct SiteFinderRaster {
-    key: SiteFinderRasterKey,
-    bounds: (f64, f64, f64, f64),
-    size: [u32; 2],
-    image: egui::ColorImage,
-    multiply_pixels: std::sync::Arc<[u8]>,
-}
-
-struct SiteFinderRasterInput<'a> {
-    results: &'a std::sync::Arc<crate::site_results::SiteResults>,
-    overlays: &'a std::sync::Arc<crate::site_results::SiteResults>,
-    zoom: f32,
-    opacity: f32,
-    revision: u64,
-    scan_version: u64,
-    blend_mode: crate::map::tiles::OverlayBlendMode,
 }
 
 /// Draws a node that is still waiting on data as a ring around its marker.
@@ -465,7 +426,7 @@ fn draw_work_badge(
 /// finishes: those nodes take palette slots in order so the map is not colorless while the
 /// calculation runs. Written as a free function because the map closure captures individual
 /// app fields rather than `self`.
-fn best_unit_node_color(
+pub(super) fn best_unit_node_color(
     assigned: &std::collections::HashMap<crate::graph::models::NodeId, egui::Color32>,
     palette: &[(u8, u8, u8, u8)],
     pending_ids: &[crate::graph::models::NodeId],
@@ -479,1007 +440,6 @@ fn best_unit_node_color(
     Some(egui::Color32::from_rgba_unmultiplied(
         red, green, blue, alpha,
     ))
-}
-
-/// Appends a vertex (no texture, so UV is zero) and returns its index.
-fn add_mesh_vertex(mesh: &mut egui::Mesh, pos: egui::Pos2, color: egui::Color32) -> u32 {
-    let index = mesh.vertices.len() as u32;
-    mesh.vertices.push(egui::epaint::Vertex {
-        pos,
-        uv: egui::Pos2::ZERO,
-        color,
-    });
-    index
-}
-
-/// Adds a filled hexagon as a six-triangle fan around `center`; `corners` must be in order
-/// around the hexagon.
-fn add_hex_fill(
-    mesh: &mut egui::Mesh,
-    center: egui::Pos2,
-    corners: &[egui::Pos2; 6],
-    color: egui::Color32,
-) {
-    let center_index = add_mesh_vertex(mesh, center, color);
-    let first_corner = mesh.vertices.len() as u32;
-    for corner in corners {
-        add_mesh_vertex(mesh, *corner, color);
-    }
-    for i in 0..6u32 {
-        mesh.add_triangle(center_index, first_corner + i, first_corner + ((i + 1) % 6));
-    }
-}
-
-/// Adds an anti-aliased line as a strip of three quads: a solid core of `width` plus a 1 px
-/// feather on each side that fades to transparent. Zero-length segments are skipped.
-fn add_line_quad(
-    mesh: &mut egui::Mesh,
-    start: egui::Pos2,
-    end: egui::Pos2,
-    width: f32,
-    color: egui::Color32,
-) {
-    let edge = end - start;
-    let length = edge.length();
-    if length <= f32::EPSILON {
-        return;
-    }
-    let unit_normal = egui::vec2(-edge.y, edge.x) / length;
-    let inner = unit_normal * (width * 0.5);
-    let outer = unit_normal * (width * 0.5 + 1.0);
-    let transparent = egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 0);
-    let base = mesh.vertices.len() as u32;
-    for (position, vertex_color) in [
-        (start + outer, transparent),
-        (end + outer, transparent),
-        (start + inner, color),
-        (end + inner, color),
-        (start - inner, color),
-        (end - inner, color),
-        (start - outer, transparent),
-        (end - outer, transparent),
-    ] {
-        add_mesh_vertex(mesh, position, vertex_color);
-    }
-    for band in 0..3u32 {
-        let top_start = base + band * 2;
-        let bottom_start = top_start + 2;
-        mesh.add_triangle(top_start, top_start + 1, bottom_start + 1);
-        mesh.add_triangle(top_start, bottom_start + 1, bottom_start);
-    }
-}
-
-/// Whether the hex at `coord` is responsible for drawing its edge shared with `neighbor`. Edges
-/// between two occupied hexes are drawn once (by the lexicographically smaller one); edges to an
-/// empty neighbor are always drawn so the outer boundary is complete.
-fn owns_site_finder_edge(
-    coord: (i32, i32),
-    neighbor: (i32, i32),
-    occupied: &std::collections::HashSet<(i32, i32)>,
-) -> bool {
-    !occupied.contains(&neighbor) || coord < neighbor
-}
-
-/// Red (min) -> yellow -> green (max) ramp for `score`, clamped to the range. A degenerate range
-/// (`max == min`) must be widened by the caller to avoid dividing by zero.
-fn site_finder_heat_color(score: f32, min_score: f32, max_score: f32, alpha: u8) -> egui::Color32 {
-    let normalized = ((score - min_score) / (max_score - min_score)).clamp(0.0, 1.0);
-    let (red, green) = if normalized < 0.5 {
-        (255, (normalized * 2.0 * 255.0) as u8)
-    } else {
-        (((1.0 - normalized) * 2.0 * 255.0) as u8, 255)
-    };
-    egui::Color32::from_rgba_unmultiplied(red, green, 0, alpha)
-}
-
-fn ham_site_finder_color(score: f32) -> egui::Color32 {
-    // One score contains 360 rays × 63 distance rings. Every ring contributes
-    // from -0.1 (no link) through +1.0 (good link), so this absolute scale is
-    // stable while results stream in and is shared by loaded and live scores.
-    site_finder_heat_color(
-        score,
-        crate::engine::site_finder::SITE_SCORE_MIN,
-        crate::engine::site_finder::SITE_SCORE_MAX,
-        255,
-    )
-}
-
-/// One Site Finder result reduced to what ham-marker coloring needs.
-#[derive(Clone, Copy)]
-struct HamSiteScorePoint {
-    lat: f64,
-    lon: f64,
-    score: f32,
-}
-
-/// All points of one grid resolution, bucketed in a lat/lon grid of cell size `resolution_m` so a
-/// nearest-point query only visits nearby buckets.
-struct HamSiteScoreTier {
-    resolution_m: f64,
-    lat_bucket_degrees: f64,
-    buckets: std::collections::HashMap<(i32, i32), Vec<HamSiteScorePoint>>,
-}
-
-impl HamSiteScoreTier {
-    /// Longitude width of a bucket at the given latitude bucket. The cosine is floored at 0.01 so
-    /// buckets near the poles stay finite.
-    fn longitude_bucket_degrees(&self, latitude_bucket: i32) -> f64 {
-        let latitude = (latitude_bucket as f64 + 0.5) * self.lat_bucket_degrees;
-        self.resolution_m / (111_320.0 * latitude.to_radians().cos().abs().max(0.01))
-    }
-}
-
-/// Spatial index from a ham marker's location to the Site Finder score of the loaded cell it
-/// falls in, finest resolution first.
-pub(crate) struct HamSiteScoreLookup {
-    tiers: Vec<HamSiteScoreTier>,
-}
-
-impl HamSiteScoreLookup {
-    #[cfg(test)]
-    pub(crate) fn new(
-        results: &(impl crate::site_results::SiteResultSource + ?Sized),
-        overlays: &(impl crate::site_results::SiteResultSource + ?Sized),
-    ) -> Option<Self> {
-        Self::new_cancellable(
-            results,
-            overlays,
-            &crate::analysis::jobs::CancellationToken::new(),
-        )
-    }
-
-    /// Builds the index from loaded results and overlays, skipping rows with non-finite values.
-    /// `None` means cancelled or no usable rows. Intended for a worker thread.
-    pub(crate) fn new_cancellable(
-        results: &(impl crate::site_results::SiteResultSource + ?Sized),
-        overlays: &(impl crate::site_results::SiteResultSource + ?Sized),
-        cancel: &crate::analysis::jobs::CancellationToken,
-    ) -> Option<Self> {
-        let mut tier_points = Vec::<(f64, Vec<HamSiteScorePoint>)>::new();
-        for result in results.iter().chain(overlays.iter()) {
-            if cancel.is_canceled() {
-                return None;
-            }
-            if !result.resolution_m.is_finite()
-                || result.resolution_m <= 0.0
-                || !result.lat.is_finite()
-                || !result.lon.is_finite()
-                || !result.score.is_finite()
-            {
-                continue;
-            }
-            let tier = if let Some(tier) = tier_points
-                .iter_mut()
-                .find(|(resolution, _)| resolution.to_bits() == result.resolution_m.to_bits())
-            {
-                tier
-            } else {
-                tier_points.push((result.resolution_m, Vec::new()));
-                tier_points.last_mut().unwrap()
-            };
-            tier.1.push(HamSiteScorePoint {
-                lat: result.lat,
-                lon: result.lon,
-                score: result.score,
-            });
-        }
-        if tier_points.is_empty() {
-            return None;
-        }
-        let mut tiers = tier_points
-            .into_iter()
-            .map(|(resolution_m, points)| {
-                let lat_bucket_degrees = resolution_m / 111_320.0;
-                let longitude_bucket_degrees = |latitude_bucket: i32| {
-                    let latitude = (latitude_bucket as f64 + 0.5) * lat_bucket_degrees;
-                    resolution_m / (111_320.0 * latitude.to_radians().cos().abs().max(0.01))
-                };
-                let mut buckets =
-                    std::collections::HashMap::<(i32, i32), Vec<HamSiteScorePoint>>::new();
-                for point in points {
-                    if cancel.is_canceled() {
-                        return None;
-                    }
-                    let latitude_bucket = (point.lat / lat_bucket_degrees).floor() as i32;
-                    let longitude_bucket =
-                        (point.lon / longitude_bucket_degrees(latitude_bucket)).floor() as i32;
-                    buckets
-                        .entry((longitude_bucket, latitude_bucket))
-                        .or_default()
-                        .push(point);
-                }
-                Some(HamSiteScoreTier {
-                    resolution_m,
-                    lat_bucket_degrees,
-                    buckets,
-                })
-            })
-            .collect::<Option<Vec<_>>>()?;
-        tiers.sort_by(|left, right| {
-            left.resolution_m
-                .partial_cmp(&right.resolution_m)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        Some(Self { tiers })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn score(&self, lat: f64, lon: f64) -> Option<f32> {
-        self.score_cancellable(lat, lon, &crate::analysis::jobs::CancellationToken::new())
-    }
-
-    /// Score of the nearest point within 1.05 cell widths, preferring the finest tier that has
-    /// one. Searches +-2 buckets per axis. `None` means cancelled or no loaded cell nearby.
-    pub(crate) fn score_cancellable(
-        &self,
-        lat: f64,
-        lon: f64,
-        cancel: &crate::analysis::jobs::CancellationToken,
-    ) -> Option<f32> {
-        for tier in &self.tiers {
-            if cancel.is_canceled() {
-                return None;
-            }
-            let latitude_bucket = (lat / tier.lat_bucket_degrees).floor() as i32;
-            let mut nearest = None::<(f64, f32)>;
-            for dy in -2..=2 {
-                let candidate_latitude_bucket = latitude_bucket + dy;
-                let longitude_bucket_degrees =
-                    tier.longitude_bucket_degrees(candidate_latitude_bucket);
-                let longitude_bucket = (lon / longitude_bucket_degrees).floor() as i32;
-                for dx in -2..=2 {
-                    let Some(points) = tier
-                        .buckets
-                        .get(&(longitude_bucket + dx, candidate_latitude_bucket))
-                    else {
-                        continue;
-                    };
-                    for point in points {
-                        if cancel.is_canceled() {
-                            return None;
-                        }
-                        let distance = crate::engine::terrain::haversine_distance_m(
-                            lat, lon, point.lat, point.lon,
-                        );
-                        if distance <= tier.resolution_m * 1.05
-                            && nearest.is_none_or(|(best, _)| distance < best)
-                        {
-                            nearest = Some((distance, point.score));
-                        }
-                    }
-                }
-            }
-            if let Some((_, score)) = nearest {
-                return Some(score);
-            }
-        }
-        None
-    }
-}
-
-/// Marker color for the active ham color `mode`. Site-finder modes fall back to a neutral gray
-/// while no score or link count is known yet; markers merging several locations get a fixed
-/// purple in score mode. `cached` supplies scores computed on demand for unloaded locations.
-pub(crate) fn ham_marker_color(
-    mode: crate::app::amateur_ui::HamColorMode,
-    marker: &crate::amateur::HamMarker,
-    view: Option<&crate::app::amateur_render::View>,
-    cached: &std::collections::HashMap<(u64, u64), crate::engine::site_finder::SiteScoreBreakdown>,
-) -> egui::Color32 {
-    use crate::app::amateur_ui::HamColorMode;
-    let location = (marker.lat.to_bits(), marker.lon.to_bits());
-    let pending = egui::Color32::from_rgb(105, 115, 125);
-    match mode {
-        HamColorMode::LicenseClass => ham_license_class_color(
-            &marker.representative_operator_class,
-            marker.license_count > 1,
-        ),
-        HamColorMode::SiteFinderScore if marker.location_count > 1 => {
-            egui::Color32::from_rgb(105, 100, 165)
-        }
-        HamColorMode::SiteFinderScore => view
-            .and_then(|view| {
-                view.loaded
-                    .get(&location)
-                    .copied()
-                    .or_else(|| cached.get(&location).map(|score| score.score))
-            })
-            .map(ham_site_finder_color)
-            .unwrap_or(pending),
-        HamColorMode::LinkCount => {
-            view.and_then(|view| view.links.as_ref())
-                .map_or(pending, |(counts, min, max)| {
-                    site_finder_heat_color(
-                        *counts.get(&location).unwrap_or(&0) as f32,
-                        *min,
-                        *max,
-                        255,
-                    )
-                })
-        }
-    }
-}
-
-/// Color for an FCC operator class letter (T/G/E/A/N/P); grouped markers use one cluster color.
-fn ham_license_class_color(operator_class: &str, grouped: bool) -> egui::Color32 {
-    if grouped {
-        return egui::Color32::from_rgb(105, 100, 165);
-    }
-    match operator_class.trim().to_ascii_uppercase().as_str() {
-        "T" => egui::Color32::from_rgb(45, 145, 225),
-        "G" => egui::Color32::from_rgb(50, 180, 95),
-        "E" => egui::Color32::from_rgb(145, 85, 215),
-        "A" => egui::Color32::from_rgb(230, 145, 55),
-        "N" => egui::Color32::from_rgb(125, 135, 145),
-        "P" => egui::Color32::from_rgb(35, 185, 195),
-        _ => egui::Color32::from_rgb(115, 120, 130),
-    }
-}
-
-fn ham_operator_class_symbol(operator_class: &str) -> String {
-    operator_class
-        .trim()
-        .chars()
-        .next()
-        .map(|symbol| symbol.to_ascii_uppercase().to_string())
-        .unwrap_or_else(|| "?".to_string())
-}
-
-struct SiteFinderVectorRenderInput<'a> {
-    clip_rect: egui::Rect,
-    projector: &'a walkers::Projector,
-    zoom: f64,
-    results: &'a std::sync::Arc<crate::site_results::SiteResults>,
-    overlays: &'a std::sync::Arc<crate::site_results::SiteResults>,
-    opacity: f32,
-    blend_mode: crate::map::tiles::OverlayBlendMode,
-    revision: u64,
-    scan_version: u64,
-}
-
-/// Paints the Site Finder results as vector hexes and returns whether it drew anything.
-///
-/// Geometry is built on a rayon worker from a snapshot of the results and swapped into `cache`
-/// when finished; until then the previous cache keeps painting if it is the same view and the
-/// results only grew. `false` means the caller should show the raster preview instead (too many
-/// hexes on screen, or nothing built yet). Cheap enough for every frame on the UI thread.
-fn paint_site_finder_vector_overlay(
-    painter: &egui::Painter,
-    input: SiteFinderVectorRenderInput<'_>,
-    cache: &mut Option<SiteFinderVectorCache>,
-    work: &mut SiteFinderVectorWork,
-) -> bool {
-    let result_count = input.results.len() + input.overlays.len();
-    if result_count == 0 {
-        return true;
-    }
-
-    let clip_rect = input.clip_rect;
-    let projector = input.projector;
-    let center_geo = projector.unproject(clip_rect.center().to_vec2());
-    let key = SiteFinderVectorViewKey {
-        revision: input.revision,
-        scan_version: input.scan_version,
-        result_count,
-        center_lon_bits: center_geo.x().to_bits(),
-        center_lat_bits: center_geo.y().to_bits(),
-        zoom_bits: input.zoom.to_bits(),
-        clip_rect_bits: [
-            clip_rect.min.x.to_bits(),
-            clip_rect.min.y.to_bits(),
-            clip_rect.max.x.to_bits(),
-            clip_rect.max.y.to_bits(),
-        ],
-        opacity_bits: input.opacity.to_bits(),
-        multiply: input.blend_mode == crate::map::tiles::OverlayBlendMode::Multiply,
-    };
-
-    let ready_is_compatible = work
-        .ready_snapshot
-        .as_ref()
-        .is_some_and(|snapshot| snapshot.is_prefix_of(input.results, input.overlays));
-    if let Some(cached) = cache
-        .as_ref()
-        .filter(|cached| cached.key == key && ready_is_compatible)
-    {
-        return paint_site_finder_vector_cache(painter, cached);
-    }
-
-    if let Some(pending) = work.pending.as_ref()
-        && (!pending.key.same_view(key)
-            || !pending.snapshot.is_prefix_of(input.results, input.overlays))
-    {
-        pending
-            .cancelled
-            .store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-    if let Some(pending) = work.pending.as_ref() {
-        match pending.receiver.try_recv() {
-            Ok(Some(ready)) => {
-                if !pending.cancelled.load(std::sync::atomic::Ordering::Relaxed)
-                    && ready.key.same_view(key)
-                    && pending.snapshot.is_prefix_of(input.results, input.overlays)
-                {
-                    work.ready_snapshot = Some(pending.snapshot.clone());
-                    let previous = cache.replace(ready);
-                    rayon::spawn(move || drop(previous));
-                } else {
-                    rayon::spawn(move || drop(ready));
-                }
-                work.pending = None;
-            }
-            Ok(None) | Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                work.pending = None;
-            }
-            Err(std::sync::mpsc::TryRecvError::Empty) => {}
-        }
-    }
-    if work.pending.is_none()
-        && cache.as_ref().is_none_or(|cached| {
-            cached.key != key
-                || !work
-                    .ready_snapshot
-                    .as_ref()
-                    .is_some_and(|snapshot| snapshot.is_prefix_of(input.results, input.overlays))
-        })
-    {
-        let snapshot = SiteFinderResultsSnapshot::get_or_create(
-            &mut work.snapshot,
-            input.revision,
-            input.results,
-            input.overlays,
-        );
-        let results = snapshot.results.clone();
-        let overlays = snapshot.overlays.clone();
-        let snapshot = snapshot.clone();
-        let projector = input.projector.clone();
-        let opacity = input.opacity;
-        let blend_mode = input.blend_mode;
-        let zoom = input.zoom;
-        let revision = input.revision;
-        let scan_version = input.scan_version;
-        let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let worker_cancelled = cancelled.clone();
-        let ctx = painter.ctx().clone();
-        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
-        rayon::spawn(move || {
-            let ready = build_site_finder_vector_overlay(
-                SiteFinderVectorRenderInput {
-                    clip_rect,
-                    projector: &projector,
-                    zoom,
-                    results: &results,
-                    overlays: &overlays,
-                    opacity,
-                    blend_mode,
-                    revision,
-                    scan_version,
-                },
-                key,
-                Some(&worker_cancelled),
-            );
-            let _ = sender.send(ready);
-            ctx.request_repaint();
-        });
-        work.pending = Some(PendingSiteFinderVector {
-            key,
-            snapshot,
-            receiver,
-            cancelled,
-        });
-    }
-    // Appended chunks keep completed geometry useful while the next prefix
-    // builds. A different view or replaced membership needs fresh geometry.
-    cache
-        .as_ref()
-        .filter(|cached| {
-            cached.key.same_view(key)
-                && work
-                    .ready_snapshot
-                    .as_ref()
-                    .is_some_and(|snapshot| snapshot.is_prefix_of(input.results, input.overlays))
-        })
-        .is_some_and(|cached| paint_site_finder_vector_cache(painter, cached))
-}
-
-/// Draws a finished cache; `false` when it is a raster-LOD placeholder with no geometry.
-fn paint_site_finder_vector_cache(painter: &egui::Painter, cache: &SiteFinderVectorCache) -> bool {
-    if cache.raster_lod {
-        return false;
-    }
-    if let Some(callback) = &cache.multiply_callback {
-        painter.add(egui::Shape::Callback(callback.clone()));
-    } else {
-        for tier in &cache.tiers {
-            if !tier.fill.is_empty() {
-                painter.add(egui::Shape::mesh(tier.fill.clone()));
-            }
-            if !tier.outline.is_empty() {
-                painter.add(egui::Shape::mesh(tier.outline.clone()));
-            }
-        }
-    }
-    true
-}
-
-/// Builds the per-resolution hex fill and outline meshes for the visible part of the results.
-/// Runs on a worker. Returns `None` if `cancelled` is set; returns a `raster_lod` cache with no
-/// meshes when too many hexes are visible (or too many are sub-pixel) for vector drawing.
-fn build_site_finder_vector_overlay(
-    input: SiteFinderVectorRenderInput<'_>,
-    key: SiteFinderVectorViewKey,
-    cancelled: Option<&std::sync::atomic::AtomicBool>,
-) -> Option<SiteFinderVectorCache> {
-    let SiteFinderVectorRenderInput {
-        clip_rect,
-        projector,
-        results,
-        overlays,
-        opacity,
-        blend_mode,
-        ..
-    } = input;
-
-    struct Tier<'a> {
-        resolution_bits: u64,
-        results: Vec<&'a SiteFinderResult>,
-    }
-
-    let mut tiers: Vec<Tier<'_>> = Vec::new();
-    for (index, result) in results.iter().chain(overlays.iter()).enumerate() {
-        if index % 256 == 0
-            && cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
-        {
-            return None;
-        }
-        let resolution_bits = result.resolution_m.to_bits();
-        if tiers
-            .last()
-            .is_none_or(|tier| tier.resolution_bits != resolution_bits)
-        {
-            tiers.push(Tier {
-                resolution_bits,
-                results: Vec::new(),
-            });
-        }
-        tiers.last_mut().unwrap().results.push(result);
-    }
-
-    let mut min_score = f32::MAX;
-    let mut max_score = f32::MIN;
-    for result in results.iter().chain(overlays.iter()) {
-        min_score = min_score.min(result.score);
-        max_score = max_score.max(result.score);
-    }
-    if max_score <= min_score {
-        max_score = min_score + 1.0;
-    }
-
-    let fill_alpha = (opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let outline_alpha = (opacity.clamp(0.0, 1.0) * 0.42 * 255.0).round() as u8;
-    let outline_color = egui::Color32::from_rgba_unmultiplied(25, 25, 25, outline_alpha);
-    let expanded_clip = clip_rect.expand(4.0);
-    let mut visible_hexes = 0usize;
-    let mut visible_subpixel_hexes = 0usize;
-    let mut rendered_tiers = Vec::with_capacity(tiers.len());
-
-    // Parent outlines underneath a translucent refined tier can otherwise
-    // show through as a second grid. Identify genuinely subdivided parents
-    // from the cluster of child centers and omit only those coarse outlines.
-    let mut refined_coords_by_tier = Vec::with_capacity(tiers.len());
-    for tier_index in 0..tiers.len() {
-        let refined = tiers
-            .get(tier_index + 1)
-            .map_or_else(Default::default, |finer_tier| {
-                refined_parents(
-                    finer_tier
-                        .results
-                        .iter()
-                        .map(|child| (child.lat, child.lon)),
-                    f64::from_bits(tiers[tier_index].resolution_bits),
-                )
-            });
-        refined_coords_by_tier.push(refined);
-    }
-
-    for (tier_index, tier) in tiers.into_iter().enumerate() {
-        if cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed)) {
-            return None;
-        }
-        let mut fill = egui::Mesh::default();
-        let mut outline = egui::Mesh::default();
-        let resolution_m = f64::from_bits(tier.resolution_bits);
-        let occupied: std::collections::HashSet<(i32, i32)> = tier
-            .results
-            .iter()
-            .map(|result| {
-                crate::engine::site_finder::latlon_to_hex_global(
-                    result.lat,
-                    result.lon,
-                    resolution_m,
-                )
-            })
-            .collect();
-
-        for (index, result) in tier.results.into_iter().enumerate() {
-            if index % 256 == 0
-                && cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
-            {
-                return None;
-            }
-            let position = Position::new(result.lon, result.lat);
-            let center = projector.project(position).to_pos2();
-            let radius = resolution_m as f32 * projector.scale_pixel_per_meter(position);
-            let cull_radius = radius.max(0.5);
-            let bounds = egui::Rect::from_center_size(
-                center,
-                egui::vec2(cull_radius * 2.0, cull_radius * 2.0),
-            );
-            if !expanded_clip.intersects(bounds) {
-                continue;
-            }
-
-            visible_hexes += 1;
-            if visible_hexes > MAX_VISIBLE_VECTOR_HEXES {
-                return Some(SiteFinderVectorCache {
-                    key,
-                    tiers: Vec::new(),
-                    multiply_callback: None,
-                    raster_lod: true,
-                });
-            }
-            if radius < MIN_VECTOR_FILL_RADIUS_PX {
-                visible_subpixel_hexes += 1;
-                if visible_subpixel_hexes > MAX_VISIBLE_SUBPIXEL_HEXES {
-                    return Some(SiteFinderVectorCache {
-                        key,
-                        tiers: Vec::new(),
-                        multiply_callback: None,
-                        raster_lod: true,
-                    });
-                }
-                continue;
-            }
-
-            // The grid's longitude scale is fixed, so a cell is not a regular
-            // hexagon in ground meters away from the reference latitude.
-            // Drawing one anyway leaves gaps or overlaps between columns.
-            let x_radius =
-                radius * crate::engine::site_finder::hex_ground_x_scale(result.lat) as f32;
-            let corners = std::array::from_fn(|index| {
-                let angle = (30.0 + index as f32 * 60.0).to_radians();
-                egui::pos2(
-                    center.x + x_radius * angle.cos(),
-                    center.y - radius * angle.sin(),
-                )
-            });
-            add_hex_fill(
-                &mut fill,
-                center,
-                &corners,
-                site_finder_heat_color(result.score, min_score, max_score, fill_alpha),
-            );
-
-            if radius >= MIN_VECTOR_OUTLINE_RADIUS_PX {
-                let coord = crate::engine::site_finder::latlon_to_hex_global(
-                    result.lat,
-                    result.lon,
-                    resolution_m,
-                );
-                if refined_coords_by_tier[tier_index].contains(&coord) {
-                    continue;
-                }
-                for edge_index in 0..6 {
-                    let direction = SITE_FINDER_EDGE_NEIGHBORS[edge_index];
-                    let neighbor = (coord.0 + direction.0, coord.1 + direction.1);
-                    // Lexicographic ownership draws every shared edge once;
-                    // missing neighbors still get a complete exterior edge.
-                    if owns_site_finder_edge(coord, neighbor, &occupied) {
-                        add_line_quad(
-                            &mut outline,
-                            corners[edge_index],
-                            corners[(edge_index + 1) % 6],
-                            1.0,
-                            outline_color,
-                        );
-                    }
-                }
-            }
-        }
-
-        rendered_tiers.push(SiteFinderVectorTier {
-            fill: std::sync::Arc::new(fill),
-            outline: std::sync::Arc::new(outline),
-        });
-    }
-
-    let multiply_callback = if blend_mode == crate::map::tiles::OverlayBlendMode::Multiply {
-        use std::hash::{Hash, Hasher};
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        key.hash(&mut hasher);
-        let callback_revision = hasher.finish() as usize;
-        let mut meshes = Vec::with_capacity(rendered_tiers.len() * 2);
-        for tier in &rendered_tiers {
-            if !tier.fill.is_empty() {
-                meshes.push(tier.fill.as_ref());
-            }
-            if !tier.outline.is_empty() {
-                meshes.push(tier.outline.as_ref());
-            }
-        }
-        crate::map::blend::vector_callback(
-            0x2000_0000_0000_0001,
-            callback_revision,
-            &meshes,
-            clip_rect,
-        )
-    } else {
-        None
-    };
-
-    Some(SiteFinderVectorCache {
-        key,
-        tiers: rendered_tiers,
-        multiply_callback,
-        raster_lod: false,
-    })
-}
-
-/// Drives the background raster preview: cancels stale builds, collects a finished one, and
-/// starts a new build when the key or results changed. Returns the image only on the frame it
-/// completes, so the caller uploads the texture once.
-fn poll_site_finder_raster(
-    ctx: &egui::Context,
-    input: SiteFinderRasterInput<'_>,
-    work: &mut SiteFinderRasterWork,
-) -> Option<SiteFinderRaster> {
-    let key = SiteFinderRasterKey {
-        revision: input.revision,
-        scan_version: input.scan_version,
-        zoom_bits: input.zoom.to_bits(),
-        opacity_bits: input.opacity.to_bits(),
-        multiply: input.blend_mode == crate::map::tiles::OverlayBlendMode::Multiply,
-    };
-    if work.ready_key == Some(key)
-        && work
-            .ready_snapshot
-            .as_ref()
-            .is_some_and(|snapshot| snapshot.is_prefix_of(input.results, input.overlays))
-    {
-        return None;
-    }
-    if let Some(pending) = work.pending.as_ref()
-        && (!pending.key.same_view(key)
-            || !pending.snapshot.is_prefix_of(input.results, input.overlays))
-    {
-        pending
-            .cancelled
-            .store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-    let mut completed = None;
-    if let Some(pending) = work.pending.as_ref() {
-        match pending.receiver.try_recv() {
-            Ok(Some(ready)) => {
-                if !pending.cancelled.load(std::sync::atomic::Ordering::Relaxed)
-                    && ready.key.same_view(key)
-                    && pending.snapshot.is_prefix_of(input.results, input.overlays)
-                {
-                    work.ready_snapshot = Some(pending.snapshot.clone());
-                    work.ready_key = Some(ready.key);
-                    work.ready_has_image = true;
-                    completed = Some(ready);
-                } else {
-                    rayon::spawn(move || drop(ready));
-                }
-                work.pending = None;
-            }
-            Ok(None) => {
-                if !pending.cancelled.load(std::sync::atomic::Ordering::Relaxed)
-                    && pending.key.same_view(key)
-                    && pending.snapshot.is_prefix_of(input.results, input.overlays)
-                {
-                    work.ready_key = Some(pending.key);
-                    work.ready_has_image = false;
-                    work.ready_snapshot = Some(pending.snapshot.clone());
-                }
-                work.pending = None;
-            }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                work.pending = None;
-            }
-            Err(std::sync::mpsc::TryRecvError::Empty) => {}
-        }
-    }
-    if work.pending.is_none()
-        && (work.ready_key != Some(key)
-            || !work
-                .ready_snapshot
-                .as_ref()
-                .is_some_and(|snapshot| snapshot.is_prefix_of(input.results, input.overlays)))
-    {
-        let snapshot = SiteFinderResultsSnapshot::get_or_create(
-            &mut work.snapshot,
-            input.revision,
-            input.results,
-            input.overlays,
-        );
-        let results = snapshot.results.clone();
-        let overlays = snapshot.overlays.clone();
-        let snapshot = snapshot.clone();
-        let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let worker_cancelled = cancelled.clone();
-        let repaint = ctx.clone();
-        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
-        rayon::spawn(move || {
-            let ready = build_site_finder_raster(&results, &overlays, key, &worker_cancelled);
-            let _ = sender.send(ready);
-            repaint.request_repaint();
-        });
-        work.pending = Some(PendingSiteFinderRaster {
-            key,
-            snapshot,
-            receiver,
-            cancelled,
-        });
-    }
-    completed
-}
-
-/// Renders every result as a hex into one Web-Mercator-aligned RGBA image at `key`'s zoom,
-/// capped at 2048 px on the long side (scale reduced to fit). Runs on a worker; `None` on
-/// cancellation or when no finite results exist. Returns bounds as (min_lat, min_lon, max_lat,
-/// max_lon), padded by 5% + 0.01 degrees.
-fn build_site_finder_raster(
-    results: &(impl crate::site_results::SiteResultSource + ?Sized),
-    overlays: &(impl crate::site_results::SiteResultSource + ?Sized),
-    key: SiteFinderRasterKey,
-    cancelled: &std::sync::atomic::AtomicBool,
-) -> Option<SiteFinderRaster> {
-    use std::sync::atomic::Ordering::Relaxed;
-    let mut min_lat = f64::MAX;
-    let mut max_lat = f64::MIN;
-    let mut min_lon = f64::MAX;
-    let mut max_lon = f64::MIN;
-    let mut min_score = f32::MAX;
-    let mut max_score = f32::MIN;
-    for (index, result) in results.iter().chain(overlays.iter()).enumerate() {
-        if index % 256 == 0 && cancelled.load(Relaxed) {
-            return None;
-        }
-        if !result.lat.is_finite() || !result.lon.is_finite() || !result.score.is_finite() {
-            continue;
-        }
-        min_lat = min_lat.min(result.lat);
-        max_lat = max_lat.max(result.lat);
-        min_lon = min_lon.min(result.lon);
-        max_lon = max_lon.max(result.lon);
-        min_score = min_score.min(result.score);
-        max_score = max_score.max(result.score);
-    }
-    if !min_lat.is_finite() || !min_lon.is_finite() {
-        return None;
-    }
-    if max_score <= min_score {
-        max_score = min_score + 1.0;
-    }
-    let pad_lat = (max_lat - min_lat) * 0.05 + 0.01;
-    let pad_lon = (max_lon - min_lon) * 0.05 + 0.01;
-    min_lat -= pad_lat;
-    max_lat += pad_lat;
-    min_lon -= pad_lon;
-    max_lon += pad_lon;
-
-    let zoom = f32::from_bits(key.zoom_bits);
-    let world_size = 256.0 * 2.0_f64.powf(zoom as f64);
-    let lon_to_x = |lon: f64| ((lon + 180.0) / 360.0) * world_size;
-    let lat_to_y = |lat: f64| {
-        let lat_rad = lat.to_radians();
-        (1.0 - (lat_rad.tan() + (1.0 / lat_rad.cos())).ln() / std::f64::consts::PI) / 2.0
-            * world_size
-    };
-    let x_min = lon_to_x(min_lon);
-    let x_max = lon_to_x(max_lon);
-    let y_max = lat_to_y(min_lat);
-    let y_min = lat_to_y(max_lat);
-    let pixel_width = (x_max - x_min).abs().ceil() as usize;
-    let pixel_height = (y_max - y_min).abs().ceil() as usize;
-    let max_dim = 2048;
-    let scale = if pixel_width > max_dim || pixel_height > max_dim {
-        max_dim as f64 / pixel_width.max(pixel_height) as f64
-    } else {
-        1.0
-    };
-    let width = (pixel_width as f64 * scale).ceil() as usize;
-    let height = (pixel_height as f64 * scale).ceil() as usize;
-    if width == 0 || height == 0 {
-        return None;
-    }
-    let mut pixels = vec![0u8; width * height * 4];
-    let mut owners = vec![0u32; width * height];
-    for (index, result) in results.iter().chain(overlays.iter()).enumerate() {
-        if index % 64 == 0 && cancelled.load(Relaxed) {
-            return None;
-        }
-        if !result.lat.is_finite()
-            || !result.lon.is_finite()
-            || !result.score.is_finite()
-            || !result.resolution_m.is_finite()
-            || result.resolution_m <= 0.0
-        {
-            continue;
-        }
-        let owner = u32::try_from(index + 1).unwrap_or(u32::MAX);
-        let px_center = ((lon_to_x(result.lon) - x_min) * scale).round() as isize;
-        let py_center = ((lat_to_y(result.lat) - y_min) * scale).round() as isize;
-        // 156543.03392 m/px is the Web Mercator resolution at zoom 0 on the equator (256 px tiles).
-        let meters_per_pixel =
-            156543.03392 * result.lat.to_radians().cos() / (2.0_f64.powf(zoom as f64) * scale);
-        let hex_radius = (result.resolution_m / meters_per_pixel) as f32;
-        if !hex_radius.is_finite() || hex_radius <= 0.0 {
-            continue;
-        }
-        let radius = ((hex_radius + 0.5).ceil() as isize).min(max_dim as isize);
-        let outline_owner = if hex_radius >= crate::app::site_export::MIN_SITE_HEX_GRID_RADIUS_PX {
-            owner
-        } else {
-            0
-        };
-        // Same ramp as `site_finder_heat_color`, inlined for the per-pixel loop.
-        let normalized = ((result.score - min_score) / (max_score - min_score)).clamp(0.0, 1.0);
-        let (color_r, color_g) = if normalized < 0.5 {
-            (255, (normalized * 2.0 * 255.0) as u8)
-        } else {
-            (((1.0 - normalized) * 2.0 * 255.0) as u8, 255)
-        };
-        for dy in -radius..=radius {
-            if dy % 64 == 0 && cancelled.load(Relaxed) {
-                return None;
-            }
-            for dx in -radius..=radius {
-                let px = px_center + dx;
-                let py = py_center + dy;
-                if px < 0 || px >= width as isize || py < 0 || py >= height as isize {
-                    continue;
-                }
-                if let Some((r, g, b)) = crate::app::site_export::site_hex_pixel_color(
-                    dx as f32,
-                    dy as f32,
-                    hex_radius,
-                    (color_r, color_g, 0),
-                ) {
-                    let offset = py as usize * width + px as usize;
-                    pixels[offset * 4..offset * 4 + 4].copy_from_slice(&[r, g, b, 255]);
-                    owners[offset] = outline_owner;
-                }
-            }
-        }
-    }
-    if cancelled.load(Relaxed) {
-        return None;
-    }
-    crate::app::site_export::apply_single_hex_outlines_rgba(
-        &mut pixels,
-        &owners,
-        width,
-        height,
-        0.76,
-    );
-    // Multiply blending uses its own copy whose opacity is baked into alpha.
-    let mut multiply_pixels = pixels.clone();
-    let alpha = (f32::from_bits(key.opacity_bits).clamp(0.0, 1.0) * 255.0).round() as u8;
-    for pixel in multiply_pixels.as_chunks_mut::<4>().0 {
-        if pixel[3] != 0 {
-            pixel[3] = alpha;
-        }
-    }
-    let image = egui::ColorImage::from_rgba_premultiplied([width, height], &pixels);
-    Some(SiteFinderRaster {
-        key,
-        bounds: (min_lat, min_lon, max_lat, max_lon),
-        size: [width as u32, height as u32],
-        image,
-        multiply_pixels: multiply_pixels.into(),
-    })
 }
 
 /// Checks whether a given 2D screen coordinate is inside a polygon using ray casting.
@@ -1503,269 +463,51 @@ pub(crate) fn is_point_in_polygon(point: egui::Pos2, polygon: &[egui::Pos2]) -> 
     inside
 }
 
-/// Screen-space geometry of a drawn directional link: the offset arrow shaft and its whisker tick.
-/// Shared by drawing and hit-testing so clicks/hovers line up with what's actually on screen.
-pub(crate) struct DirectionalLinkGeometry {
-    pub(crate) start: egui::Pos2,
-    pub(crate) end: egui::Pos2,
-    pub(crate) whisker_start: egui::Pos2,
-    pub(crate) whisker_end: egui::Pos2,
-    /// Second barb, present only when the whisker has been pulled off the shaft (see
-    /// `whisker_edge_px`). Alongside `whisker_start`->`whisker_end` it turns the lone tick into a
-    /// self-contained single-barbed arrow, since floating free of the shaft it would otherwise
-    /// read as a stray diagonal mark rather than a direction indicator.
-    pub(crate) whisker_barb_end: Option<egui::Pos2>,
-}
-
-/// Computes the on-screen geometry for a directional arrow representing a network link between
-/// two nodes. An offset is applied so that bidirectional links (A->B and B->A) do not overlap
-/// each other on the map.
-///
-/// `whisker_edge_px`, when set, pulls the direction whisker out to that perpendicular distance
-/// from the link's centerline (on the same side as the arrow's own offset) instead of leaving it
-/// on the line itself. This is used while the link's evaluation overlay is displayed so the
-/// whisker sits at the overlay's outer edge rather than being hidden underneath it.
-///
-/// `p1`/`p2` are node centers in screen px and `r1`/`r2` their marker radii; the shaft starts and
-/// ends just outside the markers. `None` when the nodes are under 10 px apart or the markers
-/// leave no room for a shaft.
-pub(crate) fn directional_link_geometry(
-    p1: egui::Pos2,
-    p2: egui::Pos2,
-    r1: f32,
-    r2: f32,
-    clip_rect: egui::Rect,
-    whisker_edge_px: Option<f32>,
-) -> Option<DirectionalLinkGeometry> {
-    let vec = p2 - p1;
-    let length = vec.length();
-    if length < 10.0 {
-        return None;
-    }
-
-    let dir = vec / length;
-    let perp = egui::vec2(-dir.y, dir.x);
-    let offset = perp * 3.0; // Offset by 3 pixels so A->B and B->A don't overlap
-
-    // Exact Pythagorean offset to start/end on node borders, adjusted with a margin so they don't touch
-    let margin = 4.0;
-    let t_start = (r1 * r1 - 9.0).sqrt() + margin;
-    let t_end = length - (r2 * r2 - 9.0).sqrt() - margin;
-
-    if t_start >= t_end {
-        return None;
-    }
-
-    let start = p1 + offset + dir * t_start;
-    let end = p1 + offset + dir * t_end;
-
-    let rot = egui::emath::Rot2::from_angle(std::f32::consts::TAU / 12.0);
-    let tip_length = 12.0_f32.min(length / 3.0);
-
-    // Center the whisker on the visible part of the shaft, so it stays on screen when an end
-    // is clipped by the viewport.
-    let mid = if let Some((s1, s2)) = clip_line_to_rect(start, end, clip_rect) {
-        s1 + (s2 - s1) * 0.5
+/// Enforces single-target precedence for map context menus:
+/// Node > Link > Site Finder Candidate / Empty Map.
+/// Returns `(target_link, target_link_is_preview, capture_site_finder)`.
+fn resolve_context_menu_target_precedence(
+    target_node: Option<NodeId>,
+    hovered_link: Option<(NodeId, NodeId)>,
+    hovered_link_is_preview: bool,
+    keyboard_menu: bool,
+) -> (Option<(NodeId, NodeId)>, bool, bool) {
+    if target_node.is_some() {
+        (None, false, false)
+    } else if !keyboard_menu && hovered_link.is_some() {
+        (hovered_link, hovered_link_is_preview, false)
     } else {
-        start + (end - start) * 0.5
-    };
-
-    let (whisker_start, whisker_end, whisker_barb_end) = if let Some(edge_px) = whisker_edge_px {
-        // Recover the point on the (unoffset) centerline and re-project it out to the overlay's edge.
-        let anchor = (mid - offset) + perp * edge_px;
-        // Build a small self-contained arrow (shaft + single barb) since, floating free of the
-        // link's shaft, a lone angled tick no longer reads as a direction indicator on its own.
-        let half_shaft = tip_length * 0.5;
-        let tip = anchor + dir * half_shaft;
-        let tail = anchor - dir * half_shaft;
-        let barb_end = tip - (rot.inverse() * dir) * tip_length;
-        (tail, tip, Some(barb_end))
-    } else {
-        (mid, mid - (rot.inverse() * dir) * tip_length, None)
-    };
-
-    Some(DirectionalLinkGeometry {
-        start,
-        end,
-        whisker_start,
-        whisker_end,
-        whisker_barb_end,
-    })
-}
-
-/// Paints previously-computed directional link geometry (arrow shaft + whisker) with the given stroke.
-fn paint_directional_link_geometry(
-    painter: &egui::Painter,
-    geom: &DirectionalLinkGeometry,
-    stroke: egui::Stroke,
-) {
-    painter.line_segment([geom.start, geom.end], stroke);
-    painter.line_segment([geom.whisker_start, geom.whisker_end], stroke);
-    if let Some(barb_end) = geom.whisker_barb_end {
-        painter.line_segment([geom.whisker_end, barb_end], stroke);
-    }
-}
-
-/// How a network link is drawn relative to its unselected baseline, given the node selection.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct LinkSelectionEmphasis {
-    /// Multiplier on the link's stroke width. Constant across zoom, like the base width.
-    width_scale: f32,
-    /// Multiplier applied to the link color's existing alpha, so links that are already
-    /// translucent only ever get dimmer, never brighter.
-    alpha_scale: f32,
-}
-
-impl LinkSelectionEmphasis {
-    const NEUTRAL: Self = Self {
-        width_scale: 1.0,
-        alpha_scale: 1.0,
-    };
-}
-
-/// Decides a link's emphasis from the current node selection. A link touching *any* selected node
-/// is drawn bold in its normal view-mode color; every other link fades. With nothing selected all
-/// links render exactly as they did before any selection existed.
-fn link_selection_emphasis(
-    selected_nodes: &std::collections::HashSet<crate::graph::models::NodeId>,
-    source_id: crate::graph::models::NodeId,
-    target_id: crate::graph::models::NodeId,
-) -> LinkSelectionEmphasis {
-    if selected_nodes.is_empty() {
-        LinkSelectionEmphasis::NEUTRAL
-    } else if selected_nodes.contains(&source_id) || selected_nodes.contains(&target_id) {
-        LinkSelectionEmphasis {
-            width_scale: LINK_SELECTED_WIDTH_SCALE,
-            alpha_scale: 1.0,
-        }
-    } else {
-        LinkSelectionEmphasis {
-            width_scale: 1.0,
-            alpha_scale: LINK_UNRELATED_ALPHA_SCALE,
-        }
-    }
-}
-
-/// Scales a color's opacity multiplicatively. `egui::Color32` is premultiplied, so this dims the
-/// color toward fully transparent rather than overriding whatever alpha it already had.
-fn fade_color(color: egui::Color32, alpha_scale: f32) -> egui::Color32 {
-    if alpha_scale >= 1.0 {
-        color
-    } else {
-        color.linear_multiply(alpha_scale.max(0.0))
-    }
-}
-
-/// The pair a provisional link should span, if the current selection calls for
-/// one.
-///
-/// Exactly two selectable nodes with no computed link between them would
-/// otherwise show nothing at all, leaving no way to see how far the pair is
-/// from connecting. A pair the link calculation already accepted has a real
-/// link and never gets a provisional one. The result is ordered by id so the
-/// same two nodes always yield the same direction, and is `None` the instant
-/// the selection is anything other than exactly these two — which is what makes
-/// the provisional link disappear.
-///
-/// Dragging suppresses it: the samples cost a full propagation sweep and the endpoints
-/// move every frame.
-fn preview_link_pair(
-    mesh: &crate::graph::routing::MeshNetwork,
-    selected_nodes: &std::collections::HashSet<crate::graph::models::NodeId>,
-    dragging: bool,
-) -> Option<(crate::graph::models::NodeId, crate::graph::models::NodeId)> {
-    if selected_nodes.len() != 2 || dragging {
-        return None;
-    }
-
-    let mut ids: Vec<&crate::graph::models::NodeId> = selected_nodes.iter().collect();
-    ids.sort();
-    let (source_id, target_id) = (*ids[0], *ids[1]);
-
-    let linkable = [&source_id, &target_id].iter().all(|id| {
-        mesh.get_node(**id).is_some_and(|node| {
-            node.enabled && !node.hidden && node.node_type != crate::graph::models::NodeType::Marker
-        })
-    });
-    let already_linked = mesh.links().any(|link| {
-        (link.source_id == source_id && link.target_id == target_id)
-            || (link.source_id == target_id && link.target_id == source_id)
-    });
-
-    (linkable && !already_linked).then_some((source_id, target_id))
-}
-
-/// Screen-space length of one lit run of the provisional link's dashes.
-const PREVIEW_LINK_DASH_PX: f32 = 9.0;
-/// Screen-space gap between those dashes.
-const PREVIEW_LINK_GAP_PX: f32 = 6.0;
-/// Stroke width of the provisional link. Wider than a real link so it reads as
-/// a deliberate annotation, but dashed so it can never be mistaken for one.
-const PREVIEW_LINK_STROKE_WIDTH: f32 = 3.0;
-
-/// Paints a polyline as dashes while letting every segment keep its own color.
-///
-/// `egui::Shape::dashed_line` applies a single stroke to the whole line, which
-/// would throw away the per-sample fade margin coloring, so the dash phase is
-/// walked here instead: each segment is clipped to whatever part of it falls
-/// inside a lit run.
-fn paint_dashed_polyline(
-    painter: &egui::Painter,
-    points: &[(egui::Pos2, egui::Color32)],
-    width: f32,
-) {
-    let period = PREVIEW_LINK_DASH_PX + PREVIEW_LINK_GAP_PX;
-    // Floor on every advance so a degenerate span cannot stall the walk.
-    let min_step = 0.01_f32;
-    let mut travelled = 0.0_f32;
-
-    for window in points.windows(2) {
-        let (start, color) = window[0];
-        let end = window[1].0;
-        let length = (end - start).length();
-        if length <= min_step {
-            continue;
-        }
-        let direction = (end - start) / length;
-
-        let mut cursor = 0.0_f32;
-        while cursor < length {
-            let phase = (travelled + cursor).rem_euclid(period);
-            if phase < PREVIEW_LINK_DASH_PX {
-                let lit = (PREVIEW_LINK_DASH_PX - phase).min(length - cursor);
-                painter.line_segment(
-                    [
-                        start + direction * cursor,
-                        start + direction * (cursor + lit),
-                    ],
-                    egui::Stroke::new(width, color),
-                );
-                cursor += lit.max(min_step);
-            } else {
-                cursor += (period - phase).max(min_step);
-            }
-        }
-        travelled += length;
-    }
-}
-
-/// Shortest distance from a point to a line segment.
-fn distance_point_to_segment(point: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
-    let v = b - a;
-    let w = point - a;
-    let c1 = w.dot(v);
-    let c2 = v.dot(v);
-    if c1 <= 0.0 {
-        w.length()
-    } else if c2 <= c1 {
-        (point - b).length()
-    } else {
-        let proj = a + v * (c1 / c2);
-        (point - proj).length()
+        (None, false, true)
     }
 }
 
 impl RidgeCastApp {
+    /// Both map dimensions use one edit transaction. Permissions can change
+    /// between a context menu opening and the user accepting the command.
+    pub(super) fn place_map_node(&mut self, ctx: &egui::Context, geo_pos: Position) {
+        if self.can_edit_shared_nodes()
+            && (-90.0..=90.0).contains(&geo_pos.y())
+            && (-180.0..=180.0).contains(&geo_pos.x())
+            && let Some(new_id) = self.allocate_node_id_for_edit()
+        {
+            let new_node = NodeProfile {
+                id: new_id,
+                name: format!("Node {}", self.mesh.node_count() + 1),
+                lat: geo_pos.y(),
+                lon: geo_pos.x(),
+                coverage_resolution_m: self.coverage_settings.hex_resolution_m,
+                coverage_angular_resolution_deg: self.coverage_settings.angular_resolution_deg,
+                ..NodeProfile::default()
+            };
+            self.mesh.add_node(new_node.clone());
+            self.selection.selected_nodes.clear();
+            self.selection.selected_nodes.insert(new_id);
+            self.push_command(NetworkCommand::NodeAdded(new_node));
+            self.save_network();
+            self.trigger_recalculation(ctx, Some(new_id));
+        }
+    }
+
     /// Draws the whole map and handles its pointer interaction, once per frame on the UI thread.
     ///
     /// Layers paint bottom-up: basemap, terrain / land cover / DSM tiles, vector layers, coverage,
@@ -1780,53 +522,52 @@ impl RidgeCastApp {
         super::interface_level::with_level(
             self.surface_level(crate::app::UiSurface::MapViewport),
             || {
-                if let Some((source_id, target_id, _)) = self.evaluate_link {
+                if let Some((source_id, target_id, _)) = self.link_inspection.evaluate_link {
                     self.request_link_profile(source_id, target_id);
                 }
                 if self
-                    .link_profile_job
+                    .profile
+                    .job
                     .as_ref()
                     .is_some_and(|job| !job.is_finished())
                 {
                     ui.ctx()
                         .request_repaint_after(std::time::Duration::from_millis(50));
                 }
+                if self.map_3d.active() {
+                    self.show_map_3d(ui);
+                    return;
+                }
                 let mut recalc_after_drag: Option<(crate::graph::models::NodeId, f64, f64)> = None;
                 let mut trigger_preview: bool = false;
                 // Set only by a node drag that has left the cell its visible coverage was
                 // computed on; unlike `trigger_preview` it never comes from a link preview.
                 let mut trigger_coverage_preview: bool = false;
+                let mut viewshed_request = None;
                 let mut add_node_request: Option<Position> = None;
-                let mut duplicate_node_request: Option<(NodeProfile, Position)> = None;
-                // Node context-menu requests carry every targeted node, so a single
-                // click and a bulk action take the same path through the handlers.
-                let mut remove_nodes_request: Option<Vec<crate::graph::models::NodeId>> = None;
+                let mut map_node_action = None;
                 let mut evaluate_link_request: Option<(
                     crate::graph::models::NodeId,
                     crate::graph::models::NodeId,
                 )> = None;
-                let mut edit_nodes_request: Option<Vec<crate::graph::models::NodeId>> = None;
                 let mut node_menu_request: Option<crate::app::ui::windows::NodeMenuRequest> = None;
-                let mut set_hidden_request: Option<(Vec<crate::graph::models::NodeId>, bool)> =
-                    None;
-                let mut set_enabled_request: Option<(Vec<crate::graph::models::NodeId>, bool)> =
-                    None;
-                let mut show_neighbors_request: Option<crate::graph::models::NodeId> = None;
                 let mut clear_neighbor_filter_request = false;
                 let mut best_paths_request = false;
                 let mut repeater_path_request = false;
+                let mut point_data_check_request = None;
                 let mut packet_pick_origin_request: Option<(f64, f64)> = None;
-                let mut packet_pick_origin_node_request: Option<crate::graph::models::NodeId> =
-                    None;
                 let mut packet_pick_target_request: Option<(f64, f64)> = None;
-                let mut packet_pick_target_node_request: Option<crate::graph::models::NodeId> =
-                    None;
+                let mut traffic_pick_request = None;
                 let mut packet_draw_circle_state_request: Option<
                     crate::app::packet_delivery::PacketMapInteraction,
                 > = None;
                 let mut packet_draw_circle_finish_request: Option<(f64, f64, f64)> = None;
                 let mut packet_center_circle_request: Option<(f64, f64)> = None;
                 let mut packet_cancel_interaction_request = false;
+                let mut site_results_capsule_action = None;
+                let mut site_target_pick_point: Option<(f64, f64)> = None;
+                let mut site_target_toggle_node: Option<crate::graph::models::NodeId> = None;
+                let mut site_target_cancel_picking = false;
                 let mut add_marker_request: Option<Position> = None;
                 let mut ruler_start_request: Option<Position> = None;
                 let mut ruler_add_request: Option<Position> = None;
@@ -1837,6 +578,8 @@ impl RidgeCastApp {
                 let mut amateur_license_click: Option<(crate::amateur::HamLicense, bool)> = None;
                 let mut amateur_lasso_request: Option<(Vec<(f64, f64)>, bool)> = None;
                 let mut clear_amateur_selection = false;
+                let mut clear_highlighted_county = false;
+                let mut clear_highlighted_find_point = false;
                 let mut refresh_selected_site = false;
                 let advanced = super::interface_level::shows(crate::app::InterfaceLevel::Advanced);
                 let missing_terrain_help = super::coverage_terrain::missing_cell_help(
@@ -1844,17 +587,35 @@ impl RidgeCastApp {
                 );
                 let show_amateur_overlay = self.effective_show_amateur_overlay();
                 let effective_icon_view = self.effective_node_icon_view();
-                let effective_link_view_mode = self.effective_link_view_mode();
+                let traffic_focus =
+                    self.packet_delivery.traffic_active() && self.packet_delivery.traffic_focus;
+                let effective_link_view_mode = if traffic_focus {
+                    LinkViewMode::Hidden
+                } else {
+                    self.effective_link_view_mode()
+                };
                 let effective_view_mode = self.effective_view_mode();
                 let effective_merge_mode = self.effective_coverage_merge_mode();
                 let show_independent_paths = self.effective_show_independent_paths();
                 let show_site_finder = self.effective_show_site_finder_overlay();
+                let site_results_capsule = super::site_results_capsule::is_visible(
+                    show_site_finder,
+                    self.site_finder_has_results(),
+                )
+                .then(|| super::site_results_capsule::CapsuleState {
+                    candidate_count: self.site_scan.results.len()
+                        + self.site_scan.overlay_results.len(),
+                    window_open: self.site_scan.show_site_finder_window,
+                    export_ready: self.site_finder_export_ready(),
+                    clear_ready: self.site_scan.site_finder_clear_ready(),
+                    exporting: self.site_scan.export_rx.is_some(),
+                });
                 let show_vectors = self.effective_show_vector_overlays();
                 let show_land_cover = self.effective_show_land_cover_overlay();
                 let show_dsm = self.effective_show_dsm_overlay()
-                    && self.propagation_settings.model
+                    && self.radio_settings.propagation_settings.model
                         == crate::engine::propagation::PropagationModel::ItmLongleyRice
-                    && self.propagation_settings.itm_dsm.enabled();
+                    && self.radio_settings.propagation_settings.itm_dsm.enabled();
                 let mut amateur_map_zoom = self.map_manager.memory.zoom();
                 let amateur_color_mode = self.amateur.color_mode;
                 let amateur_markers = self.amateur.render_markers();
@@ -1865,10 +626,10 @@ impl RidgeCastApp {
                         mode: amateur_color_mode,
                         markers: &amateur_markers,
                         links: &amateur_candidate_links,
-                        base: &self.site_finder_results,
-                        overlays: &self.site_finder_overlay_results,
-                        loaded_revision: self.site_finder_render_revision,
-                        complete: self.site_finder_progress >= 1.0,
+                        base: &self.site_scan.results,
+                        overlays: &self.site_scan.overlay_results,
+                        loaded_revision: self.site_display.render_revision,
+                        complete: self.site_scan.progress >= 1.0,
                         query_revision: self.amateur.query_revision(),
                     },
                     ui.ctx(),
@@ -1884,24 +645,10 @@ impl RidgeCastApp {
                 );
                 // Main drawing area containing the geographic map.
                 egui::CentralPanel::default().show(ui, |ui| {
-            let basemap_credit = match self.map_manager.base_map {
-                crate::map::tiles::BaseMap::None => None,
-                crate::map::tiles::BaseMap::Road => {
-                    Some(walkers::Tiles::attribution(&self.map_manager.road_tiles))
-                }
-                crate::map::tiles::BaseMap::Topographic => {
-                    Some(walkers::Tiles::attribution(&self.map_manager.topographic_tiles))
-                }
-                crate::map::tiles::BaseMap::Satellite => {
-                    Some(walkers::Tiles::attribution(&self.map_manager.satellite_tiles))
-                }
-            };
-            // Captured before the map fills the panel, so the mode header can
-            // be centered over the viewport rather than the whole window.
-            let viewport = ui.available_rect_before_wrap();
-            if viewport.width() > 10.0 && viewport.height() > 10.0 {
-                self.map_viewport_size = Some(viewport.size());
-            }
+            let (viewport, basemap_credit) = super::map_3d::viewport_and_credit(
+                ui, &self.map_manager, &mut self.map_viewport_size,
+            );
+            self.map_3d.clear_in_flat_pane(ui, viewport);
             let empty_scores = std::collections::HashMap::new();
             let amateur_loaded_site_scores = amateur_view.as_ref().map_or(&empty_scores, |(_, view)| &view.loaded);
             let amateur_cached_site_scores = &self.amateur.site_score_cache;
@@ -1921,6 +668,7 @@ impl RidgeCastApp {
                 Vec::new()
             };
             let show_amateur_callsigns = show_amateur_overlay && self.amateur.show_callsigns;
+            let portfolio_preview=self.portfolios.preview();
             let repeater_path_preview = if advanced {
                 self.repeater_path.plan.as_ref().map(|plan| plan.points.clone())
             } else {
@@ -1929,17 +677,22 @@ impl RidgeCastApp {
             // Routes for the independent-paths overlay, once its worker has them. Taken
             // before the field borrows below, which hold the network mutably.
             let independent_paths = if advanced {
-                self.independent_paths.frame(
+                self.graph_display.independent_paths.frame(
                     &self.mesh,
                     &self.network_document,
                     show_independent_paths,
-                    &self.selected_node_recency,
-                    &self.selected_nodes,
+                    &self.selection.selected_node_recency,
+                    &self.selection.selected_nodes,
                     ui.ctx(),
                 )
             } else {
                 None
             };
+            let build_preview = self.build_preview();
+            let route_preview = self.route_preview();
+            let show_route_plan = self.analysis.show_window && self.experimental_enabled();
+            let credit_route = show_route_plan
+                && self.analysis.route_plan.route(self.network_document.epoch).is_some();
             let packet_context = self.packet_delivery_context();
             let (active_overlay, coverage_cells) = self.coverage_map_layer();
             let coverage_cells = &coverage_cells.clone();
@@ -1948,26 +701,29 @@ impl RidgeCastApp {
             // Real-time coverage preview while a node is dragged (see `drag_preview`).
             let drag_cell_m = self.drag_preview_cell_m();
             let drag_has_visible_coverage =
-                self.coverage_cache_complete && !self.coverage_cache.is_empty();
+                self.coverage_display.cache_complete && !self.coverage_display.cache.is_empty();
             let refinement_blocker = advanced.then(|| self.site_finder_refinement_blocker()).flatten();
             let route_graph_blocker = self.analysis_link_graph_blocker();
+            let field_preview = self.field_log.preview();
+            let waev_preview = self.waev_comparison.map_preview();
+            let route_plan = &mut self.analysis.route_plan;
             let mesh = &mut self.mesh;
             let map_manager = &mut self.map_manager;
             let terrain_manager = &self.terrain_manager;
             let terrain_queries = &mut self.map_terrain_queries;
             terrain_queries.bind(terrain_manager);
-            let selected_nodes = &mut self.selected_nodes;
-            let evaluate_link = &mut self.evaluate_link;
-            let editing_node = &mut self.editing_node;
+            let selected_nodes = &mut self.selection.selected_nodes;
+            let evaluate_link = &mut self.link_inspection.evaluate_link;
+            let editing_node = &mut self.node_edit.editing_node;
 
             let view_mode = &effective_view_mode;
             let node_work = &self.node_work;
-            let centrality_cache = &self.centrality_cache;
-            let hovered_link = &mut self.hovered_link;
-            let selected_link = &mut self.selected_link;
-            let selected_link_eval = &mut self.selected_link_eval;
-            let ruler_points = &mut self.ruler_points;
-            let ruler_anchor_press = &mut self.ruler_anchor_press;
+            let centrality_cache = &self.graph_display.centrality_cache;
+            let hovered_link = &mut self.link_inspection.hovered_link;
+            let selected_link = &mut self.link_inspection.selected_link;
+            let selected_link_eval = &mut self.link_inspection.selected_link_eval;
+            let ruler_points = &mut self.ruler.points;
+            let ruler_anchor_press = &mut self.ruler.anchor_press;
             let dragging_node = &mut self.dragging_node;
             let lasso_points = &mut self.lasso_points;
             let packet_overlay_active = active_overlay == crate::app::coverage_workspace::ActiveCoverageOverlay::PacketDelivery;
@@ -1975,48 +731,160 @@ impl RidgeCastApp {
                 crate::app::coverage_hover::Source::Impact
             } else if packet_overlay_active {
                 crate::app::coverage_hover::Source::PacketDelivery
-            } else if self.processed_coverage_cache.is_some() {
+            } else if self.coverage_display.processed_coverage_cache.is_some() {
                 crate::app::coverage_hover::Source::Processed
             } else {
                 crate::app::coverage_hover::Source::Raw
             };
-            let coverage_hover = &mut self.coverage_hover;
+            let coverage_hover = &mut self.coverage_display.hover;
             let coverage_cache = coverage_cells.as_ref();
             let previous_coverage_cache: &[crate::app::HexCell] =
                 if self.height_study.show_impact || packet_overlay_active {
                     &[]
                 } else {
-                    &self.previous_coverage_cache
+                    &self.coverage_display.previous_coverage_cache
                 };
-            let previous_coverage_mesh_cache = &mut self.previous_coverage_mesh_cache;
-            let srtm_options = self.srtm_options.clone();
+            let previous_coverage_mesh_cache = &mut self.coverage_display.previous_coverage_mesh_cache;
+            let srtm_options = self.layers.srtm_options.clone();
             let land_cover_manager = &self.land_cover_manager;
-            let terrain_opacity = if self.show_srtm_options && terrain_manager.has_elevation_sources() {
-                self.terrain_opacity
+            let terrain_opacity = if self.layers.show_srtm_options && terrain_manager.has_elevation_sources() {
+                self.layers.terrain_opacity
             } else {
                 0.0
             };
-            let terrain_blend_mode = self.terrain_blend_mode;
-            let land_cover_opacity = self.land_cover_opacity;
-            let land_cover_blend_mode = self.land_cover_blend_mode;
-            let show_srtm = self.show_srtm_options;
-            let dsm_opacity = self.dsm_overlay_opacity;
-            let dsm_blend_mode = self.dsm_blend_mode;
-            let dsm_draw_mode = self.dsm_draw_mode;
-            let dsm_source_settings = &self.propagation_settings;
-            let vector_overlays = &self.vector_overlays;
-            let vector_render = &mut self.vector_render;
+            let terrain_blend_mode = self.layers.terrain_blend_mode;
+            let land_cover_opacity = self.layers.land_cover_opacity;
+            let land_cover_blend_mode = self.layers.land_cover_blend_mode;
+            let show_srtm = self.layers.show_srtm_options;
+            let dsm_opacity = self.layers.dsm_overlay_opacity;
+            let dsm_blend_mode = self.layers.dsm_blend_mode;
+            let dsm_draw_mode = self.layers.dsm_draw_mode;
+            let dsm_source_settings = &self.radio_settings.propagation_settings;
+            let vector_overlays = &self.vectors.overlays;
+            let vector_render = &mut self.vectors.render;
 
             // Tile Manager mode draws every tile itself, more boldly and with
 
             // labels, so the quieter status overlay would only double the ink.
             let tile_manager_active = self.tile_manager.active;
-            let show_terrain_status = self.show_terrain_status_overlay && !tile_manager_active;
+            let show_terrain_status = self.layers.show_terrain_status_overlay && !tile_manager_active;
             let packet_delivery_interaction = self.packet_delivery.map_interaction;
+            if packet_delivery_interaction != crate::app::packet_delivery::PacketMapInteraction::None
+            {
+                self.site_scan.site_workbench.picking_targets = false;
+            }
+            let site_target_picker_active = self.site_scan.show_site_finder_window
+                && self.site_settings.objective
+                    == crate::engine::site_assumptions::SiteScoringObjective::TargetPoints
+                && self.site_scan.site_workbench.picking_targets
+                && packet_delivery_interaction
+                    == crate::app::packet_delivery::PacketMapInteraction::None;
+            let site_target_count = self.site_scan.site_workbench.targets.len();
+            let route_picker_active = show_route_plan && route_plan.picking() && !tile_manager_active
+                && packet_delivery_interaction == crate::app::packet_delivery::PacketMapInteraction::None;
+            // Another mode banner owns the top-center slot while it is up.
+            let site_results_capsule = site_results_capsule.filter(|_| {
+                !tile_manager_active
+                    && packet_delivery_interaction
+                        == crate::app::packet_delivery::PacketMapInteraction::None
+                    && !site_target_picker_active
+                    && !route_picker_active
+            });
+            let site_targets_display: Vec<DisplaySiteTarget> = if self.site_scan.show_site_finder_window
+                && self.site_settings.objective
+                    == crate::engine::site_assumptions::SiteScoringObjective::TargetPoints
+            {
+                self.site_scan.site_workbench
+                    .targets
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, target)| match target {
+                        crate::app::ui::site_finder_window::SiteTargetSpec::Node(id) => {
+                            let node = mesh.get_node(*id)?;
+                            Some(DisplaySiteTarget {
+                                tag: format!("T{}", index + 1),
+                                lat: node.lat,
+                                lon: node.lon,
+                                is_node: true,
+                            })
+                        }
+                        crate::app::ui::site_finder_window::SiteTargetSpec::MapPoint {
+                            lat,
+                            lon,
+                            ..
+                        } => Some(DisplaySiteTarget {
+                            tag: format!("T{}", index + 1),
+                            lat: *lat,
+                            lon: *lon,
+                            is_node: false,
+                        }),
+                    })
+                    .collect()
+            } else if show_site_finder
+                && let Some(saved_tp) = self
+                    .site_scan.completed_assumptions
+                    .as_ref()
+                    .or(self.site_scan.scan_assumptions.as_ref())
+                    .and_then(|snapshot| snapshot.target_points.as_ref())
+            {
+                saved_tp
+                    .targets
+                    .iter()
+                    .enumerate()
+                    .map(|(index, target)| DisplaySiteTarget {
+                        tag: format!("T{}", index + 1),
+                        lat: target.lat,
+                        lon: target.lon,
+                        is_node: target.source_node_id.is_some(),
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            let highlighted_target_links: Option<HighlightedTargetLinks> =
+                if show_site_finder
+                    && let Some(site) = &self.site_scan.highlighted_site
+                    && let Some(target_calc) = &site.target_points
+                    && let Some(saved) = self
+                        .site_scan.completed_assumptions
+                        .as_ref()
+                        .or(self.site_scan.scan_assumptions.as_ref())
+                    && let Some(saved_tp) = &saved.target_points
+                {
+                    let origin = crate::app::site_rankings::candidate_position(site);
+                    let links = target_calc
+                        .targets
+                        .iter()
+                        .filter_map(|record| {
+                            let target = saved_tp.targets.get(record.target_index)?;
+                            Some((target.lat, target.lon, record.fade_margin_db))
+                        })
+                        .collect();
+                    Some(HighlightedTargetLinks {
+                        origin,
+                        links,
+                        thresholds: saved.thresholds_db,
+                    })
+                } else {
+                    None
+                };
             let packet_origin_coords = self.packet_delivery.display_origin_coords(mesh);
             let packet_target_coords = self.packet_delivery.display_target_coords(mesh);
             let packet_circle_coords = self.packet_delivery.display_circle();
-            let packet_delivery_active = self.packet_delivery.open;
+            let packet_delivery_active = self.packet_delivery.analytical_active();
+            let traffic = self.packet_delivery.traffic_highlight(mesh);
+            let traffic_live = self.packet_delivery.traffic_live(mesh);
+            let traffic_endpoints = self.packet_delivery.traffic_endpoints(mesh);
+            let mut traffic_labels: Vec<_> = traffic_endpoints.iter().map(|&(id, _)| id).collect();
+            if let Some(live) = &traffic_live {
+                traffic_labels.extend(live.radios());
+            }
+            if let Some((highlight, ids)) = &traffic {
+                let aliases = std::iter::once(highlight.actor)
+                    .chain(highlight.sources.iter().map(|&(id, _)| id))
+                    .chain(highlight.delivery_path.iter().copied());
+                traffic_labels.extend(aliases.filter_map(|alias| ids.get(alias.checked_sub(1)? as usize).copied()));
+            }
             let packet_network_result = packet_delivery_last_result.as_deref().filter(|result| {
                 result.config.scope == PacketDeliveryScope::NetworkWide
             });
@@ -2024,9 +892,9 @@ impl RidgeCastApp {
             let coverage_mesh_cache = if packet_overlay_active {
                 &mut self.packet_delivery.overlay_mesh
             } else {
-                &mut self.coverage_mesh_cache
+                &mut self.coverage_display.mesh_cache
             };
-            let coverage_use_patterns = self.coverage_use_patterns;
+            let coverage_use_patterns = self.coverage_settings.use_patterns;
             if !show_srtm
                 && let Some(srtm) = map_manager.srtm_tiles.as_mut()
             {
@@ -2045,18 +913,18 @@ impl RidgeCastApp {
             let srtm_tiles = &mut map_manager.srtm_tiles;
             let land_cover_tiles = &mut map_manager.land_cover_tiles;
             let dsm_tiles = &mut map_manager.dsm_tiles;
-            let site_finder_hover_index = &mut self.site_finder_hover_index;
-            let site_finder_results_revision = self.site_finder_results_revision;
-            let site_finder_results = &self.site_finder_results;
-            let site_finder_overlays = &self.site_finder_overlay_results;
-            let site_finder_vector_cache = &mut self.site_finder_vector_cache;
-            let site_finder_vector_work = &mut self.site_finder_vector_work;
-            let site_finder_raster_work = &mut self.site_finder_raster_work;
-            let site_finder_render_revision = self.site_finder_render_revision;
-            let site_finder_scan_version = self.site_finder_version;
-            let site_finder_resolution_preview = self.show_site_finder_window
-                && self.site_finder_show_resolution_preview;
-            let site_finder_resolution_m = self.site_finder_resolution_m;
+            let site_finder_hover_index = &mut self.site_scan.hover_index;
+            let site_finder_results_revision = self.site_scan.results_revision;
+            let site_finder_results = &self.site_scan.results;
+            let site_finder_overlays = &self.site_scan.overlay_results;
+            let site_finder_vector_cache = &mut self.site_display.vector_cache;
+            let site_finder_vector_work = &mut self.site_display.vector_work;
+            let site_finder_raster_work = &mut self.site_display.raster_work;
+            let site_finder_render_revision = self.site_display.render_revision;
+            let site_finder_scan_version = self.site_scan.version;
+            let site_finder_resolution_preview = self.site_scan.show_site_finder_window
+                && self.site_settings.show_resolution_preview;
+            let site_finder_resolution_m = self.site_scan.resolution_m;
             let no_base_map = map_manager.base_map == crate::map::tiles::BaseMap::None;
             let (base_drawn, base_prev_zoom) = match map_manager.base_map {
                 crate::map::tiles::BaseMap::None => (None, None),
@@ -2090,6 +958,7 @@ impl RidgeCastApp {
             // Assign a press to the ruler before Walkers responds to the drag.
             if !tile_manager_active
                 && ruler_anchor_press.is_none()
+                && !route_picker_active
                 && packet_delivery_interaction == crate::app::packet_delivery::PacketMapInteraction::None
             {
                 *ruler_anchor_press = ruler::capture_anchor(ui, viewport, &map_manager.memory, map_home, ruler_points);
@@ -2143,13 +1012,13 @@ impl RidgeCastApp {
                     });
                 }
                 let packet_picker_active = packet_delivery_interaction != crate::app::packet_delivery::PacketMapInteraction::None;
-                let keyboard_navigation = map_focused && !ui.ctx().any_popup_open();
-                let keyboard_menu = keyboard_navigation && !tile_manager_active && !packet_picker_active
+                let any_picker_active = packet_picker_active || site_target_picker_active || route_picker_active;
+                let popup_open = map_popup_open(ui.ctx());
+                let keyboard_navigation = map_focused && !popup_open;
+                let keyboard_menu = keyboard_navigation && !tile_manager_active && !any_picker_active
                     && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
                 let context_menu_requested = !tile_manager_active && (response.secondary_clicked() || keyboard_menu);
-                let show_map_tooltips = !tile_manager_active && !context_menu_requested
-                    && !response.context_menu_opened()
-                    && !ui.ctx().any_popup_open();
+                let show_map_tooltips = !tile_manager_active && !context_menu_requested && !popup_open;
                 let mut hovered_result = None;
                 let mut site_hover = crate::app::site_hover::Hover::Ready(None);
                 if no_base_map {
@@ -2173,7 +1042,7 @@ impl RidgeCastApp {
                                 for y in min_y..=max_y {
                                     let tid = walkers::TileId { x, y, zoom };
                                     let has_exact = drawn_cache
-                                        .lock()
+                                        .try_lock()
                                         .map(|c| c.contains(&tid))
                                         .unwrap_or(false);
                                     if !has_exact {
@@ -2192,9 +1061,11 @@ impl RidgeCastApp {
                                             tid,
                                             prev_zoom,
                                             rect,
-                                            crate::map::tiles::OverlayBlendMode::Normal,
-                                            |id| drawn_cache.lock().ok()?.peek(id).cloned(),
-                                            |_, _, _| None,
+                                            crate::map::tiles::FallbackPaint::opaque(
+                                                crate::map::tiles::OverlayBlendMode::Normal,
+                                            ),
+                                            |id| drawn_cache.try_lock().ok()?.peek(id).cloned(),
+                                            |_, _, _, _| None,
                                         );
                                     }
                                 }
@@ -2202,17 +1073,13 @@ impl RidgeCastApp {
                         }
                     }
                 }
-                // --- SRTM Terrain Overlay ---
-                // The tile loops below (also used for land cover and DSM) draw nothing when the
-                // viewport spans more than 20 tiles on an axis, i.e. zoomed out too far to be
-                // useful, and tell the layer no tiles are wanted so it stops fetching.
-                if show_srtm
-                    && let Some(srtm) = srtm_tiles.as_mut() {
+                if show_srtm || show_land_cover || show_dsm {
+                    let nw = projector.unproject(response.rect.min.to_vec2());
+                    let se = projector.unproject(response.rect.max.to_vec2());
+                    let view = crate::map::raster_overlay::RasterView::new(nw, se, memory.zoom().round() as u8);
+                    if show_srtm && let Some(srtm) = srtm_tiles.as_mut() {
                         let mut opts = srtm_options.clone();
                         opts.opacity = terrain_opacity;
-                        let zoom = memory.zoom().round() as u8;
-                        let nw = projector.unproject(response.rect.min.to_vec2());
-                        let se = projector.unproject(response.rect.max.to_vec2());
 
                         // Auto-scaling logic for relative coloration modes (Rainbow/X-Ray/Colored Slope Relative)
                         if opts.draw_mode == crate::map::srtm::SrtmDrawMode::Rainbow
@@ -2233,295 +1100,22 @@ impl RidgeCastApp {
                         }
 
                         srtm.set_options(opts);
-
-                        let n = 2.0_f64.powi(zoom as i32);
-                        let get_tile = |lon: f64, lat: f64| -> (u32, u32) {
-                            let x = ((lon + 180.0) / 360.0 * n) as u32;
-                            let lat_rad = lat.to_radians();
-                            let y = ((1.0
-                                - (lat_rad.tan() + (1.0 / lat_rad.cos())).ln()
-                                    / std::f64::consts::PI)
-                                / 2.0
-                                * n) as u32;
-                            (x, y)
-                        };
-
-                        use walkers::Tiles;
-                        let nw_tile = get_tile(nw.x(), nw.y());
-                        let se_tile = get_tile(se.x(), se.y());
-
-                        let min_x = nw_tile.0.min(se_tile.0);
-                        let max_x = nw_tile.0.max(se_tile.0);
-                        let min_y = nw_tile.1.min(se_tile.1);
-                        let max_y = nw_tile.1.max(se_tile.1);
-
-                        let visible_terrain_tiles = if max_x.saturating_sub(min_x) <= 20
-                            && max_y.saturating_sub(min_y) <= 20
-                        {
-                            (min_x..=max_x)
-                                .flat_map(|x| {
-                                    (min_y..=max_y)
-                                        .map(move |y| walkers::TileId { x, y, zoom })
-                                })
-                                .collect()
-                        } else {
-                            std::collections::HashSet::new()
-                        };
-                        srtm.set_visible_tiles(visible_terrain_tiles);
-
-                        if max_x.saturating_sub(min_x) <= 20 && max_y.saturating_sub(min_y) <= 20 {
-                            for x in min_x..=max_x {
-                                for y in min_y..=max_y {
-                                    let tid = walkers::TileId { x, y, zoom };
-                                    let (lon_nw, lat_nw) =
-                                        crate::map::tiles::tile_to_lat_lon(x, y, zoom);
-                                    let (lon_se, lat_se) =
-                                        crate::map::tiles::tile_to_lat_lon(x + 1, y + 1, zoom);
-                                    let p_nw =
-                                        projector.project(Position::new(lon_nw, lat_nw));
-                                    let p_se =
-                                        projector.project(Position::new(lon_se, lat_se));
-
-                                    let rect =
-                                        egui::Rect::from_min_max(p_nw.to_pos2(), p_se.to_pos2());
-
-                                    if !ui.is_rect_visible(rect) {
-                                        continue;
-                                    }
-
-                                    if let Some(tile_piece) = srtm.at(tid) {
-                                        let walkers::Tile::Raster(ref tex) = tile_piece.tile;
-                                        if terrain_blend_mode
-                                            == crate::map::tiles::OverlayBlendMode::Multiply
-                                        {
-                                            if let Some(callback) =
-                                                srtm.multiply_callback(tid, rect)
-                                            {
-                                                ui.painter().add(callback);
-                                            }
-                                        } else {
-                                            // Opacity is already encoded in the generated tile.
-                                            ui.painter().image(
-                                                tex.id(),
-                                                rect,
-                                                tile_piece.uv,
-                                                egui::Color32::WHITE,
-                                            );
-                                        }
-                                    } else if let Some(prev_zoom) = srtm.previous_zoom() {
-                                        crate::map::tiles::render_retained_fallback(
-                                            ui,
-                                            tid,
-                                            prev_zoom,
-                                            rect,
-                                            terrain_blend_mode,
-                                            |id| srtm.get_tile(id).cloned(),
-                                            |id, r, uv| srtm.multiply_callback_uv(id, r, uv),
-                                        );
-                                    }
-                                }
-                            }
-                        }
+                        view.paint(ui, projector, srtm, terrain_blend_mode);
                     }
-
-                // --- Land Cover Overlay ---
-                if show_land_cover
-                    && let Some(lc_tiles) = land_cover_tiles.as_mut() {
-                        lc_tiles.set_opacity(land_cover_opacity);
-                        let zoom = memory.zoom().round() as u8;
-                        let nw = projector.unproject(response.rect.min.to_vec2());
-                        let se = projector.unproject(response.rect.max.to_vec2());
-
-                        let n = 2.0_f64.powi(zoom as i32);
-                        let get_tile = |lon: f64, lat: f64| -> (u32, u32) {
-                            let x = ((lon + 180.0) / 360.0 * n) as u32;
-                            let lat_rad = lat.to_radians();
-                            let y = ((1.0
-                                - (lat_rad.tan() + (1.0 / lat_rad.cos())).ln()
-                                    / std::f64::consts::PI)
-                                / 2.0
-                                * n) as u32;
-                            (x, y)
-                        };
-
-                        use walkers::Tiles;
-                        let nw_tile = get_tile(nw.x(), nw.y());
-                        let se_tile = get_tile(se.x(), se.y());
-
-                        let min_x = nw_tile.0.min(se_tile.0);
-                        let max_x = nw_tile.0.max(se_tile.0);
-                        let min_y = nw_tile.1.min(se_tile.1);
-                        let max_y = nw_tile.1.max(se_tile.1);
-
-                        let visible_land_cover_tiles = if max_x.saturating_sub(min_x) <= 20
-                            && max_y.saturating_sub(min_y) <= 20
-                        {
-                            (min_x..=max_x)
-                                .flat_map(|x| {
-                                    (min_y..=max_y)
-                                        .map(move |y| walkers::TileId { x, y, zoom })
-                                })
-                                .collect()
-                        } else {
-                            std::collections::HashSet::new()
-                        };
-                        lc_tiles.set_visible_tiles(visible_land_cover_tiles);
-
-                        if max_x.saturating_sub(min_x) <= 20 && max_y.saturating_sub(min_y) <= 20 {
-                            for x in min_x..=max_x {
-                                for y in min_y..=max_y {
-                                    let tid = walkers::TileId { x, y, zoom };
-                                    let (lon_nw, lat_nw) =
-                                        crate::map::tiles::tile_to_lat_lon(x, y, zoom);
-                                    let (lon_se, lat_se) =
-                                        crate::map::tiles::tile_to_lat_lon(x + 1, y + 1, zoom);
-                                    let p_nw =
-                                        projector.project(Position::new(lon_nw, lat_nw));
-                                    let p_se =
-                                        projector.project(Position::new(lon_se, lat_se));
-
-                                    let rect =
-                                        egui::Rect::from_min_max(p_nw.to_pos2(), p_se.to_pos2());
-
-                                    if !ui.is_rect_visible(rect) {
-                                        continue;
-                                    }
-
-                                    if let Some(tile_piece) = lc_tiles.at(tid) {
-                                        let walkers::Tile::Raster(ref tex) = tile_piece.tile;
-                                        if land_cover_blend_mode
-                                            == crate::map::tiles::OverlayBlendMode::Multiply
-                                        {
-                                            if let Some(callback) =
-                                                lc_tiles.multiply_callback(tid, rect)
-                                            {
-                                                ui.painter().add(callback);
-                                            }
-                                        } else {
-                                            ui.painter().image(
-                                                tex.id(),
-                                                rect,
-                                                tile_piece.uv,
-                                                egui::Color32::WHITE,
-                                            );
-                                        }
-                                    } else if let Some(prev_zoom) = lc_tiles.previous_zoom() {
-                                        crate::map::tiles::render_retained_fallback(
-                                            ui,
-                                            tid,
-                                            prev_zoom,
-                                            rect,
-                                            land_cover_blend_mode,
-                                            |id| lc_tiles.get_tile(id).cloned(),
-                                            |id, r, uv| lc_tiles.multiply_callback_uv(id, r, uv),
-                                        );
-                                    }
-                                }
-                            }
-                        }
+                    if show_land_cover && let Some(layer) = land_cover_tiles.as_mut() {
+                        layer.set_opacity(land_cover_opacity);
+                        view.paint(ui, projector, layer, land_cover_blend_mode);
                     }
-
-                // --- Cached DSM diagnostic hillshade ---
-                if show_dsm
-                    && let Some(dsm) = dsm_tiles.as_mut() {
-                        dsm.set_sources(dsm_source_settings);
-                        dsm.set_opacity(dsm_opacity);
-                        dsm.set_draw_mode(dsm_draw_mode);
-                        let zoom = memory.zoom().round() as u8;
-                        let nw = projector.unproject(response.rect.min.to_vec2());
-                        let se = projector.unproject(response.rect.max.to_vec2());
-                        let n = 2.0_f64.powi(zoom as i32);
-                        let get_tile = |lon: f64, lat: f64| -> (u32, u32) {
-                            let x = ((lon + 180.0) / 360.0 * n) as u32;
-                            let lat_rad = lat.to_radians();
-                            let y = ((1.0
-                                - (lat_rad.tan() + (1.0 / lat_rad.cos())).ln()
-                                    / std::f64::consts::PI)
-                                / 2.0
-                                * n) as u32;
-                            (x, y)
-                        };
-                        use walkers::Tiles;
-                        let nw_tile = get_tile(nw.x(), nw.y());
-                        let se_tile = get_tile(se.x(), se.y());
-                        let min_x = nw_tile.0.min(se_tile.0);
-                        let max_x = nw_tile.0.max(se_tile.0);
-                        let min_y = nw_tile.1.min(se_tile.1);
-                        let max_y = nw_tile.1.max(se_tile.1);
-                        let visible_tiles = if max_x.saturating_sub(min_x) <= 20
-                            && max_y.saturating_sub(min_y) <= 20
-                        {
-                            (min_x..=max_x)
-                                .flat_map(|x| {
-                                    (min_y..=max_y)
-                                        .map(move |y| walkers::TileId { x, y, zoom })
-                                })
-                                .collect()
-                        } else {
-                            std::collections::HashSet::new()
-                        };
-                        dsm.set_viewport_bounds(crate::engine::itm_dsm::GeoBounds {
+                    if show_dsm && let Some(layer) = dsm_tiles.as_mut() {
+                        layer.set_sources(dsm_source_settings);
+                        layer.set_opacity(dsm_opacity);
+                        layer.set_draw_mode(dsm_draw_mode);
+                        layer.set_viewport_bounds(crate::engine::itm_dsm::GeoBounds {
                             west: nw.x(), south: se.y(), east: se.x(), north: nw.y(),
                         });
-                        dsm.set_visible_tiles(visible_tiles);
-
-                        if max_x.saturating_sub(min_x) <= 20
-                            && max_y.saturating_sub(min_y) <= 20
-                        {
-                            for x in min_x..=max_x {
-                                for y in min_y..=max_y {
-                                    let tile_id = walkers::TileId { x, y, zoom };
-                                    let (west, north) =
-                                        crate::map::tiles::tile_to_lat_lon(x, y, zoom);
-                                    let (east, south) =
-                                        crate::map::tiles::tile_to_lat_lon(x + 1, y + 1, zoom);
-                                    let top_left =
-                                        projector.project(Position::new(west, north));
-                                    let bottom_right =
-                                        projector.project(Position::new(east, south));
-                                    let rect = egui::Rect::from_min_max(
-                                        top_left.to_pos2(),
-                                        bottom_right.to_pos2(),
-                                    );
-
-                                    if !ui.is_rect_visible(rect) {
-                                        continue;
-                                    }
-
-                                    if let Some(tile_piece) = dsm.at(tile_id) {
-                                        if dsm_blend_mode
-                                            == crate::map::tiles::OverlayBlendMode::Multiply
-                                        {
-                                            if let Some(callback) =
-                                                dsm.multiply_callback(tile_id, rect)
-                                            {
-                                                ui.painter().add(callback);
-                                            }
-                                        } else {
-                                            let walkers::Tile::Raster(ref texture) =
-                                                tile_piece.tile;
-                                            ui.painter().image(
-                                                texture.id(),
-                                                rect,
-                                                tile_piece.uv,
-                                                egui::Color32::WHITE,
-                                            );
-                                        }
-                                    } else if let Some(prev_zoom) = dsm.previous_zoom() {
-                                        crate::map::tiles::render_retained_fallback(
-                                            ui,
-                                            tile_id,
-                                            prev_zoom,
-                                            rect,
-                                            dsm_blend_mode,
-                                            |id| dsm.get_tile(id).cloned(),
-                                            |id, r, uv| dsm.multiply_callback_uv(id, r, uv),
-                                        );
-                                    }
-                                }
-                            }
-                        }
+                        view.paint(ui, projector, layer, dsm_blend_mode);
                     }
+                }
 
                 // --- Terrain Tile Status Overlay ---
                 // Answers "do we actually have elevation data here?" at a
@@ -2633,6 +1227,8 @@ impl RidgeCastApp {
                     frame.paint(ui, response.rect);
                 }
 
+                self.viewshed.paint(ui, projector, response.rect);
+
                 // --- Coverage Hexagons ---
                 // Each layer (stale previous run, current run) keeps a mesh cache built once at
                 // the camera `coverage_origin`; while the cells and style are unchanged it is only
@@ -2685,7 +1281,7 @@ impl RidgeCastApp {
                 let prev_num_hexes = previous_coverage_cache.len();
 
                 let coverage_style = CoverageMeshStyle {
-                    opacity: self.coverage_opacity,
+                    opacity: self.coverage_settings.opacity,
                     patterns: coverage_use_patterns && dragging_node.is_none(),
                 };
                 let coverage_origin = CoverageMeshOrigin {
@@ -2720,7 +1316,7 @@ impl RidgeCastApp {
 
                 // Meshes are built on a worker (see `CoverageMeshSlot`); until a build lands,
                 // each layer keeps drawing the last mesh it had.
-                if prev_num_hexes > 0 {
+                if build_preview.is_none() && prev_num_hexes > 0 {
                     previous_coverage_mesh_cache
                         .collect(|glyphs| pattern_glyph_shapes(ui.painter(), glyphs));
                     if let Some(cache) = previous_coverage_mesh_cache.entry.as_mut() {
@@ -2729,13 +1325,13 @@ impl RidgeCastApp {
                             zoom: current_zoom,
                             clip_rect: ui.clip_rect(),
                         });
-                        draw_coverage_shapes(ui, frame, cache, self.coverage_blend_mode, self.coverage_opacity, 0x2000_0000_0000_0004);
+                        draw_coverage_shapes(ui, frame, cache, self.coverage_settings.blend_mode, self.coverage_settings.opacity, 0x2000_0000_0000_0004);
                     }
                     // Dimmed: this layer is a stale coverage retained while its replacement is
                     // still computing. It never shows patterns.
                     previous_coverage_mesh_cache.ensure_build(
                         ui.ctx(),
-                        &self.previous_coverage_cache,
+                        &self.coverage_display.previous_coverage_cache,
                         CoverageMeshStyle {
                             patterns: false,
                             ..coverage_style
@@ -2745,7 +1341,9 @@ impl RidgeCastApp {
                     );
                 }
 
-                if num_hexes > 0 {
+                if let Some(preview) = &build_preview {
+                    preview.paint(ui, response.rect, projector);
+                } else if num_hexes > 0 {
                     coverage_mesh_cache.collect(|glyphs| pattern_glyph_shapes(ui.painter(), glyphs));
                     if let Some(cache) = coverage_mesh_cache.entry.as_mut() {
                         let frame = cache.frame(CoverageMeshView {
@@ -2753,7 +1351,7 @@ impl RidgeCastApp {
                             zoom: current_zoom,
                             clip_rect: ui.clip_rect(),
                         });
-                        draw_coverage_shapes(ui, frame, cache, self.coverage_blend_mode, self.coverage_opacity, 0x2000_0000_0000_0003);
+                        draw_coverage_shapes(ui, frame, cache, self.coverage_settings.blend_mode, self.coverage_settings.opacity, 0x2000_0000_0000_0003);
                     }
                     coverage_mesh_cache.ensure_build(
                         ui.ctx(),
@@ -2778,8 +1376,8 @@ impl RidgeCastApp {
                             zoom: zoom as f64,
                             results: site_finder_results,
                             overlays: site_finder_overlays,
-                            opacity: self.site_finder_opacity,
-                            blend_mode: self.site_finder_blend_mode,
+                            opacity: self.site_display.opacity,
+                            blend_mode: self.site_display.blend_mode,
                             revision: site_finder_render_revision,
                             scan_version: site_finder_scan_version,
                         },
@@ -2802,18 +1400,18 @@ impl RidgeCastApp {
                                 results: site_finder_results,
                                 overlays: site_finder_overlays,
                                 zoom: raster_zoom,
-                                opacity: self.site_finder_opacity,
+                                opacity: self.site_display.opacity,
                                 revision: site_finder_render_revision,
                                 scan_version: site_finder_scan_version,
-                                blend_mode: self.site_finder_blend_mode,
+                                blend_mode: self.site_display.blend_mode,
                             },
                             site_finder_raster_work,
                         )
                     {
-                        self.site_finder_raster_bounds = Some(ready.bounds);
-                        self.site_finder_raster_size = ready.size;
-                        self.site_finder_raster_multiply_pixels = Some(ready.multiply_pixels);
-                        self.site_finder_raster = Some(ui.ctx().load_texture(
+                        self.site_display.raster_bounds = Some(ready.bounds);
+                        self.site_display.raster_size = ready.size;
+                        self.site_display.raster_multiply_pixels = Some(ready.multiply_pixels);
+                        self.site_display.raster = Some(ui.ctx().load_texture(
                             "site_finder_raster", ready.image, egui::TextureOptions::LINEAR,
                         ));
                     }
@@ -2822,17 +1420,12 @@ impl RidgeCastApp {
                     // image still matches the current scan, opacity and blend and the live results
                     // have merely grown since it was built.
                     if !vector_rendered
-                        && let Some(texture) = &self.site_finder_raster
-                        && site_finder_raster_work.ready_has_image
-                        && site_finder_raster_work.ready_key.is_some_and(|key| {
-                            key.scan_version == site_finder_scan_version
-                                && key.opacity_bits == self.site_finder_opacity.to_bits()
-                                && key.multiply == (self.site_finder_blend_mode == crate::map::tiles::OverlayBlendMode::Multiply)
-                        })
-                        && site_finder_raster_work.ready_snapshot.as_ref().is_some_and(|snapshot| {
-                            snapshot.is_prefix_of(site_finder_results, site_finder_overlays)
-                        })
-                        && let Some((min_lat, min_lon, max_lat, max_lon)) = self.site_finder_raster_bounds {
+                        && let Some(texture) = &self.site_display.raster
+                        && site_finder_raster_work.can_display(
+                            site_finder_scan_version, self.site_display.opacity, self.site_display.blend_mode,
+                            site_finder_results, site_finder_overlays,
+                        )
+                        && let Some((min_lat, min_lon, max_lat, max_lon)) = self.site_display.raster_bounds {
                             let p_tl = projector.project(Position::new(min_lon, max_lat));
                             let p_br = projector.project(Position::new(max_lon, min_lat));
                             let rect = egui::Rect::from_min_max(
@@ -2840,31 +1433,27 @@ impl RidgeCastApp {
                                 egui::pos2(p_br.x, p_br.y),
                             );
 
-                            if self.site_finder_opacity > 0.0 {
-                                if self.site_finder_blend_mode
+                            if self.site_display.opacity > 0.0 {
+                                if self.site_display.blend_mode
                                     == crate::map::tiles::OverlayBlendMode::Multiply
                                 {
                                     if let Some(pixels) =
-                                        &self.site_finder_raster_multiply_pixels
+                                        &self.site_display.raster_multiply_pixels
                                     {
-                                        let callback_revision = site_finder_raster_work.ready_key
-                                            .map(|key| (key.revision as usize).wrapping_mul(31)
-                                                ^ (key.zoom_bits as usize)
-                                                ^ (key.opacity_bits as usize))
-                                            .unwrap_or_default();
+                                        let callback_revision = site_finder_raster_work.callback_revision();
                                         ui.painter().add(
                                             crate::map::blend::image_callback(
                                                 0x2000_0000_0000_0002,
                                                 callback_revision,
                                                 pixels.clone(),
-                                                self.site_finder_raster_size,
+                                                self.site_display.raster_size,
                                                 rect,
                                             ),
                                         );
                                     }
                                 } else {
                                     let mut mesh = egui::Mesh::with_texture(texture.id());
-                                    let alpha = (self.site_finder_opacity * 255.0) as u8;
+                                    let alpha = (self.site_display.opacity * 255.0) as u8;
                                     let tint = egui::Color32::from_rgba_premultiplied(
                                         alpha, alpha, alpha, alpha,
                                     );
@@ -2895,7 +1484,7 @@ impl RidgeCastApp {
                         let layer_id = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("sf_hover"));
                         if !pointer_over_node && show_map_tooltips {
                             show_tooltip_at_pointer(ui.ctx(), layer_id, egui::Id::new("sf_hover_id"), |ui| {
-                            super::site_score::show(ui, &res, self.site_finder_completed_assumptions.as_deref().or(self.site_finder_scan_assumptions.as_deref()));
+                            super::site_score::show(ui, &res, self.site_scan.completed_assumptions.as_deref().or(self.site_scan.scan_assumptions.as_deref()));
                             ui.separator();
                             match terrain_queries.site.request(
                                 terrain_manager, ui.ctx(), (res.lat, res.lon, res.resolution_m), map_terrain::site,
@@ -2912,7 +1501,7 @@ impl RidgeCastApp {
                         }
                     }
 
-                    if let Some(h_res) = self.highlighted_site.as_ref() {
+                    if let Some(h_res) = self.site_scan.highlighted_site.as_ref() {
                         let center = projector.project(Position::new(h_res.lon, h_res.lat));
                         let c = egui::pos2(center.x, center.y);
                         let lat_rad = h_res.lat.to_radians();
@@ -2939,7 +1528,7 @@ impl RidgeCastApp {
                         ));
                     }
 
-                    if let Some(bounds) = self.selected_download_bounds {
+                    if let Some(bounds) = self.downloads.selected_download_bounds {
                         let p1 = projector.project(Position::new(bounds.west, bounds.north)).to_pos2();
                         let p2 = projector.project(Position::new(bounds.east, bounds.north)).to_pos2();
                         let p3 = projector.project(Position::new(bounds.east, bounds.south)).to_pos2();
@@ -2958,7 +1547,78 @@ impl RidgeCastApp {
                     }
                 }
 
-                if let Some(geo) = hover_geo {
+                if let Some(county) = self.amateur.highlighted_county.as_ref() {
+                    use super::county_outline::{COUNTY_COLOR, CountyGeometry};
+
+                    let mut min_x = f32::INFINITY;
+                    let mut max_x = f32::NEG_INFINITY;
+                    let mut rings = Vec::new();
+                    for ring in &county.rings {
+                        if ring.len() < 3 {
+                            continue;
+                        }
+                        let pts: Vec<egui::Pos2> = ring
+                            .iter()
+                            .map(|&(lat, lon)| {
+                                let p = projector
+                                    .project(Position::new(lon, lat))
+                                    .to_pos2();
+                                min_x = min_x.min(p.x);
+                                max_x = max_x.max(p.x);
+                                p
+                            })
+                            .collect();
+                        rings.push(pts);
+                    }
+                    let painter = ui.painter().with_clip_rect(response.rect);
+                    let geometry = Arc::new(CountyGeometry { rings, segments: None });
+                    self.county_glow.paint(&painter, geometry.clone());
+                    for ring in &geometry.rings {
+                        painter.add(egui::Shape::closed_line(
+                            ring.clone(),
+                            egui::Stroke::new(2.5, COUNTY_COLOR),
+                        ));
+                    }
+                    if max_x - min_x >= 72.0 {
+                        let label_pos = projector
+                            .project(Position::new(county.lon, county.lat))
+                            .to_pos2();
+                        let label = if county.state_code.is_empty() {
+                            county.name.clone()
+                        } else {
+                            format!("{}, {}", county.name, county.state_code)
+                        };
+                        let galley = ui.painter().layout_no_wrap(
+                            label,
+                            egui::FontId::proportional(13.0),
+                            egui::Color32::from_rgb(255, 238, 251),
+                        );
+                        let pill = egui::Rect::from_center_size(
+                            label_pos,
+                            galley.size() + egui::vec2(14.0, 6.0),
+                        );
+                        ui.painter().rect_filled(
+                            pill,
+                            5.0,
+                            egui::Color32::from_rgba_unmultiplied(15, 23, 42, 210),
+                        );
+                        ui.painter().rect_stroke(
+                            pill,
+                            5.0,
+                            egui::Stroke::new(1.0, COUNTY_COLOR),
+                            egui::StrokeKind::Inside,
+                        );
+                        ui.painter().galley(
+                            pill.min + egui::vec2(7.0, 3.0),
+                            galley,
+                            egui::Color32::from_rgb(255, 238, 251),
+                        );
+                    }
+                } else {
+                    self.county_glow.clear();
+                }
+
+                if build_preview.is_none() && let Some(geo) = hover_geo {
                     coverage_lookup = coverage_hover.frame(
                         coverage_source, coverage_cells, (geo.x(),geo.y()),
                         || crate::app::repaint_wake(ui.ctx()),
@@ -2973,7 +1633,9 @@ impl RidgeCastApp {
                     let layer_id = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("coverage_hover"));
                     show_tooltip_at_pointer(ui.ctx(), layer_id, egui::Id::new("coverage_hover_id"), |ui| {
                             ui.style_mut().override_text_style = Some(egui::TextStyle::Monospace);
-                            if hovered_coverage.unavailable_offline {
+                            if !self.height_study.show_impact && !packet_overlay_active {
+                                show_rf_coverage_cell(ui, hovered_coverage, missing_terrain_help);
+                            } else if hovered_coverage.unavailable_offline {
                                 if packet_overlay_active {
                                     ui.strong("Packet Delivery: RF estimate unavailable");
                                     ui.label("This cell was excluded from the probability averages.");
@@ -3000,7 +1662,7 @@ impl RidgeCastApp {
                                         &hovered_coverage.best_unit,
                                         &packet_delivery_last_result,
                                     ) {
-                                        let (_, contributors) =
+                                        let contributors =
                                             crate::analysis::packet_delivery::hexel_repeater_contributions(
                                                 details,
                                                 &result.reachability.repeater_probs,
@@ -3029,52 +1691,6 @@ impl RidgeCastApp {
                                         }
                                     }
                                 }
-                            } else if let Some(details) = &hovered_coverage.best_unit {
-                                let node_label = |node_index: u32| {
-                                    details.nodes.get(node_index as usize).map(|node| {
-                                        if node.name.trim().is_empty() {
-                                            node.id.to_string()
-                                        } else {
-                                            node.name.clone()
-                                        }
-                                    })
-                                };
-                                let winner = node_label(details.winner_index)
-                                    .unwrap_or("Unknown node".to_string());
-                                ui.label(
-                                    egui::RichText::new(format!("Best Unit: {winner}"))
-                                        .strong(),
-                                );
-                                ui.separator();
-                                ui.label("Reachable selected nodes");
-                                egui::Grid::new("coverage_hover_margins")
-                                    .num_columns(2)
-                                    .striped(true)
-                                    .show(ui, |ui| {
-                                        for margin in &details.margins {
-                                            let name = node_label(margin.node_index)
-                                                .unwrap_or("Unknown node".to_string());
-                                            if margin.node_index == details.winner_index {
-                                                ui.strong(name);
-                                                ui.strong(format!(
-                                                    "{:.1} dB",
-                                                    margin.fade_margin_db
-                                                ));
-                                            } else {
-                                                ui.label(name);
-                                                ui.label(format!(
-                                                    "{:.1} dB",
-                                                    margin.fade_margin_db
-                                                ));
-                                            }
-                                            ui.end_row();
-                                        }
-                                    });
-                            } else {
-                                ui.label(format!(
-                                    "Fade Margin: {:.1} dB",
-                                    hovered_coverage.snr_db
-                                ));
                             }
                     });
                 }
@@ -3124,6 +1740,17 @@ impl RidgeCastApp {
                             .to_pos2();
                         if !response.rect.expand(24.0).contains(center) {
                             continue;
+                        }
+                        if let Some(point) = &self.amateur.highlighted_find_point
+                            && let Some(id) = point.license_id
+                            && response.rect.contains(center)
+                            && marker.single.as_ref().map_or_else(
+                                || (marker.south..=marker.north).contains(&point.lat)
+                                    && (marker.west..=marker.east).contains(&point.lon),
+                                |license| license.uls_id == id,
+                            )
+                        {
+                            clear_highlighted_find_point = true;
                         }
                         let radius = if marker.license_count == 1 {
                             6.0
@@ -3223,6 +1850,15 @@ impl RidgeCastApp {
                     }
                 }
 
+                if !clear_highlighted_find_point
+                    && let Some(point) = &self.amateur.highlighted_find_point
+                {
+                    let pos = projector.project(Position::new(point.lon, point.lat)).to_pos2();
+                    if response.rect.contains(pos) {
+                        point.paint(ui.painter(), pos);
+                    }
+                }
+
                 if let Some(marker) = hovered_amateur_marker.as_ref() {
                     let layer_id = egui::LayerId::new(
                         egui::Order::Tooltip,
@@ -3243,12 +1879,10 @@ impl RidgeCastApp {
                                 ));
                                 ui.label(&license.entity_name);
                                 ui.small(license.display_address());
-                                if license.location_quality.contains("centroid") {
-                                    ui.colored_label(
-                                        egui::Color32::from_rgb(225, 170, 70),
-                                        "Approximate ZIP-centroid location",
-                                    );
-                                }
+                                ui.colored_label(
+                                    egui::Color32::from_rgb(225, 170, 70),
+                                    crate::app::amateur_ui::license_location_summary(&license.location_quality),
+                                );
                                 ui.small("Click to select; Ctrl-click toggles selection.");
                             } else {
                                 ui.strong(format!(
@@ -3301,7 +1935,16 @@ impl RidgeCastApp {
                     }
                 }
 
+                if show_route_plan {
+                    route_plan.paint(ui, projector, response.rect);
+                }
+                if let Some(preview) = &route_preview {
+                    preview.paint(ui, projector);
+                }
                 // The search result is only a preview until the user applies it.
+                if let Some(preview)=&portfolio_preview{
+                    preview.paint(ui.painter(),|(lat,lon)|Some(projector.project(Position::new(lon,lat)).to_pos2()));
+                }
                 if let Some(points) = &repeater_path_preview {
                     let projected: Vec<_> = points.iter().map(|&(lat, lon)| {
                         projector.project(Position::new(lon, lat)).to_pos2()
@@ -3325,6 +1968,8 @@ impl RidgeCastApp {
                     for node in mesh.nodes() {
                         if node.hidden { continue; }
                         let proj = projector.project(Position::new(node.lon, node.lat));
+                        #[cfg(test)]
+                        ui.ctx().data_mut(|d|d.insert_temp(egui::Id::new(("journey-map-node",node.id)),proj.to_pos2()));
                         node_projections.insert(
                             &node.id,
                             proj
@@ -3334,7 +1979,7 @@ impl RidgeCastApp {
                     let preview_link_pair =
                         preview_link_pair(mesh, selected_nodes, dragging_node.is_some());
                     if preview_link_pair.is_none() {
-                        self.preview_link_eval = None;
+                        self.link_inspection.preview_link_eval = None;
                     }
                     let mut hovering_preview_link = false;
 
@@ -3398,36 +2043,16 @@ impl RidgeCastApp {
                             let is_highlighted = selected_nodes.contains(&link.source_id)
                                 || selected_nodes.contains(&link.target_id);
 
-                            // Selection changes weight and opacity only: a link keeps whatever
-                            // color its view mode gives it so the color scheme stays readable.
-                            let emphasis = link_selection_emphasis(
-                                selected_nodes,
-                                link.source_id,
-                                link.target_id,
-                            );
-                            // An explicitly selected link has its own highlight (evaluation
-                            // overlay + pulled-out whisker); never dim that out from under it.
-                            let alpha_scale = if is_selected_direction { 1.0 } else { emphasis.alpha_scale };
-
-                            let color = fade_color(link.color, alpha_scale);
-
-                            let width = LINK_BASE_STROKE_WIDTH * emphasis.width_scale;
-                            let bg_width = width + 2.0;
-                            let bg_color = fade_color(egui::Color32::from_black_alpha(150), alpha_scale);
-
                             if let Some(geom) = &link_geom {
-                                paint_directional_link_geometry(
-                                    ui.painter(),
-                                    geom,
-                                    egui::Stroke::new(bg_width, bg_color),
-                                );
-                                paint_directional_link_geometry(
-                                    ui.painter(),
-                                    geom,
-                                    egui::Stroke::new(width, color),
-                                );
+                                let highlight = if is_selected_direction {
+                                    DirectionHighlight::EvaluationOverlay
+                                } else {
+                                    DirectionHighlight::None
+                                };
+                                for stroke in link_strokes(selected_nodes, (link.source_id, link.target_id), link.color, highlight) {
+                                    paint_directional_link_geometry(ui.painter(), geom, stroke);
+                                }
                             }
-
                             if is_highlighted {
                                 let rect = response.rect;
                                 let p1_pos = egui::pos2(p1.x, p1.y);
@@ -3546,7 +2171,7 @@ impl RidgeCastApp {
 
                         if let Some(endpoints) = endpoints {
                             if !self
-                                .preview_link_eval
+                                .link_inspection.preview_link_eval
                                 .as_ref()
                                 .is_some_and(|eval| eval.matches(preview_src, preview_dst, endpoints))
                                 && let (Some(n_src), Some(n_dst)) =
@@ -3558,7 +2183,7 @@ impl RidgeCastApp {
                                 trigger_preview = true;
                             }
 
-                            if let Some(eval) = self.preview_link_eval.as_ref() {
+                            if let Some(eval) = self.link_inspection.preview_link_eval.as_ref() {
                                 // The samples start one step in from the source, so
                                 // the source node itself anchors the first segment.
                                 let mut screen_points = vec![(
@@ -3611,7 +2236,7 @@ impl RidgeCastApp {
                     }
 
                     *hovered_link = if tile_manager_active { None } else { new_hovered_link };
-                    self.hovered_link_is_preview = !tile_manager_active && hovering_preview_link;
+                    self.link_inspection.hovered_link_is_preview = !tile_manager_active && hovering_preview_link;
                     if !pointer_over_node && let Some((src_id, dst_id)) = hovered_link {
                         let l1_link = mesh.directed_link(*src_id, *dst_id);
                         let l2_link = mesh.directed_link(*dst_id, *src_id);
@@ -3626,7 +2251,7 @@ impl RidgeCastApp {
                             {
                                 let dist = crate::engine::terrain::haversine_distance_m(n1.lat, n1.lon, n2.lat, n2.lon);
                                 let margin = self
-                                    .preview_link_eval
+                                    .link_inspection.preview_link_eval
                                     .as_ref()
                                     .and_then(|eval| eval.fade_margin_db())
                                     .unwrap_or(f64::NAN);
@@ -3669,7 +2294,7 @@ impl RidgeCastApp {
                         // selection that produced it, so it would vanish under the
                         // click. It already shows its own fade margin, so a click
                         // simply leaves the selection alone.
-                        if response.clicked() && !hovering_preview_link {
+                        if response.clicked() && !hovering_preview_link && !any_picker_active {
                             *selected_link = Some((*src_id, *dst_id));
                             selected_nodes.clear();
                             // Drop the old overlay; the app recomputes it for the new selection
@@ -3812,7 +2437,7 @@ impl RidgeCastApp {
                 ).map(|source| crate::app::hop_distance::HopKey::new(
                     mesh, &self.network_document, source, self.global_snr_threshold,
                 ));
-                let hop_frame = self.hop_distance_cache.frame(hop_key, mesh, ui.ctx());
+                let hop_frame = self.graph_display.hop_distance_cache.frame(hop_key, mesh, ui.ctx());
                 if hop_frame.pending() {
                     ui.painter().text(
                         response.rect.left_top() + egui::vec2(12.0, 12.0),
@@ -3827,7 +2452,7 @@ impl RidgeCastApp {
                     mesh, &self.network_document, effective_palette,
                     selected_nodes, self.global_snr_threshold,
                 );
-                let graph_colors = self.graph_color_cache.frame(graph_color_key, mesh, ui.ctx());
+                let graph_colors = self.graph_display.graph_color_cache.frame(graph_color_key, mesh, ui.ctx());
                 if graph_colors.pending() {
                     ui.painter().text(
                         response.rect.left_top() + egui::vec2(12.0, 12.0),
@@ -3847,7 +2472,7 @@ impl RidgeCastApp {
                 // yet; the nodes queued for the next one take provisional palette slots in the
                 // same sorted-ID order the coloring pass walks.
                 let best_unit_mode = effective_palette == EffectivePalette::Owners;
-                let best_unit_palette = self.best_unit_palette.clone();
+                let best_unit_palette = self.coverage_display.best_unit_palette.clone();
                 let best_unit_pending_ids: Vec<crate::graph::models::NodeId> = if best_unit_mode {
                     let mut pending: Vec<crate::graph::models::NodeId> = selected_nodes
                         .iter()
@@ -3891,7 +2516,7 @@ impl RidgeCastApp {
                             }
                         }
                         if let Some(breakdown) = self
-                            .site_score_cache
+                            .graph_display.site_score_cache
                             .get(effective_icon_view.is_population(), node.id)
                             && breakdown.calculation.is_some()
                         {
@@ -3910,6 +2535,32 @@ impl RidgeCastApp {
                     None
                 };
 
+                if let Some(report) = &field_preview {
+                    paint_residuals(ui, response.rect, projector, report, hover_pos.filter(|_| show_map_tooltips && !pointer_over_node));
+                }
+
+                // Imported Waev stations are a temporary observation layer, not network nodes.
+                // Latitude-sorted storage bounds work to the visible map latitude range.
+                if let Some(dataset) = &waev_preview {
+                    paint_waev_stations(ui, response.rect, projector, dataset.map_stations(), hover_pos.filter(|_| show_map_tooltips), pointer_over_node);
+                }
+
+                // Paint below all symbols. Resolving here follows inherited cuts and
+                // live target locks, just like the link calculation.
+                if selected_nodes.len() == 1
+                    && let Some(id) = selected_nodes.iter().next()
+                    && let Some(node) = mesh.get_node(*id)
+                    && node_visible(node)
+                    && let Some(radio) = mesh.resolve_node(*id)
+                    && let Some(pattern) = &radio.antenna_pattern
+                {
+                    let center = projector.project(Position::new(node.lon, node.lat));
+                    crate::app::ui::rf_settings::patterns::draw(ui, center.to_pos2(), 86., pattern, radio.antenna_azimuth_deg);
+                }
+
+                // Keep the few labels needed for traffic above nearby site
+                // symbols and replay lines, even in a dense cluster.
+                let mut focused_names = Vec::new();
                 for node in &nodes {
                     if !node_visible(node) {
                         continue;
@@ -3917,10 +2568,10 @@ impl RidgeCastApp {
 
                     let screen_pos = projector.project(Position::new(node.lon, node.lat));
                     let is_selected = selected_nodes.contains(&node.id);
-                    let node_label_offset = if is_selected { 16.0 } else { 14.0 };
+                    let node_label_offset = if traffic_focus { 28.0 } else if is_selected { 16.0 } else { 14.0 };
                     let best_unit_color = if best_unit_mode {
                         best_unit_node_color(
-                            &self.best_unit_node_colors,
+                            &self.coverage_display.best_unit_node_colors,
                             &best_unit_palette,
                             &best_unit_pending_ids,
                             node.id,
@@ -4061,7 +2712,9 @@ impl RidgeCastApp {
                     }
 
                     // Draw Node Names
-                    if self.node_name_view != NodeNameView::IconOnly {
+                    let named = self.node_name_view != NodeNameView::IconOnly &&
+                        (!traffic_focus || is_selected || hovered_node == Some(node.id) || traffic_labels.contains(&node.id));
+                    if named {
                         let display_name = if self.node_name_view == NodeNameView::FullNames {
                             node.active_name().to_string()
                         } else {
@@ -4076,7 +2729,7 @@ impl RidgeCastApp {
                             egui::Color32::from_black_alpha(180)
                         };
 
-                        let font_id = egui::FontId::proportional(12.0);
+                        let font_id = egui::FontId::proportional(if traffic_focus { 14.0 } else { 12.0 });
                         let galley = ui.painter().layout_no_wrap(
                             display_name.to_string(),
                             font_id,
@@ -4093,23 +2746,22 @@ impl RidgeCastApp {
                             galley.size()
                         );
 
-                        ui.painter().rect_filled(
-                            text_rect.expand(2.0),
-                            2.0,
-                            bg_color
-                        );
-
-                        ui.painter().galley(
-                            text_rect.left_top(),
-                            galley,
-                            text_color
-                        );
+                        if traffic_focus {
+                            let rect = if text_rect.bottom() > response.rect.bottom() {
+                                text_rect.translate(egui::vec2(0., -2. * label_offset))
+                            } else {
+                                text_rect
+                            };
+                            focused_names.push((rect, galley, bg_color, text_color));
+                        } else {
+                            ui.painter().rect_filled(text_rect.expand(2.0), 2.0, bg_color);
+                            ui.painter().galley(text_rect.left_top(), galley, text_color);
+                        }
                     }
 
                     if let Some(status) = node_work.status(&node.id) {
                         // Below the name when there is one, so the two do not
                         // overlap on a dense map.
-                        let named = self.node_name_view != NodeNameView::IconOnly;
                         let offset = if named {
                             node_label_offset + 12.0
                         } else {
@@ -4125,210 +2777,16 @@ impl RidgeCastApp {
                 }
 
                 // --- Node Range Circles ---
-                // Concentric distance circles configured per-node.
-                for node in &nodes {
-                    if node.hidden {
-                        continue;
-                    }
-                    let Some(ref cfg) = node.range_circles else {
-                        continue;
-                    };
-                    if cfg.spacing_m <= 0.0 || cfg.max_distance_m <= 0.0 {
-                        continue;
-                    }
-
-                    const RANGE_CIRCLE_SEGMENTS: usize = 256;
-
-                    let fill_color = egui::Color32::from_rgba_unmultiplied(
-                        cfg.color[0],
-                        cfg.color[1],
-                        cfg.color[2],
-                        cfg.color[3],
-                    );
-                    let outline_color = egui::Color32::from_rgba_unmultiplied(
-                        cfg.outline_color[0],
-                        cfg.outline_color[1],
-                        cfg.outline_color[2],
-                        cfg.outline_color[3],
-                    );
-
-                    let mut r = cfg.spacing_m;
-                    while r <= cfg.max_distance_m + 1e-3 {
-                        let mut screen_points = Vec::with_capacity(RANGE_CIRCLE_SEGMENTS);
-                        for i in 0..RANGE_CIRCLE_SEGMENTS {
-                            let theta =
-                                (i as f64) / (RANGE_CIRCLE_SEGMENTS as f64) * std::f64::consts::TAU;
-                            let (pt_lat, pt_lon) = crate::engine::terrain::geodesic_destination(
-                                node.lat,
-                                node.lon,
-                                theta,
-                                r,
-                            );
-                            let pt_screen = projector.project(Position::new(pt_lon, pt_lat));
-                            screen_points.push(egui::pos2(pt_screen.x, pt_screen.y));
-                        }
-
-                        // Outer contrasting outline
-                        if cfg.outline_width > 0.0 {
-                            ui.painter().add(egui::Shape::closed_line(
-                                screen_points.clone(),
-                                egui::Stroke::new(cfg.outline_width, outline_color),
-                            ));
-                        }
-                        // Inner circle line with chosen color
-                        if cfg.line_width > 0.0 {
-                            ui.painter().add(egui::Shape::closed_line(
-                                screen_points,
-                                egui::Stroke::new(cfg.line_width, fill_color),
-                            ));
-                        }
-
-                        let label_opt = cfg
-                            .distance_labels
-                            .format_distance_in(r, self.unit_system.prefers_feet());
-
-                        if let Some(label_text) = label_opt {
-                            let (top_lat, top_lon) = crate::engine::terrain::geodesic_destination(
-                                node.lat,
-                                node.lon,
-                                0.0,
-                                r,
-                            );
-                            let top_screen = projector.project(Position::new(top_lon, top_lat));
-                            let label_pos = egui::pos2(top_screen.x, top_screen.y - 3.0);
-                            let font_id = egui::FontId::proportional(cfg.text_size.max(6.0));
-
-                            if cfg.outline_width > 0.0 {
-                                let outline_r = (cfg.outline_width * 0.5).clamp(0.5, 8.0);
-                                let steps = (outline_r.ceil() as usize).max(1);
-                                for step in 1..=steps {
-                                    let r = (step as f32 / steps as f32) * outline_r;
-                                    let num_samples = 8 * step;
-                                    for i in 0..num_samples {
-                                        let angle =
-                                            (i as f32 / num_samples as f32) * std::f32::consts::TAU;
-                                        let offset = egui::vec2(angle.cos() * r, angle.sin() * r);
-                                        ui.painter().text(
-                                            label_pos + offset,
-                                            egui::Align2::CENTER_BOTTOM,
-                                            &label_text,
-                                            font_id.clone(),
-                                            outline_color,
-                                        );
-                                    }
-                                }
-                            }
-                            ui.painter().text(
-                                label_pos,
-                                egui::Align2::CENTER_BOTTOM,
-                                label_text,
-                                font_id,
-                                fill_color,
-                            );
-                        }
-
-                        r += cfg.spacing_m;
-                    }
-                }
-
-                // --- Coverage Range Rings for Selected Nodes ---
-                // For each selected node, draw a ring at its max coverage test distance.
-                // Where rings from multiple selected nodes overlap, only the outer
-                // (union) boundary gets the thick black+white glow treatment; the
-                // arcs that fall inside another selected node's ring are drawn as
-                // faint thin lines, producing a Venn-diagram-like overlap.
-                // The ring geometry (including the union/overlap split) is cached by
-                // `range_ring_cache`, keyed on node positions and ranges.
-                if !selected_nodes.is_empty() {
-                    let mut key_nodes = Vec::new();
-                    for node in &nodes {
-                        if node.hidden || !selected_nodes.contains(&node.id) {
-                            continue;
-                        }
-                        let range_m = node.coverage_range_m.unwrap_or(self.coverage_range_m);
-                        if range_m <= 0.0 {
-                            continue;
-                        }
-                        key_nodes.push(crate::app::range_rings::RangeRingNodeKey {
-                            id: node.id,
-                            lat_bits: node.lat.to_bits(),
-                            lon_bits: node.lon.to_bits(),
-                            range_bits: range_m.to_bits(),
-                            label: node.active_name().to_string(),
-                        });
-                    }
-
-                    if !key_nodes.is_empty() {
-                        let key = crate::app::range_rings::RangeRingGeomKey {
-                            default_range_bits: self.coverage_range_m.to_bits(),
-                            nodes: key_nodes,
-                        };
-                        let rings = self.range_ring_cache.get_or_update(key);
-
-                        let glow_black = egui::Color32::from_black_alpha(70);
-                        let core_black = egui::Color32::BLACK;
-                        let faint_color = egui::Color32::from_rgba_unmultiplied(128, 128, 128, 140);
-
-                        for ring in rings {
-                            for chain in &ring.outer_chains {
-                                if chain.len() >= 2 {
-                                    let screen: Vec<egui::Pos2> = chain
-                                        .iter()
-                                        .map(|&(lat, lon)| projector.project(Position::new(lon, lat)).to_pos2())
-                                        .collect();
-                                    ui.painter().add(egui::Shape::line(screen.clone(), egui::Stroke::new(3.0, glow_black)));
-                                    ui.painter().add(egui::Shape::line(screen, egui::Stroke::new(0.75, core_black)));
-                                }
-                            }
-                            for chain in &ring.faint_chains {
-                                if chain.len() >= 2 {
-                                    let screen: Vec<egui::Pos2> = chain
-                                        .iter()
-                                        .map(|&(lat, lon)| projector.project(Position::new(lon, lat)).to_pos2())
-                                        .collect();
-                                    ui.painter().add(egui::Shape::line(screen, egui::Stroke::new(0.5, faint_color)));
-                                }
-                            }
-                        }
-
-                        // Hover tooltip: report which node a ring belongs to and its
-                        // coverage test distance, e.g. "Node 1 - 5km limit".
-                        if let Some(hover) = response.hover_pos() {
-                            const HOVER_THRESHOLD_PX: f32 = 6.0;
-                            let mut best: Option<(f32, &crate::app::range_rings::GeographicRing)> = None;
-                            for ring in rings {
-                                let n = ring.points.len();
-                                for i in 0..n {
-                                    let p0 = projector.project(Position::new(ring.points[i].1, ring.points[i].0)).to_pos2();
-                                    let p1 = projector.project(Position::new(ring.points[(i + 1) % n].1, ring.points[(i + 1) % n].0)).to_pos2();
-                                    let seg = p1 - p0;
-                                    let len_sq = seg.length_sq();
-                                    let t = if len_sq > 0.0 {
-                                        ((hover - p0).dot(seg) / len_sq).clamp(0.0, 1.0)
-                                    } else {
-                                        0.0
-                                    };
-                                    let closest = p0 + seg * t;
-                                    let dist = (hover - closest).length();
-                                    if dist < HOVER_THRESHOLD_PX && best.as_ref().is_none_or(|(bd, _)| dist < *bd) {
-                                        best = Some((dist, ring));
-                                    }
-                                }
-                            }
-
-                            if let Some((_, ring)) = best {
-                                let distance_label = self.unit_system.distance(ring.range_m);
-                                let layer_id = egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("coverage_ring_hover"));
-                                if !pointer_over_node && show_map_tooltips {
-                                    show_tooltip_at_pointer(ui.ctx(), layer_id, egui::Id::new("coverage_ring_hover_id"), |ui| {
-                                        ui.label(format!("{} - {} check range", ring.label, distance_label));
-                                        ui.label("Note: This is the range we're checking, not the max range of the radio.");
-                                    });
-                                }
-                            }
-                        }
-                    }
-                }
+                let ring_view = rings::RingView {
+                    projector,
+                    units: self.unit_system,
+                    mesh,
+                    expanded_ranges: &self.coverage_run.adaptive.published_ranges,
+                };
+                ring_view.circles(ui, &nodes, &mut self.graph_display.circle_cache);
+                ring_view.limits(ui, &nodes, selected_nodes, &mut self.graph_display.range_ring_cache,
+                    self.coverage_settings.range_m,
+                    response.hover_pos().filter(|_| !pointer_over_node && show_map_tooltips));
 
                 // --- Tile Manager Mode ---
                 // Drawn over the network layers: in this mode the tiles are the
@@ -4346,7 +2804,7 @@ impl RidgeCastApp {
                 let is_primary_down = ui.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
                 let ruler_edit = ruler::edit(
                     ui, response, projector, ruler_points, ruler_anchor_press,
-                    !tile_manager_active && !packet_picker_active,
+                    !tile_manager_active && !any_picker_active,
                 );
                 let ruler_consumed_pointer = ruler_edit != ruler::Edit::None;
                 ruler_profile_refresh |= ruler_edit == ruler::Edit::Changed;
@@ -4360,7 +2818,7 @@ impl RidgeCastApp {
                 // node responds to the pointer while tiles own it.
                 let is_dragging = node_access.edit_nodes
                     && !tile_manager_active
-                    && !packet_picker_active
+                    && !any_picker_active
                     && is_primary_down
                     && !ruler_consumed_pointer
                     && (dragging_node.is_some() || (has_shift && !has_ctrl && lasso_points.is_none()));
@@ -4404,7 +2862,7 @@ impl RidgeCastApp {
                                     n.lat = geo_pos.y();
                                     n.lon = geo_pos.x();
 
-                                    let hex_res_m = self.coverage_hex_resolution_m.max(10.0);
+                                    let hex_res_m = self.coverage_settings.hex_resolution_m.max(10.0);
                                     let current_hex =
                                         crate::engine::site_finder::latlon_to_hex_global(
                                             n.lat,
@@ -4435,7 +2893,7 @@ impl RidgeCastApp {
                 // selects nodes (or tiles, in Tile Manager mode) inside it, Shift appending.
                 if lasso_points.is_none() {
                     if has_ctrl && is_primary_down && dragging_node.is_none()
-                        && !ruler_consumed_pointer && !packet_picker_active
+                        && !ruler_consumed_pointer && !any_picker_active
                         && response.is_pointer_button_down_on()
                         && let Some(pos) = ui.input(|i| i.pointer.press_origin()) {
                             *lasso_points = Some(vec![pos]);
@@ -4525,6 +2983,19 @@ impl RidgeCastApp {
                     use crate::app::packet_delivery::PacketMapInteraction;
                     match packet_delivery_interaction {
                         PacketMapInteraction::None => {}
+                        PacketMapInteraction::PickTrafficSender | PacketMapInteraction::PickTrafficRecipient => {
+                            if response.hovered() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+                            }
+                            if !popup_open && !has_shift && response.clicked()
+                                && let Some(id) = hovered_node
+                            {
+                                traffic_pick_request = Some((
+                                    packet_delivery_interaction == PacketMapInteraction::PickTrafficSender,
+                                    id,
+                                ));
+                            }
+                        }
                         PacketMapInteraction::PickOrigin => {
                             if response.clicked()
                                 && let Some(pos) = response.interact_pointer_pos()
@@ -4647,11 +3118,57 @@ impl RidgeCastApp {
                     }
                 }
 
+                if !tile_manager_active
+                    && !packet_picker_active
+                    && site_target_picker_active
+                    && ui.input(|i| i.key_pressed(egui::Key::Escape))
+                {
+                    site_target_cancel_picking = true;
+                }
+
+                if !tile_manager_active
+                    && !packet_picker_active
+                    && !site_target_cancel_picking
+                    && !ruler_consumed_pointer
+                    && !has_ctrl
+                    && site_target_picker_active
+                    && response.clicked()
+                    && let Some(pos) = response.interact_pointer_pos()
+                {
+                    if let Some(id) = nearest_map_node(
+                        mesh.nodes().filter(|node| node_visible(node)),
+                        projector,
+                        pos,
+                        10.0,
+                    )
+                    .map(|node| node.id)
+                    {
+                        site_target_toggle_node = Some(id);
+                    } else {
+                        let geo = projector.unproject(pos.to_vec2());
+                        site_target_pick_point = Some((geo.y(), super::normalize_lon(geo.x())));
+                    }
+                }
+
+                if route_picker_active {
+                    if response.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+                    }
+                    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        route_plan.cancel_pick();
+                    } else if !popup_open && !has_ctrl && !has_shift
+                        && response.clicked_by(egui::PointerButton::Primary)
+                        && let Some(pos) = response.interact_pointer_pos()
+                    {
+                        let point = projector.unproject(pos.to_vec2());
+                        route_plan.place(point.y(), super::normalize_lon(point.x()));
+                    }
+                }
+
                 // Tile Manager mode has already consumed this click for a tile:
                 // nodes, links, markers and Site Finder cells are all inert.
                 if !tile_manager_active
-                    && packet_delivery_interaction
-                        == crate::app::packet_delivery::PacketMapInteraction::None
+                    && !any_picker_active
                     && response.clicked() && !ui.input(|i| i.modifiers.shift)
                     && !ruler_consumed_pointer
                     && let Some(pos) = response.interact_pointer_pos() {
@@ -4691,13 +3208,13 @@ impl RidgeCastApp {
                                 amateur_marker_request = Some((marker.clone(), memory.zoom()));
                             }
                         } else {
-                            if !response.dragged() && site_hover.apply_map_click(hovered_link.is_some(), &mut self.highlighted_site) {
+                            if !response.dragged() && site_hover.apply_map_click(hovered_link.is_some(), &mut self.site_scan.highlighted_site) {
                                 refresh_selected_site = true;
                                 // Site Finder hit-testing is geometric rather
                                 // than widget-based, preserving reverse paint order.
                                 // Clicking the provisional link must not clear the
                                 // selection that keeps it on screen.
-                                if !self.hovered_link_is_preview {
+                                if !self.link_inspection.hovered_link_is_preview {
                                     selected_nodes.clear();
                                 }
                                 *editing_node = None;
@@ -4713,8 +3230,8 @@ impl RidgeCastApp {
                                     ruler_points.push((geo_pos.y(), geo_pos.x()));
                                     ruler_profile_refresh = true;
                                 }
-                                self.selected_download_id = None;
-                                self.selected_download_bounds = None;
+                                self.downloads.selected_download_id = None;
+                                self.downloads.selected_download_bounds = None;
                                 if site_hover.is_empty_map(hovered_link.is_some()) {
                                     clear_amateur_selection = true;
                                 }
@@ -4731,7 +3248,7 @@ impl RidgeCastApp {
                     show_tooltip_at_pointer(ui.ctx(), layer, tooltip_id.with("card"), |ui| {
                         detail_rows::layout(ui, 320.0);
                         node_tooltip::identity(
-                            ui, mesh, node, &self.shortname, self.unit_system, self.coverage_range_m,
+                            ui, mesh, node, &self.shortname, self.unit_system, self.coverage_settings.range_m,
                         );
                         if node.node_type == crate::graph::models::NodeType::Marker {
                             detail_rows::section(ui, "Node score");
@@ -4759,14 +3276,14 @@ impl RidgeCastApp {
                                     node_tooltip::site_score(
                                         ui,
                                         effective_icon_view,
-                                        self.site_score_cache
+                                        self.graph_display.site_score_cache
                                             .get(effective_icon_view.is_population(), node.id),
                                         rank,
                                     );
                                 }
                                 EffectivePalette::Owners => node_tooltip::coverage_owner(
                                     ui, effective_merge_mode,
-                                    self.best_unit_node_colors.contains_key(&node.id),
+                                    self.coverage_display.best_unit_node_colors.contains_key(&node.id),
                                     best_unit_pending_ids.binary_search(&node.id).is_ok(),
                                 ),
                             }
@@ -4783,24 +3300,34 @@ impl RidgeCastApp {
                     let target_node = if keyboard_menu {
                         nearest_map_node(mesh.nodes().filter(|node| node_visible(node)), projector, response.rect.center(), 10.0).map(|node| node.id)
                     } else { hovered_node };
-                    if let Some(id) = target_node.as_ref()
-                        && !selected_nodes.contains(id)
-                    {
-                        selected_nodes.clear();
-                        selected_nodes.insert(*id);
+                    if let Some(id) = target_node {
+                        retarget_node_menu(selected_nodes, id);
                     }
-                    self.context_menu_target_node = target_node;
-                    self.context_menu_target_link = if keyboard_menu { None } else { *hovered_link };
-                    self.context_menu_target_link_is_preview = self.hovered_link_is_preview;
-                    site_hover.capture_menu(
-                        &mut self.context_menu_target_result, &mut self.context_menu_site_pending,
-                    );
-                    self.context_menu_pointer_pos = if keyboard_menu { Some(response.rect.center()) } else { pointer_pos };
-                    self.context_menu_location = target_node
+                    self.map_menu.target_node = target_node;
+                    let (target_link, target_link_is_preview, capture_site) =
+                        resolve_context_menu_target_precedence(
+                            target_node,
+                            *hovered_link,
+                            self.link_inspection.hovered_link_is_preview,
+                            keyboard_menu,
+                        );
+                    self.map_menu.target_link = target_link;
+                    self.map_menu.target_link_is_preview = target_link_is_preview;
+                    if capture_site {
+                        site_hover.capture_menu(
+                            &mut self.map_menu.target_result,
+                            &mut self.map_menu.site_pending,
+                        );
+                    } else {
+                        self.map_menu.target_result = None;
+                        self.map_menu.site_pending = false;
+                    }
+                    self.map_menu.pointer_pos = if keyboard_menu { Some(response.rect.center()) } else { pointer_pos };
+                    self.map_menu.location = target_node
                         .and_then(|id| mesh.get_node(id))
                         .map(|node| Position::new(node.lon, node.lat))
-                        .or_else(|| self.context_menu_pointer_pos.map(|pos| projector.unproject(pos.to_vec2())));
-                    self.context_menu_hovered_coverage.capture(coverage_source,coverage_cells,coverage_lookup);
+                        .or_else(|| self.map_menu.pointer_pos.map(|pos| projector.unproject(pos.to_vec2())));
+                    self.map_menu.hovered_coverage.capture(coverage_source,coverage_cells,coverage_lookup);
                 }
 
                 if !tile_manager_active {
@@ -4808,456 +3335,323 @@ impl RidgeCastApp {
                 if keyboard_menu {
                     menu = menu.open_memory(egui::SetOpenCommand::Bool(true));
                 }
-                if let Some(anchor) = self.context_menu_pointer_pos {
+                if let Some(anchor) = self.map_menu.pointer_pos {
                     menu = menu.at_position(anchor);
                 }
                 let mut packet_menu_hover = None;
+                let mut point_details_env = PointDetailsEnv {
+                    advanced,
+                    unit_system: self.unit_system,
+                    terrain_manager,
+                    terrain_queries,
+                    land_cover_manager,
+                    propagation_settings: &self.radio_settings.propagation_settings,
+                    land_cover_config: &self.land_cover_config,
+                    coverage_target: self.map_menu.hovered_coverage.lookup(coverage_source, coverage_cells),
+                    coverage_cache,
+                    packet_overlay_active,
+                    height_study_show_impact: self.height_study.show_impact,
+                    packet_delivery_last_result: packet_delivery_last_result.as_ref(),
+                    missing_terrain_help,
+                    point_data_check_request: &mut point_data_check_request,
+                };
                 if let Some(menu) = menu.show(|ui| {
-                    if let Some(point) = self.context_menu_location {
-                        super::google_maps_menu_item(ui, point);
-                        ui.separator();
-                    }
-
-                    // Everything the node section of the menu acts on: the whole
-                    // selection when the right-clicked node belongs to it,
-                    // otherwise just that node. Built here rather than every
-                    // frame, and sorted so the batch order is stable.
-                    let context_menu_nodes: Vec<crate::graph::models::NodeId> =
-                        match self.context_menu_target_node.as_ref() {
-                            Some(id) if selected_nodes.contains(id) && selected_nodes.len() > 1 => {
-                                let mut ids: Vec<crate::graph::models::NodeId> = selected_nodes.iter().copied().collect();
-                                ids.sort();
-                                ids
-                            }
-                            Some(id) if mesh.get_node(*id).is_some() => vec![*id],
-                            _ => Vec::new(),
-                        };
-
-                    if !context_menu_nodes.is_empty() {
-                        use crate::app::ui::windows::NodeMenuRequest;
-                        match crate::app::ui::windows::node_context_menu_items(
-                            ui,
-                            mesh,
-                            &context_menu_nodes,
-                            node_access,
-                        ) {
-                            Some(NodeMenuRequest::Edit(ids)) => edit_nodes_request = Some(ids),
-                            Some(NodeMenuRequest::Duplicate(id)) => {
-                                if let Some(node) = mesh.get_node(id) {
-                                    let screen_pos =
-                                        projector.project(Position::new(node.lon, node.lat));
-                                    let new_screen_pos = screen_pos
-                                        + egui::vec2(response.rect.width() * 0.1, 0.0);
-                                    let new_geo_pos = projector.unproject(new_screen_pos);
-                                    duplicate_node_request = Some((node.clone(), new_geo_pos));
-                                }
-                            }
-                            Some(NodeMenuRequest::SetHidden(ids, hidden)) => {
-                                set_hidden_request = Some((ids, hidden))
-                            }
-                            Some(NodeMenuRequest::SetEnabled(ids, enabled)) => {
-                                set_enabled_request = Some((ids, enabled))
-                            }
-                            Some(NodeMenuRequest::Delete(ids)) => {
-                                remove_nodes_request = Some(ids)
-                            }
-                            Some(
-                                request @ (NodeMenuRequest::ShowIndependentPaths(..)
-                                | NodeMenuRequest::ToggleGroup(..)
-                                | NodeMenuRequest::RemoveFromAllGroups(..)
-                                | NodeMenuRequest::OpenGroupsManager),
-                            ) => node_menu_request = Some(request),
-                            None => {}
-                        }
-                        ui.separator();
-                    }
-
-                    if advanced {
-                    if self.independent_paths.pinned().is_some()
-                        && ui
-                            .button("Clear Independent Paths")
-                            .on_hover_text("Stop drawing the pinned independent paths.")
-                            .clicked()
-                    {
-                        self.independent_paths.unpin();
-                        ui.close();
-                    }
-
-                    if let Some(node_id) = self.context_menu_target_node
-                        && ui
-                            .button("Show Neighbors")
-                            .on_hover_text(
-                                "Temporarily hide every node without a viable link to this node in either direction.",
-                            )
-                            .clicked()
-                    {
-                        show_neighbors_request = Some(node_id);
-                        ui.close();
-                    }
-                    if self.neighbor_filter.is_some()
-                        && ui
-                            .button("Show All Nodes")
-                            .on_hover_text("Clear the temporary neighbor filter and restore every visible node.")
-                            .clicked()
-                    {
-                        clear_neighbor_filter_request = true;
-                        ui.close();
-                    }
-                    if selected_nodes.len() == 2
-                        && ui
-                            .add_enabled(route_graph_blocker.is_none(), egui::Button::new("Find Best 5 Routes"))
-                            .on_hover_text(
-                                "Open route search for the two selected nodes and choose fewer links or higher reliability.",
-                            )
-                            .on_disabled_hover_text(route_graph_blocker.unwrap_or_default())
-                            .clicked()
-                    {
-                        best_paths_request = true;
-                        ui.close();
-                    }
-                    if selected_nodes.len() == 2
-                        && ui.button("Propose Repeater Chain")
-                            .on_hover_text("Search a bounded corridor for allowed repeater sites with modeled radio hops, then preview before adding nodes.")
-                            .clicked()
-                    {
-                        repeater_path_request = true;
-                        ui.close();
-                    }
-                    if let Some(node_id) = self.context_menu_target_node {
-                        match packet_menu::show(ui, true, &mut packet_menu_hover) {
-                            Some(packet_menu::Action::Origin) => {
-                                packet_pick_origin_node_request = Some(node_id);
-                            }
-                            Some(packet_menu::Action::Target) => {
-                                packet_pick_target_node_request = Some(node_id);
-                            }
-                            _ => {}
-                        }
-                    }
-                    if self.context_menu_target_node.is_some() {
-                        ui.separator();
-                    }
-                    }
-
-                    if self.context_menu_site_pending {
-                        ui.label("Site lookup updating — reopen this menu when ready.");
-                    }
-                    let context_menu_on_empty_space = !self.context_menu_site_pending
-                        && self.context_menu_target_node.is_none()
-                        && self.context_menu_target_link.is_none()
-                        && self.context_menu_target_result.is_none();
-                    if context_menu_on_empty_space
-                        && let Some(pos) = self.context_menu_pointer_pos
-                    {
-                        let geo_pos = projector.unproject(pos.to_vec2());
-                        let label = if ruler_points.is_empty() {
-                            "Start Ruler Here"
-                        } else {
-                            "Add Ruler Point Here"
-                        };
-                        if ui
-                            .button(label)
-                            .on_hover_text("Start or extend a multi-point distance measurement.")
-                            .clicked()
-                        {
-                            if ruler_points.is_empty() {
-                                ruler_start_request = Some(geo_pos);
-                            } else {
-                                ruler_add_request = Some(geo_pos);
-                            }
-                            ui.close();
-                        }
-                        if ruler_points.len() >= 2
-                            && ui
-                                .button("Show Ruler Profile")
-                                .on_hover_text("Open the terrain elevation profile along the measured path.")
-                                .clicked()
-                        {
-                            self.ruler_profile_visible = true;
-                            ui.close();
-                        }
-                        if !ruler_points.is_empty()
-                            && ui
-                                .button("Clear Ruler")
-                                .on_hover_text("Remove all ruler points and the terrain profile.")
-                                .clicked()
-                        {
-                            ruler_clear_request = true;
-                            ui.close();
-                        }
-                        ui.separator();
-                    }
-
-
-                    if let Some((src_id, dst_id)) = self.context_menu_target_link.as_ref() {
-                        let hover_text = if self.context_menu_target_link_is_preview {
-                            "Open the 2D path profile and propagation details for this path. It is not a viable link. A completed profile is reused; Refresh profile prepares new data."
-                        } else {
-                            "Open the 2D path profile and propagation details for this link. A completed profile is reused; Refresh profile prepares new data."
-                        };
-                        if ui
-                            .button("Show Link Profile")
-                            .on_hover_text(hover_text)
-                            .clicked()
-                        {
-                            evaluate_link_request = Some((*src_id, *dst_id));
-                            ui.close();
-                        }
-                        ui.separator();
-                    }
-
-                    if advanced && let Some(res) = self.context_menu_target_result.as_ref() {
-                        if let Some(origin) = res.evaluated_origin {
-                            if ui.button("Copy evaluated site coordinates").on_hover_text("Copy the actual transmitter origin evaluated by this candidate scan, rather than the hex center or pointer location.").clicked() { ui.ctx().copy_text(format!("{:.8}, {:.8}",origin.lat,origin.lon)); }
-                            if ui.button("Review node at evaluated origin…").on_hover_text("Open Site Finder to confirm the frozen transmitter radio and create an undoable node at its actual sampled origin.").clicked() { self.highlighted_site = Some(res.clone()); refresh_selected_site = true; self.show_site_finder_window = true; ui.close(); }
-                        } else { ui.label("Evaluated origin unknown (legacy result)."); }
-
-                        if ui
-                            .add_enabled(refinement_blocker.is_none(), egui::Button::new("Subdivide and Scan"))
-                            .on_hover_text("Scan seven finer children using the saved inputs and backend.")
-                            .on_disabled_hover_text(refinement_blocker.unwrap_or_default())
-                            .clicked()
-                        {
-                            trigger_subdivide_scan = Some(res.clone());
-                            ui.close();
-                        }
-                        ui.separator();
-                    }
-                    if ui
-                        .add_enabled(node_access.edit_nodes, egui::Button::new("Add Node Here"))
-                        .on_disabled_hover_text(super::windows::VIEW_ONLY_NETWORK)
-                        .on_hover_text("Create a new network node at this map location.")
-                        .clicked()
-                        && let Some(pos) = self.context_menu_pointer_pos {
-                            let geo_pos = projector.unproject(pos.to_vec2());
-                            add_node_request = Some(geo_pos);
-                            ui.close();
-                        }
-                    if ui
-                        .add_enabled(node_access.edit_nodes, egui::Button::new("Add Marker Here"))
-                        .on_disabled_hover_text(super::windows::VIEW_ONLY_NETWORK)
-                        .on_hover_text("Place a visual marker and annotation at this location.")
-                        .clicked()
-                        && let Some(pos) = self.context_menu_pointer_pos {
-                            let geo_pos = projector.unproject(pos.to_vec2());
-                            add_marker_request = Some(geo_pos);
-                            ui.close();
-                        }
-
-                    if let Some(pos) = self.context_menu_pointer_pos {
-                        let geo_pos = projector.unproject(pos.to_vec2());
-                        let lat = geo_pos.y();
-                        let lon = geo_pos.x();
-
-                        ui.separator();
-
-                        if advanced {
-                            match packet_menu::show(ui, false, &mut packet_menu_hover) {
-                                Some(packet_menu::Action::Origin) => {
-                                    packet_pick_origin_request = Some((lat, lon));
-                                }
-                                Some(packet_menu::Action::Target) => {
-                                    packet_pick_target_request = Some((lat, lon));
-                                }
-                                Some(packet_menu::Action::CircleCenter) => {
-                                    packet_center_circle_request = Some((lat, lon));
-                                }
-                                None => {}
-                            }
-                        }
-
-                        if ui
-                            .button("Copy Lat/Long")
-                            .on_hover_text("Copy the coordinates of this point to the clipboard.")
-                            .clicked()
-                            && let Ok(mut clipboard) = arboard::Clipboard::new()
-                        {
-                            let _ = clipboard.set_text(format!("{:.5}, {:.5}", lat, lon));
-                            ui.close();
-                        }
-
-                        ui.menu_button("Details at Point", |ui| {
-                            point_details::show(ui, |ui| {
-                                use detail_rows::{row, row_with_detail, section};
-
-                                ui.strong("Location & terrain");
-                                row(ui, "Latitude", format!("{lat:.5}"));
-                                row(ui, "Longitude", format!("{lon:.5}"));
-                                let ground = terrain_queries.details.request(
-                                    terrain_manager, ui.ctx(), (lat, lon), map_terrain::details,
-                                );
-                                match ground {
-                                    Some(sample) if sample.source == crate::engine::terrain::ElevationSource::Fallback => {
-                                        row(ui, "Ground elevation", "Unavailable in cache");
-                                    }
-                                    Some(sample) => {
-                                        row_with_detail(
-                                            ui, "Ground elevation", self.unit_system.height(sample.elevation_m),
-                                            Some(sample.source.label()),
-                                        );
-                                    }
-                                    None => {
-                                        row(ui, "Ground elevation", "Checking cache…");
-                                    }
-                                }
-
-                                let land_cover = land_cover_manager
-                                    .loaded_tile_for_point(lat, lon)
-                                    .map(|tile| tile.get_pixel(lat, lon));
-                                if let Some(class) = land_cover {
-                                    let class_name = crate::engine::landcover::LandCoverClass::from_value(class).label();
-                                    row(ui, "Land cover", class_name);
-                                } else {
-                                    row(ui, "Land cover", "No tile loaded");
-                                }
-
-                                if advanced {
-                                    let measured = crate::engine::itm_dsm::cached_surface_at_with_settings(
-                                        lat, lon, &self.propagation_settings,
-                                    );
-                                    let support = if measured.is_none() {
-                                        crate::engine::itm_dsm::cached_support_at_with_settings(
-                                            lat, lon, &self.propagation_settings,
-                                        )
-                                    } else {
-                                        None
-                                    };
-                                    if land_cover.is_some() || measured.is_some() || support.is_some() {
-                                        section(ui, "Surface & clutter");
-                                    }
-                                    if let Some(surface) = measured {
-                                        row(ui, "Surface estimate", self.unit_system.height(surface.obstruction_height_m))
-                                            .on_hover_text("Estimated height above ground from the cached surface.");
-                                        ui.small(surface.evidence_description()).on_hover_text(
-                                            "Direct counts saturate at 255+. Donors count immediate cells. Distances bound original source cell centers and round upward to 0.1 m. They do not represent statistical confidence or laser accuracy.",
-                                        );
-                                    }
-                                    if let Some(support) = support {
-                                        ui.small(support.to_string()).on_hover_text(
-                                            "The cached crop has support metadata here but lacks a usable numeric height above ground.",
-                                        );
-                                    }
-
-                                    // Open water and permanent ice keep the categorical height.
-                                    let usable = measured.filter(|surface| {
-                                        surface.policy_usable()
-                                            && self.propagation_settings.itm_dsm.enabled()
-                                            && self.propagation_settings.model == crate::engine::propagation::PropagationModel::ItmLongleyRice
-                                            && !matches!(land_cover, Some(11 | 12))
-                                    });
-                                    if let Some(surface) = usable {
-                                        let response = row_with_detail(
-                                            ui, "Clutter height", self.unit_system.height(surface.obstruction_height_m),
-                                            Some("Surface under selected policy"),
-                                        );
-                                        if let Some(class) = land_cover {
-                                            let categorical = self.land_cover_config.clutter_height(class);
-                                            response.on_hover_text(format!(
-                                                "Height above ground from the cached surface. The land-cover table would use {}.",
-                                                self.unit_system.height(categorical),
-                                            ));
-                                            if let Some(dsm) = surface.dsm_elevation_m {
-                                                row(ui, "Surface elevation", self.unit_system.height(dsm))
-                                                    .on_hover_text("Absolute elevation at the top of the cached surface.");
-                                            }
-                                        }
-                                    } else if let Some(class) = land_cover {
-                                        row_with_detail(
-                                            ui, "Clutter height", self.unit_system.height(self.land_cover_config.clutter_height(class)),
-                                            Some("Land-cover estimate"),
-                                        )
-                                        .on_hover_text(
-                                            "The land-cover table estimates obstruction height when a cached surface is unavailable or cannot be used by the active model and ground policy. Open water and permanent ice use the table height.",
-                                        );
-                                    }
-
-                                    if let Some(class) = land_cover {
-                                        let density = self.land_cover_config.clutter_density(class);
-                                        let attenuation = self.land_cover_config.clutter_attenuation_rate(class);
-                                        row(ui, "Clutter density", format!("{density:.0}%"));
-                                        row(ui, "Clutter attenuation", self.unit_system.attenuation(attenuation));
-                                        if !self.propagation_settings.uses_legacy_clutter_penalty() {
-                                            ui.small("The active model does not use these ITM clutter-loss settings.");
-                                        }
-                                    }
-                                }
-
-                                let coverage_target = self.context_menu_hovered_coverage.lookup(coverage_source, coverage_cells);
-                                if coverage_target == crate::app::coverage_hover::Lookup::Pending {
-                                    section(ui, "Map results");
-                                    ui.label("Map results are updating. Reopen this menu to check again.");
-                                }
-                                if let Some(cov) = coverage_target.ordinal().and_then(|i| coverage_cache.get(i)) {
-                                    if cov.unavailable_offline {
-                                        if packet_overlay_active {
-                                            section(ui, "Packet Delivery");
-                                            row(ui, "RF estimate", "Unavailable")
-                                                .on_hover_text("This cell was excluded from the probability averages.");
-                                        } else {
-                                            section(ui, "RF coverage");
-                                            row(ui, "Status", "Missing terrain").on_hover_text(missing_terrain_help);
-                                        }
-                                    } else if self.height_study.show_impact {
-                                        section(ui, "Transmitter Height Impact");
-                                        let gained = cov.color_rgba == crate::app::height_study::HEIGHT_GAIN_COLOR;
-                                        row(ui, "Coverage", if gained { "Gained at higher height" } else { "Lost at higher height" });
-                                        row_with_detail(
-                                            ui, "Fade margin", format!("{:.1} dB", cov.snr_db),
-                                            Some(if gained { "Higher height" } else { "Baseline height" }),
-                                        );
-                                    } else if packet_overlay_active {
-                                        section(ui, "Packet Delivery");
-                                        let pct = cov.snr_db;
-                                        if pct <= 0.0 {
-                                            row_with_detail(ui, "Delivery chance", "0.0%", Some("Unreached"));
-                                        } else {
-                                            row(ui, "Delivery chance", format!("{pct:.1}%"));
-                                            if let (Some(owner), Some(result)) =
-                                                (&cov.best_unit, &packet_delivery_last_result)
-                                            {
-                                                let (_, contributors) =
-                                                    crate::analysis::packet_delivery::hexel_repeater_contributions(
-                                                        owner,
-                                                        &result.reachability.repeater_probs,
-                                                        result.config.prob_model,
-                                                        result.config.minimum_margin_db,
-                                                        result.config.minimum_success_prob,
-                                                    );
-                                                if !contributors.is_empty() {
-                                                    ui.label("Top repeaters");
-                                                    for repeater in contributors.iter().take(3) {
-                                                        let factors = format!(
-                                                            "Node {:.0}% × Link {:.0}%",
-                                                            repeater.repeater_rx_prob * 100.0,
-                                                            repeater.link_prob * 100.0,
-                                                        );
-                                                        row_with_detail(
-                                                            ui, &repeater.display_name,
-                                                            format!("{:.1}%", repeater.combined_contribution * 100.0),
-                                                            Some(&factors),
-                                                        );
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        section(ui, "RF coverage");
-                                        if let Some(owner) = &cov.best_unit
-                                            && let Some(winner) = owner.nodes.get(owner.winner_index as usize)
-                                        {
-                                            row(ui, "Best site", winner.name.as_str());
-                                        }
-                                        row(ui, "Fade margin", format!("{:.1} dB", cov.snr_db));
-                                    }
-                                }
-                            });
-                        })
-                        .response
-                        .on_hover_text(if advanced {
-                            "Inspect coordinates, cached terrain and surface data, clutter estimates, and results from the active map overlay."
-                        } else {
-                            "Inspect coordinates, cached terrain and land cover, and results from the active map overlay."
+                    if let Some(id) = self.map_menu.target_node {
+                        map_node_action = node_menu::Menu {
+                            mesh, selected: selected_nodes, access: node_access,
+                            neighbor: self.neighbor_filter,
+                            pinned: self.graph_display.independent_paths.pinned().is_some(),
+                            route_blocker: route_graph_blocker,
+                            path_start: self.map_3d.path_start,
+                        }.show(ui, id, &mut packet_menu_hover, |ui, lat, lon| {
+                            show_details_at_point_submenu(ui, lat, lon, &mut point_details_env);
                         });
+                        return;
+                    }
+                    let selected_pair: Option<(
+                        crate::graph::models::NodeId,
+                        crate::graph::models::NodeId,
+                    )> = (selected_nodes.len() == 2).then(|| {
+                        let mut ids: Vec<crate::graph::models::NodeId> =
+                            selected_nodes.iter().copied().collect();
+                        ids.sort();
+                        (ids[0], ids[1])
+                    });
+                    let point = self.map_menu.location;
+                    let normalized_coords =
+                        point.map(|p| (p.y(), super::normalize_lon(p.x())));
+                    let mut sections = super::MenuSections::default();
+
+                    {
+                        if let Some((src_id, dst_id)) = self.map_menu.target_link {
+                            sections.begin(ui);
+                            let header = match (mesh.get_node(src_id), mesh.get_node(dst_id)) {
+                                (Some(src), Some(dst)) => {
+                                    let sep = if self.map_menu.target_link_is_preview {
+                                        " ⋯ "
+                                    } else {
+                                        " ↔ "
+                                    };
+                                    format!("{}{sep}{}", src.active_name(), dst.active_name())
+                                }
+                                _ if self.map_menu.target_link_is_preview => {
+                                    "Provisional Path".to_string()
+                                }
+                                _ => "Link".to_string(),
+                            };
+                            super::menu_header(ui, &header, 32);
+                            let hover_text = if self.map_menu.target_link_is_preview {
+                                "Open the 2D path profile and propagation details for this path. It is not a viable link. A completed profile is reused; Refresh profile prepares new data."
+                            } else {
+                                "Open the 2D path profile and propagation details for this link. A completed profile is reused; Refresh profile prepares new data."
+                            };
+                            if ui
+                                .button("Show Link Profile")
+                                .on_hover_text(hover_text)
+                                .clicked()
+                            {
+                                evaluate_link_request = Some((src_id, dst_id));
+                                ui.close();
+                            }
+                        } else if advanced
+                            && (self.map_menu.site_pending
+                                || self.map_menu.target_result.is_some())
+                        {
+                            sections.begin(ui);
+                            super::menu_header(ui, "Site Finder Candidate", 32);
+                            if self.map_menu.site_pending {
+                                super::menu_note(
+                                    ui,
+                                    "Site lookup updating — reopen when ready.",
+                                    ui.visuals().weak_text_color(),
+                                );
+                            } else if let Some(res) = self.map_menu.target_result.as_ref() {
+                                if let Some(origin) = res.evaluated_origin {
+                                    if ui
+                                        .button("Review Node at Evaluated Origin…")
+                                        .on_hover_text("Open Site Finder to confirm the frozen transmitter radio and create an undoable node at its actual sampled origin.")
+                                        .clicked()
+                                    {
+                                        self.site_scan.highlighted_site = Some(res.clone());
+                                        refresh_selected_site = true;
+                                        self.site_scan.show_site_finder_window = true;
+                                        ui.close();
+                                    }
+                                    if ui
+                                        .button("Copy Evaluated Site Coordinates")
+                                        .on_hover_text("Copy the actual transmitter origin evaluated by this candidate scan, rather than the hex center or pointer location.")
+                                        .clicked()
+                                    {
+                                        ui.ctx().copy_text(format!(
+                                            "{:.8}, {:.8}",
+                                            origin.lat, origin.lon
+                                        ));
+                                        ui.close();
+                                    }
+                                } else {
+                                    super::menu_note(
+                                        ui,
+                                        "Evaluated origin unknown (legacy result).",
+                                        ui.visuals().weak_text_color(),
+                                    );
+                                }
+
+                                if ui
+                                    .add_enabled(
+                                        refinement_blocker.is_none(),
+                                        egui::Button::new("Subdivide and Scan"),
+                                    )
+                                    .on_hover_text(
+                                        "Scan seven finer children using the saved inputs and backend.",
+                                    )
+                                    .on_disabled_hover_text(
+                                        refinement_blocker.unwrap_or_default(),
+                                    )
+                                    .clicked()
+                                {
+                                    trigger_subdivide_scan = Some(res.clone());
+                                    ui.close();
+                                }
+                            }
+                        }
+
+                        if let Some((lat, lon)) = normalized_coords {
+                            let geo_pos = Position::new(lon, lat);
+                            sections.begin(ui);
+                            if ui
+                                .add_enabled(node_access.edit_nodes, egui::Button::new("Add Node Here"))
+                                .on_disabled_hover_text(super::windows::VIEW_ONLY_NETWORK)
+                                .on_hover_text("Create a new network node at this map location.")
+                                .clicked()
+                            {
+                                add_node_request = Some(geo_pos);
+                                ui.close();
+                            }
+                            if ui
+                                .add_enabled(
+                                    node_access.edit_nodes,
+                                    egui::Button::new("Add Marker Here"),
+                                )
+                                .on_disabled_hover_text(super::windows::VIEW_ONLY_NETWORK)
+                                .on_hover_text("Place a visual marker and annotation at this location.")
+                                .clicked()
+                            {
+                                add_marker_request = Some(geo_pos);
+                                ui.close();
+                            }
+
+                            if ui.button("Viewshed from Here…")
+                                .on_hover_text("Choose observer and target heights to see line of sight and a 360° horizon from this point.")
+                                .clicked()
+                            {
+                                viewshed_request = Some(crate::engine::terrain::GeoPoint { lat, lon });
+                                ui.close();
+                            }
+
+                            let context_menu_on_empty_space = !self.map_menu.site_pending
+                                && self.map_menu.target_link.is_none()
+                                && self.map_menu.target_result.is_none();
+                            if context_menu_on_empty_space {
+                                sections.begin(ui);
+                                let label = if ruler_points.is_empty() {
+                                    "Start Ruler Here"
+                                } else {
+                                    "Add Ruler Point Here"
+                                };
+                                if ui
+                                    .button(label)
+                                    .on_hover_text(
+                                        "Start or extend a multi-point distance measurement.",
+                                    )
+                                    .clicked()
+                                {
+                                    if ruler_points.is_empty() {
+                                        ruler_start_request = Some(geo_pos);
+                                    } else {
+                                        ruler_add_request = Some(geo_pos);
+                                    }
+                                    ui.close();
+                                }
+                                if ruler_points.len() >= 2
+                                    && ui
+                                        .button("Show Ruler Profile")
+                                        .on_hover_text(
+                                            "Open the terrain elevation profile along the measured path.",
+                                        )
+                                        .clicked()
+                                {
+                                    self.ruler.profile_visible = true;
+                                    ui.close();
+                                }
+                                if !ruler_points.is_empty()
+                                    && ui
+                                        .button("Clear Ruler")
+                                        .on_hover_text(
+                                            "Remove all ruler points and the terrain profile.",
+                                        )
+                                        .clicked()
+                                {
+                                    ruler_clear_request = true;
+                                    ui.close();
+                                }
+                                if self.amateur.highlighted_county.is_some()
+                                    && ui
+                                        .button("Clear County Outline")
+                                        .on_hover_text(
+                                            "Remove the highlighted county boundary from the map.",
+                                        )
+                                        .clicked()
+                                {
+                                    clear_highlighted_county = true;
+                                    ui.close();
+                                }
+                            }
+                        }
+
+                        if advanced
+                            && (self.neighbor_filter.is_some()
+                                || selected_pair.is_some()
+                                || self.graph_display.independent_paths.pinned().is_some())
+                        {
+                            sections.begin(ui);
+                            if self.neighbor_filter.is_some()
+                                && ui
+                                    .button("Show All Nodes")
+                                    .on_hover_text("Clear the temporary neighbor filter and restore every visible node.")
+                                    .clicked()
+                            {
+                                clear_neighbor_filter_request = true;
+                                ui.close();
+                            }
+                            if let Some((a, b)) = selected_pair {
+                                if let Some(req) =
+                                    crate::app::ui::windows::node_context_menu_independent_paths_item(
+                                        ui,
+                                        &[a, b],
+                                    )
+                                {
+                                    node_menu_request = Some(req);
+                                }
+                                if ui
+                                    .add_enabled(
+                                        route_graph_blocker.is_none(),
+                                        egui::Button::new("Find Best 5 Routes"),
+                                    )
+                                    .on_hover_text(
+                                        "Open route search for the two selected nodes and choose fewer links or higher reliability.",
+                                    )
+                                    .on_disabled_hover_text(route_graph_blocker.unwrap_or_default())
+                                    .clicked()
+                                {
+                                    best_paths_request = true;
+                                    ui.close();
+                                }
+                                if ui
+                                    .button("Propose Repeater Chain")
+                                    .on_hover_text("Search a bounded corridor for allowed repeater sites with modeled radio hops, then preview before adding nodes.")
+                                    .clicked()
+                                {
+                                    repeater_path_request = true;
+                                    ui.close();
+                                }
+                            }
+                            if self.graph_display.independent_paths.pinned().is_some()
+                                && ui
+                                    .button("Clear Independent Paths")
+                                    .on_hover_text("Stop drawing the pinned independent paths.")
+                                    .clicked()
+                            {
+                                self.graph_display.independent_paths.unpin();
+                                ui.close();
+                            }
+                        }
+
+                        if let Some(point) = point {
+                            let (lat, lon) = (point.y(), super::normalize_lon(point.x()));
+                            sections.begin(ui);
+                            if advanced {
+                                match packet_menu::show(ui, false, &mut packet_menu_hover) {
+                                    Some(packet_menu::Action::Origin) => {
+                                        packet_pick_origin_request = Some((lat, lon));
+                                    }
+                                    Some(packet_menu::Action::Target) => {
+                                        packet_pick_target_request = Some((lat, lon));
+                                    }
+                                    Some(packet_menu::Action::CircleCenter) => {
+                                        packet_center_circle_request = Some((lat, lon));
+                                    }
+                                    None => {}
+                                }
+                            }
+                            show_details_at_point_submenu(
+                                ui,
+                                lat,
+                                lon,
+                                &mut point_details_env,
+                            );
+                            super::copy_coordinates_menu_item(ui, point);
+                            super::google_maps_menu_item(ui, point);
+                        }
                     }
                 }) && !menu.response.should_close()
                     && let Some(hover) = packet_menu_hover
@@ -5315,6 +3709,27 @@ impl RidgeCastApp {
                     );
                 }
 
+                let traffic_position = |id| {
+                    let node = mesh.get_node(id).filter(|n| node_visible(n))?;
+                    Some(projector.project(Position::new(node.lon, node.lat)).to_pos2())
+                };
+                if let Some((highlight, ids)) = &traffic {
+                    highlight.paint(ui.painter(), |alias| {
+                        traffic_position(*ids.get(alias.checked_sub(1)? as usize)?)
+                    });
+                }
+                if let Some(live) = traffic_live {
+                    live.paint(ui.painter(), traffic_position);
+                }
+                for &(id, sender) in &traffic_endpoints {
+                    if let Some(pos) = traffic_position(id) {
+                        paint_traffic_endpoint(ui.painter(), pos, sender);
+                    }
+                }
+                for (rect, galley, background, text) in focused_names {
+                    ui.painter().rect_filled(rect.expand(2.), 3., background);
+                    ui.painter().galley(rect.left_top(), galley, text);
+                }
                 if packet_delivery_active || live_preview_circle.is_some() {
                     if let (Some(route), Some(origin)) = (&packet_route, packet_origin_coords)
                         && live_preview_circle.is_none()
@@ -5342,6 +3757,15 @@ impl RidgeCastApp {
                     );
                 }
 
+                if !site_targets_display.is_empty() || highlighted_target_links.is_some() {
+                    paint_site_finder_targets(
+                        ui.painter(),
+                        projector,
+                        &site_targets_display,
+                        highlighted_target_links.as_ref(),
+                    );
+                }
+
                 // Published after the closure as `visible_bounds` (west, south, east, north);
                 // downloads, ham loading and fit-to-view use it, so it lags the camera by a frame.
                 let nw = projector.unproject(response.rect.min.to_vec2());
@@ -5352,7 +3776,7 @@ impl RidgeCastApp {
                     se.x().max(nw.x()), // max_lon
                     nw.y().max(se.y()), // max_lat
                 ));
-                if keyboard_navigation && !keyboard_menu && !packet_picker_active {
+                if keyboard_navigation && !keyboard_menu && !any_picker_active {
                     let (offset, zoom) = ui.input_mut(|input| {
                         let mut key = |key| input.consume_key(egui::Modifiers::NONE, key);
                         let horizontal = i32::from(key(egui::Key::ArrowRight)) - i32::from(key(egui::Key::ArrowLeft));
@@ -5379,13 +3803,25 @@ impl RidgeCastApp {
                 amateur_map_zoom = memory.zoom();
             });
 
+            // The base map's tiles are drawn by Walkers; warm its cache with the ring just
+            // outside the view so a pan finds them decoded instead of loading them on screen.
+            match map_manager.base_map {
+                crate::map::tiles::BaseMap::None => {}
+                crate::map::tiles::BaseMap::Road => map_manager.road_tiles.prefetch_margin(1),
+                crate::map::tiles::BaseMap::Topographic => {
+                    map_manager.topographic_tiles.prefetch_margin(1)
+                }
+                crate::map::tiles::BaseMap::Satellite => {
+                    map_manager.satellite_tiles.prefetch_margin(1)
+                }
+            }
             if let Some(center) = keyboard_pan {
                 map_manager.memory.center_at(center);
             }
             if keyboard_zoom != 0 {
                 let _ = map_manager.memory.set_zoom(map_manager.memory.zoom() + f64::from(keyboard_zoom));
             }
-            super::map_attribution::show(ui, viewport, basemap_credit, show_srtm);
+            super::map_attribution::show(ui, viewport, basemap_credit, show_srtm, credit_route);
 
             if self.tile_manager.active
                 && crate::app::ui::tile_manager::show_mode_header(ui, viewport)
@@ -5402,21 +3838,27 @@ impl RidgeCastApp {
                 )
             {
                 packet_cancel_interaction_request = true;
+            } else if site_target_picker_active
+                && show_site_target_picker_banner(ui, viewport, site_target_count)
+            {
+                site_target_cancel_picking = true;
+            } else if let Some(state) = site_results_capsule {
+                site_results_capsule_action =
+                    super::site_results_capsule::show(ui, viewport, state);
             }
 
             self.visible_bounds = new_visible_bounds;
-            if show_amateur_overlay
-                && let Some((min_lon, min_lat, max_lon, max_lat)) = self.visible_bounds
-            {
-                self.amateur.set_view(
-                    crate::amateur::HamBounds {
-                        west: min_lon,
-                        south: min_lat,
-                        east: max_lon,
-                        north: max_lat,
-                    },
-                    amateur_map_zoom,
-                );
+            self.amateur.current_bounds = self.visible_bounds.map(
+                |(min_lon, min_lat, max_lon, max_lat)| crate::amateur::HamBounds {
+                    west: min_lon,
+                    south: min_lat,
+                    east: max_lon,
+                    north: max_lat,
+                },
+            );
+            if show_amateur_overlay && let Some(bounds) = self.amateur.current_bounds {
+                self.amateur.set_view(bounds, amateur_map_zoom);
+                self.amateur.update_geocoding_view(bounds, ui.ctx());
             }
             if let Some((license, toggle)) = amateur_license_click.take() {
                 if toggle {
@@ -5449,12 +3891,18 @@ impl RidgeCastApp {
                 self.amateur.selected.clear();
                 self.amateur.candidate_links.clear();
             }
+            if clear_highlighted_county {
+                self.amateur.highlighted_county = None;
+            }
+            if clear_highlighted_find_point && self.amateur.highlighted_find_point.take().is_some() {
+                ui.ctx().request_repaint();
+            }
 
             if let Some(res) = trigger_subdivide_scan {
                 self.start_site_refinement(ui.ctx(), res);
             }
-            if refresh_selected_site && self.site_finder_suppression_work.is_busy() {
-                self.request_site_suppression(self.site_finder_cluster_radius, self.site_finder_jealousy, ui.ctx());
+            if refresh_selected_site && self.site_scan.suppression_work.is_busy() {
+                self.request_site_suppression(self.site_settings.cluster_radius, self.site_settings.jealousy, ui.ctx());
             }
 
             // The map closure only records what the user asked for (`*_request` locals); those
@@ -5490,29 +3938,17 @@ impl RidgeCastApp {
                 && let Some(at) = self.mesh.get_node(dragging_id).map(|node| (node.lat, node.lon))
             {
                 self.trigger_coverage_for_selection(ui.ctx(), true);
-                let version = self.active_coverage_version;
+                let version = self.coverage_run.active_coverage_version;
                 if let Some(drag) = self.dragging_node.as_mut() {
                     drag.preview.requested(version, at);
                 }
             }
 
-            if let Some(geo_pos) = add_node_request
-                && let Some(new_id) = self.allocate_node_id_for_edit() {
-                let new_node = NodeProfile {
-                    id: new_id,
-                    name: format!("Node {}", self.mesh.node_count() + 1),
-                    lat: geo_pos.y(),
-                    lon: geo_pos.x(),
-                    coverage_resolution_m: self.coverage_hex_resolution_m,
-                    coverage_angular_resolution_deg: self.coverage_angular_resolution_deg,
-                    ..NodeProfile::default()
-                };
-                self.mesh.add_node(new_node.clone());
-                self.selected_nodes.clear();
-                self.selected_nodes.insert(new_id);
-                self.push_command(NetworkCommand::NodeAdded(new_node));
-                self.save_network();
-                self.trigger_recalculation(ui.ctx(), Some(new_id));
+            if let Some(observer) = viewshed_request {
+                self.viewshed.open_at(observer);
+            }
+            if let Some(geo_pos) = add_node_request {
+                self.place_map_node(ui.ctx(), geo_pos);
             }
 
             if let Some(geo_pos) = add_marker_request
@@ -5533,46 +3969,41 @@ impl RidgeCastApp {
 
 
 
-            if let Some((node_profile, geo_pos)) = duplicate_node_request {
-                let ctx = ui.ctx().clone();
-                self.duplicate_node(&ctx, &node_profile, geo_pos.y(), geo_pos.x());
-            }
-
-            if let Some(ids) = remove_nodes_request {
-                self.request_node_removal(&ids);
+            if let Some(action) = map_node_action {
+                self.apply_map_node_action(ui.ctx(), action);
             }
         });
 
                 if let Some((src_id, dst_id)) = evaluate_link_request {
                     crate::app::actions::select_link_profile(
-                        &mut self.evaluate_link,
+                        &mut self.link_inspection.evaluate_link,
                         src_id,
                         dst_id,
                     );
                 }
 
                 if ruler_clear_request {
-                    self.ruler_points.clear();
-                    self.ruler_anchor_press = None;
-                    self.ruler_profile_visible = false;
+                    self.ruler.points.clear();
+                    self.ruler.anchor_press = None;
+                    self.ruler.profile_visible = false;
                     self.refresh_ruler_profile(ui.ctx());
                 } else if let Some(geo_pos) = ruler_start_request {
-                    self.ruler_points = vec![(geo_pos.y(), geo_pos.x())];
-                    self.ruler_profile_visible = false;
+                    self.ruler.points = vec![(geo_pos.y(), geo_pos.x())];
+                    self.ruler.profile_visible = false;
                     self.refresh_ruler_profile(ui.ctx());
                 } else if let Some(geo_pos) = ruler_add_request {
-                    self.ruler_points.push((geo_pos.y(), geo_pos.x()));
-                    self.ruler_profile_visible = self.ruler_points.len() >= 2;
+                    self.ruler.points.push((geo_pos.y(), geo_pos.x()));
+                    self.ruler.profile_visible = self.ruler.points.len() >= 2;
                     self.refresh_ruler_profile(ui.ctx());
                 } else if ruler_profile_refresh {
-                    self.ruler_profile_visible = self.ruler_points.len() >= 2;
+                    self.ruler.profile_visible = self.ruler.points.len() >= 2;
                     self.refresh_ruler_profile(ui.ctx());
                 }
 
                 if trigger_preview
                     && let Some((source_id, target_id)) = preview_link_pair(
                         &self.mesh,
-                        &self.selected_nodes,
+                        &self.selection.selected_nodes,
                         self.dragging_node.is_some(),
                     )
                     && let Some(endpoints) = self
@@ -5591,8 +4022,8 @@ impl RidgeCastApp {
                     );
                 }
 
-                if let Some((source_id, target_id)) = self.selected_link
-                    && self.selected_link_eval.is_none()
+                if let Some((source_id, target_id)) = self.link_inspection.selected_link
+                    && self.link_inspection.selected_link_eval.is_none()
                 {
                     let endpoints = self
                         .mesh
@@ -5614,20 +4045,6 @@ impl RidgeCastApp {
                 if let Some(request) = node_menu_request {
                     self.handle_node_menu_request(ui.ctx(), request);
                 }
-                if let Some(ids) = edit_nodes_request {
-                    self.open_node_editor(&ids);
-                }
-
-                if let Some((ids, hidden)) = set_hidden_request {
-                    self.set_nodes_hidden(&ids, hidden);
-                }
-
-                if let Some((ids, enabled)) = set_enabled_request {
-                    self.set_nodes_enabled(ui.ctx(), &ids, enabled);
-                }
-                if let Some(node_id) = show_neighbors_request {
-                    self.neighbor_filter = Some(node_id);
-                }
                 if clear_neighbor_filter_request {
                     self.neighbor_filter = None;
                 }
@@ -5637,19 +4054,33 @@ impl RidgeCastApp {
                 if repeater_path_request {
                     self.open_repeater_path();
                 }
+                if let Some(action) = site_results_capsule_action {
+                    use super::site_results_capsule::CapsuleAction;
+                    let ctx = ui.ctx().clone();
+                    match action {
+                        CapsuleAction::OpenWindow => self.site_scan.show_site_finder_window = true,
+                        CapsuleAction::ExportJson => {
+                            self.site_scan.start_site_finder_json_export(&ctx)
+                        }
+                        CapsuleAction::ExportImage => self.start_site_finder_image_export(&ctx),
+                        CapsuleAction::Clear => self.clear_site_finder_results(),
+                        CapsuleAction::CancelExport => self.site_scan.export_control.cancel(),
+                    }
+                }
+                if let Some(point) = point_data_check_request {
+                    self.downloads.point_data_check.inspect(point);
+                    self.downloads.show_downloads_dialog = true;
+                }
                 if packet_cancel_interaction_request {
                     self.packet_delivery.map_interaction =
                         crate::app::packet_delivery::PacketMapInteraction::None;
+                } else if let Some((sender, id)) = traffic_pick_request {
+                    self.packet_delivery
+                        .pick_traffic_node(sender, id, &self.mesh);
                 }
                 if let Some((lat, lon)) = packet_pick_origin_request {
                     self.open_packet_delivery_window();
                     self.packet_delivery.set_origin_point(lat, lon);
-                    self.packet_delivery.map_interaction =
-                        crate::app::packet_delivery::PacketMapInteraction::None;
-                }
-                if let Some(node_id) = packet_pick_origin_node_request {
-                    self.open_packet_delivery_window();
-                    self.packet_delivery.set_origin_node(node_id);
                     self.packet_delivery.map_interaction =
                         crate::app::packet_delivery::PacketMapInteraction::None;
                 }
@@ -5658,16 +4089,6 @@ impl RidgeCastApp {
                     self.packet_delivery.scope =
                         crate::app::packet_delivery::PacketDeliveryScope::SingleTargetPoint;
                     self.packet_delivery.set_target_point(lat, lon);
-                    self.packet_delivery.map_interaction =
-                        crate::app::packet_delivery::PacketMapInteraction::None;
-                }
-                if let Some(node_id) = packet_pick_target_node_request {
-                    self.open_packet_delivery_window();
-                    self.packet_delivery.scope =
-                        crate::app::packet_delivery::PacketDeliveryScope::SingleTargetPoint;
-                    self.packet_delivery.target_mode =
-                        crate::app::packet_delivery::EndpointMode::ExistingNode;
-                    self.packet_delivery.target_node_id = Some(node_id);
                     self.packet_delivery.map_interaction =
                         crate::app::packet_delivery::PacketMapInteraction::None;
                 }
@@ -5693,290 +4114,16 @@ impl RidgeCastApp {
                     self.packet_delivery.map_interaction =
                         crate::app::packet_delivery::PacketMapInteraction::None;
                 }
+                if site_target_cancel_picking {
+                    self.site_scan.site_workbench.picking_targets = false;
+                }
+                if let Some(node_id) = site_target_toggle_node {
+                    self.site_scan.site_workbench.toggle_node_target(node_id);
+                }
+                if let Some((lat, lon)) = site_target_pick_point {
+                    self.site_scan.site_workbench.add_map_point(lat, lon);
+                }
             },
-        );
-    }
-}
-
-fn show_packet_interaction_banner(
-    ui: &egui::Ui,
-    viewport: egui::Rect,
-    interaction: crate::app::packet_delivery::PacketMapInteraction,
-) -> bool {
-    use crate::app::packet_delivery::PacketMapInteraction;
-    let prompt = match interaction {
-        PacketMapInteraction::None => return false,
-        PacketMapInteraction::PickOrigin => "Click the map to place the Packet Origin (TX)",
-        PacketMapInteraction::PickTargetPoint => "Click the map to place the Target Point (RX)",
-        PacketMapInteraction::DrawTargetCircle { center: None, .. } => {
-            "Drag on the map (or click center then edge) to draw the Target Circle"
-        }
-        PacketMapInteraction::DrawTargetCircle {
-            center: Some(_), ..
-        } => "Move to size radius and click (or release drag) to finish Target Circle",
-    };
-    let mut cancel = false;
-    egui::Area::new(egui::Id::new("packet_delivery_mode_header"))
-        .order(egui::Order::Foreground)
-        .fixed_pos(egui::pos2(viewport.center().x, viewport.top() + 10.0))
-        .pivot(egui::Align2::CENTER_TOP)
-        .constrain_to(viewport)
-        .show(ui.ctx(), |ui| {
-            egui::Frame::popup(ui.style())
-                .fill(ui.style().visuals.window_fill.gamma_multiply(0.95))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(prompt).strong());
-                        if ui
-                            .button("Cancel (Esc)")
-                            .on_hover_text("Cancel Packet Delivery map picking / circle drawing.")
-                            .clicked()
-                        {
-                            cancel = true;
-                        }
-                    });
-                });
-        });
-    cancel
-}
-
-struct PacketRouteStyle<'a> {
-    settings: &'a LinkDisplaySettings,
-    mode: LinkViewMode,
-    range: Option<ColorRange>,
-    connectivity: Option<&'a crate::graph::connectivity::ConnectivityScores>,
-}
-
-fn paint_packet_route(
-    painter: &egui::Painter,
-    projector: &walkers::Projector,
-    mesh: &crate::graph::routing::MeshNetwork,
-    origin: (f64, f64),
-    route: &PacketRoute,
-    style: PacketRouteStyle<'_>,
-) {
-    let mut points = Vec::with_capacity(route.repeaters.len() + 2);
-    points.push((None, origin));
-    for &id in &route.repeaters {
-        let Some(node) = mesh.get_node(id) else {
-            return;
-        };
-        points.push((Some(id), (node.lat, node.lon)));
-    }
-    points.push((None, route.target));
-    let legs: Vec<_> = points
-        .windows(2)
-        .zip(&route.hops)
-        .map(|(ends, hop)| {
-            let [(from, (lat1, lon1)), (to, (lat2, lon2))] = [ends[0], ends[1]];
-            let distance = crate::engine::terrain::haversine_distance_m(lat1, lon1, lat2, lon2);
-            let score = from
-                .zip(to)
-                .and_then(|(from, to)| style.connectivity?.link(from, to))
-                .map(|score| score.score);
-            (
-                Position::new(lon1, lat1),
-                Position::new(lon2, lat2),
-                distance,
-                f64::from(hop.margin_db),
-                score,
-            )
-        })
-        .collect();
-    let range = style.range.unwrap_or_else(|| {
-        ColorRange::from_values(legs.iter().map(
-            |&(_, _, distance, margin, score)| match style.mode {
-                LinkViewMode::ConnectivityPotential => score.unwrap_or(f64::NAN),
-                LinkViewMode::Fortuity => style.settings.fortuity_scale.score(distance, margin),
-                _ => distance,
-            },
-        ))
-    });
-    for (from, to, distance, margin, score) in legs {
-        let color = if style.mode == LinkViewMode::ConnectivityPotential {
-            if score.is_some() {
-                style.settings.potential_color(score, range)
-            } else {
-                style
-                    .settings
-                    .color(LinkViewMode::FadeMargin, distance, margin, range)
-            }
-        } else {
-            style.settings.color(style.mode, distance, margin, range)
-        };
-        paint_dashed_route_link(
-            painter,
-            projector.project(from).to_pos2(),
-            projector.project(to).to_pos2(),
-            color,
-        );
-    }
-}
-
-fn paint_dashed_route_link(
-    painter: &egui::Painter,
-    from: egui::Pos2,
-    to: egui::Pos2,
-    color: egui::Color32,
-) {
-    if !from.is_finite() || !to.is_finite() {
-        return;
-    }
-    // Leave room beside the regular directional link so the dash gaps remain visible.
-    let direction = (to - from).normalized();
-    let offset = egui::vec2(-direction.y, direction.x) * 6.0;
-    let clip = painter.clip_rect().expand(8.0);
-    let Some(geom) = directional_link_geometry(from + offset, to + offset, 7.0, 7.0, clip, None)
-    else {
-        return;
-    };
-    let Some((start, end)) = clip_line_to_rect(geom.start, geom.end, clip) else {
-        return;
-    };
-    let width = LINK_BASE_STROKE_WIDTH * LINK_SELECTED_WIDTH_SCALE;
-    for (width, color) in [
-        (width + 2.0, egui::Color32::from_black_alpha(190)),
-        (width, color),
-    ] {
-        let stroke = egui::Stroke::new(width, color);
-        painter.extend(egui::Shape::dashed_line(&[start, end], stroke, 9.0, 6.0));
-        painter.line_segment([geom.whisker_start, geom.whisker_end], stroke);
-    }
-}
-
-fn paint_packet_delivery_overlays(
-    painter: &egui::Painter,
-    projector: &walkers::Projector,
-    mesh: &crate::graph::routing::MeshNetwork,
-    origin_coords: Option<(f64, f64)>,
-    target_coords: Option<(f64, f64)>,
-    circle: Option<(f64, f64, f64)>,
-    last_result: Option<&crate::app::packet_delivery::PacketDeliveryUiResult>,
-) {
-    // 1. Target circle ring
-    if let Some((clat, clon, radius_m)) = circle {
-        const MERCATOR_LIMIT: f64 = 85.051_128_78;
-        let destination = |bearing| {
-            let (lat, lon) =
-                crate::engine::terrain::geodesic_destination(clat, clon, bearing, radius_m);
-            let unwrapped_lon = clon + (lon - clon + 180.0).rem_euclid(360.0) - 180.0;
-            projector
-                .project(walkers::Position::new(
-                    unwrapped_lon,
-                    lat.clamp(-MERCATOR_LIMIT, MERCATOR_LIMIT),
-                ))
-                .to_pos2()
-        };
-        let pts: Vec<egui::Pos2> = (0..=72)
-            .map(|i| destination((i as f64 / 72.0) * std::f64::consts::TAU))
-            .collect();
-        let top_px = pts[0];
-        painter.add(egui::Shape::line(
-            pts.clone(),
-            egui::Stroke::new(4.5, egui::Color32::from_black_alpha(150)),
-        ));
-        painter.add(egui::Shape::line(
-            pts,
-            egui::Stroke::new(2.2, egui::Color32::from_rgb(56, 189, 248)),
-        ));
-        let center_px = projector
-            .project(walkers::Position::new(
-                clon,
-                clat.clamp(-MERCATOR_LIMIT, MERCATOR_LIMIT),
-            ))
-            .to_pos2();
-        painter.circle_filled(center_px, 4.0, egui::Color32::from_rgb(56, 189, 248));
-        let label = if radius_m >= 1000.0 {
-            format!("Target Circle · r = {:.2} km", radius_m / 1000.0)
-        } else {
-            format!("Target Circle · r = {:.0} m", radius_m)
-        };
-        paint_pill_label(
-            painter,
-            top_px - egui::vec2(0.0, 12.0),
-            &label,
-            egui::Color32::from_rgb(186, 230, 253),
-        );
-    }
-
-    // 2. Stage-1 ingress rays from origin to hearing repeaters/nodes
-    if let (Some((olat, olon)), Some(res)) = (origin_coords, last_result) {
-        let origin_px = projector
-            .project(walkers::Position::new(olon, olat))
-            .to_pos2();
-        let visible = painter.clip_rect().expand(8.0);
-        for obs in &res.ingress {
-            if obs.is_origin_node || !obs.policy_accepted || obs.ingress_prob <= 0.0 {
-                continue;
-            }
-            let Some(node) = mesh.get_node(obs.node_id) else {
-                continue;
-            };
-            let dst_px = projector
-                .project(walkers::Position::new(node.lon, node.lat))
-                .to_pos2();
-            let color = if obs.ingress_prob >= 0.80 {
-                egui::Color32::from_rgb(34, 197, 94)
-            } else if obs.ingress_prob >= 0.40 {
-                egui::Color32::from_rgb(250, 204, 21)
-            } else {
-                egui::Color32::from_rgb(249, 115, 22)
-            };
-            // egui builds every dash eagerly, so an unclipped street-zoom ray many kilometers
-            // long would emit thousands of shapes per frame. Dash only the visible part and keep
-            // the dash phase anchored at the origin so panning does not make the dashes crawl.
-            if let Some((start, end)) = clip_line_to_rect(origin_px, dst_px, visible) {
-                const DASH_PX: f32 = 6.0;
-                const GAP_PX: f32 = 4.0;
-                painter.add(egui::Shape::dashed_line_with_offset(
-                    &[start, end],
-                    egui::Stroke::new(2.0, color),
-                    &[DASH_PX],
-                    &[GAP_PX],
-                    (start - origin_px).length() % (DASH_PX + GAP_PX),
-                ));
-            }
-            let mid = egui::pos2(
-                (origin_px.x + dst_px.x) * 0.5,
-                (origin_px.y + dst_px.y) * 0.5,
-            );
-            if visible.contains(mid) {
-                paint_pill_label(
-                    painter,
-                    mid,
-                    &format!("{:.0}%", obs.ingress_prob * 100.0),
-                    color,
-                );
-            }
-        }
-    }
-
-    // Origin & target markers
-    if let Some((olat, olon)) = origin_coords {
-        let px = projector
-            .project(walkers::Position::new(olon, olat))
-            .to_pos2();
-        painter.circle_filled(px, 7.5, egui::Color32::from_rgb(59, 130, 246));
-        painter.circle_stroke(px, 7.5, egui::Stroke::new(2.0, egui::Color32::WHITE));
-        paint_pill_label(
-            painter,
-            px + egui::vec2(0.0, 16.0),
-            "TX Origin",
-            egui::Color32::from_rgb(147, 197, 253),
-        );
-    }
-
-    if let Some((tlat, tlon)) = target_coords {
-        let px = projector
-            .project(walkers::Position::new(tlon, tlat))
-            .to_pos2();
-        painter.circle_filled(px, 7.5, egui::Color32::from_rgb(236, 72, 153));
-        painter.circle_stroke(px, 7.5, egui::Stroke::new(2.0, egui::Color32::WHITE));
-        paint_pill_label(
-            painter,
-            px + egui::vec2(0.0, 16.0),
-            "RX Target",
-            egui::Color32::from_rgb(249, 168, 212),
         );
     }
 }
@@ -5989,648 +4136,4 @@ fn paint_pill_label(painter: &egui::Painter, center: egui::Pos2, text: &str, col
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{
-        HamSiteScoreLookup, LINK_SELECTED_WIDTH_SCALE, LINK_UNRELATED_ALPHA_SCALE,
-        LinkSelectionEmphasis, MIN_CHILD_CENTERS_FOR_REFINED_PARENT, PREVIEW_LINK_DASH_PX,
-        PREVIEW_LINK_GAP_PX, SITE_FINDER_EDGE_NEIGHBORS, add_line_quad, fade_color,
-        ham_operator_class_symbol, link_selection_emphasis, owns_site_finder_edge,
-        paint_dashed_polyline, preview_link_pair, refined_parents, site_score_shade,
-    };
-
-    #[test]
-    fn the_best_site_score_is_the_green_end() {
-        assert_eq!(site_score_shade(9.0, 1.0, 9.0), 1.0);
-        assert_eq!(site_score_shade(1.0, 1.0, 9.0), 0.0);
-        assert_eq!(site_score_shade(5.0, 5.0, 5.0), 0.5);
-    }
-    use crate::app::test_frame::RunTestFrame;
-    use crate::graph::models::{DirectedLink, NodeProfile, NodeType};
-    use crate::graph::routing::MeshNetwork;
-
-    fn snapshot_rows(count: usize, score: f32) -> std::sync::Arc<crate::site_results::SiteResults> {
-        std::sync::Arc::new(
-            vec![
-                crate::app::SiteFinderResult {
-                    explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
-                        calculation: None,
-                        diversity: None,
-                        evaluated_origin: None
-                    }),
-                    lat: 47.366,
-                    lon: -122.336,
-                    score,
-                    base_score: score,
-                    count_good: 0,
-                    count_fair: 0,
-                    count_marg: 0,
-                    count_none: 0,
-                    count_unavailable: 0,
-                    resolution_m: 100.0,
-                };
-                count
-            ]
-            .into(),
-        )
-    }
-
-    #[test]
-    fn site_snapshot_completed_capture_reuses_result_storage() {
-        let results = snapshot_rows(super::SITE_FINDER_RASTER_PREVIEW_MIN_HEXES + 1, 1.0);
-        let overlays = snapshot_rows(1, 2.0);
-        let mut slot = None;
-        let snapshot =
-            super::SiteFinderResultsSnapshot::get_or_create(&mut slot, 1, &results, &overlays);
-        assert!(std::sync::Arc::ptr_eq(&snapshot.results, &results));
-        assert!(std::sync::Arc::ptr_eq(&snapshot.overlays, &overlays));
-        assert_eq!(std::sync::Arc::strong_count(&results), 2);
-        assert_eq!(std::sync::Arc::strong_count(&overlays), 2);
-    }
-
-    #[test]
-    fn site_snapshot_equal_length_replacement_captures_current_rows() {
-        let original = snapshot_rows(1, 1.0);
-        let replacement = snapshot_rows(1, 9.0);
-        let overlays = snapshot_rows(0, 0.0);
-        let mut slot = None;
-        super::SiteFinderResultsSnapshot::get_or_create(&mut slot, 1, &original, &overlays);
-        let snapshot =
-            super::SiteFinderResultsSnapshot::get_or_create(&mut slot, 1, &replacement, &overlays);
-        assert_eq!(snapshot.results[0].score, 9.0);
-        assert!(std::sync::Arc::ptr_eq(&snapshot.results, &replacement));
-        assert_eq!(std::sync::Arc::strong_count(&original), 1);
-    }
-
-    #[test]
-    fn site_snapshot_small_vector_view_launches_shared_background_geometry() {
-        let ctx = egui::Context::default();
-        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-        let mut memory = walkers::MapMemory::default();
-        memory.center_at(walkers::Position::new(-122.336, 47.366));
-        let _ = memory.set_zoom(13.0);
-        let results = snapshot_rows(1, 1.0);
-        let overlays = snapshot_rows(0, 0.0);
-        let mut cache = None;
-        let mut work = super::SiteFinderVectorWork::default();
-        let mut frame = || {
-            let mut first_rendered = None;
-            let _ = ctx.run_test_frame(
-                egui::RawInput {
-                    screen_rect: Some(rect),
-                    ..Default::default()
-                },
-                |ui| {
-                    egui::CentralPanel::default().show(ui, |ui| {
-                        walkers::Map::new(
-                            None,
-                            &mut memory,
-                            walkers::Position::new(-122.336, 47.366),
-                        )
-                        .show(ui, |ui, response, projector, memory| {
-                            let rendered = super::paint_site_finder_vector_overlay(
-                                ui.painter(),
-                                super::SiteFinderVectorRenderInput {
-                                    clip_rect: response.rect,
-                                    projector,
-                                    zoom: memory.zoom(),
-                                    results: &results,
-                                    overlays: &overlays,
-                                    opacity: 0.7,
-                                    blend_mode: crate::map::tiles::OverlayBlendMode::Normal,
-                                    revision: 1,
-                                    scan_version: 1,
-                                },
-                                &mut cache,
-                                &mut work,
-                            );
-                            first_rendered.get_or_insert(rendered);
-                        });
-                    });
-                },
-            );
-            first_rendered.expect("the map ran its render callback")
-        };
-        assert!(!frame(), "even one row must build outside the UI frame");
-        let started = std::time::Instant::now();
-        while !frame() {
-            assert!(started.elapsed() < std::time::Duration::from_secs(3));
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
-        assert!(cache.is_some());
-        let snapshot = work.snapshot.as_ref().expect("render input was captured");
-        assert!(std::sync::Arc::ptr_eq(&snapshot.results, &results));
-        assert!(std::sync::Arc::ptr_eq(&snapshot.overlays, &overlays));
-    }
-
-    #[test]
-    fn wheel_zoom_step_is_stable_across_frame_intervals() {
-        fn sample(frame_dt: f64) -> Vec<f64> {
-            let ctx = egui::Context::default();
-            let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
-            let mut memory = walkers::MapMemory::default();
-            memory.center_at(walkers::Position::new(-122.336, 47.366));
-            let _ = memory.set_zoom(13.0);
-            let mut zoom_deltas = Vec::new();
-            for frame in 0..48 {
-                let raw = egui::RawInput {
-                    screen_rect: Some(rect),
-                    time: Some(frame as f64 * frame_dt),
-                    predicted_dt: 1.0 / 60.0,
-                    events: if frame < 24 {
-                        vec![egui::Event::PointerMoved(rect.center())]
-                    } else {
-                        vec![
-                            egui::Event::PointerMoved(rect.center()),
-                            egui::Event::MouseWheel {
-                                unit: egui::MouseWheelUnit::Point,
-                                delta: egui::vec2(0.0, 12.0),
-                                phase: egui::TouchPhase::Move,
-                                modifiers: egui::Modifiers::NONE,
-                            },
-                        ]
-                    },
-                    ..Default::default()
-                };
-                let before = memory.zoom();
-                let _ = ctx.run_test_frame(raw, |ui| {
-                    egui::CentralPanel::default().show(ui, |ui| {
-                        walkers::Map::new(
-                            None,
-                            &mut memory,
-                            walkers::Position::new(-122.336, 47.366),
-                        )
-                        .zoom_with_ctrl(false)
-                        .zoom_speed(ui.input(super::map_zoom_speed))
-                        .show(ui, |_, _, _, _| {});
-                    });
-                });
-                if frame >= 24 {
-                    zoom_deltas.push(memory.zoom() - before);
-                }
-            }
-            zoom_deltas
-        }
-        let mut median_steps = Vec::new();
-        for frame_dt in [1.0 / 60.0, 1.0 / 30.0, 1.0 / 15.0] {
-            let deltas = sample(frame_dt);
-            median_steps.push(deltas[12]);
-            eprintln!(
-                "wheel input interval={:.1}ms median_zoom_step={:.5} min={:.5} max={:.5}",
-                frame_dt * 1000.0,
-                deltas[12],
-                deltas.iter().copied().fold(f64::INFINITY, f64::min),
-                deltas.iter().copied().fold(f64::NEG_INFINITY, f64::max)
-            );
-        }
-        for step in median_steps.iter().skip(1) {
-            assert!(
-                (step - median_steps[0]).abs() < 0.01,
-                "same wheel event zoomed by {step} instead of {}",
-                median_steps[0]
-            );
-        }
-        fn single_event_total(frame_dt: f64, normalized: bool) -> f64 {
-            let ctx = egui::Context::default();
-            let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
-            let mut memory = walkers::MapMemory::default();
-            memory.center_at(walkers::Position::new(-122.336, 47.366));
-            let _ = memory.set_zoom(13.0);
-            for frame in 0..100 {
-                let mut events = vec![egui::Event::PointerMoved(rect.center())];
-                if frame == 24 {
-                    events.push(egui::Event::MouseWheel {
-                        unit: egui::MouseWheelUnit::Point,
-                        delta: egui::vec2(0.0, 120.0),
-                        phase: egui::TouchPhase::Move,
-                        modifiers: egui::Modifiers::NONE,
-                    });
-                }
-                let raw = egui::RawInput {
-                    screen_rect: Some(rect),
-                    time: Some(frame as f64 * frame_dt),
-                    predicted_dt: 1.0 / 60.0,
-                    events,
-                    ..Default::default()
-                };
-                let _ = ctx.run_test_frame(raw, |ui| {
-                    egui::CentralPanel::default().show(ui, |ui| {
-                        let speed = if normalized {
-                            ui.input(super::map_zoom_speed)
-                        } else {
-                            2.0
-                        };
-                        walkers::Map::new(
-                            None,
-                            &mut memory,
-                            walkers::Position::new(-122.336, 47.366),
-                        )
-                        .zoom_with_ctrl(false)
-                        .zoom_speed(speed)
-                        .show(ui, |_, _, _, _| {});
-                    });
-                });
-            }
-            memory.zoom() - 13.0
-        }
-        let mut normalized_totals = Vec::new();
-        for normalized in [false, true] {
-            for frame_dt in [1.0 / 60.0, 1.0 / 30.0, 1.0 / 15.0] {
-                let total = single_event_total(frame_dt, normalized);
-                eprintln!(
-                    "single wheel normalized={normalized} interval={:.1}ms total_zoom={:.5}",
-                    frame_dt * 1000.0,
-                    total
-                );
-                if normalized {
-                    normalized_totals.push(total);
-                }
-            }
-        }
-        for total in normalized_totals.iter().skip(1) {
-            assert!(
-                (total - normalized_totals[0]).abs() < 0.01,
-                "one wheel event changed zoom by {total} instead of {}",
-                normalized_totals[0]
-            );
-        }
-    }
-
-    #[test]
-    fn raster_worker_publishes_only_the_current_scan_and_zoom() {
-        let ctx = egui::Context::default();
-        let results = std::sync::Arc::new(crate::site_results::SiteResults::from(vec![
-            crate::app::SiteFinderResult {
-                explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
-                    calculation: None,
-                    diversity: None,
-                    evaluated_origin: None,
-                }),
-                lat: 47.366,
-                lon: -122.336,
-                score: 1.0,
-                base_score: 1.0,
-                count_good: 0,
-                count_fair: 0,
-                count_marg: 0,
-                count_none: 0,
-                count_unavailable: 0,
-                resolution_m: 100.0,
-            },
-        ]));
-        let overlays = std::sync::Arc::new(crate::site_results::SiteResults::new());
-        let mut work = super::SiteFinderRasterWork::default();
-        let input = |zoom, revision| super::SiteFinderRasterInput {
-            results: &results,
-            overlays: &overlays,
-            zoom,
-            opacity: 0.7,
-            revision,
-            scan_version: revision,
-            blend_mode: crate::map::tiles::OverlayBlendMode::Normal,
-        };
-        assert!(super::poll_site_finder_raster(&ctx, input(12.0, 1), &mut work).is_none());
-        work.cancel();
-        assert!(super::poll_site_finder_raster(&ctx, input(13.0, 2), &mut work).is_none());
-        let started = std::time::Instant::now();
-        let ready = loop {
-            if let Some(ready) = super::poll_site_finder_raster(&ctx, input(13.0, 2), &mut work) {
-                break ready;
-            }
-            assert!(started.elapsed() < std::time::Duration::from_secs(3));
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        };
-        assert_eq!(ready.key.revision, 2);
-        assert_eq!(ready.key.zoom_bits, 13.0_f32.to_bits());
-        assert!(ready.size[0] > 0 && ready.size[1] > 0);
-    }
-
-    fn selection(
-        ids: &[crate::graph::models::NodeId],
-    ) -> std::collections::HashSet<crate::graph::models::NodeId> {
-        ids.iter().copied().collect()
-    }
-
-    /// A two-node mesh with no links, i.e. the state that earns a provisional
-    /// link.
-    fn unlinked_pair() -> MeshNetwork {
-        let mut mesh = MeshNetwork::new();
-        for id in [1, 2] {
-            mesh.add_node(NodeProfile {
-                id,
-                name: id.to_string(),
-                lat: 47.5,
-                lon: -122.0,
-                ..Default::default()
-            });
-        }
-        mesh
-    }
-
-    #[test]
-    fn exactly_two_unlinked_nodes_earn_a_provisional_link() {
-        let mesh = unlinked_pair();
-
-        assert_eq!(
-            preview_link_pair(&mesh, &selection(&[2, 1]), false),
-            Some((1, 2)),
-            "the pair should be ordered by id regardless of selection order"
-        );
-
-        // Any other selection size leaves nothing to preview, which is what
-        // makes the link disappear.
-        assert_eq!(preview_link_pair(&mesh, &selection(&[1]), false), None);
-        assert_eq!(preview_link_pair(&mesh, &selection(&[]), false), None);
-
-        // Endpoints move every frame during a drag, and each move would cost a
-        // full ITM sweep.
-        assert_eq!(preview_link_pair(&mesh, &selection(&[1, 2]), true), None);
-    }
-
-    #[test]
-    fn a_pair_with_a_real_link_never_gets_a_provisional_one() {
-        let mut mesh = unlinked_pair();
-        // Direction must not matter: a link either way means the calculation
-        // already found the pair viable.
-        mesh.add_link(DirectedLink {
-            source_id: 2,
-            target_id: 1,
-            path_loss_db: 120.0,
-            snr_db: 15.0,
-            rsl_dbm: -90.0,
-            receiver_noise: None,
-            provenance: Default::default(),
-        });
-
-        assert_eq!(preview_link_pair(&mesh, &selection(&[1, 2]), false), None);
-    }
-
-    #[test]
-    fn unusable_nodes_are_not_given_a_provisional_link() {
-        for mutate in [
-            (|node: &mut NodeProfile| node.enabled = false) as fn(&mut NodeProfile),
-            |node: &mut NodeProfile| node.hidden = true,
-            |node: &mut NodeProfile| node.node_type = NodeType::Marker,
-        ] {
-            let mut mesh = unlinked_pair();
-            let mut node = mesh.get_node(2).expect("node b exists").clone();
-            mutate(&mut node);
-            mesh.update_node(2, node);
-
-            assert_eq!(
-                preview_link_pair(&mesh, &selection(&[1, 2]), false),
-                None,
-                "a node that cannot carry a link should not be given a provisional one"
-            );
-        }
-
-        // A pair that is missing entirely (stale selection) is also skipped.
-        let mesh = MeshNetwork::new();
-        assert_eq!(preview_link_pair(&mesh, &selection(&[1, 2]), false), None);
-    }
-
-    #[test]
-    fn dashed_polyline_alternates_lit_runs_and_terminates() {
-        let painter = egui::Painter::new(
-            egui::Context::default(),
-            egui::LayerId::debug(),
-            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 1000.0)),
-        );
-
-        // One long horizontal run plus a zero-length segment, which the phase
-        // walk must step over rather than spin on.
-        let period = PREVIEW_LINK_DASH_PX + PREVIEW_LINK_GAP_PX;
-        let length = period * 4.0;
-        let points = [
-            (egui::pos2(0.0, 0.0), egui::Color32::RED),
-            (egui::pos2(length, 0.0), egui::Color32::GREEN),
-            (egui::pos2(length, 0.0), egui::Color32::BLUE),
-        ];
-
-        paint_dashed_polyline(&painter, &points, 3.0);
-        let shapes = painter.ctx().graphics_mut(|graphics| {
-            graphics
-                .get(painter.layer_id())
-                .map_or(0, |list| list.next_idx().0)
-        });
-
-        // Four dash periods over the run, so four lit runs — proof the gaps are
-        // actually left unpainted rather than the whole line being drawn.
-        assert_eq!(shapes, 4);
-    }
-
-    #[test]
-    fn packet_route_link_paints_clipped_dashes_and_a_direction_whisker() {
-        let ctx = egui::Context::default();
-        let color = egui::Color32::LIGHT_BLUE;
-        let output = ctx.run_test_frame(egui::RawInput::default(), |ui| {
-            let bounds = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(180.0, 110.0));
-            super::paint_dashed_route_link(
-                &ui.painter().with_clip_rect(bounds),
-                egui::pos2(-10_000.0, 50.0),
-                egui::pos2(10_000.0, 50.0),
-                color,
-            );
-        });
-        let lines = output.shapes.iter().filter_map(|shape| match &shape.shape {
-            egui::Shape::LineSegment { points, stroke } if stroke.color == color => Some(points),
-            _ => None,
-        });
-        let (dashes, whiskers): (Vec<&[egui::Pos2; 2]>, Vec<&[egui::Pos2; 2]>) =
-            lines.partition(|points| (points[0].y - points[1].y).abs() < 0.01);
-        assert!(dashes.len() > 5 && dashes.len() < 20);
-        assert!(dashes.windows(2).all(|pair| pair[0][1].x < pair[1][0].x));
-        assert_eq!(whiskers.len(), 1);
-        assert!(whiskers[0][0].x > whiskers[0][1].x);
-    }
-
-    #[test]
-    fn link_emphasis_bolds_selected_links_and_fades_the_rest() {
-        let selection = std::collections::HashSet::from([1, 3]);
-
-        // Nothing selected renders exactly as before.
-        assert_eq!(
-            link_selection_emphasis(&std::collections::HashSet::new(), 1, 2),
-            LinkSelectionEmphasis::NEUTRAL
-        );
-
-        // Touching any selected node counts, from either end.
-        for (src, dst) in [(1, 2), (2, 1), (2, 3), (1, 3)] {
-            let emphasis = link_selection_emphasis(&selection, src, dst);
-            assert_eq!(emphasis.width_scale, LINK_SELECTED_WIDTH_SCALE);
-            assert_eq!(emphasis.alpha_scale, 1.0);
-        }
-
-        // Links clear of the selection stay their normal width but dim.
-        let unrelated = link_selection_emphasis(&selection, 2, 4);
-        assert_eq!(unrelated.width_scale, 1.0);
-        assert_eq!(unrelated.alpha_scale, LINK_UNRELATED_ALPHA_SCALE);
-    }
-
-    #[test]
-    fn fading_a_link_color_is_multiplicative() {
-        let translucent = egui::Color32::from_black_alpha(150);
-        let faded = fade_color(translucent, LINK_UNRELATED_ALPHA_SCALE);
-
-        // Already-transparent colors only ever get dimmer, never brighter.
-        assert!(faded.a() < translucent.a());
-        // A neutral (or greater) scale leaves the color untouched.
-        assert_eq!(fade_color(translucent, 1.0), translucent);
-    }
-
-    #[test]
-    fn shared_vector_edge_has_one_owner() {
-        let occupied = std::collections::HashSet::from([(0, 0), (1, 0)]);
-        assert!(owns_site_finder_edge((0, 0), (1, 0), &occupied));
-        assert!(!owns_site_finder_edge((1, 0), (0, 0), &occupied));
-        assert!(owns_site_finder_edge((0, 0), (0, -1), &occupied));
-    }
-
-    #[test]
-    fn vector_edge_order_matches_axial_neighbors() {
-        let resolution = 100.0;
-        let lat_to_m = crate::engine::site_finder::GRID_LAT_M_PER_DEG;
-        let lon_to_m = crate::engine::site_finder::GRID_LON_M_PER_DEG;
-        let corners: [(f64, f64); 6] = std::array::from_fn(|index| {
-            let angle = (30.0 + index as f64 * 60.0).to_radians();
-            (resolution * angle.cos(), resolution * angle.sin())
-        });
-
-        for edge_index in 0..6 {
-            let a = corners[edge_index];
-            let b = corners[(edge_index + 1) % 6];
-            // Move just beyond the edge midpoint into the neighboring hex.
-            let x = (a.0 + b.0) * 0.5 * 1.01;
-            let y = (a.1 + b.1) * 0.5 * 1.01;
-            let actual = crate::engine::site_finder::latlon_to_hex_global(
-                y / lat_to_m,
-                x / lon_to_m,
-                resolution,
-            );
-            assert_eq!(actual, SITE_FINDER_EDGE_NEIGHBORS[edge_index]);
-        }
-    }
-
-    #[test]
-    fn vector_line_is_one_batched_antialiased_strip() {
-        let mut mesh = egui::Mesh::default();
-        add_line_quad(
-            &mut mesh,
-            egui::pos2(0.0, 0.0),
-            egui::pos2(10.0, 0.0),
-            1.0,
-            egui::Color32::BLACK,
-        );
-        assert_eq!(mesh.vertices.len(), 8);
-        assert_eq!(mesh.indices.len(), 18);
-    }
-
-    #[test]
-    fn subdivision_threshold_only_marks_the_actual_parent() {
-        let parent_resolution = 90.0;
-        for (q, r) in [(0, 0), (37, -12), (-5_000, 9_000)] {
-            let (lat, lon) =
-                crate::engine::site_finder::hex_to_latlon_global(q, r, parent_resolution);
-            let children = crate::engine::site_finder::subdivide_hex(lat, lon, parent_resolution);
-            let refined = refined_parents(children.into_iter(), parent_resolution);
-            assert_eq!(refined, std::collections::HashSet::from([(q, r)]));
-        }
-    }
-
-    #[test]
-    fn a_legacy_cluster_of_child_centers_still_marks_its_parent() {
-        // Pre-alignment scans placed children off the lattice; four inside one parent suffice.
-        let parent_resolution = 90.0;
-        let (lat, lon) = crate::engine::site_finder::hex_to_latlon_global(3, 4, parent_resolution);
-        let nudge = 1e-5;
-        let children = (0..MIN_CHILD_CENTERS_FOR_REFINED_PARENT)
-            .map(|i| (lat + nudge * i as f64 * 0.1, lon + nudge));
-        assert!(refined_parents(children, parent_resolution).contains(&(3, 4)));
-    }
-
-    #[test]
-    fn ham_score_lookup_prefers_the_finest_loaded_site_finder_tier() {
-        let result = |resolution_m, score| crate::app::SiteFinderResult {
-            explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
-                calculation: None,
-                diversity: None,
-                evaluated_origin: None,
-            }),
-            lat: 47.61,
-            lon: -122.33,
-            score,
-            base_score: score,
-            count_good: 0,
-            count_fair: 0,
-            count_marg: 0,
-            count_none: 0,
-            count_unavailable: 0,
-            resolution_m,
-        };
-        let lookup =
-            HamSiteScoreLookup::new(&[result(500.0, 2.0)], &[result(100.0, 9.0)]).expect("lookup");
-
-        assert_eq!(lookup.score(47.61, -122.33), Some(9.0));
-    }
-
-    #[test]
-    fn ham_marker_class_symbol_is_compact_and_explicit() {
-        assert_eq!(ham_operator_class_symbol("t"), "T");
-        assert_eq!(ham_operator_class_symbol(" G "), "G");
-        assert_eq!(ham_operator_class_symbol(""), "?");
-    }
-
-    #[test]
-    fn ham_score_lookup_finds_nearby_points_inside_a_loaded_cell() {
-        let result = crate::app::SiteFinderResult {
-            explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
-                calculation: None,
-                diversity: None,
-                evaluated_origin: None,
-            }),
-            lat: 47.61,
-            lon: -122.33,
-            score: 7.0,
-            base_score: 7.0,
-            count_good: 0,
-            count_fair: 0,
-            count_marg: 0,
-            count_none: 0,
-            count_unavailable: 0,
-            resolution_m: 500.0,
-        };
-        let lookup = HamSiteScoreLookup::new(&[result], &[]).expect("lookup");
-        let point_32_m_north = 47.61 + 32.0 / 111_320.0;
-
-        assert_eq!(lookup.score(point_32_m_north, -122.33), Some(7.0));
-        assert_eq!(lookup.score(47.61 + 700.0 / 111_320.0, -122.33), None);
-    }
-
-    #[test]
-    fn ham_score_lookup_uses_local_longitude_scale_at_high_latitudes() {
-        let result = |lat, lon, score| crate::app::SiteFinderResult {
-            explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
-                calculation: None,
-                diversity: None,
-                evaluated_origin: None,
-            }),
-            lat,
-            lon,
-            score,
-            base_score: score,
-            count_good: 0,
-            count_fair: 0,
-            count_marg: 0,
-            count_none: 0,
-            count_unavailable: 0,
-            resolution_m: 500.0,
-        };
-        // Including a distant low-latitude result must not distort the spatial
-        // index used for an Alaska result in the same resolution tier.
-        let lookup =
-            HamSiteScoreLookup::new(&[result(0.0, 0.0, 1.0), result(71.0, -156.0, 8.0)], &[])
-                .expect("lookup");
-        let point_520_m_east = -156.0 + 520.0 / (111_320.0 * 71.0_f64.to_radians().cos());
-
-        assert_eq!(lookup.score(71.0, point_520_m_east), Some(8.0));
-    }
-}
+mod tests;

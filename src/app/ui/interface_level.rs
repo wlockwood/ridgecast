@@ -45,7 +45,7 @@ pub(crate) fn shows(required: InterfaceLevel) -> bool {
     current().allows(required)
 }
 
-/// Draws a compact segmented pill control for switching between Basic and Advanced modes.
+/// Draws a compact segmented pill control for switching between interface modes.
 /// Returns `Some(mode)` when the user clicks a segment.
 pub(crate) fn mode_segmented_toggle(
     ui: &mut egui::Ui,
@@ -71,12 +71,17 @@ pub(crate) fn mode_segmented_toggle(
                     "Advanced",
                     "Show analysis tools, additional map layers, and detailed radio and terrain settings.",
                 ),
+                (
+                    InterfaceMode::Experimental,
+                    "Experimental",
+                    "Add unproven tools: traffic simulation, route coverage, site optimization, field calibration, outage tests, radio checks, microwave weather, measured antenna patterns, building heights, and multiple radios or custom frequencies. Verify their results.",
+                ),
             ];
             if current_mode == InterfaceMode::Custom {
                 segments.push((
                     InterfaceMode::Custom,
                     "Custom",
-                    "Use the saved Basic or Advanced setting for each window and panel.",
+                    "Use the saved level for each window and panel.",
                 ));
             }
 

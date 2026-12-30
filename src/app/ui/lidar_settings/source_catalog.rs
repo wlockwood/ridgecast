@@ -25,9 +25,9 @@ pub(super) fn show(
     let mut automatic = settings.catalog_source_id.as_deref() == Some(AUTOMATIC_SOURCE_ID);
     let previous = automatic;
     egui::ComboBox::from_label("Source selection")
-        .selected_text(if automatic { "Automatic — state/province first" } else { "Use one source only" })
+        .selected_text(if automatic { "Automatic — regional first" } else { "Use one source only" })
         .show_ui(ui, |ui| {
-            ui.selectable_value(&mut automatic, true, "Automatic — state/province first")
+            ui.selectable_value(&mut automatic, true, "Automatic — regional first")
                 .on_hover_text("Try enabled regional providers for the calculation area, then use national providers for missing coverage or failed sources.");
             ui.selectable_value(&mut automatic, false, "Use one source only")
                 .on_hover_text("Use the active provider for all LiDAR requests. Expand Browse other sources to choose a different provider.");
@@ -37,14 +37,14 @@ pub(super) fn show(
         actions.changed = true;
     }
     if automatic {
-        ui.small("State/province providers first → national providers for gaps or failures.");
+        ui.small("Regional providers first → national providers for gaps or failures.");
     } else {
         show_manual_sources(ui, settings, catalog, &mut actions);
     }
 
     egui::CollapsingHeader::new("Source catalog settings").show(ui, |ui| {
         ui.small(snapshot.origin.as_ref().map_or_else(|| "Using bundled source definitions".to_owned(), |path| format!("Source definitions: {}", path.display())));
-        actions.reload = ui.add_enabled(!snapshot.loading, egui::Button::new("Reload source definitions"))
+        actions.reload = ui.add_enabled(!snapshot.loading, egui::Button::new("Reload source definitions")).on_disabled_hover_text("Source definitions are already loading.")
             .on_hover_text("Reload lidar_sources.json in the background. Invalid edits keep the previous valid catalog. Source tier, enabled and routing_order fields control automatic routing.").clicked();
     }).header_response.on_hover_text("Reload edited provider definitions, enablement and priority without restarting RidgeCast.");
     if let Some(warning) = &snapshot.warning {
@@ -92,32 +92,28 @@ fn show_manual_sources(
                 .filter(|id| Some(id.as_str()) != active_id && catalog.source(id).is_some());
 
             ui.group(|ui| {
-                ui.strong("State / province sources");
+                ui.strong("Regional sources");
                 egui::ComboBox::from_label("Browse region")
                     .selected_text(match &filter {
                         SourceFilter::State(code) => catalog
                             .state(code)
-                            .map_or("All states / provinces", |s| s.name.as_str()),
-                        _ => "All states / provinces",
+                            .map_or("All regions", |s| s.name.as_str()),
+                        _ => "All regions",
                     })
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut filter,
-                            SourceFilter::All,
-                            "All states / provinces",
-                        )
-                        .on_hover_text("Inspect providers across all regions.");
+                        ui.selectable_value(&mut filter, SourceFilter::All, "All regions")
+                            .on_hover_text("Inspect providers across all regions.");
                         for state in &catalog.states {
                             ui.selectable_value(
                                 &mut filter,
                                 SourceFilter::State(state.selector_id()),
                                 format!("{} ({})", state.name, state.selector_id()),
                             )
-                            .on_hover_text("Inspect providers listed for this state or province.");
+                            .on_hover_text("Inspect providers listed for this region.");
                         }
                     })
                     .response
-                    .on_hover_text("Filter the state and province provider list.");
+                    .on_hover_text("Filter the regional provider list.");
                 let providers: Vec<_> = catalog
                     .sources_for_filter(&filter, false)
                     .into_iter()

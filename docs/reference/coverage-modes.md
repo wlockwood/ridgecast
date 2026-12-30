@@ -13,6 +13,9 @@ modeled headroom above the effective noise floor.
 In either interface mode, open **Settings → Fade Margin Settings** to set
 **Visible Link Threshold (dB)**, the color band thresholds, and **Smooth coverage
 colors**. **Advanced** adds **Best Unit Threshold (dB)** for coverage ownership.
+Drag the visible-link filter to see which links appear on the map. Type the
+Good, Fair, and Marginal cutoffs in dB. The color scale shows how the cutoffs
+divide the fade-margin range into grades.
 
 **Smooth coverage colors** is enabled by default and saved with the network.
 Each hex keeps one solid fill, interpolated between orange at **Marginal**,
@@ -59,32 +62,34 @@ calculated, including any automatic increase in hex size. They affect the
 display and leave raw predictions and coverage statistics unchanged. These
 settings are saved with the network.
 
-## Presets
+## Evaluation range and cell size
 
-| Preset | Hex radius | Angular step | Intended use |
-| --- | ---: | ---: | --- |
-| **Draft** | 200 m | 5.0° | Quick exploration |
-| **Planning** | 50 m | 1.0° | Normal planning |
-| **Detailed** | 15 m | 0.5° | Small-area detailed work |
-
-Both interface modes offer these presets and **Default evaluation radius around
-a site**, the default range around each evaluated radio. The **Requested cell
-radius** measures from
+Both interface modes offer **Default evaluation radius around a site**, the
+default range around each evaluated radio. The **Hex radius** measures from
 cell center to corner. Neighboring centers are √3 times that radius apart in
 the grid projection, so a 50 m radius gives about 86.6 m between centers.
-Actual ground spacing varies with latitude and direction. The 10 m minimum,
-per-radio and merged-grid cell limits, and preview coarsening can increase the
-effective radius.
+Actual ground spacing varies with latitude and direction.
 
 Angular step applies only to Radial Sweep, where smaller steps place more rays.
 The range, hex radius, angular step, number of radios, data availability, and
 model all affect runtime. Halving the hex radius roughly quadruples the number
 of cells for the same area.
 
+The **Hex radius** slider shows the whole-number radius used for the full map.
+Drag the slider or click the value above it to enter whole meters or feet, then
+press **Enter**. The **Finest** and **Coarsest** limits follow the evaluation
+range. They also account for the radios, range overrides, and cell budget for
+the active full calculation. The radius moves within the new limits when the
+range changes. **Finest** can reach 1 m on small runs. The full-map budget is
+250,000 cells before any additional limit for comparison modes.
+
+**Results → Map cell radius** shows the radius on the completed map.
+
 ## Algorithms
 
-In **Advanced**, open **Coverage → Calculation options** to set the requested
-**Hex radius**, choose the algorithm, and set the Radial Sweep angular step.
+In **Advanced**, open **Coverage → Calculation options** to choose the
+algorithm and set the Radial Sweep angular step.
+
 Both modes use the project's saved algorithm for full calculations. With ITM,
 **Settings → Use Real-Time GPU Drag Preview** can use **Radial Sweep** for an
 eligible drag preview. Two-way coverage uses the CPU. **Results → Run details**
@@ -131,6 +136,10 @@ single site.
 | **Coverage redundancy** | **Redundancy** | Multiple nodes | Each cell is colored by how many evaluated nodes qualify. Retains per-node serving margins. |
 | **Unique contribution of one site** | **Unique Coverage** | Single-site checkbox in Advanced | Evaluates that node against the rest of the enabled, visible radio network, then shows its exclusive cells. Retains per-node serving margins for the evaluated nodes. |
 
+Changing the selection or coverage settings requests a calculation automatically.
+After RF coverage finishes, open **Coverage map key** under **Results** to see
+the current colors and, for redundancy, their site counts.
+
 The **Best Unit Threshold (dB)** (default 10 dB) is an absolute minimum fade margin
 for **Best serving site**, **Coverage redundancy**, and **Unique contribution of one site**, not the difference between a winner and runner-up. The
 Marginal threshold also affects visible and counted coverage.
@@ -141,11 +150,13 @@ one selected network radio and no selected amateur locations. RidgeCast uses
 strongest signal when the saved choice is unavailable. A qualifying selection
 restores the saved comparison.
 Use **Strongest signal / fade margin** (Max Fade Margin) for that site's total map;
-its whole-image export stats card can show area and loaded WorldPop population. It does
-not retain the serving margins needed for per-site captions or coverage-weighted
-network analysis. Unique Coverage answers a different question - what that site
-alone contributes - and evaluates other network nodes as comparisons. For the
-usual network service analysis, select multiple sites and choose **Best serving site** (Best Unit).
+its whole-image export stats card can show area and loaded WorldPop population.
+Unique Coverage shows what that site alone contributes and evaluates other
+network nodes as comparisons. For network service analysis, use
+[**Solve together**](network-analysis.md#solve-service-coverage-together)
+to include hidden radios, or unhide them and calculate full **Two-way**
+coverage for all enabled radios. Every display merge retains both margins
+per site in this direction.
 
 Coverage is cached persistently per node. Adding a node to a selection normally
 calculates only that node; removing a node normally calculates nothing. Changing

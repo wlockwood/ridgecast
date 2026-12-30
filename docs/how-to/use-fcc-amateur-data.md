@@ -2,9 +2,14 @@
 
 Use this guide to display nearby FCC amateur records, search the local catalog,
 and create planning nodes from license entries.
+FCC locations are based on mailing addresses; they may not be where a radio or
+antenna is installed. Verify the actual site before relying on a prediction.
+Find labels FCC locations as approximate. Census estimates street coordinates
+from address-number ranges, so a matched address can appear beside the road or
+away from the building footprint.
 
 Switch to **Advanced** at the right end of the menu bar for the full overlay
-workflow. In [Custom mode](../reference/controls-and-shortcuts.md#interface-mode-basic-and-advanced),
+workflow. In [Custom mode](../reference/controls-and-shortcuts.md#interface-mode-basic-advanced-and-experimental),
 set **Layers Drawer** to **Advanced** for the overlay
 controls and **Map Viewport** to **Advanced** to draw markers. With an Advanced
 **Top Menu Bar**, **Tools → FCC Amateur Licenses** opens the catalog directly
@@ -19,38 +24,53 @@ and also offers an overlay checkbox.
 3. Choose the license statuses and operator classes to display. Optionally limit
    results to licenses first observed within a recent number of years.
 4. Pan to the planning area and zoom to a view at most 20° wide and 15° tall.
-   With a loaded catalog and no operation running, select **Find hams in current
-   view** in **FCC Amateur Licenses** while online. This sends ungeocoded licensee
-   mailing addresses from the area to the U.S. Census batch geocoder. A newly
-   downloaded catalog may have no locations to show until you geocode them.
-5. Open **Edit → Search…** or press **Control+F**, also available in **Basic**.
-   Enter a callsign or licensee name to search cached licenses. Street address,
-   city, state and ZIP can narrow that lookup. With callsign and name blank,
-   those geographic fields search for map locations. A coordinate is also a
-   local map lookup.
-6. Select a result and use **Show on map** or **Create Node here** when it should become a planning
-   node (or **Create selected nodes** for multiple records).
-7. Choose the RF system profile under **Amateur Options** (or **FCC Amateur Licenses**) for created nodes and amateur-link analysis before
-   calculating links or coverage from selected amateur locations.
+   With a loaded catalog, select **Find hams in current view** in **FCC Amateur
+   Licenses** while online, or turn on **Automatically geocode the map** to look
+   up addresses whenever the visible overlay settles on a local view. RidgeCast
+   resolves the visible area first and then caches locations one screen beyond
+   each edge, including the corners. Automatic geocoding is off by default.
+5. Open **Edit → Find…** or press **Control+F**, also available in **Basic**.
+   In **Auto**, enter a callsign (including variable-length prefixes/suffixes,
+   wildcards like `K7*`, portable suffixes, or SSIDs), coordinates, a mountain
+   name, a county, a node name, or a single-line address. Switch to **FCC** to
+   search licensee names or narrow results with the optional single-line
+   **Location** filter. Multiple results are sorted closest to your network
+   nodes first. A single result jumps to the map as soon as its location is
+   available, with a zoom level that suits the result.
+6. While online, Find looks up missing street coordinates among the first five
+   results and shows progress above the list. **Show on map** becomes available
+   when an address resolves. Search by callsign to look up a result farther down
+   the list. Use **Create Node here** when the result should become a planning
+   node, then check its radio settings.
+7. On the map, click an amateur marker to select it; Control-click another
+   individual marker to add it. For a grouped marker, use its license selection
+   checkboxes. In **FCC Amateur Licenses**, choose the RF system profile before
+   calculating links or coverage or creating nodes, then use **Create selected nodes** to make
+   planning nodes with that profile.
 
-RidgeCast does not geocode the complete national catalog. It processes nearby
-addresses in batches and caches the results. Dense views cluster only after more
-than 500 filtered licenses are visible; co-located licenses remain one link or
-coverage endpoint.
+RidgeCast stores geocoding results in its local FCC catalog and reuses them
+across app restarts, catalog refreshes, and overlay toggles. Turning off
+automatic geocoding stops new automatic requests and keeps cached markers
+available. Dense views cluster after more than 500 filtered licenses are
+visible. Co-located licenses remain one link or coverage endpoint.
 
 ### Requests and privacy
 
-While online, submitting **Search** with a street address or city and with
-callsign and name blank sends the entered street, city, state and ZIP together
-to the U.S. Census street geocoder, even when there are cached matches. A
-city-only search can be submitted and return no match from Census. Callsign or
-name lookups, coordinates, and state or ZIP alone use local data.
+While online, submitting a single-line street address or city lookup in
+**Auto** or **Address** sends the entered text to the U.S. Census street
+geocoder (cached matches are also checked and deduplicated). Submitting an
+uncached county lookup in **Auto** or **Counties** queries the public U.S.
+Census TIGERweb county boundary service once and caches the polygon in the
+local SQLite catalog for future offline reuse. FCC callsign and name matching
+uses the local catalog. If Find needs coordinates for one of the first five
+results, it sends the street, city, state, ZIP and local address row ID to
+Census. Coordinates, mountain peaks, and state- or ZIP-only lookups use local data.
 
-**Find hams in current view** downloads a public nationwide Census postal-area
-index if needed, then sends the selected licensees' street, city, state, ZIP and
-local row identifiers to Census. The visible map area and license filters
-determine which addresses are selected. An FCC catalog refresh requests the
-national archive.
+Manual and automatic map geocoding download a public nationwide Census
+postal-area index if needed, then send the uncached licensees' street, city,
+state, ZIP and local row identifiers to Census. The visible and neighboring map
+areas and the license filters determine which addresses are selected. An FCC
+catalog refresh requests the national archive.
 
 Enable **Settings → Work Offline** for local-only searches. Cached records and
 **Import folder…** remain available. Work Offline blocks new FCC and Census data

@@ -127,9 +127,10 @@ enum Message {
 
 /// The sources the manager treats as separate layers, in the order the layer
 /// list shows them: finest ground resolution first.
-pub(crate) const LAYERS: [ElevationSource; 4] = [
+pub(crate) const LAYERS: [ElevationSource; 5] = [
     ElevationSource::Us3dep,
     ElevationSource::Us3depS3,
+    ElevationSource::Gedtm30,
     ElevationSource::Glo30,
     ElevationSource::LegacyHgt,
 ];
@@ -1237,9 +1238,10 @@ impl RidgeCastApp {
         }
         self.tile_manager.set_active(active);
         if active {
+            self.set_map_dimension(super::map_3d::MapDimension::TwoD, ctx);
             // Tile selection and node selection would otherwise both be visible
             // while only one of them responds to anything.
-            self.selected_nodes.clear();
+            self.selection.selected_nodes.clear();
             self.tile_manager
                 .request_scan(self.terrain_manager.clone(), ctx);
         }
@@ -1294,6 +1296,7 @@ impl RidgeCastApp {
                         .any(|source| !self.tile_manager.is_layer_shown(*source)),
                     egui::Button::new("Show all").small(),
                 )
+                .on_disabled_hover_text("All terrain layers are already visible.")
                 .on_hover_text("Show every terrain source layer on the map.")
                 .clicked()
             {
@@ -1318,6 +1321,7 @@ impl RidgeCastApp {
                 };
                 if ui
                     .add_enabled(totals.tiles > 0, egui::Checkbox::new(&mut shown, label))
+                    .on_disabled_hover_text("There are no cached tiles for this source.")
                     .on_hover_text("Show or hide this terrain source layer on the map.")
                     .changed()
                 {
@@ -1325,6 +1329,7 @@ impl RidgeCastApp {
                 }
                 if ui
                     .add_enabled(totals.tiles > 0, egui::Button::new("Only").small())
+                    .on_disabled_hover_text("There are no tiles to isolate for this source.")
                     .on_hover_text("Show just this layer, hiding the rest.")
                     .clicked()
                 {
@@ -1341,6 +1346,9 @@ impl RidgeCastApp {
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(!busy, egui::Button::new("🔄 Rescan"))
+                .on_disabled_hover_text(
+                    "Wait for the current cache task to finish before rescanning.",
+                )
                 .on_hover_text("Re-read the terrain cache directory from disk.")
                 .clicked()
             {
@@ -1349,6 +1357,9 @@ impl RidgeCastApp {
             }
             if ui
                 .add_enabled(!busy, egui::Button::new("Select all"))
+                .on_disabled_hover_text(
+                    "Wait for the current cache task to finish before selecting tiles.",
+                )
                 .on_hover_text(
                     "Select every tile in the shown layers, not just the ones on screen.",
                 )
@@ -1364,6 +1375,7 @@ impl RidgeCastApp {
                         || !self.tile_manager.selection_intents.is_empty(),
                     egui::Button::new("Deselect all"),
                 )
+                .on_disabled_hover_text("Select tiles first to clear a selection.")
                 .on_hover_text("Clear the current tile selection without deleting any files.")
                 .clicked()
             {
@@ -1423,8 +1435,8 @@ impl RidgeCastApp {
                 egui::Button::new(format!("🗑 Delete {deletable} tile(s) from disk")),
             )
             .on_hover_text(
-                "Removes the cached files. The data can be downloaded again, \
-                 and any calculation that needs it will do so.",
+                "Removes the cached files. Calculations may need to download the data again; \
+                 this requires an enabled, available source and online access.",
             )
             .on_disabled_hover_text(
                 "Nothing in this selection is on disk yet — a tile that is still \
@@ -1438,6 +1450,7 @@ impl RidgeCastApp {
             ui.horizontal(|ui| {
                 if ui
                     .add_enabled(range.start > 0, egui::Button::new("Previous"))
+                    .on_disabled_hover_text("You are on the first page of selected tiles.")
                     .on_hover_text("Show the previous page of selected tile details.")
                     .clicked()
                 {
@@ -1454,6 +1467,7 @@ impl RidgeCastApp {
                         range.end < snapshot.selected_rows.len(),
                         egui::Button::new("Next"),
                     )
+                    .on_disabled_hover_text("There are no more selected tiles to display.")
                     .on_hover_text("Show the next page of selected tile details.")
                     .clicked()
                 {

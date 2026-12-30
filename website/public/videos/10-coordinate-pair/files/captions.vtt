@@ -1,0 +1,206 @@
+WEBVTT
+
+00:00:00.360 --> 00:00:02.405 line:80%
+Someone sent me these two numbers.
+
+00:00:02.425 --> 00:00:05.145 line:80%
+How do I put a radio exactly there?
+
+00:00:05.176 --> 00:00:08.511 line:80%
+Copy the pair, including the minus sign.
+[47.5125, -121.7625]
+
+00:00:08.652 --> 00:00:10.772 line:80%
+In RidgeCast, start in Basic.
+
+00:00:10.792 --> 00:00:13.212 line:80%
+We have one radio near Mount Si.
+
+00:00:13.623 --> 00:00:16.758 line:80%
+Under Edit, choose
+Add Node at Coordinates.
+
+00:00:17.149 --> 00:00:19.109 line:80%
+Click Paste and Parse.
+
+00:00:19.630 --> 00:00:23.315 line:80%
+Latitude comes first.
+Longitude comes second.
+
+00:00:23.776 --> 00:00:25.971 line:80%
+Washington is north and west.
+
+00:00:25.991 --> 00:00:29.811 line:80%
+That means positive latitude
+and negative longitude.
+
+00:00:30.073 --> 00:00:32.282 line:80%
+Click Center at Coordinates.
+
+00:00:33.024 --> 00:00:34.819 line:80%
+There’s our ridge. The map moved,
+
+00:00:34.839 --> 00:00:38.134 line:80%
+but the zoom stayed the same.
+Still one node.
+
+00:00:38.545 --> 00:00:41.180 line:5%
+Click Add Node. Now we have two.
+
+00:00:42.191 --> 00:00:44.086 line:5%
+Double-click the selected marker.
+
+00:00:44.106 --> 00:00:46.051 line:80%
+Name it Foothill Test.
+
+00:00:46.662 --> 00:00:50.247 line:80%
+Check both numbers,
+then choose the Relay profile.
+
+00:00:50.958 --> 00:00:54.143 line:80%
+That puts our antenna 10 m above ground.
+
+00:00:54.604 --> 00:00:56.474 line:80%
+Under File, choose Save As.
+
+00:00:56.494 --> 00:00:58.639 line:5%
+Give the project a new name.
+
+00:00:59.600 --> 00:01:01.845 line:80%
+Let’s slow that down on a fresh copy.
+
+00:01:01.865 --> 00:01:04.685 line:80%
+Northwest is our only radio again.
+
+00:01:05.112 --> 00:01:06.882 line:80%
+Even with an empty network,
+
+00:01:06.902 --> 00:01:10.372 line:80%
+you can open the same dialog
+from the Network panel.
+
+00:01:10.758 --> 00:01:12.478 line:80%
+Enter the numbers separately.
+
+00:01:12.498 --> 00:01:16.218 line:80%
+Latitude is 47.5125.
+
+00:01:16.705 --> 00:01:21.840 line:80%
+For longitude, type -121.7625.
+
+00:01:22.746 --> 00:01:24.341 line:80%
+Look just before the one.
+
+00:01:24.361 --> 00:01:27.831 line:80%
+That tiny dash puts us
+west of the prime meridian.
+
+00:01:28.198 --> 00:01:31.078 line:80%
+Here’s the same spot in degrees,
+minutes, and seconds.
+
+00:01:31.098 --> 00:01:34.448 line:80%
+The letters stand for north and west.
+[47°30'45"N, 121°45'45"W]
+
+00:01:34.684 --> 00:01:37.979 line:80%
+Clear both boxes. Leave Longitude empty,
+
+00:01:37.999 --> 00:01:41.094 line:80%
+and paste the whole second line
+into Latitude.
+
+00:01:41.821 --> 00:01:45.906 line:80%
+See that little hint? Paste and Parse
+would split the pair for us.
+
+00:01:46.262 --> 00:01:49.032 line:80%
+We can also center directly
+from this one field.
+
+00:01:49.052 --> 00:01:51.397 line:80%
+Watch where Northwest ends up.
+
+00:01:51.954 --> 00:01:56.789 line:80%
+Now try decimal latitude with
+the longer version of longitude.
+
+00:01:57.315 --> 00:01:59.885 line:80%
+Center again. Same ridge, same scale,
+
+00:01:59.905 --> 00:02:02.025 line:80%
+and still just one radio.
+
+00:02:02.632 --> 00:02:06.428 line:80%
+If you use a sign and a letter
+together, they have to agree.
+
+00:02:06.598 --> 00:02:09.643 line:80%
+A plus sign with a W
+says both east and west.
+
+00:02:09.663 --> 00:02:11.958 line:5%
+RidgeCast rejects that.
+
+00:02:12.545 --> 00:02:14.680 line:80%
+What if I just leave off the minus sign?
+
+00:02:14.700 --> 00:02:16.580 line:80%
+Let’s press Add Node.
+
+00:02:17.306 --> 00:02:19.251 line:80%
+This time we get a warning.
+
+00:02:19.271 --> 00:02:24.191 line:80%
+The location is more than
+500 km from every existing node.
+
+00:02:24.838 --> 00:02:27.433 line:80%
+It’s a valid longitude. It’s just east,
+
+00:02:27.453 --> 00:02:29.509 line:80%
+a long way from our group.
+
+00:02:29.679 --> 00:02:31.824 line:5%
+Zero also triggers a warning.
+
+00:02:31.844 --> 00:02:37.264 line:5%
+Zero latitude sits on the equator.
+Zero longitude is the prime meridian.
+
+00:02:37.691 --> 00:02:39.711 line:5%
+Leave Add Node Anyway alone.
+
+00:02:39.731 --> 00:02:42.301 line:80%
+Put the minus back and check the pair.
+
+00:02:42.987 --> 00:02:45.857 line:80%
+Now click Add Node.
+The second marker lands
+
+00:02:45.877 --> 00:02:48.022 line:5%
+right where it did the first time.
+
+00:02:48.789 --> 00:02:51.649 line:80%
+Let’s reopen the file we saved earlier.
+
+00:02:52.205 --> 00:02:54.735 line:47%
+There’s Northwest,
+and there’s Foothill Test.
+
+00:02:54.755 --> 00:02:57.952 line:5%
+Two radios in all. We added exactly one.
+
+00:02:58.122 --> 00:02:59.867 line:5%
+Double-click Foothill Test.
+
+00:02:59.887 --> 00:03:04.257 line:5%
+Both coordinates match our message,
+right down to that minus sign.
+
+00:03:04.683 --> 00:03:09.543 line:49%
+Your turn. Paste the example and center
+the map before you add the radio.
+
+00:03:10.970 --> 00:03:13.550 line:84%
+Where would you put the next radio?

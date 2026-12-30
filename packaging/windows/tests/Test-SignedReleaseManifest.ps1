@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$ApplicationExecutable,
     [Parameter(Mandatory = $true)][string]$McpExecutable,
+    [Parameter(Mandatory = $true)][string]$CliExecutable,
     [Parameter(Mandatory = $true)][string]$SignerExecutable
 )
 $ErrorActionPreference = 'Stop'
@@ -24,7 +25,7 @@ try {
     [IO.File]::WriteAllBytes($key, [byte[]]$bytes)
     $payload = Join-Path $scratch 'RidgeCast'
     New-Item -ItemType Directory -Path (Join-Path $payload 'docs') -Force | Out-Null
-    foreach ($name in @('ridgecast.exe','ridgecast-mcp.exe','LICENSE','README.md','docs/README.md')) { Set-Content -LiteralPath (Join-Path $payload $name) -Value 'signing fixture inventory' }
+    foreach ($name in @('ridgecast.exe','ridgecast-mcp.exe', 'ridgecast-cli.exe','LICENSE','README.md','docs/README.md')) { Set-Content -LiteralPath (Join-Path $payload $name) -Value 'signing fixture inventory' }
     $asset = Join-Path $scratch "RidgeCast-v$version-windows-x64.zip"
     Compress-Archive -LiteralPath $payload -DestinationPath $asset
     $notes = Join-Path $scratch 'notes with spaces.md'
@@ -32,7 +33,7 @@ try {
     [IO.File]::WriteAllText($notes, $noteText, [Text.UTF8Encoding]::new($false))
     $output = Join-Path $scratch 'RidgeCast-update-manifest.json'
     $builder = Join-Path $PSScriptRoot '../New-SignedReleaseManifest.ps1'
-    $arguments = @{AssetPath=$asset;Version=$version;SigningKeyPath=$key;PublicKeyHex=$public;SignerExecutable=$signer;OutputPath=$output;ApplicationExecutable=$application;McpExecutable=$mcp;NotesFile=$notes}
+    $arguments = @{AssetPath=$asset;Version=$version;SigningKeyPath=$key;PublicKeyHex=$public;SignerExecutable=$signer;OutputPath=$output;ApplicationExecutable=$application;McpExecutable=$mcp;CliExecutable=$CliExecutable;NotesFile=$notes}
     & $builder @arguments
     $envelope = Get-Content -LiteralPath $output -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($envelope.manifest.version -ne $version -or $envelope.manifest.asset_bytes -ne (Get-Item -LiteralPath $asset).Length -or $envelope.manifest.asset_sha256 -ne (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()) { throw 'Signed asset identity/digest differs.' }

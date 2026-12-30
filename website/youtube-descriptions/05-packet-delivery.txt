@@ -1,0 +1,13 @@
+You missed the ferry on Bainbridge Island. Can your message reach Seattle if a repeater goes quiet? Use RidgeCast’s Packet Delivery tool to trace an estimated route, compare direct and relayed delivery, and test what happens when you take one station out.
+
+Get the project, printable field sheet, and saved results: https://ridgecast.org/videos/05-packet-delivery/
+
+Where Would You Put the Next Radio? · Episode 05
+
+00:00 Two shores, one message
+00:36 Who can pass it on?
+01:32 Set up the two handhelds
+03:05 Follow one packet
+04:42 What the percentages mean
+05:56 Take Pier out
+07:26 A field test on Bainbridge

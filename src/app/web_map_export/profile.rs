@@ -325,6 +325,7 @@ mod tests {
             tx_height_m: 7.0,
             rx_height_m: 15.0,
             freq_mhz: 915.0,
+            fallback_samples: 0,
             terrain_source_summary: "Synthetic ground".into(),
             provenance: Default::default(),
         });

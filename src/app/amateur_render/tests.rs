@@ -35,6 +35,7 @@ fn site(lat: f64, lon: f64, resolution_m: f64, score: f32) -> SiteFinderResult {
     SiteFinderResult {
         explanation: std::sync::Arc::new(crate::jobs::SiteExplanation {
             calculation: None,
+            target_points: None,
             diversity: None,
             evaluated_origin: None,
         }),

@@ -264,9 +264,177 @@ fn zoom_change_retains_previous_tiles_until_new_zoom_is_covered() {
     wait(|| tiles.at(tile_z11, 255, |_, _| Some(content())).is_some());
     assert!(tiles.get_tile(&tile_z11).is_some());
 
-    // Once all new visible tiles are in cache, retained tiles are pruned.
+    // The new tile is still fading in, so the fallback stays beneath it...
+    assert_eq!(tiles.previous_zoom(), Some(10));
+    assert!(tiles.get_tile(&tile_z10).is_some());
+
+    // ...and is released once the fade has finished and everything visible is covered.
+    std::thread::sleep(FADE_IN + Duration::from_millis(30));
+    tiles.set_visible(HashSet::from([tile_z11]));
     assert_eq!(tiles.previous_zoom(), None);
-    assert!(tiles.get_tile(&tile_z10).is_none());
+}
+
+#[test]
+fn freshly_built_tiles_fade_in_but_recolours_do_not() {
+    let mut tiles = OpacityTiles::new(Context::default(), 9);
+    let tile = id(310);
+    tiles.set_visible(HashSet::from([tile]));
+    wait(|| tiles.at(tile, 255, |_, _| Some(content())).is_some());
+    assert!(tiles.fade(&tile) < 1.0, "a freshly sampled tile fades in");
+
+    std::thread::sleep(FADE_IN + Duration::from_millis(30));
+    assert_eq!(tiles.fade(&tile), 1.0);
+
+    // An opacity change recolours retained content; flashing every tile from transparent
+    // while a slider drags would be worse than the instant swap.
+    tiles.invalidate_paint();
+    wait(|| {
+        tiles
+            .at(tile, 128, |_, _| panic!("opacity resampled content"))
+            .is_some()
+    });
+    assert_eq!(tiles.fade(&tile), 1.0);
+}
+
+#[test]
+fn prefetched_ring_tiles_show_without_resampling_or_fading() {
+    let mut tiles = OpacityTiles::with_worker_count(Context::default(), 9, 4);
+    let (visible, ring) = (id(320), id(321));
+    tiles.set_visible(HashSet::from([visible]));
+    tiles.set_prefetch(HashSet::from([ring, visible]));
+    assert!(tiles.wants_prefetch(&ring));
+    assert!(
+        !tiles.wants_prefetch(&visible),
+        "visible tiles are not prefetch"
+    );
+
+    let builds = Arc::new(AtomicUsize::new(0));
+    let counter = builds.clone();
+    tiles.prefetch(ring, 255, move |_, _| {
+        counter.fetch_add(1, Ordering::Relaxed);
+        Some(content())
+    });
+    wait(|| {
+        tiles.poll();
+        tiles.cache.contains_key(&ring)
+    });
+    assert!(!tiles.wants_prefetch(&ring), "built tiles are not rebuilt");
+
+    // Pan so the ring tile is on screen: it appears at once, whole and unfaded.
+    tiles.set_visible(HashSet::from([ring]));
+    assert!(
+        tiles
+            .at(ring, 255, |_, _| panic!("prefetched tile resampled"))
+            .is_some()
+    );
+    assert_eq!(tiles.fade(&ring), 1.0);
+    assert_eq!(builds.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn prefetch_leaves_a_worker_free_for_visible_tiles() {
+    let mut tiles = OpacityTiles::with_worker_count(Context::default(), 9, 2);
+    let visible = id(330);
+    let ring: Vec<_> = (331..334).map(id).collect();
+    tiles.set_visible(HashSet::from([visible]));
+    tiles.set_prefetch(ring.iter().copied().collect());
+
+    let (started, running) = mpsc::channel();
+    let (release, released) = mpsc::channel();
+    tiles.prefetch(ring[0], 255, move |_, _| {
+        started.send(()).unwrap();
+        released.recv_timeout(Duration::from_secs(10)).unwrap();
+        Some(content())
+    });
+    running.recv_timeout(Duration::from_secs(10)).unwrap();
+
+    // One of two workers is busy with prefetch; the other is reserved for the view.
+    assert!(!tiles.wants_prefetch(&ring[1]));
+    tiles.prefetch(ring[1], 255, |_, _| {
+        panic!("prefetch took the reserved worker")
+    });
+    assert_eq!(tiles.active.len(), 1);
+    let _ = tiles.at(visible, 255, |_, _| Some(content()));
+    assert_eq!(
+        tiles.active.len(),
+        2,
+        "visible tile got the reserved worker"
+    );
+    release.send(()).unwrap();
+}
+
+#[test]
+fn prefetch_is_dropped_when_the_zoom_changes() {
+    let mut tiles = OpacityTiles::new(Context::default(), 9);
+    tiles.set_visible(HashSet::from([id(340)]));
+    tiles.set_prefetch(HashSet::from([id(341)]));
+    wait(|| tiles.at(id(340), 255, |_, _| Some(content())).is_some());
+    let zoomed = TileId {
+        x: 700,
+        y: 90,
+        zoom: 11,
+    };
+    tiles.set_visible(HashSet::from([zoomed]));
+    assert!(tiles.prefetch.is_empty());
+    assert!(!tiles.wants_prefetch(&id(341)));
+}
+
+#[test]
+fn offscreen_textures_are_bounded_and_the_newest_survive() {
+    let mut tiles = OpacityTiles::new(Context::default(), 9);
+    let total = OFFSCREEN_TEXTURES as u32 + 10;
+    for x in 0..total {
+        tiles.queue_test_image(id(500 + x), content());
+        tiles.uploads = 0;
+        tiles.poll();
+    }
+    assert_eq!(tiles.cache.len(), total as usize);
+
+    // Pan to a single other tile: everything else is now offscreen.
+    tiles.set_visible(HashSet::from([id(499)]));
+    assert_eq!(tiles.cache.len(), OFFSCREEN_TEXTURES);
+    assert!(
+        tiles.cache.contains_key(&id(500 + total - 1)),
+        "newest dropped"
+    );
+    assert!(!tiles.cache.contains_key(&id(500)), "oldest kept");
+    assert_eq!(tiles.multiply.len(), tiles.cache.len());
+    assert_eq!(tiles.used.len(), tiles.cache.len());
+}
+
+#[test]
+fn panning_back_reuses_the_offscreen_texture_without_any_work() {
+    let mut tiles = OpacityTiles::new(Context::default(), 9);
+    let (first, second) = (id(350), id(351));
+    tiles.set_visible(HashSet::from([first]));
+    wait(|| tiles.at(first, 255, |_, _| Some(content())).is_some());
+    tiles.set_visible(HashSet::from([second]));
+    wait(|| tiles.at(second, 255, |_, _| Some(content())).is_some());
+
+    tiles.set_visible(HashSet::from([first]));
+    assert!(
+        tiles
+            .at(first, 255, |_, _| panic!("offscreen texture rebuilt"))
+            .is_some()
+    );
+    assert!(tiles.active.is_empty());
+}
+
+#[test]
+fn stale_offscreen_textures_are_dropped_not_reused() {
+    let mut tiles = OpacityTiles::new(Context::default(), 9);
+    let (first, second, third) = (id(360), id(361), id(362));
+    tiles.set_visible(HashSet::from([first]));
+    wait(|| tiles.at(first, 255, |_, _| Some(content())).is_some());
+    tiles.set_visible(HashSet::from([second]));
+    wait(|| tiles.at(second, 255, |_, _| Some(content())).is_some());
+    assert!(tiles.cache.contains_key(&first));
+
+    // New source data arrives while `first` is offscreen: its texture is now out of date.
+    tiles.refresh_content();
+    tiles.set_visible(HashSet::from([third]));
+    assert!(!tiles.cache.contains_key(&first));
+    assert!(!tiles.dirty.contains(&first));
 }
 
 #[test]
@@ -301,6 +469,8 @@ fn returning_to_a_recent_view_reuses_sampled_content() {
     wait(|| tiles.at(first, 255, |_, _| Some(content())).is_some());
     tiles.set_visible(HashSet::from([second]));
     wait(|| tiles.at(second, 255, |_, _| Some(content())).is_some());
+    // An opacity change while away drops the painted textures but keeps sampled content.
+    tiles.invalidate_paint();
     tiles.set_visible(HashSet::from([first]));
     let sampled = Arc::new(AtomicUsize::new(0));
     wait(|| {

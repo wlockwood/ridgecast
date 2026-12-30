@@ -73,7 +73,8 @@ function resolveDistFile(rawHref, currentRoute) {
   } else if (pathname === '') {
     pathname = currentRoute;
   } else {
-    pathname = path.posix.resolve(currentRoute, pathname);
+    const currentDir = currentRoute.endsWith('/') ? currentRoute : path.posix.dirname(currentRoute);
+    pathname = path.posix.resolve(currentDir, pathname);
   }
 
   const trimmed = pathname.replace(/^\/+|\/+$/g, '');

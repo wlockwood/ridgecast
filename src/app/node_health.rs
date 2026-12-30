@@ -78,7 +78,7 @@ impl NodeHealthState {
 impl super::RidgeCastApp {
     pub(crate) fn invalidate_node_health(&mut self) {
         self.node_health.invalidate();
-        self.centrality_cache.clear();
+        self.graph_display.centrality_cache.clear();
     }
     /// Per-frame driver: starts scoring in the background whenever topology
     /// changed and no link calculation is running, keeping Vulnerability
@@ -98,7 +98,7 @@ impl super::RidgeCastApp {
         if may_start
             && self
                 .node_health
-                .should_start(self.is_calculating, self.mesh.node_count())
+                .should_start(self.link_run.is_calculating, self.mesh.node_count())
         {
             self.node_health.start(
                 self.mesh.analysis_source_snapshot(),
@@ -115,7 +115,7 @@ impl super::RidgeCastApp {
                         .accepts(reply.key, self.network_document.epoch)
                         && let Some(scores) = reply.scores
                     {
-                        self.centrality_cache = scores;
+                        self.graph_display.centrality_cache = scores;
                     }
                 }
                 Err(mpsc::TryRecvError::Empty) => {

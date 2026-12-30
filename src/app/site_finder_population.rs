@@ -88,7 +88,7 @@ impl PopulationUi {
         }
         let loading = self.is_loading() || manager.is_loading_data();
         if loading {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.spinner();
                 ui.label("Population data: downloading / loading…");
             });
@@ -116,7 +116,7 @@ impl PopulationUi {
             ui.label("Population data: waiting for map bounds");
         }
         ui.small("Availability checks raster extents; pixels outside a country or with no data still contribute zero.");
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label("Country code:");
             ui.add(egui::TextEdit::singleline(&mut self.country).desired_width(55.0).char_limit(3))
                 .on_hover_text("Three-letter country code, for example USA, CAN, or AUS. Load each country needed by the scan.");

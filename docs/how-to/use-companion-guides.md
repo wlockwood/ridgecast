@@ -37,11 +37,13 @@ Guide buttons are available in these places:
 | Analysis Results | Network snapshots, assumptions, freshness and result limitations |
 | Reports | Coverage rankings, population data gaps, custom headings and printable HTML |
 | Packet Delivery | Origin radio, three-stage reachability, map/point/circle scopes and circle averages |
+| Traffic Simulation | Project radio selection, firmware roles, message playback and baseline comparisons |
+| Waev Comparison (experimental) | Station matches, directional signal and noise comparisons, and searching and reviewing proposed site settings |
 | Propose Repeater Chain | Candidate constraints, both-direction margins and reviewing a proposal |
-| Transmitter Height Impact | Two-height comparison, GIF steps, trackers, links and TX coverage assumptions |
-| Performance & Calibration | Workload choices, competing jobs and calibration scope |
+| Transmitter Height Impact | Two-height comparison, GIF and web page steps, trackers, links and TX coverage assumptions |
+| Performance & Calibration | Running the benchmark, interpreting results and calibration scope |
 | Terrain & Geodata Settings | Terrain sources, LiDAR scopes and extraction settings, resolution, caches and recalculation |
-| Land Cover Settings | Categorical clutter assumptions and missing data |
+| Land Cover Settings | WorldCover class mappings, shared height and density settings, and missing data |
 | Local Terrain and Surface Sources | DEM, paired DSM/DTM and WorldCover import requirements |
 | FCC Amateur Licenses | Catalog filters, shared locations and hypothetical equipment |
 | Node Sources | Trusted feeds, import review and validation |
@@ -49,7 +51,7 @@ Guide buttons are available in these places:
 | Offline task readiness | Task-specific sampled availability and bounded preparation |
 | Downloads | Dataset status, failures and offline verification |
 | Tile Manager | Overlapping source layers, tile selection and cache deletion |
-| Export Coverage Image | Viewport, presentation, resolution and reviewing output |
+| Export Coverage Image | Framing, presentation, resolution and reviewing output |
 | Export GIS Data | Formats, scope, units and validation in another GIS |
 | Application Preferences | Units, application settings and save feedback |
 | Fade Margin Settings | Visible-link cutoff, color bands and serving-site threshold |
