@@ -510,7 +510,11 @@ impl LegacyHgtProvider {
             }
         }
 
-        (weight_sum > 0.0).then(|| weighted_sum / weight_sum)
+        if weight_sum > 0.0 {
+            Some(weighted_sum / weight_sum)
+        } else {
+            None
+        }
     }
 }
 

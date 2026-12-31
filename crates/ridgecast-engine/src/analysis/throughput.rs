@@ -223,7 +223,11 @@ fn domain_capacity(hops: &[usize], goodputs: &[Option<f64>]) -> Option<f64> {
         }
         inverse_sum += 1.0 / goodput;
     }
-    (inverse_sum > 0.0).then(|| 1.0 / inverse_sum)
+    if inverse_sum > 0.0 {
+        Some(1.0 / inverse_sum)
+    } else {
+        None
+    }
 }
 
 /// Closed neighborhoods in the conflict graph, minus any that are a strict

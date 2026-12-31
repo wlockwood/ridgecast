@@ -640,10 +640,12 @@ impl PerformanceService {
                         let rows = lidar::display_rows(&task.lidar);
                         let score = crate::engine::lidar::cache::root().and_then(|cache| {
                             let volume = lidar::storage_identity(&cache);
-                            let probes = task.completion.as_ref().map_or_else(
-                                || task.lidar.as_slice(),
-                                |completion| completion.lidar.as_slice(),
-                            );
+                            let probes = task
+                                .completion
+                                .as_ref()
+                                .map_or(task.lidar.as_slice(), |completion| {
+                                    completion.lidar.as_slice()
+                                });
                             lidar::desktop_score(probes, volume.as_deref())
                         });
                         install_lidar_runtime(task.lidar);

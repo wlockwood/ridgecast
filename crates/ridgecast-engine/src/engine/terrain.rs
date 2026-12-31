@@ -566,7 +566,11 @@ impl TerrainTile {
                         weight += w;
                     }
                 }
-                Ok((weight > 0.0).then(|| sum / weight))
+                Ok(if weight > 0.0 {
+                    Some(sum / weight)
+                } else {
+                    None
+                })
             }
         }
     }

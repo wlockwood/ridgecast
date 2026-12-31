@@ -103,7 +103,11 @@ fn blur_heights(values: &[Option<f64>], stride: usize, passes: usize) -> Vec<Opt
                             weight += w;
                         }
                     }
-                    scratch[index] = (weight > 0.0).then(|| sum / weight);
+                    scratch[index] = if weight > 0.0 {
+                        Some(sum / weight)
+                    } else {
+                        None
+                    };
                 }
             }
             std::mem::swap(&mut current, &mut scratch);

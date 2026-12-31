@@ -281,7 +281,7 @@ pub fn probe_source(
                             "Source test".into(),
                         )
                     };
-                    check_cancel(cancel, deadline).map_err(&failure)?;
+                    check_cancel(cancel, deadline).map_err(failure)?;
                     if entry.is_directory() {
                         return Ok(true);
                     }

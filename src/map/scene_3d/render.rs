@@ -1382,10 +1382,19 @@ mod tests {
     #[test]
     fn scene_callback_composes_depth_and_swatches_inside_a_clipped_hidpi_pane() {
         let _hardware = crate::engine::gpu::hardware_test_guard();
+        // Reproduce the Windows hosted runner's software path on GPU-equipped hosts.
+        let software = cfg!(windows) && std::env::var_os("RIDGECAST_TEST_WARP").is_some();
         let Some((device, queue)) = pollster::block_on(async {
-            let instance = wgpu::Instance::default();
+            let mut options = wgpu::InstanceDescriptor::new_without_display_handle();
+            if software {
+                options.backends = wgpu::Backends::DX12;
+            }
+            let instance = wgpu::Instance::new(options);
             let adapter = instance
-                .request_adapter(&wgpu::RequestAdapterOptions::default())
+                .request_adapter(&wgpu::RequestAdapterOptions {
+                    force_fallback_adapter: software,
+                    ..Default::default()
+                })
                 .await
                 .ok()?;
             eprintln!("3D scene fixture uses {:?}", adapter.get_info());
@@ -1394,6 +1403,7 @@ mod tests {
                 .await
                 .ok()
         }) else {
+            assert!(!software, "Requested DX12 software adapter is unavailable");
             eprintln!("Skipping 3D scene GPU fixture because there is no compatible adapter");
             return;
         };

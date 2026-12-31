@@ -9,7 +9,7 @@ const release = latestRelease(process.env.RIDGECAST_LATEST_RELEASE || '');
 
 <MarketingLayout
   title="Install RidgeCast - Downloads & Source Build Prerequisites"
-  description="Install RidgeCast on Windows x64 with an installer or portable ZIP, or build it from source on macOS, Linux, or Windows."
+  description="Download RidgeCast for Windows x64, Linux x64, or Apple silicon Macs, or build from source."
   currentPath="/download/"
 >
   <div class="rc-container rc-download">
@@ -17,13 +17,12 @@ const release = latestRelease(process.env.RIDGECAST_LATEST_RELEASE || '');
       <span class="rc-badge">{siteManifest.versionLabel} · source {siteManifest.sourceRevisionShort}</span>
       <h1>Install RidgeCast</h1>
       <p class="rc-lead">
-        Choose a Windows x64 installer or portable ZIP. On macOS and Linux, build RidgeCast
-        from source or use a matching
-        <a href={withBase('/docs/how-to/install-and-run/#portable-linux-and-macos-builds')}>CI archive</a>
-        if you have one. No account or API key is required for built-in public map data.
+        Choose a package for Windows x64, Linux x64 or Apple silicon Macs.
+        No account or API key is required for built-in public map data.
       </p>
       <div class="rc-actions">
         <a class="rc-btn rc-btn-primary" href="#windows-heading">Windows installer or ZIP</a>
+        <a class="rc-btn rc-btn-secondary" href="#unix-heading">Linux and macOS</a>
         <a class="rc-btn rc-btn-secondary" href="#source-heading">Build from source</a>
         <a class="rc-btn rc-btn-secondary" href={withBase('/docs/how-to/install-and-run/')}>
           Full install &amp; troubleshooting guide
@@ -86,6 +85,20 @@ const release = latestRelease(process.env.RIDGECAST_LATEST_RELEASE || '');
         <a href={withBase(downloads.releaseNotesSlug)}>{downloads.snapshot.releaseNotesTitle}</a>{' '}
         release notes for this documentation snapshot.
       </p>
+    </section>
+
+    <section class="rc-section" aria-labelledby="unix-heading">
+      <h2 id="unix-heading">Linux and macOS portable archives</h2>
+      <p>Download the archive and its checksum into the same folder. These builds are unsigned.
+        The macOS build is for Apple silicon and is not notarized.</p>
+      <ul>
+        {['linux-x64', 'macos-arm64'].map((platform) => {
+          const url = `${downloads.releasesUrl}/download/v0.6.0/RidgeCast-0.6.0-${platform}.tar.gz`;
+          const label = platform === 'linux-x64' ? 'Linux x64' : 'macOS ARM64';
+          return <li><a href={url}>{label} 0.6.0 (.tar.gz)</a> · <a href={url + '.sha256'}>{label} checksum</a></li>;
+        })}
+      </ul>
+      <a href={withBase('/docs/how-to/install-and-run/#portable-linux-and-macos-builds')}>Verify, extract and run RidgeCast</a>
     </section>
 
     <section class="rc-section" aria-labelledby="source-heading">

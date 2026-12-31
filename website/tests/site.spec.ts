@@ -143,6 +143,11 @@ test('download page links to public GitHub releases and the current documentatio
   }
   await expect(page.getByRole('link', { name: downloads.snapshot.releaseNotesTitle }))
     .toHaveAttribute('href', url(downloads.releaseNotesSlug));
+  for (const platform of ['linux-x64', 'macos-arm64']) {
+    const archive = `${downloads.releasesUrl}/download/v0.6.0/RidgeCast-0.6.0-${platform}.tar.gz`;
+    await expect(page.locator(`a[href="${archive}"]`)).toBeVisible();
+    await expect(page.locator(`a[href="${archive}.sha256"]`)).toBeVisible();
+  }
 
   await page.setViewportSize({ width: 320, height: 740 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);

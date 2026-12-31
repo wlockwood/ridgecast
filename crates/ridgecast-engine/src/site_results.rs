@@ -475,10 +475,10 @@ impl SiteResultSource for Vec<SiteFinderResult> {
         self.len()
     }
     fn iter(&self) -> impl DoubleEndedIterator<Item = &SiteFinderResult> + ExactSizeIterator {
-        self.as_slice().iter()
+        <[SiteFinderResult]>::iter(self)
     }
     fn get(&self, index: usize) -> Option<&SiteFinderResult> {
-        self.as_slice().get(index)
+        <[SiteFinderResult]>::get(self, index)
     }
 }
 impl<const N: usize> SiteResultSource for [SiteFinderResult; N] {

@@ -1506,170 +1506,6 @@ pub struct AtmosphericNoiseParams {
     pub utc_hour: Option<u8>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn shared_risk_patch_preserves_omission_and_explicit_empty() {
-        let omitted: UpdateNodeParams = serde_json::from_value(serde_json::json!({
-            "session_id": "s", "node": "Relay"
-        }))
-        .unwrap();
-        let clear: UpdateNodeParams = serde_json::from_value(serde_json::json!({
-            "session_id": "s", "node": "Relay", "shared_risk_groups": []
-        }))
-        .unwrap();
-        assert_eq!(omitted.to_patch().shared_risk_groups, None);
-        assert_eq!(clear.to_patch().shared_risk_groups, Some(Vec::new()));
-    }
-
-    #[test]
-    fn an_explicit_box_is_used_as_given() {
-        let area = AreaParam {
-            bounds: Some(BoundsParam {
-                min_lat: 47.3,
-                min_lon: -122.2,
-                max_lat: 47.4,
-                max_lon: -122.0,
-            }),
-            centre_lat: None,
-            centre_lon: None,
-            radius_m: None,
-        };
-        let bounds = area.resolve().unwrap();
-        assert_eq!(bounds.min_lat, 47.3);
-        assert_eq!(bounds.max_lon, -122.0);
-    }
-
-    #[test]
-    fn a_centre_and_radius_becomes_a_box_around_that_point() {
-        let area = AreaParam {
-            bounds: None,
-            centre_lat: Some(47.669),
-            centre_lon: Some(-122.384),
-            radius_m: Some(5_000.0),
-        };
-        let bounds = area.resolve().unwrap();
-        let (lat, lon) = bounds.center();
-        assert!((lat - 47.669).abs() < 1e-6);
-        assert!((lon + 122.384).abs() < 1e-6);
-    }
-
-    #[test]
-    fn an_under_specified_area_is_refused_rather_than_defaulted() {
-        let area = AreaParam {
-            bounds: None,
-            centre_lat: Some(47.669),
-            centre_lon: Some(-122.384),
-            radius_m: None,
-        };
-        let error = area.resolve().unwrap_err();
-        assert!(error.contains("radius_m"), "{error}");
-    }
-
-    #[test]
-    fn an_absurdly_wide_radius_is_refused_with_a_reason() {
-        let area = AreaParam {
-            bounds: None,
-            centre_lat: Some(47.669),
-            centre_lon: Some(-122.384),
-            radius_m: Some(900_000.0),
-        };
-        let error = area.resolve().unwrap_err();
-        assert!(error.contains("terrain"), "{error}");
-    }
-
-    #[test]
-    fn an_inverted_box_is_refused() {
-        let area = AreaParam {
-            bounds: Some(BoundsParam {
-                min_lat: 47.4,
-                min_lon: -122.0,
-                max_lat: 47.3,
-                max_lon: -122.2,
-            }),
-            centre_lat: None,
-            centre_lon: None,
-            radius_m: None,
-        };
-        assert!(area.resolve().is_err());
-    }
-
-    #[test]
-    fn an_endpoint_needs_both_halves_of_a_coordinate() {
-        let half = EndpointParam {
-            node: None,
-            lat: Some(47.5),
-            lon: None,
-        };
-        assert!(half.coordinate().is_none());
-
-        let whole = EndpointParam {
-            node: None,
-            lat: Some(47.5),
-            lon: Some(-122.0),
-        };
-        assert_eq!(whole.coordinate(), Some((47.5, -122.0)));
-    }
-
-    #[test]
-    fn a_node_param_carries_its_overrides_through() {
-        let param = NewNodeParam {
-            shared_risk_groups: None,
-            name: "Phinney".to_string(),
-            lat: 47.676,
-            lon: -122.355,
-            shortname: Some("PHR".to_string()),
-            role: Some("repeater".to_string()),
-            system: None,
-            enabled: Some(true),
-            is_backbone: Some(true),
-            tx_power_dbm: Some(30.0),
-            rx_sensitivity_dbm: None,
-            antenna_gain_dbi: Some(6.0),
-            antenna_height_m: Some(15.0),
-            antenna_height_reference: Some("ground".to_string()),
-            antenna_azimuth_deg: None,
-            coverage_range_m: Some(20_000.0),
-        };
-        let converted: ridgecast_engine::headless::NewNode = param.into();
-        assert_eq!(converted.name, "Phinney");
-        assert_eq!(converted.tx_power_dbm, Some(30.0));
-        assert_eq!(converted.antenna_height_m, Some(15.0));
-        assert_eq!(converted.coverage_range_m, Some(20_000.0));
-    }
-
-    #[test]
-    fn an_update_with_nothing_set_produces_an_empty_patch() {
-        let params = UpdateNodeParams {
-            shared_risk_groups: None,
-            session_id: "s-1".to_string(),
-            node: "Phinney".to_string(),
-            name: None,
-            lat: None,
-            lon: None,
-            role: None,
-            system: None,
-            enabled: None,
-            is_backbone: None,
-            tx_power_dbm: None,
-            rx_sensitivity_dbm: None,
-            antenna_gain_dbi: None,
-            antenna_height_m: None,
-            antenna_height_reference: None,
-            antenna_azimuth_deg: None,
-            coverage_range_m: None,
-        };
-        // The headless layer refuses an empty patch; this just confirms nothing
-        // is invented on the way through.
-        let patch = params.to_patch();
-        assert!(patch.name.is_none());
-        assert!(patch.lat.is_none());
-        assert!(patch.antenna_height_m.is_none());
-    }
-}
-
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChannelPlanParams {
@@ -1865,4 +1701,168 @@ pub struct OpenProjectBundleParams {
                        open session."
     )]
     pub adopt_assumptions: Option<bool>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shared_risk_patch_preserves_omission_and_explicit_empty() {
+        let omitted: UpdateNodeParams = serde_json::from_value(serde_json::json!({
+            "session_id": "s", "node": "Relay"
+        }))
+        .unwrap();
+        let clear: UpdateNodeParams = serde_json::from_value(serde_json::json!({
+            "session_id": "s", "node": "Relay", "shared_risk_groups": []
+        }))
+        .unwrap();
+        assert_eq!(omitted.to_patch().shared_risk_groups, None);
+        assert_eq!(clear.to_patch().shared_risk_groups, Some(Vec::new()));
+    }
+
+    #[test]
+    fn an_explicit_box_is_used_as_given() {
+        let area = AreaParam {
+            bounds: Some(BoundsParam {
+                min_lat: 47.3,
+                min_lon: -122.2,
+                max_lat: 47.4,
+                max_lon: -122.0,
+            }),
+            centre_lat: None,
+            centre_lon: None,
+            radius_m: None,
+        };
+        let bounds = area.resolve().unwrap();
+        assert_eq!(bounds.min_lat, 47.3);
+        assert_eq!(bounds.max_lon, -122.0);
+    }
+
+    #[test]
+    fn a_centre_and_radius_becomes_a_box_around_that_point() {
+        let area = AreaParam {
+            bounds: None,
+            centre_lat: Some(47.669),
+            centre_lon: Some(-122.384),
+            radius_m: Some(5_000.0),
+        };
+        let bounds = area.resolve().unwrap();
+        let (lat, lon) = bounds.center();
+        assert!((lat - 47.669).abs() < 1e-6);
+        assert!((lon + 122.384).abs() < 1e-6);
+    }
+
+    #[test]
+    fn an_under_specified_area_is_refused_rather_than_defaulted() {
+        let area = AreaParam {
+            bounds: None,
+            centre_lat: Some(47.669),
+            centre_lon: Some(-122.384),
+            radius_m: None,
+        };
+        let error = area.resolve().unwrap_err();
+        assert!(error.contains("radius_m"), "{error}");
+    }
+
+    #[test]
+    fn an_absurdly_wide_radius_is_refused_with_a_reason() {
+        let area = AreaParam {
+            bounds: None,
+            centre_lat: Some(47.669),
+            centre_lon: Some(-122.384),
+            radius_m: Some(900_000.0),
+        };
+        let error = area.resolve().unwrap_err();
+        assert!(error.contains("terrain"), "{error}");
+    }
+
+    #[test]
+    fn an_inverted_box_is_refused() {
+        let area = AreaParam {
+            bounds: Some(BoundsParam {
+                min_lat: 47.4,
+                min_lon: -122.0,
+                max_lat: 47.3,
+                max_lon: -122.2,
+            }),
+            centre_lat: None,
+            centre_lon: None,
+            radius_m: None,
+        };
+        assert!(area.resolve().is_err());
+    }
+
+    #[test]
+    fn an_endpoint_needs_both_halves_of_a_coordinate() {
+        let half = EndpointParam {
+            node: None,
+            lat: Some(47.5),
+            lon: None,
+        };
+        assert!(half.coordinate().is_none());
+
+        let whole = EndpointParam {
+            node: None,
+            lat: Some(47.5),
+            lon: Some(-122.0),
+        };
+        assert_eq!(whole.coordinate(), Some((47.5, -122.0)));
+    }
+
+    #[test]
+    fn a_node_param_carries_its_overrides_through() {
+        let param = NewNodeParam {
+            shared_risk_groups: None,
+            name: "Phinney".to_string(),
+            lat: 47.676,
+            lon: -122.355,
+            shortname: Some("PHR".to_string()),
+            role: Some("repeater".to_string()),
+            system: None,
+            enabled: Some(true),
+            is_backbone: Some(true),
+            tx_power_dbm: Some(30.0),
+            rx_sensitivity_dbm: None,
+            antenna_gain_dbi: Some(6.0),
+            antenna_height_m: Some(15.0),
+            antenna_height_reference: Some("ground".to_string()),
+            antenna_azimuth_deg: None,
+            coverage_range_m: Some(20_000.0),
+        };
+        let converted: ridgecast_engine::headless::NewNode = param.into();
+        assert_eq!(converted.name, "Phinney");
+        assert_eq!(converted.tx_power_dbm, Some(30.0));
+        assert_eq!(converted.antenna_height_m, Some(15.0));
+        assert_eq!(converted.coverage_range_m, Some(20_000.0));
+    }
+
+    #[test]
+    fn an_update_with_nothing_set_produces_an_empty_patch() {
+        let params = UpdateNodeParams {
+            shared_risk_groups: None,
+            session_id: "s-1".to_string(),
+            node: "Phinney".to_string(),
+            name: None,
+            lat: None,
+            lon: None,
+            role: None,
+            system: None,
+            enabled: None,
+            is_backbone: None,
+            tx_power_dbm: None,
+            rx_sensitivity_dbm: None,
+            antenna_gain_dbi: None,
+            antenna_height_m: None,
+            antenna_height_reference: None,
+            antenna_azimuth_deg: None,
+            coverage_range_m: None,
+        };
+        // The headless layer refuses an empty patch; this just confirms nothing
+        // is invented on the way through.
+        let patch = params.to_patch();
+        assert!(patch.name.is_none());
+        assert!(patch.lat.is_none());
+        assert!(patch.antenna_height_m.is_none());
+    }
 }

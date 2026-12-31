@@ -140,7 +140,11 @@ impl LocalRaster {
                 weights += weight;
             }
         }
-        (weights > 0.).then(|| sum / weights + self.source.vertical_offset_m)
+        if weights > 0. {
+            Some(sum / weights + self.source.vertical_offset_m)
+        } else {
+            None
+        }
     }
 }
 /// Immutable decoded payload and an eager worker-built content/geometry identity.

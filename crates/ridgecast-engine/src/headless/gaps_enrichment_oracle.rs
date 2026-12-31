@@ -66,7 +66,7 @@ fn legacy_find_gaps(
         .filter_map(|gap| gap.population)
         .fold(None, |total, value| Some(total.unwrap_or(0.0) + value));
 
-    let served_percent = (evaluated > 0).then(|| served_cells as f64 / evaluated as f64 * 100.0);
+    let served_percent = if evaluated > 0 { Some(served_cells as f64 / evaluated as f64 * 100.0) } else { None };
 
     let mut notes = Vec::new();
     if area_partly_unevaluated {

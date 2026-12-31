@@ -568,8 +568,11 @@ impl CoveragePopulation {
     /// `None` when the footprint is empty or holds no people, where a
     /// percentage would be a division by zero rather than a real zero.
     pub(crate) fn share_of_free_space(&self, band: f64) -> Option<f64> {
-        (self.free_space > 0.0 && self.free_space_missing == 0 && self.band_missing == [0; 4])
-            .then(|| band / self.free_space * 100.0)
+        if self.free_space > 0.0 && self.free_space_missing == 0 && self.band_missing == [0; 4] {
+            Some(band / self.free_space * 100.0)
+        } else {
+            None
+        }
     }
 }
 

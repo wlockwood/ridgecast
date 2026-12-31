@@ -244,12 +244,7 @@ fn isolated_aggregate_export() {
         );
         return;
     }
-    let root = std::env::current_dir().unwrap();
-    assert_eq!(
-        root,
-        std::path::PathBuf::from(std::env::var_os(CHILD).unwrap())
-    );
-    assert!(root.starts_with(std::env::temp_dir()));
+    let root = crate::app::test_frame::child_test_root(CHILD);
     crate::shared_config::TEST_STORAGE
         .set(root.join("cache"))
         .unwrap();

@@ -262,18 +262,15 @@ pub(super) fn save_work(
                         error,
                         OnlineError::NodeConflict | OnlineError::NodeIdConflict
                     ) {
-                        client.open(&snapshot.id).map_or_else(
-                            |_| None,
-                            |latest| {
-                                let details = request.request().describe_conflict(
-                                    error.clone(),
-                                    &snapshot,
-                                    &latest,
-                                );
-                                result.host_snapshot = Some(Box::new(latest));
-                                Some(details)
-                            },
-                        )
+                        client.open(&snapshot.id).map_or(None, |latest| {
+                            let details = request.request().describe_conflict(
+                                error.clone(),
+                                &snapshot,
+                                &latest,
+                            );
+                            result.host_snapshot = Some(Box::new(latest));
+                            Some(details)
+                        })
                     } else {
                         None
                     };

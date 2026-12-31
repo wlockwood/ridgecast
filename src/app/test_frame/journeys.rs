@@ -37,12 +37,7 @@ fn offline_desktop_journeys() {
         }
         return;
     }
-    let root = std::env::current_dir().unwrap();
-    assert_eq!(
-        root,
-        std::path::PathBuf::from(std::env::var_os("RIDGECAST_FRAME_ROOT").unwrap())
-    );
-    assert!(root.starts_with(std::env::temp_dir()));
+    let root = super::child_test_root("RIDGECAST_FRAME_ROOT");
     crate::shared_config::TEST_STORAGE
         .set(root.join("cache"))
         .unwrap();

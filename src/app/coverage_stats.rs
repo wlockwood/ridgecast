@@ -290,7 +290,11 @@ pub(super) fn people(count: f64) -> String {
 /// `value` as a percentage of `whole`, or `None` where that would divide by
 /// zero — an empty footprint has no share to report, which is not 0%.
 fn share(value: f64, whole: f64) -> Option<f64> {
-    (whole > 0.0).then(|| value / whole * 100.0)
+    if whole > 0.0 {
+        Some(value / whole * 100.0)
+    } else {
+        None
+    }
 }
 
 /// What a percentage in [`StatsDetail::TotalsWithShare`] is measured against.

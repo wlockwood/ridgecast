@@ -97,7 +97,11 @@ impl ReceptionStats {
 
     pub fn collision_rate(&self) -> Option<f64> {
         let count = self.eligible();
-        (count != 0).then(|| self.collisions as f64 / count as f64)
+        if count != 0 {
+            Some(self.collisions as f64 / count as f64)
+        } else {
+            None
+        }
     }
 
     pub fn merge(&mut self, other: Self) {

@@ -50,9 +50,11 @@ beside the application. Manual portable installation remains available.
 
 ## Portable Linux and macOS builds
 
-Manual and tag CI runs also produce Linux x64 and Apple silicon macOS artifacts.
-Release v2 publishes Windows assets. If you have the matching CI artifact,
-verify its checksum beside the archive with `sha256sum -c NAME.tar.gz.sha256`
+Under [0.6.0 release assets](https://github.com/wlockwood/ridgecast/releases/tag/v0.6.0),
+choose `RidgeCast-0.6.0-linux-x64.tar.gz` for Linux x64 or
+`RidgeCast-0.6.0-macos-arm64.tar.gz` for Apple silicon Macs. Download the
+matching `.sha256` file into the same folder. Replace `NAME` in these commands
+with the archive name up to `.tar.gz`. Verify with `sha256sum -c NAME.tar.gz.sha256`
 on Linux or `shasum -a 256 -c NAME.tar.gz.sha256` on macOS. Extract with
 `tar -xzf NAME.tar.gz`. Keep the directory together and start
 `./RidgeCast/ridgecast`. The directory also contains `ridgecast-cli`,

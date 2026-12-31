@@ -17,7 +17,11 @@ pub struct Delivery {
 
 impl Delivery {
     pub fn rate(&self) -> Option<f64> {
-        (self.eligible != 0).then(|| self.delivered as f64 / self.eligible as f64)
+        if self.eligible != 0 {
+            Some(self.delivered as f64 / self.eligible as f64)
+        } else {
+            None
+        }
     }
 }
 

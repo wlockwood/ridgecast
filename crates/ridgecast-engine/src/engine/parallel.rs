@@ -41,67 +41,6 @@ impl CoverageGeneration<'_> {
     }
 }
 
-#[cfg(test)]
-mod coverage_generation_tests {
-    use super::*;
-    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-
-    #[test]
-    fn superseded_batch_does_no_work() {
-        let current = AtomicU64::new(2);
-        let calls = AtomicUsize::new(0);
-        let result = CoverageGeneration {
-            current: &current,
-            version: 1,
-        }
-        .map(100, |_| {
-            calls.fetch_add(1, Ordering::Relaxed);
-            Some(1)
-        });
-        assert!(result.is_none());
-        assert_eq!(calls.load(Ordering::Relaxed), 0);
-    }
-
-    #[test]
-    fn superseded_batch_stops_between_paths_and_discards_partial_results() {
-        let pool = rayon::ThreadPoolBuilder::new()
-            .num_threads(1)
-            .build()
-            .unwrap();
-        let current = AtomicU64::new(1);
-        let calls = AtomicUsize::new(0);
-        let result = pool.install(|| {
-            CoverageGeneration {
-                current: &current,
-                version: 1,
-            }
-            .map(100, |_| {
-                if calls.fetch_add(1, Ordering::Relaxed) == 2 {
-                    current.store(2, Ordering::Relaxed);
-                }
-                Some(1)
-            })
-        });
-        assert!(result.is_none());
-        assert_eq!(calls.load(Ordering::Relaxed), 3);
-    }
-
-    #[test]
-    fn completed_batch_preserves_path_order_and_rejects_failed_paths() {
-        let current = AtomicU64::new(1);
-        let generation = CoverageGeneration {
-            current: &current,
-            version: 1,
-        };
-        assert_eq!(
-            generation.map(5, |i| Some(i * i)),
-            Some(vec![0, 1, 4, 9, 16])
-        );
-        assert_eq!(generation.map(5, |i| (i != 2).then_some(i)), None);
-        assert_eq!(generation.map(0, Some), Some(vec![]));
-    }
-}
-
 /// Represents the physical and electrical parameters for a single point-to-point radio link.
 ///
 /// This structure packages all the necessary inputs required by the ITM engine
@@ -278,4 +217,65 @@ fn calculate_link(link: &LinkProfile, settings: &PropagationSettings) -> Profile
         link.step_m,
         &link.elevation_profile,
     )
+}
+
+#[cfg(test)]
+mod coverage_generation_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+
+    #[test]
+    fn superseded_batch_does_no_work() {
+        let current = AtomicU64::new(2);
+        let calls = AtomicUsize::new(0);
+        let result = CoverageGeneration {
+            current: &current,
+            version: 1,
+        }
+        .map(100, |_| {
+            calls.fetch_add(1, Ordering::Relaxed);
+            Some(1)
+        });
+        assert!(result.is_none());
+        assert_eq!(calls.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn superseded_batch_stops_between_paths_and_discards_partial_results() {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .unwrap();
+        let current = AtomicU64::new(1);
+        let calls = AtomicUsize::new(0);
+        let result = pool.install(|| {
+            CoverageGeneration {
+                current: &current,
+                version: 1,
+            }
+            .map(100, |_| {
+                if calls.fetch_add(1, Ordering::Relaxed) == 2 {
+                    current.store(2, Ordering::Relaxed);
+                }
+                Some(1)
+            })
+        });
+        assert!(result.is_none());
+        assert_eq!(calls.load(Ordering::Relaxed), 3);
+    }
+
+    #[test]
+    fn completed_batch_preserves_path_order_and_rejects_failed_paths() {
+        let current = AtomicU64::new(1);
+        let generation = CoverageGeneration {
+            current: &current,
+            version: 1,
+        };
+        assert_eq!(
+            generation.map(5, |i| Some(i * i)),
+            Some(vec![0, 1, 4, 9, 16])
+        );
+        assert_eq!(generation.map(5, |i| (i != 2).then_some(i)), None);
+        assert_eq!(generation.map(0, Some), Some(vec![]));
+    }
 }

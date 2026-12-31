@@ -304,23 +304,6 @@ pub fn coverage_progress_after(current: (usize, usize), report: (usize, usize)) 
     (completed.min(report.1), report.1)
 }
 
-#[cfg(test)]
-mod coverage_progress_tests {
-    use super::coverage_progress_after;
-
-    #[test]
-    fn cumulative_reports_do_not_count_finished_nodes_twice() {
-        let progress = coverage_progress_after((0, 3), (1, 3));
-        assert_eq!(coverage_progress_after(progress, (2, 3)), (2, 3));
-        assert_eq!(coverage_progress_after((2, 3), (0, 3)), (2, 3));
-    }
-
-    #[test]
-    fn different_denominator_does_not_reset_completed_nodes() {
-        assert_eq!(coverage_progress_after((3, 3), (100, 1000)), (3, 3));
-    }
-}
-
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct CoverageNodeSummary {
     pub id: NodeId,
@@ -493,4 +476,21 @@ pub enum SiteFinderPhase {
     WaitingForTerrain(crate::engine::terrain::TerrainRequestEstimate),
     Evaluating(std::time::Instant),
     Failed(String),
+}
+
+#[cfg(test)]
+mod coverage_progress_tests {
+    use super::coverage_progress_after;
+
+    #[test]
+    fn cumulative_reports_do_not_count_finished_nodes_twice() {
+        let progress = coverage_progress_after((0, 3), (1, 3));
+        assert_eq!(coverage_progress_after(progress, (2, 3)), (2, 3));
+        assert_eq!(coverage_progress_after((2, 3), (0, 3)), (2, 3));
+    }
+
+    #[test]
+    fn different_denominator_does_not_reset_completed_nodes() {
+        assert_eq!(coverage_progress_after((3, 3), (100, 1000)), (3, 3));
+    }
 }

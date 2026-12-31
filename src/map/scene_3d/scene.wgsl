@@ -14,6 +14,8 @@ struct VertexOutput {
     @location(2) @interpolate(flat) pick_id: u32,
     // Padded half extents, signed half fill width (negative for a whisker) and outline alpha.
     @location(3) @interpolate(flat) stroke: vec4<f32>,
+    // Pixel distances are linear in screen space, unlike terrain texture coordinates.
+    @location(4) @interpolate(linear) stroke_position: vec2<f32>,
 };
 
 @group(0) @binding(0) var<uniform> mesh: MeshUniform;
@@ -31,18 +33,16 @@ fn scene_vertex(
     @location(4) stroke: vec2<u32>,
 ) -> VertexOutput {
     let clip = mesh.clip_from_mesh_origin * vec4<f32>(position, 1.0);
-    // Cancel perspective interpolation for screen-space stroke distances only.
-    let coords = select(uv, uv * clip.w, stroke.x != 0u);
     let half_width = f32(stroke.x) / 256.0;
     let width = select(half_width, -half_width, (stroke.y & 256u) != 0u);
     let style = vec4<f32>(abs(uv), width, f32(stroke.y & 255u) / 255.0);
-    return VertexOutput(clip, coords, color, pick_id, style);
+    return VertexOutput(clip, uv, color, pick_id, style, uv);
 }
 
 @fragment
 fn scene_fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if in.stroke.z != 0.0 {
-        let local = in.uv * in.clip.w;
+        let local = in.stroke_position;
         let pos = abs(local);
         let radius = abs(in.stroke.z);
         if in.stroke.z < 0.0 {
@@ -102,7 +102,7 @@ fn scene_fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
 @fragment
 fn pick_fragment(in: VertexOutput) -> @location(0) u32 {
-    if in.stroke.z != 0.0 && any(abs(in.uv * in.clip.w) > in.stroke.xy - vec2<f32>(0.5)) {
+    if in.stroke.z != 0.0 && any(abs(in.stroke_position) > in.stroke.xy - vec2<f32>(0.5)) {
         discard;
     }
     if in.color.a == 0.0 {
