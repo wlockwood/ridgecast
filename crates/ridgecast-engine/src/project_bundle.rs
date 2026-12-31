@@ -789,6 +789,35 @@ mod tests {
         );
         let destination = root.path().join("relocated");
         let imported = import_bundle(&archive, &destination, &control).unwrap();
+        // A project can be opened through a noncanonical directory (e.g. a
+        // symlinked temp root or a Windows short name). Exercise that on all hosts.
+        let via_alias = destination.join("sources").join("..").join("network.json");
+        let (aliased, _) = crate::network_file::read_network_file(&via_alias).unwrap();
+        let elsewhere = crate::network_file::state_for_project_path(
+            &aliased.to_state(),
+            &root.path().join("other.json"),
+        );
+        let external = &elsewhere
+            .config
+            .coverage_workspace
+            .unwrap()
+            .land_cover
+            .worldcover_sources[0];
+        assert_eq!(
+            external.cached_path,
+            destination
+                .join("sources")
+                .join("..")
+                .join(raster_entry(&external.sha256).unwrap())
+        );
+        let portable = crate::network_file::state_for_project_path(&aliased.to_state(), &via_alias);
+        let workspace = portable.config.coverage_workspace.unwrap();
+        let source = &workspace.land_cover.worldcover_sources[0];
+        assert_eq!(
+            source.cached_path,
+            Path::new(&raster_entry(&source.sha256).unwrap())
+        );
+        assert_eq!(source.original_path, source.cached_path);
         let (reopened, _) = crate::network_file::read_network_file(&imported.network_path).unwrap();
         let resaved = crate::network_file::state_for_project_path(
             &reopened.to_state(),

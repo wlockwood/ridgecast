@@ -395,13 +395,18 @@ mod guarded_read_tests {
 /// elsewhere stay absolute. Canonicalizes the directory (disk access): run it on a worker.
 pub fn state_for_project_path(state: &MeshState, path: &Path) -> MeshState {
     let mut state = state.clone();
-    let directory = path.parent().unwrap_or_else(|| Path::new("."));
-    let directory = dunce::canonicalize(directory).unwrap_or_else(|_| directory.to_path_buf());
+    // Bundle loading joins entries to the path as opened. Canonicalizing only
+    // the save directory can change a symlink or Windows short-name prefix.
+    let opened = dunce::simplified(path)
+        .parent()
+        .unwrap_or_else(|| Path::new("."));
+    let directory = dunce::canonicalize(opened).unwrap_or_else(|_| opened.to_path_buf());
     if let Some(workspace) = &mut state.config.coverage_workspace {
         for source in &mut workspace.land_cover.worldcover_sources {
+            let cached = dunce::simplified(&source.cached_path);
             if let Ok(entry) = crate::project_bundle::raster_entry(&source.sha256)
                 && source.original_path == source.cached_path
-                && dunce::simplified(&source.cached_path) == directory.join(&entry)
+                && (cached == opened.join(&entry) || cached == directory.join(&entry))
             {
                 source.cached_path = entry.into();
                 source.original_path = source.cached_path.clone();
