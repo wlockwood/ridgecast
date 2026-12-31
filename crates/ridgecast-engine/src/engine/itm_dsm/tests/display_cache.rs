@@ -285,6 +285,11 @@ fn duplicate_resident_descriptors_leave_room_for_link_gap_fallback() {
 
 #[test]
 fn hover_ordering_does_not_read_raster_payloads() {
+    // Neighboring fixtures swap the entire cache between insert and lookup.
+    let _guard = cache::TEST_ROOT_GUARD
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let _residency = TestSurfaceResidencyRestore::isolate();
     let a = grid_overlay(11, 11, vec![6.0; 121]);
     let b = grid_overlay(11, 11, vec![12.0; 121]);
     {
@@ -297,8 +302,6 @@ fn hover_ordering_does_not_read_raster_payloads() {
     let second = cached_surface_at(0.0, 0.0).unwrap();
     assert_eq!(first.obstruction_height_m, second.obstruction_height_m);
     let reads = ORDERING_PAYLOAD_READS.with(|reads| reads.get());
-    remove_test_surface("hover-order-a");
-    remove_test_surface("hover-order-b");
     assert_eq!(
         reads, 0,
         "hover walked raster payloads to break an ordering tie"
