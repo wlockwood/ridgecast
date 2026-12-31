@@ -1129,39 +1129,37 @@ pub fn apply_helper(installation: &Path, staging: &Path) -> Result<(), String> {
         &Default::default(),
     )?;
     let _lock = lock_installation(&installation, false)?;
-    (|| {
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            let script = staging.join("wait-for-ridgecast.ps1");
-            std::fs::write(
-                &script,
-                include_str!("../packaging/windows/Wait-RidgeCastShutdown.ps1"),
-            )
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let script = staging.join("wait-for-ridgecast.ps1");
+        std::fs::write(
+            &script,
+            include_str!("../packaging/windows/Wait-RidgeCastShutdown.ps1"),
+        )
+        .map_err(|error| error.to_string())?;
+        let status = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+            ])
+            .arg(&script)
+            .arg("-InstallationDirectory")
+            .arg(&installation)
+            .creation_flags(0x08000000)
+            .status()
             .map_err(|error| error.to_string())?;
-            let status = std::process::Command::new("powershell.exe")
-                .args([
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                ])
-                .arg(&script)
-                .arg("-InstallationDirectory")
-                .arg(&installation)
-                .creation_flags(0x08000000)
-                .status()
-                .map_err(|error| error.to_string())?;
-            if !status.success() {
-                return Err(
+        if !status.success() {
+            return Err(
                     "Desktop, MCP and CLI shutdown wait failed. Existing application files were preserved."
                         .into(),
                 );
-            }
         }
-        replace_payload(&staged, &installation, &Default::default())
-    })()
+    }
+    replace_payload(&staged, &installation, &Default::default())
 }
 
 #[cfg(test)]
